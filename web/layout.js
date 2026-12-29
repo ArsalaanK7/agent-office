@@ -1,0 +1,520 @@
+// Pure geometry for both worlds, in art pixels. No DOM, so node can test it.
+// crew = what makeSeating() in logic.js returns
+// o = { w, h      visible area; w is never exceeded
+//       head      height of a room's sign, tag of a one-line name, tag2 of a name with its folder under it
+//       minRoom   narrowest space that still fits a readable name
+//       box       { boss, helper, rest, meet, desk, plus } sizes { w, h }
+//       size      { <prop>: [w, h] }
+//       seats     the theme's places at a table: [[x from the table's left edge, faces left]]
+//       all       true for a maximised room: no front desk or break room around it
+//       last      the cuts of the picture on screen, so that small changes stay small
+//       ...the theme's office or tower settings }
+// Both return { w, h, ok: does it fit in o.h, boxes, workers, tables, signs, props, cuts }.
+const EDGE = 3, GAP = 3, PAD = 3, AIR = 4, STEP = [24, 14], LINES = 14;
+const FLOOR = ['plant', 'shelf'], WALL = ['window', 'art', 'board', 'clock'], ONE = ['coffee', 'game', 'clock', 'door']; // ONE: a second one in a room looks odd
+
+const sum = (list, f) => list.reduce((n, x) => n + f(x), 0);
+const tallest = (list) => Math.max(0, ...list.map((x) => x.h));
+const width = (row, gap) => sum(row, (r) => r.w) + gap * (row.length - 1);
+const chunks = (list, per) => {
+  const n = Math.ceil(list.length / per), out = [];
+  for (let i = 0; i < n; i++) out.push(list.slice(Math.round((i * list.length) / n), Math.round(((i + 1) * list.length) / n)));
+  return out;
+};
+
+function pack(items, full, gap) {
+  const rows = [];
+  for (const it of items) {
+    if (rows.length && width(rows.at(-1), gap) + gap + it.w <= full) rows.at(-1).push(it);
+    else rows.push([it]);
+  }
+  return rows;
+}
+// At most n rows, about equally full. Null when they do not fit in so few.
+function evenPack(items, n, full, gap) {
+  if (items.some((x) => x.w > full) || pack(items, full, gap).length > n) return null;
+  let low = Math.max(...items.map((x) => x.w)), high = full;
+  while (low < high) { const mid = (low + high) >> 1; if (pack(items, mid, gap).length <= n) high = mid; else low = mid + 1; }
+  return pack(items, high, gap);
+}
+function stretch(row, extra) {
+  row.forEach((r, i) => { const n = Math.floor(extra / (row.length - i)); r.w += n; extra -= n; });
+}
+
+// Lines up workers with as much furniture as fits, up to `most` pieces, evenly spaced over `w`.
+// `look` picks the pieces and their side, so rooms differ from each other but not from visit to visit.
+function furnish(blocks, names, o, look, w, high, most = 99, seen = new Set()) {
+  const extras = [];
+  let free = w - sum(blocks, (b) => b.w + AIR) - AIR;
+  for (let i = 0; i < names.length * 3 && extras.length < most; i++) {
+    // One of each. More of the same only where the floor would otherwise be bare.
+    if (i >= names.length && free / (blocks.length + extras.length + 1) < o.box.boss.w * 0.9) break;
+    const name = names[(look + i) % names.length], s = o.size[name];
+    if (!s || s[1] > high || s[0] + AIR > free || name === extras.at(-1)?.name || seen.has(name)) continue;
+    if (ONE.includes(name)) seen.add(name);
+    extras.push({ name, w: s[0], h: s[1] });
+    free -= s[0] + AIR;
+  }
+  const side = (n) => extras.filter((_, i) => (i + (look >> 3)) % 2 === n);
+  const row = [...side(0), ...blocks, ...side(1)];
+  let gap = w - sum(row, (b) => b.w), x = 0;
+  row.forEach((b, i) => { const g = Math.floor(gap / (row.length + 1 - i)); gap -= g; x += g; b.x = x; x += b.w; });
+  return row;
+}
+// Prop sizes from a theme. Windows come in one version per time of day, all the same size.
+export function sizesOf(props) {
+  const size = Object.fromEntries(Object.entries(props).map(([k, r]) => [k, r.slice(2)]));
+  return { window: size['window.morning'], ...size };
+}
+const seats = (ids, kind, box) => ids.map((id) => ({ id, kind, ...box }));
+
+// Stands lines of workers and furniture in a room, spread over its height. A tall room gets extra lines of furniture.
+// `top` is space kept above a line for the names of its people.
+function lineUp(out, room, lines, names, o, look, airy = 0.45) {
+  const seen = new Set(), rows = [];
+  const put = (blocks, high, most, top = 0) => { const row = furnish(blocks, names, o, look + rows.length, room.w, high, most, seen); if (row.length) rows.push({ row, h: tallest(row) + top }); return tallest(row) + top; };
+  let high = room.h - sum(lines, (l) => put(l.blocks, l.h, l.most, l.top));
+  // Plants alone only make a line where nothing else fits.
+  const more = (list) => {
+    const h = Math.max(0, ...list.map((k) => o.size[k]?.[1] ?? 0).filter((n) => n + airy * o.box.boss.h <= high));
+    return h && put([], h);
+  };
+  for (let used; (used = more(names.filter((k) => k !== 'plant')) || (rows.length === lines.length && more(['plant'])));) high -= used;
+  let y = room.y;
+  rows.forEach(({ row, h }, i) => {
+    const g = Math.floor(high / (rows.length + 1 - i));
+    high -= g; y += g + h;
+    for (const b of row) add(out, { ...b, x: room.x + b.x, y: y - b.h }, o);
+  });
+}
+function add(out, b, o) {
+  if (b.name) return out.props.push(b);
+  if (b.kind === 'plus') return out.signs.push(b);
+  if (b.kind !== 'rest') return out.workers.push(b);
+  const { rest } = o.box;
+  out.signs.push({ id: b.id, kind: 'seat', x: b.x, y: b.y, w: b.w, h: o.tag2 });
+  out.workers.push({ ...b, x: b.x + Math.floor((b.w - rest.w) / 2), y: b.y + b.h - rest.h, ...rest });
+}
+
+// ---- Tiles
+
+// Fills w by h with boxes the way tiles do: cut in two along the grid, and each half again. The boxes keep their order, and
+// the cheapest cuts win. cost(item, w, h) says how badly a size suits an item; `need` is about how much space it wants.
+function tile(items, w, h, cost, last) {
+  const nx = Math.max(1, Math.min(LINES, Math.round((w + GAP) / STEP[0]))), ny = Math.max(1, Math.min(LINES, Math.round((h + GAP) / STEP[1]))), memo = new Map();
+  const line = (i, n, full) => Math.round((i * (full + GAP)) / n), size = (k, n, full) => Math.floor((k * (full + GAP)) / n) - GAP;
+  const sums = [0];
+  for (const it of items) sums.push(sums.at(-1) + it.need);
+  const one = (i, a, b) => ({ cost: cost(items[i], size(a, nx, w), size(b, ny, h)) });
+  const solve = (i, j, a, b) => {
+    const key = ((i * 64 + j) * 512 + a) * 512 + b;
+    let best = memo.get(key);
+    if (best) return best;
+    best = { cost: Infinity };
+    if (j - i === 1) best = one(i, a, b);
+    else {
+      const all = sums[j] - sums[i], share = (k) => (sums[k] - sums[i]) / all;
+      let ks = Array.from({ length: j - i - 1 }, (_, n) => i + 1 + n);
+      if (ks.length > 4) ks = ks.sort((p, q) => Math.abs(share(p) - 0.5) - Math.abs(share(q) - 0.5)).slice(0, 3);
+      for (const k of ks) for (const down of [false, true]) {
+        const n = down ? b : a, mid = Math.round(n * share(k));
+        for (const d of [0, 1, -1, 2, -2, 3, -3]) {
+          const at = mid + d;
+          if (at < 1 || at >= n) continue;
+          const p = down ? solve(i, k, a, at) : solve(i, k, at, b);
+          if (p.cost >= best.cost) continue;
+          const q = down ? solve(k, j, a, b - at) : solve(k, j, a - at, b);
+          if (p.cost + q.cost < best.cost) best = { cost: p.cost + q.cost, k, down, at, n, p, q };
+        }
+      }
+    }
+    memo.set(key, best);
+    return best;
+  };
+  // The cuts on screen stay while they are nearly as good as the best ones.
+  const again = (t, i, j, a, b) => {
+    if (j - i === 1) return one(i, a, b);
+    const n = t.down ? b : a, at = Math.max(1, Math.min(n - 1, Math.round((t.at * n) / t.n)));
+    if (n < 2) return { cost: Infinity };
+    const p = t.down ? again(t.p, i, t.k, a, at) : again(t.p, i, t.k, at, b), q = t.down ? again(t.q, t.k, j, a, b - at) : again(t.q, t.k, j, a - at, b);
+    return { cost: p.cost + q.cost, k: t.k, down: t.down, at, n, p, q };
+  };
+  let tree = solve(0, items.length, nx, ny);
+  if (last) { const old = again(last, 0, items.length, nx, ny); if (old.cost < tree.cost + 0.08 * w * h) tree = old; }
+  const rects = [], put = (t, i, j, a0, b0, a1, b1) => {
+    if (j - i === 1) rects.push({ x: line(a0, nx, w), y: line(b0, ny, h), w: line(a1, nx, w) - GAP - line(a0, nx, w), h: line(b1, ny, h) - GAP - line(b0, ny, h) });
+    else if (t.down) { put(t.p, i, t.k, a0, b0, a1, b0 + t.at); put(t.q, t.k, j, a0, b0 + t.at, a1, b1); }
+    else { put(t.p, i, t.k, a0, b0, a0 + t.at, b1); put(t.q, t.k, j, a0 + t.at, b0, a1, b1); }
+  };
+  put(tree, 0, items.length, 0, 0, nx, ny);
+  return { cost: tree.cost, tree, rects };
+}
+const HUGE = 1e7;
+// Bare floor and awkward shapes cost, and a box that is too small costs more than anything else.
+const shape = (w, h, used, over, weight = 1) => {
+  if (w < 1 || h < 1 || over > 0) return HUGE * (1 + Math.max(over, 0) + Math.max(0, 1 - w) + Math.max(0, 1 - h));
+  const bare = Math.max(0, 1 - used / (w * h)), tall = Math.max(0, h / w - 0.85), flat = Math.max(0, 0.26 - h / w);
+  return w * h * (weight * bare * bare + (0.6 + weight) * tall + flat);
+};
+
+// ---- Office
+
+// One manager with its employees: beside it as far as they go, or all of them in lines below.
+function team(t, o, full, beside) {
+  const { boss, helper, plus } = o.box, people = seats(t.helpers, 'helper', helper), each = helper.w + AIR;
+  const first = [...(t.boss ? seats([t.id], 'boss', boss) : []), ...(t.more ? [{ id: t.id, kind: 'plus', n: t.more, ...plus }] : [])];
+  const fits = (w) => Math.max(0, Math.floor((w - AIR) / each)), near = beside || !first.length ? fits(full - sum(first, (b) => b.w + AIR)) : 0;
+  const cols = Math.max(1, Math.min(fits(full), beside ? 99 : Math.max(2, Math.ceil(people.length / 2))));
+  const lines = [[...first, ...people.slice(0, near)], ...chunks(people.slice(near), cols)].filter((l) => l.length).map((blocks, i) => ({ blocks, h: tallest(blocks), most: i ? 1 : 3, top: i ? 1 : o.tag }));
+  return { ...t, lines, w: Math.min(full, Math.max(o.minRoom, ...lines.map((l) => width(l.blocks, AIR) + 2 * AIR))), h: sum(lines, (l) => l.h + l.top) };
+}
+// Every way to put the desks of one folder in rows of width w.
+function rowsOf(f, o, w) {
+  const ways = [];
+  for (const beside of f.teams.some((t) => t.helpers.length) ? [true, false] : [true]) {
+    const teams = f.teams.map((t) => team(t, o, w, beside));
+    for (let n = 1; n <= teams.length; n++) {
+      const rows = evenPack(teams, n, w, AIR);
+      if (rows?.length === n) ways.push({ rows, high: sum(rows, tallest) + 2 * (n - 1), wide: w / Math.max(...rows.map((r) => r.length)), like: teams[0].w / teams[0].h });
+    }
+  }
+  return ways;
+}
+// Of the ways that fit in h, the one whose spaces are closest to the shape of a desk.
+function desks(ways, h) {
+  const fits = ways.filter((d) => d.high <= h), odd = (d) => Math.abs(Math.log(d.wide / (h / d.rows.length) / d.like));
+  return fits.length ? fits.reduce((x, y) => (odd(y) < odd(x) ? y : x)) : { rows: null, over: Math.min(HUGE, ...ways.map((d) => d.high)) - h };
+}
+const deskArea = (f, o) => sum(f.teams, (t) => Math.max(o.minRoom, o.box.boss.w + AIR) * (o.box.boss.h + o.tag) + (t.helpers.length - (t.boss ? 0 : 1)) * (o.box.helper.w + AIR) * (o.box.helper.h + 2));
+
+// What each kind of box holds: need = about how much space it wants, cost(w, h), and put(out, box) to furnish it.
+// A folder's own sign is left out when the provider has only one folder: then its name stands on the provider's sign.
+function folderBox(f, o, alone) {
+  const known = new Map(), wide = new Map(), rows = (w) => wide.get(w) ?? wide.set(w, rowsOf(f, o, w)).get(w), head = alone ? 0 : o.tag, used = Math.max(1, deskArea(f, o)), inner = (w, h) => [w - 2 * PAD, h - head - PAD - (alone ? 0 : 1)];
+  return {
+    id: f.id, need: 1.15 * used + 2 * PAD * o.minRoom + head * o.minRoom,
+    cost(w, h) {
+      const key = w * 4096 + h, [a, b] = inner(w, h);
+      if (!known.has(key)) known.set(key, shape(w, h, used + head * w, a < o.minRoom ? 50 + o.minRoom - a : b < o.box.helper.h ? 50 - b : desks(rows(a), b).over ?? 0));
+      return known.get(key);
+    },
+    put(out, b, provider) {
+      const [w, h] = inner(b.w, b.h), { rows: lines, high } = desks(rows(w), h);
+      out.boxes.push({ id: f.id, kind: 'folder', provider, alone, ...b });
+      if (!alone) out.signs.push({ id: f.id, kind: 'folder', provider, text: f.name, x: b.x + 1, y: b.y + 1, w: b.w - 2, h: o.tag });
+      if (!lines) return false;
+      let y = b.y + head + (alone ? 0 : 1), spare = h - high;
+      lines.map((row) => row.map((t) => ({ ...t }))).forEach((row, i) => {
+        const more = Math.floor(spare / (lines.length - i)), rh = tallest(row) + more;
+        spare -= more;
+        stretch(row, w - width(row, AIR));
+        let x = b.x + PAD;
+        for (const t of row) {
+          const from = out.workers.length, center = t.lines[0].blocks.length < 2;
+          lineUp(out, { x, y, w: t.w, h: rh }, t.lines, FLOOR, o, t.look);
+          // The name stands right above the manager and may run on over the employees beside it.
+          const first = out.workers[from], left = center ? x : Math.max(x, Math.min(first.x, x + t.w - Math.max(o.minRoom, Math.floor(t.w * 0.7))));
+          out.signs.push({ id: t.id, kind: 'name', center, x: left, y: first.y - o.tag, w: x + t.w - left, h: o.tag });
+          x += t.w + AIR;
+        }
+        y += rh + 2;
+      });
+      return true;
+    },
+  };
+}
+function providerBox(r, o) {
+  const alone = r.folders.length === 1, boxes = r.folders.map((f) => folderBox(f, o, alone)), memo = new Map(), names = boxes.map((b) => b.id).join('|');
+  const last = o.last?.[r.id]?.names === names ? o.last[r.id].tree : null, side = alone ? 1 : PAD;
+  const fill = (w, h) => {
+    const key = w * 4096 + h;
+    if (!memo.has(key)) memo.set(key, w - 2 * side < o.minRoom || h < o.head + o.box.boss.h ? { cost: HUGE * (100 + Math.max(0, o.minRoom - w) + Math.max(0, o.box.boss.h - h)) } : tile(boxes, w - 2 * side, h - o.head - side, (b, a, c) => b.cost(a, c), last));
+    return memo.get(key);
+  };
+  return {
+    id: r.id, need: sum(boxes, (b) => b.need) + o.head * o.minRoom,
+    cost: (w, h) => fill(w, h).cost + (h / w > 1.1 ? w * h * (h / w - 1.1) : 0),
+    put(out, b) {
+      const { rects, tree } = fill(b.w, b.h);
+      out.boxes.push({ id: r.id, kind: 'room', provider: r.id, ...b });
+      out.signs.push({ id: r.id, kind: 'room', provider: r.id, more: r.more ?? 0, text: alone ? r.folders[0].name : '', x: b.x, y: b.y, w: b.w, h: o.head });
+      if (!rects) return false;
+      out.cuts[r.id] = { names, tree };
+      return boxes.map((f, i) => f.put(out, { ...rects[i], x: rects[i].x + b.x + side, y: rects[i].y + b.y + o.head }, r.id)).every(Boolean);
+    },
+  };
+}
+
+// A table in the meeting room: people on both sides, facing each other, in the seats the theme gives. The table itself stands
+// in front of them. Six at most share one; a larger group gets more tables in a row.
+function meeting(m, o) {
+  const { meet } = o.box, [tw, th] = o.size.table, groups = chunks(m.people, o.seats.length).map((ids) => {
+    const people = ids.map((id, i) => ({ id, x: o.seats[i][0], flip: !!o.seats[i][1] })), left = Math.min(0, ...people.map((p) => p.x));
+    return { people, left, w: Math.max(tw, ...people.map((p) => p.x + meet.w)) - left };
+  });
+  const own = width(groups, AIR);
+  return { id: m.id, w: Math.max(o.minRoom, own), h: Math.max(meet.h, th) + o.tag2, put(out, x0, y0, wide) {
+    const base = y0 + this.h;
+    let x = x0 + Math.floor((wide - own) / 2);
+    out.signs.push({ id: m.id, kind: 'table', x: x0, y: y0, w: wide, h: o.tag2 });
+    for (const g of groups) {
+      for (const p of g.people) out.workers.push({ id: p.id, kind: 'meet', flip: p.flip, x: x + p.x - g.left, y: base - meet.h, ...meet });
+      out.tables.push({ id: `${m.id} ${out.tables.length}`, x: x - g.left, y: base - th, w: tw, h: th });
+      x += g.w + AIR;
+    }
+  } };
+}
+function meetingBox(meetings, more = 0, o) {
+  const tables = meetings.map((m) => meeting(m, o)), used = sum(tables, (t) => t.w * t.h) + o.head * o.minRoom;
+  const layout = (w, h) => { for (let n = 1; n <= tables.length; n++) { const rows = evenPack(tables, n, w - 2 * PAD, 2 * AIR); if (rows) { const high = sum(rows, tallest) + (rows.length - 1) * AIR; return { rows, high, over: high + o.head + PAD - h }; } } return { over: 50 + tallest(tables) }; };
+  return {
+    id: 'meeting', need: 1.2 * used, cost: (w, h) => shape(w, h, used, layout(w, h).over, 0.7),
+    put(out, b) {
+      const { rows, high, over } = layout(b.w, b.h);
+      out.boxes.push({ id: 'meeting', kind: 'shared', ...b });
+      out.signs.push({ id: 'meeting', kind: 'room', more, x: b.x, y: b.y, w: b.w, h: o.head });
+      if (!rows || over > 0) return false;
+      let y = b.y + o.head, spare = b.h - o.head - PAD - high;
+      rows.forEach((row, i) => {
+        const g = Math.floor(spare / (rows.length + 1 - i)), wide = Math.floor((b.w - 2 * PAD - 2 * AIR * (row.length - 1)) / row.length);
+        spare -= g; y += g;
+        const fits = row.every((t) => t.w <= wide);
+        let x = b.x + PAD;
+        for (const t of row) { const own = fits ? wide : t.w; t.put(out, x, y + tallest(row) - t.h, own); x += own + 2 * AIR; }
+        y += tallest(row) + AIR;
+      });
+      return true;
+    },
+  };
+}
+// Shared space. Sofas in as many lines as they need, furniture in what is left.
+function sharedBox(id, blocks, names, more, o, weight) {
+  const w1 = Math.max(o.minRoom, blocks[0]?.w ?? 0, ...names.map((k) => o.size[k]?.[0] ?? 0)) + 2 * PAD, tall = Math.max(tallest(blocks), ...(blocks.length ? [] : names.map((k) => o.size[k]?.[1] ?? 0)));
+  const layout = (w, h) => { const per = Math.max(1, Math.floor((w - 2 * PAD - AIR) / ((blocks[0]?.w ?? 1) + AIR))), lines = blocks.length ? chunks(blocks, per) : [[]]; return { lines, over: Math.max(w1 - w, lines.length * tall + o.head + PAD - h) }; };
+  const used = Math.max(w1 * (o.head + PAD + tall), sum(blocks, (b) => (b.w + AIR) * b.h) + w1 * o.head);
+  return {
+    id, need: used * 1.1, cost: (w, h) => shape(w, h, used, layout(w, h).over, weight),
+    put(out, b) {
+      const { lines, over } = layout(b.w, b.h);
+      out.boxes.push({ id, kind: 'shared', ...b });
+      out.signs.push({ id, kind: 'room', more, x: b.x, y: b.y, w: b.w, h: o.head });
+      if (over > 0) return false;
+      lineUp(out, { x: b.x + PAD, y: b.y + o.head, w: b.w - 2 * PAD, h: b.h - o.head - PAD }, lines.map((l) => ({ blocks: roomy(l, b.w - 2 * PAD, o), h: tall })), names, o, 0, 0.6);
+      return true;
+    },
+  };
+}
+// Sofas side by side get wider names when there is room for them.
+const roomy = (line, w, o) => { const own = Math.max(line[0]?.w ?? 0, Math.min(o.minRoom, Math.floor((w - AIR) / line.length) - AIR)); return line.map((b) => ({ ...b, w: b.kind === 'rest' ? own : b.w })); };
+const sofas = (rest, o) => seats(rest.flatMap((f) => f.people), 'rest', { w: Math.max(o.box.rest.w, Math.min(o.minRoom, o.box.rest.w + 14)), h: o.tag2 + o.box.rest.h });
+const moreOf = (rest) => sum(rest, (f) => f.more ?? 0);
+
+export function office(crew, o) {
+  const items = [
+    ...crew.rooms.map((r) => providerBox(r, o)),
+    ...(crew.meetings.length ? [meetingBox(crew.meetings, crew.tables, o)] : []),
+    ...(o.all ? [] : [sharedBox('desk', seats(['desk'], 'desk', o.box.desk), ['plant', 'shelf'], 0, o, 0.8)]),
+    ...(o.all && !crew.rest.length ? [] : [sharedBox('break', sofas(crew.rest, o), [...new Set([...o.breakProps, 'shelf'])], moreOf(crew.rest), o, 0.35)]),
+  ];
+  const w = o.w - 2 * EDGE, h = o.h - o.wall - 2 * EDGE, need = sum(items, (i) => i.need), names = items.map((i) => i.id).join('|');
+  const out = { w: o.w, h: o.h, ok: false, need: need / (w * h), boxes: [], workers: [], tables: [], signs: [], props: o.wall ? wallProps(o) : [], cuts: {} };
+  if (h < 1 || need > 1.05 * w * h) return out;
+  const { cost, tree, rects } = tile(items, w, h, (it, a, b) => it.cost(a, b), o.last?.top?.names === names ? o.last.top.tree : null);
+  if (cost >= HUGE) return out;
+  out.cuts.top = { names, tree };
+  out.ok = items.map((it, i) => it.put(out, { ...rects[i], x: rects[i].x + EDGE, y: rects[i].y + o.wall + EDGE })).every(Boolean);
+  out.cost = cost / (w * h);
+  return out;
+}
+
+// Wall props are drawn as tall as the wall.
+function wallProps(o) {
+  return furnish([], [...o.wallProps, 'window'], o, 0, o.w, o.wall).map((p) => ({ ...p, y: 0 }));
+}
+
+// ---- Tower
+
+// A few things on the wall and the floor where nobody sits.
+function decorate(cell, o) {
+  const has = (list) => list.map((name) => ({ name, w: o.size[name]?.[0] ?? 0, h: o.size[name]?.[1] ?? 0 })).filter((p) => p.w && p.h <= o.floor);
+  const pick = (list, n) => { const all = has(list); return all.length ? all[(cell.look + n) % all.length] : null; };
+  const extras = [pick(WALL, 0), cell.look % 3 ? pick(['plant'], 0) : pick(['shelf', 'plant'], cell.look >> 2), pick(WALL, 1)].filter(Boolean), fits = [];
+  for (const p of extras) if (sum([...fits, p], (q) => q.w + 3 * AIR) <= cell.free) fits.push(p);
+  fits.sort((p, q) => WALL.includes(q.name) - WALL.includes(p.name)); // what stands on the floor goes to the far end
+  let space = cell.free - sum(fits, (p) => p.w), x = cell.w - cell.free;
+  return fits.map((p, i) => { const g = Math.floor(space / (fits.length - i + 1)); space -= g; x += g; const at = { ...p, x }; x += p.w; return at; });
+}
+
+// Floors from the ground up, each a row of cells. A folder is one cell with its teams in a line: the manager at the left,
+// its employees to its right. Folders of one provider share a floor as long as they fit.
+export function tower(crew, o) {
+  const { boss, helper, plus, desk, rest, meet } = o.box, side = o.lift + 3, full = o.w - 2 * EDGE - side, tall = Math.max(o.floor, boss.h, helper.h, rest.h + o.tag2 - o.tag, meet.h + o.tag2 - o.tag, desk.h); // names in two lines reach down into the room
+  const pitch = tall + o.head + o.tag, street = o.size.ground[1], roof = EDGE + o.size.roof[1];
+  const breakNames = [...new Set([...o.breakProps, 'window'])], pw = (k) => (o.size[k]?.[0] ?? 0) + AIR;
+
+  const teamCells = (t, inner) => { // a team too long for a floor goes on upstairs
+    const first = [...(t.boss ? seats([t.id], 'boss', boss) : []), ...(t.more ? [{ id: t.id, kind: 'plus', n: t.more, ...plus }] : [])], per = (w) => Math.max(0, Math.floor((w - AIR) / (helper.w + AIR)));
+    const near = Math.max(first.length ? 0 : 1, per(inner - sum(first, (b) => b.w + AIR))), parts = [[...first, ...seats(t.helpers.slice(0, near), 'helper', helper)]];
+    for (const ids of chunks(t.helpers.slice(near), Math.max(1, per(inner)))) parts.push(seats(ids, 'helper', helper));
+    return parts.map((blocks) => ({ id: t.id, blocks, w: Math.min(inner, Math.max(o.minRoom, sum(blocks, (b) => b.w + AIR) + AIR)) }));
+  };
+  const build = (inner) => {
+    const floors = [], deskW = Math.min(inner, Math.max(desk.w + 2 * AIR, o.minRoom)), beside = inner - deskW - 1, couch = sofas(crew.rest, o);
+    if (!o.all) floors.push([{ id: 'desk', kind: 'shared', w: deskW, blocks: seats(['desk'], 'desk', desk) }]);
+    const perSofa = (w) => Math.floor((w - AIR) / ((couch[0]?.w ?? rest.w) + AIR)), wide = !o.all && beside >= Math.max(o.minRoom, pw('coffee') + AIR), here = wide ? perSofa(beside) : 0;
+    if (wide) floors[0].push({ id: 'break', kind: 'shared', w: beside, blocks: couch.slice(0, here), names: breakNames });
+    for (const some of chunks(couch.slice(here), Math.max(1, perSofa(inner)))) floors.push([{ id: 'break', kind: 'shared', w: inner, blocks: some, names: breakNames }]);
+    if (crew.meetings.length) for (const row of pack(crew.meetings.map((m) => { const t = meeting(m, o); return { ...t, id: 'meeting', table: m.id, kind: 'shared', meeting: t, w: Math.min(inner, Math.max(t.w + 2 * AIR, o.minRoom)) }; }), inner, 1)) floors.push(row);
+    for (const r of crew.rooms) {
+      let floor = null, left = 0;
+      const open = () => { floors.push(floor = []); left = inner; };
+      for (const f of r.folders) {
+        const parts = f.teams.flatMap((t) => teamCells(t, inner).map((p) => ({ ...p, look: t.look })));
+        let cell = null;
+        if (!floor || (left < width(parts, 0) + 1 && (width(parts, 0) <= inner || left < parts[0].w + 1))) open();
+        for (const p of parts) {
+          if (left < p.w + (cell ? 0 : 1) && left < inner) { open(); cell = null; }
+          if (!cell) { floor.push(cell = { id: f.id, kind: 'folder', provider: r.id, text: f.name, w: 0, teams: [], look: p.look }); left -= 1; }
+          cell.teams.push(p); cell.w += p.w; left -= p.w;
+        }
+      }
+    }
+    return floors;
+  };
+  // Only as wide as the crew needs: some sky stays beside the tower. Wider only when that saves floors that do not fit.
+  const slim = Math.min(full, Math.max(2 * o.minRoom + 1, desk.w + pw('coffee') + pw('game') + pw('plant') + 3 * AIR, Math.floor(full * (o.all ? 1 : 0.86))));
+  const high = (n) => street + n * pitch;
+  let inner = slim, floors = build(inner);
+  if (high(floors.length) + roof > o.h || crew.rooms.some((r) => floors.filter((f) => f[0].provider === r.id).length > 1)) { const more = build(full); if (more.length < floors.length) { inner = full; floors = more; } }
+
+  const ok = high(floors.length) <= o.h, h = Math.max(o.h, high(floors.length) + (ok ? 0 : roof)), w = inner + side, left = Math.floor((o.w - w) / 2), ground = h - street;
+  const out = { w: o.w, h, ok, need: high(floors.length) / o.h, boxes: [], floors: {}, lifts: [], workers: [], tables: [], signs: [], props: [], cuts: {} };
+  const named = new Map(); // room -> its lowest floor, which has the button to maximise it
+  for (const [c] of floors) if (c.id !== 'desk') out.floors[c.provider ?? c.id] = (out.floors[c.provider ?? c.id] ?? 0) + 1;
+  if (floors[0]?.[1]) out.floors.break = (out.floors.break ?? 0) + 1;
+  floors.forEach((cells, n) => {
+    const base = ground - n * pitch, y = base - tall, top = y - o.tag - o.head;
+    out.lifts.push({ x: left + 1, y: base - o.floor, w: o.lift, h: o.floor });
+    let extra = inner - width(cells, 1), x = left + side - 1;
+    cells.forEach((c, i) => {
+      const grow = Math.floor(extra / (cells.length - i));
+      extra -= grow; c.w += grow;
+      const { id, kind, provider } = c, room = provider ?? id, next = cells[i + 1], last = !next || (next.provider ?? next.id) !== room;
+      if (!named.has(room)) named.set(room, n);
+      const first = last && named.get(room) === n;
+      out.boxes.push({ id, kind, provider, x, y: top, w: c.w, h: tall + o.tag + o.head, floor: y, first: !i });
+      out.signs.push({ id: kind === 'folder' && (!i || first) ? provider : id, kind: kind === 'folder' && i && !first ? 'folder' : 'room', provider, text: c.text ?? '', bare: kind === 'folder' && i > 0, button: first, more: first ? crew.rooms.find((r) => r.id === room)?.more ?? (id === 'break' ? moreOf(crew.rest) : id === 'meeting' ? crew.tables ?? 0 : 0) : 0, x, y: top, w: c.w, h: o.head });
+      if (c.meeting) c.meeting.put(out, x, base - c.meeting.h, c.w);
+      else if (c.names) { for (const b of furnish(roomy(c.blocks, c.w, o), c.names, o, 0, c.w, o.floor, 3)) add(out, { ...b, x: x + b.x, y: WALL.includes(b.name) ? base - o.floor : base - b.h }, o); }
+      else {
+        let at = x;
+        for (const t of c.teams ?? [{ blocks: c.blocks, w: Math.min(c.w, desk.w + 2 * AIR) }]) {
+          let bx = at + AIR;
+          for (const b of t.blocks) { add(out, { ...b, x: bx, y: base - b.h }, o); bx += b.w + AIR; }
+          if (t.id) out.signs.push({ id: t.id, kind: 'name', x: at + 1, y: y - o.tag, w: t.w - 1 + (t === c.teams.at(-1) ? c.w - (at - x) - t.w : 0), h: o.tag });
+          at += t.w;
+        }
+        const lastTeam = (c.teams ?? [{ blocks: c.blocks }]).at(-1), end = (c.teams ? at - lastTeam.w : x) + sum(lastTeam.blocks, (b) => b.w + AIR) + AIR;
+        for (const p of decorate({ w: c.w, free: x + c.w - end, look: c.look ?? 1 }, o)) out.props.push({ ...p, x: x + p.x, y: WALL.includes(p.name) ? base - o.floor : base - p.h });
+      }
+      x += c.w + 1;
+    });
+  });
+  out.building = { x: left, y: ground - floors.length * pitch, w, h: floors.length * pitch };
+  return out;
+}
+
+// ---- Too full
+
+const NOBODY = { crews: [], teams: [], tables: [], sofas: [] };
+const teamsIn = (r) => r.folders.flatMap((f) => f.teams), quiet = (x) => !x.hot.length;
+// The crew without some of its people. gone = { crews: rooms that show managers only, teams, tables, sofas: who is left out }.
+// `more` says how many are missing in each room, on a manager's desk or on the room's sign.
+function without(crew, gone) {
+  const rooms = crew.rooms.map((r) => {
+    let more = 0;
+    const folders = r.folders.map((f) => ({ ...f, teams: f.teams.flatMap((t) => {
+      if (gone.teams.includes(t.id)) { more++; return []; }
+      const helpers = gone.crews.includes(r.id) ? t.helpers.filter((id) => t.hot.includes(id)) : t.helpers, less = t.helpers.length - helpers.length;
+      if (t.boss || helpers.length) return [{ ...t, helpers, more: t.boss ? less : 0 }];
+      more += less; // employees whose manager sits in another room have no desk to put a "+1" on
+      return [];
+    }) })).filter((f) => f.teams.length);
+    return { ...r, more, folders };
+  }).filter((r) => r.folders.length);
+  const rest = crew.rest.map((f) => { const people = f.people.filter((id) => !gone.sofas.includes(id)); return { ...f, people, more: f.people.length - people.length }; });
+  return { rooms, meetings: crew.meetings.filter((m) => !gone.tables.includes(m.id)), tables: gone.tables.length, rest };
+}
+// Leaves a few more out, by fixed rules: the room that wants the most space shows managers only, and if it did already, a few
+// managers fewer. Who needs the user always stays, then who has the most people at work. Null when nobody else can go.
+// `floors`: how many floors each room takes in the tower, where a room on a single floor gives nothing back.
+function squeeze(crew, gone, o, floors) {
+  const now = without(crew, gone), size = (id, need) => (floors ? floors[id] ?? 0 : need), gives = (id) => !floors || floors[id] > 1;
+  const sofas = now.rest.flatMap((f) => f.people), some = (list, part) => list.slice(0, Math.max(1, Math.ceil(list.length * part)));
+  const ways = now.rooms.filter((r) => gives(r.id)).map((r) => {
+    const teams = teamsIn(r), crews = teams.some((t) => t.helpers.some((id) => !t.hot.includes(id))) && teams.some((t) => t.boss || t.hot.length), idle = teams.filter(quiet).sort((a, b) => a.load - b.load || teams.indexOf(b) - teams.indexOf(a));
+    return { need: size(r.id, sum(r.folders, (f) => deskArea(f, o))), gone: crews ? { crews: [r.id] } : teams.length > 1 && idle.length && { teams: some(idle, 0.15).map((t) => t.id) } };
+  });
+  if (sofas.length > 1 && gives('break')) ways.push({ need: size('break', 2.5 * sofas.length * (o.box.rest.w + AIR) * (o.box.rest.h + o.tag2)), gone: { sofas: some(sofas, 0.2) } }); // 2.5: who works matters more than who rests
+  const spare = now.meetings.filter(quiet).reverse();
+  if (now.meetings.length > 1 && spare.length && gives('meeting')) ways.push({ need: size('meeting', sum(now.meetings, (m) => { const t = meeting(m, o); return t.w * t.h; })), gone: { tables: some(spare, 0.2).map((m) => m.id) } });
+  const most = ways.filter((x) => x.gone).sort((a, b) => b.need - a.need)[0];
+  return most ? Object.fromEntries(Object.entries(gone).map(([k, ids]) => [k, [...ids, ...(most.gone[k] ?? [])]])) : null;
+}
+
+// Lays a world out as large as everyone fits, or a step smaller when that gives clearly better shaped rooms. If even the
+// smallest scale is too large, first the wall goes, then people are left out by the rules above, and only then the scene
+// grows past the window. setup(scale) gives `o`. The scale in use is kept until the next one up fits with room to spare.
+export function fit(world, crew, base, setup, { step = 1, all = false, last = null } = {}) {
+  const { w: desk } = setup(base).box.boss, high = Math.min(Math.round(base * 1.5), Math.floor(240 / desk)), low = Math.min(base, Math.ceil(90 / desk / step) * step); // a manager's desk is 90 to 240 pixels wide
+  const lay = (s, who, more) => { const o = { ...setup(s), all, last: last?.s === s ? last.cuts : null, ...more }; return { s, o, crew: who, ...world(who, o) }; };
+  const wide = (o) => o.w >= 4 * (EDGE + PAD) + (o.lift ?? 0) + Math.max(o.minRoom, crew.meetings.length && o.size.table[0], ...Object.values(o.box).map((b) => b.w));
+  let best = null, score = Infinity;
+  for (let s = high; s >= low && (!best || s >= best.top * 0.6); s -= step) {
+    const o = setup(s);
+    if (!wide(o) || (last && s > last.s && !lay(s, crew, { h: Math.floor(o.h * 0.9) }).ok)) continue;
+    const now = lay(s, crew);
+    if (!now.ok) continue;
+    const top = best?.top ?? s, points = (now.cost ?? 0) + 1 - s / top - (s === last?.s ? 0.15 : 0);
+    if (points < score) { best = now; score = points; }
+    best.top = top;
+    if (now.cost === undefined) break; // the tower looks the same at every scale
+  }
+  if (best) return best;
+  const bare = (gone) => ({ gone, ...lay(low, without(crew, gone), { wall: 0 }) });
+  let out = bare(NOBODY);
+  if (!all) {
+    const less = (from) => { const gone = squeeze(crew, from.gone, from.o, from.floors); return gone && bare(gone); };
+    for (let now = out; now && !out.ok; now = less(now)) out = now;
+    // A few people fewer when that turns a row of narrow rooms into better ones.
+    for (let n = 0, now = out; n < 4 && now?.ok && now.cost > 0.5; n++) if ((now = less(now))?.cost < out.cost - 0.2) out = now;
+    // Whoever fits in what is left comes back, the busiest first.
+    const load = new Map(crew.rooms.flatMap(teamsIn).map((t) => [t.id, t.load]));
+    const back = [...[...out.gone.teams].reverse().sort((a, b) => load.get(b) - load.get(a)).map((id) => ['teams', id]), ...[...out.gone.tables].reverse().map((id) => ['tables', id]), ...out.gone.crews.map((id) => ['crews', id]), ...[...out.gone.sofas].reverse().map((id) => ['sofas', id])];
+    for (let n = 0, misses = 0; out.ok && n < back.length && misses < 5; n++) {
+      const [kind, id] = back[n], now = bare({ ...out.gone, [kind]: out.gone[kind].filter((x) => x !== id) });
+      if (now.ok && (now.cost ?? 0) <= Math.max(0.35, out.cost ?? 0)) out = now; else misses++;
+    }
+  }
+  for (let h = out.o.h; !out.ok; h = Math.ceil(h * 1.12)) out = lay(low, out.crew, { h });
+  return out;
+}
+
+// Puts a box beside its anchor: right, left, below, above. Tries each area in turn, so the first
+// one can be the world and the second the whole window. Falls back to the roomier side.
+export function place(anchor, size, areas, gap = 12) {
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(v, hi));
+  for (const a of areas) {
+    const y = clamp(anchor.y, a.y, a.y + a.h - size.h), x = clamp(anchor.x, a.x, a.x + a.w - size.w);
+    if (size.h <= a.h) {
+      if (anchor.x + anchor.w + gap + size.w <= a.x + a.w) return { x: Math.max(a.x, anchor.x + anchor.w + gap), y };
+      if (anchor.x - gap - size.w >= a.x) return { x: Math.min(anchor.x - gap, a.x + a.w) - size.w, y };
+    }
+    if (size.w <= a.w) {
+      if (anchor.y + anchor.h + gap + size.h <= a.y + a.h) return { x, y: Math.max(a.y, anchor.y + anchor.h + gap) };
+      if (anchor.y - gap - size.h >= a.y) return { x, y: Math.min(anchor.y - gap, a.y + a.h) - size.h };
+    }
+  }
+  const a = areas.at(-1), onLeft = anchor.x + anchor.w / 2 > a.x + a.w / 2;
+  return { x: onLeft ? a.x : Math.max(a.x, a.x + a.w - size.w), y: clamp(anchor.y, a.y, Math.max(a.y, a.y + a.h - size.h)) };
+}

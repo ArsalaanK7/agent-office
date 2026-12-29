@@ -1,0 +1,154 @@
+// The whole server with stand-in tools: nothing but the user's own requests reaches a model, names, auto,
+// history, reviews and the pull request text.
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { after, before, test } from 'node:test';
+import { sleep, startOffice, tempDir, until } from '../pretend/helpers.js';
+
+let office, home, work, calls;
+const modelCalls = () => (fs.existsSync(calls) ? fs.readFileSync(calls, 'utf8') : '').split('\n').filter(l => / model/.test(l));
+const git = (...args) => execFileSync('git', ['-C', work, ...args]);
+const get = async p => { const r = await office.call('GET', `/api${p}`); assert.equal(r.status, 200, `${p} ${r.text}`); return r.json; };
+const OLD = 'claude:11111111-1111-4111-8111-111111111111';
+
+before(async () => {
+  home = tempDir();
+  work = path.join(home, 'work');
+  calls = path.join(home, 'calls');
+  const bin = path.join(home, 'bin');
+  fs.mkdirSync(work);
+  fs.mkdirSync(bin);
+  const script = (name, text) => fs.writeFileSync(path.join(bin, name), text, { mode: 0o755 });
+  for (const t of ['claude', 'codex', 'copilot', 'opencode']) script(t, `#!/bin/sh\nexec '${process.execPath}' '${path.join(import.meta.dirname, '../pretend/fake-tool.js')}' ${t} "$@"\n`);
+  script('shell', `#!/bin/sh\nprintf '<path>${bin}:/usr/bin:/bin</path>'\n`);
+  git('init', '-qb', 'main');
+  git('-c', 'user.name=T', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', 'commit', '-qm', 'First', '--allow-empty');
+  fs.writeFileSync(path.join(work, 'a.txt'), 'a\n');
+  const env = { HOME: home, SHELL: path.join(bin, 'shell'), PATH: '/usr/bin:/bin', FAKE_CALLS: calls, FAKE_MODELS: 'github-copilot/gpt-5,ollama/llama3,opencode/big-pickle-free', AGENT_OFFICE_HOME: path.join(home, 'office') };
+  // A chat left behind by Claude Code, two hours old.
+  const chats = path.join(home, '.claude/projects', work.replace(/[^a-zA-Z0-9]/g, '-')), old = new Date(Date.now() - 2 * 3600_000);
+  fs.mkdirSync(chats, { recursive: true });
+  const file = path.join(chats, `${OLD.slice(7)}.jsonl`);
+  fs.writeFileSync(file, `{"type":"user","cwd":${JSON.stringify(work)},"message":{"content":"Old task from the terminal"}}\n{"type":"assistant","message":{"model":"claude-haiku-4","content":[{"type":"text","text":"Old answer"}]}}\n`);
+  fs.utimesSync(file, old, old);
+  office = await startOffice(env);
+  await until('the tools', async () => (await office.state()).harnesses.length === 6);
+});
+after(async () => { await office.stop(); fs.rmSync(home, { recursive: true, force: true }); });
+
+test('opening and using every screen calls no model', async () => {
+  assert.ok(!(await get('/state')).agents.some(a => a.id === OLD), 'older than the rest time');
+  const h = await get('/history');
+  assert.deepEqual(h.items.map(i => [i.id, i.name, i.project, i.provider]), [[OLD, 'Old task from the terminal', 'work', 'anthropic']]);
+  assert.equal((await get('/history?q=nothing')).items.length, 0);
+  await office.post(`/history/${OLD}/activate`);
+  const a = await office.when(OLD, 'it in the break room', x => x.place === 'break');
+  assert.deepEqual([a.name, a.line, a.permission, a.folder], ['Old task from the terminal', 'Old answer', 'ask', work]);
+  await office.post(`/agents/${OLD}/name`, { name: 'Ada' });
+  assert.deepEqual((({ name, named }) => [name, named])(await office.agent(OLD)), ['Ada', true]);
+  await office.post(`/agents/${OLD}/name`, { name: '' });
+  assert.equal((await office.agent(OLD)).name, 'Old task from the terminal');
+  await office.post(`/agents/${OLD}/permission`, { mode: 'auto' });
+  assert.equal((await get(`/agents/${OLD}/log`)).items.length, 2);
+  await until('git', async () => (await office.agent(OLD)).git);
+  assert.deepEqual((await get(`/agents/${OLD}/changes`)).files.map(f => f.path), ['a.txt']);
+  assert.equal((await get(`/agents/${OLD}/pr`)).ready, false);
+  await get(`/skills?folder=${encodeURIComponent(work)}`);
+  await office.post('/settings', { restMinutes: 0, permission: { opencode: 'auto' }, delegate: { local: true }, characters: { original: { anthropic: 'icon' } } });
+  await office.post('/refresh');
+  const s = await office.state();
+  assert.match(s.delegation.note, /^Delegation:/);
+  assert.ok(s.harnesses.every(x => typeof x.auto.note === 'string'));
+  await sleep(2000);
+  assert.deepEqual(modelCalls(), []);
+});
+
+test('auto answers by fixed rules, and only the rest asks', async () => {
+  const start = { provider: 'openai', harness: 'opencode', account: 'github-copilot', folder: work, task: 'AUTO', name: 'Rules', permission: 'auto' };
+  const { id } = await office.post('/agents', start);
+  const a = await office.when(id, 'the first ask that needs you', x => x.ask);
+  assert.deepEqual([a.name, a.permission, a.status, a.place], ['Rules', 'auto', 'alert', 'desk']);
+  assert.match(a.ask.detail, /rm -r x/);
+  await office.post(`/agents/${id}/answer`, { askId: a.ask.id, optionId: 'n' });
+  const b = await office.when(id, 'the edit outside', x => x.ask && x.ask.id !== a.ask.id);
+  assert.match(b.ask.detail, /etc\/hosts/);
+  await office.post(`/agents/${id}/answer`, { askId: b.ask.id, optionId: 'n' });
+  await office.when(id, 'the answers', x => x.line === 'auto: y n y n');
+  assert.equal(modelCalls().length, 1);
+});
+
+test('a review goes round until it is clean, then a pull request text is asked for', async () => {
+  const way = { provider: 'openai', harness: 'opencode', account: 'github-copilot' };
+  const { id } = await office.post('/agents', { ...way, folder: work, task: 'Build it' });
+  await office.when(id, 'the developer to finish', x => x.can.send);
+  const before = modelCalls().length;
+  const { id: review } = await office.post('/reviews', { developerId: id, new: way, rounds: 3 });
+  const r = await until('the loop to end', async () => (await office.state()).reviews.find(x => x.id === review && !['reviewing', 'fixing', 'paused'].includes(x.status)), 30_000);
+  assert.deepEqual([r.status, r.round, r.steps.map(s => s.kind)], ['clean', 2, ['review', 'fix', 'review']]);
+  assert.equal(modelCalls().length - before, 3);
+  const reviewer = await office.agent(r.reviewerId), dev = await office.agent(id);
+  assert.deepEqual([reviewer.role, reviewer.name, reviewer.reviewOf, dev.review, dev.reviewOf], ['Reviewer', 'Review of Build it', review, review, null]);
+
+  await office.post(`/agents/${id}/pr/fill`, {});
+  const f = await until('the text', async () => { const x = (await get(`/agents/${id}/pr`)).fill; return x?.status !== 'waiting' && x; }, 30_000);
+  assert.deepEqual(f, { status: 'done', title: 'Add a file', body: '## Summary\nIt adds a file.' });
+
+  // One round: nothing is sent on by itself. Stop ends a loop.
+  const one = await office.post('/reviews', { developerId: id, new: way, rounds: 1 });
+  const done = await until('one round', async () => (await office.state()).reviews.find(x => x.id === one.id && x.status === 'finished'), 30_000);
+  assert.equal(done.steps.length, 1);
+  await office.post(`/agents/${id}/message`, { text: 'HANG' });
+  await office.when(id, 'it to hang', x => x.ask);
+  const two = await office.post('/reviews', { developerId: id, new: way, rounds: 2 });
+  await office.post(`/reviews/${two.id}/stop`);
+  assert.equal((await office.state()).reviews.find(x => x.id === two.id).why, 'You stopped it.');
+  await office.post(`/agents/${id}/stop`);
+});
+
+test('an agent can only add helpers of its own, three at once, and they delegate no further', async () => {
+  await office.post('/settings', { delegate: { local: true, cheaper: false } });
+  const way = { provider: 'openai', harness: 'opencode', account: 'github-copilot', folder: work };
+  const { id } = await office.post('/agents', { ...way, task: 'Lead' });
+  await office.when(id, 'it to finish', x => x.can.send);
+  const opened = () => fs.readFileSync(calls, 'utf8').split('\n').filter(l => l.startsWith('opencode new '));
+  const env = Object.fromEntries(JSON.parse(opened().findLast(l => l.startsWith('opencode new 1 ')).slice(15)).map(e => [e.name, e.value]));
+  assert.equal(env.AGENT_OFFICE_MODELS, 'ollama/llama3');
+  const delegate = (task, model = 'ollama/llama3', secret = env.AGENT_OFFICE_SECRET) => fetch(env.AGENT_OFFICE_URL, { method: 'POST', headers: { authorization: `Bearer ${secret}` }, body: JSON.stringify({ task, model }) }).then(async r => ({ status: r.status, ...await r.json() }));
+  assert.equal((await delegate('x', 'ollama/llama3', 'nope')).status, 403);
+  assert.match((await delegate('x', 'opencode/big-pickle-free')).error, /Do this part yourself/, 'free cloud models stay shut');
+  await office.post('/settings', { delegate: { others: ['open'] } });
+  assert.match((await delegate('Say hi', 'opencode/big-pickle-free')).answer, /Hello from/);
+  await office.post('/settings', { delegate: { others: [], local: false } });
+  for (const m of ['opencode/big-pickle-free', 'ollama/llama3']) assert.equal((await delegate('x', m)).status, 403, `${m} after unticking`);
+  await office.post('/settings', { delegate: { local: true } });
+  assert.match((await delegate('Say hi')).answer, /Hello from opencode on ollama\/llama3: Say hi/);
+  assert.equal(opened().at(-1), 'opencode new 0 []');
+  const three = [1, 2, 3].map(() => delegate('HANG'));
+  await until('three helpers', async () => (await office.state()).agents.filter(a => a.parentId === id && a.ask).length === 3);
+  assert.equal((await delegate('one more')).status, 429);
+  await office.post(`/agents/${id}/stop`);
+  for (const r of await Promise.all(three)) assert.ok(r.answer || r.error);
+});
+
+test('an agent that is here reviews read-only, and gets its mode back however the review ends', async () => {
+  const way = { provider: 'openai', harness: 'opencode', account: 'github-copilot' };
+  const dev = await office.post('/agents', { ...way, folder: work, task: 'Build' }), rev = await office.post('/agents', { ...way, folder: work, task: 'Wait', permission: 'auto' });
+  for (const x of [dev, rev]) await office.when(x.id, 'it to finish', a => a.can.send);
+  assert.equal((await office.agent(rev.id)).can.readOnly, true);
+  const { id } = await office.post('/reviews', { developerId: dev.id, reviewerId: rev.id });
+  const r = await until('the review', async () => (await office.state()).reviews.find(x => x.id === id && x.status === 'finished'), 30_000);
+  assert.equal(r.readOnly, true);
+  await office.when(rev.id, 'its mode back', a => a.can.permission && a.permission === 'auto');
+
+  // A Claude reviewer is switched to plan mode, and back after Stop.
+  const claude = { provider: 'anthropic', harness: 'claude', account: '', model: 'opus' };
+  const c = await office.post('/agents', { ...claude, folder: work, task: 'Wait' });
+  await office.when(c.id, 'it to finish', a => a.can.send);
+  const modes = () => fs.readFileSync(calls, 'utf8').split('\n').filter(l => l.startsWith('claude mode ')).map(l => l.slice(12));
+  const two = await office.post('/reviews', { developerId: dev.id, reviewerId: c.id });
+  await office.post(`/reviews/${two.id}/stop`);
+  await until('the mode to come back', () => modes().join() === 'plan,manual');
+  assert.equal((await office.agent(c.id)).permission, 'ask');
+});

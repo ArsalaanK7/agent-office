@@ -1,0 +1,618 @@
+import { randomBytes } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { answer, statusOf } from './asks.js';
+import { isLocal, noteOf, offerOf, tierOf, wayOf } from './delegation.js';
+import * as git from './git.js';
+import { createHistory, pageOf } from './history.js';
+import { clip, createIndex, home, isDir, LEAVE, MINUTE, plain, Problem, readJson, RECENT, useLoginPath, writePrivate } from './lib.js';
+import * as realMac from './mac.js';
+import { running, seat } from './place.js';
+import * as pulls from './pr.js';
+import { buildProviders, findOption, HARNESSES, modelFor, providerOf, PROVIDERS, via } from './providers.js';
+import { createReviews } from './reviews.js';
+import { createSettings } from './settings.js';
+import { skills } from './skills.js';
+
+import antigravity from './adapters/antigravity.js';
+import claude from './adapters/claude.js';
+import codex from './adapters/codex.js';
+import copilot from './adapters/copilot.js';
+import grok from './adapters/grok.js';
+import opencode from './adapters/opencode.js';
+import other from './adapters/other.js';
+
+export const officeDir = () => process.env.AGENT_OFFICE_HOME || home('.agent-office');
+const HELPERS = 3, HELPER_TIME = 30 * MINUTE;
+// Tools this app can make read-only while one of their chats reviews.
+const LOCKS = ['claude', 'codex', 'opencode'];
+const RULES = 'Agent Office lets reading, editing inside the folder and a few harmless commands through. Everything else still asks.';
+const AUTO = {
+  claude: { available: true, note: 'Claude checks risky actions itself. Those checks use a little of your plan. It needs a recent model.' },
+  codex: { available: true, note: 'Codex has its own reviewer check each step that leaves the folder. It uses a little of your plan.' },
+  antigravity: { available: true, note: RULES }, grok: { available: true, note: RULES }, opencode: { available: true, note: RULES }, copilot: { available: true, note: RULES },
+};
+
+export function createOffice({ dir = officeDir(), makers = [claude, codex, antigravity, grok, opencode, copilot, other], onChange = () => {}, mac = realMac } = {}) {
+  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  dir = fs.realpathSync(dir);
+  const file = name => path.join(dir, name);
+  const owned = new Map(); // agents this app started or took over, by full id
+  const infos = {}, broken = {};
+  const settings = createSettings(dir);
+  let agents = [], folders = [], apps = {}, closed = false;
+  let hidden = readJson(file('hidden.json'), []);
+  if (!Array.isArray(hidden)) hidden = [];
+  let names = readJson(file('names.json'), {});
+  const secrets = new Map(), starting = new Map(), fills = new Map();
+  let delegateUrl = '';
+  const index = createIndex(file('history.json'));
+
+  // ---- what every adapter gets ----
+  const save = () => writePrivate(file('owned.json'), JSON.stringify([...owned.values()].map(
+    r => Object.fromEntries(['id', 'harness', 'account', 'model', 'folder', 'name', 'line', 'startedAt', 'updatedAt', 'permission', 'parent', 'role', 'readOnly', 'locked'].map(k => [k, r[k]])))));
+  let soon = null;
+  const ctx = {
+    dir, owned, save, trash: files => mac.trash(files), index, tools,
+    // How long a finished chat stays in the office.
+    window: () => (settings.values.restMinutes ? settings.values.restMinutes * MINUTE : Infinity),
+    privateJson(name, value) { const f = file(`mcp/${name}.json`); writePrivate(f, JSON.stringify(value)); return f; },
+    // An empty folder, for the moments a tool must start somewhere but should find nothing. Chats in it are never shown.
+    aside: file('empty'),
+    empty() { fs.mkdirSync(ctx.aside, { recursive: true, mode: 0o700 }); return ctx.aside; },
+    changed() { if (!closed) soon ||= setTimeout(() => { soon = null; poll(); }, 100); },
+    // Fills in `rec` itself, so a connection that already holds it keeps talking to the listed agent.
+    own(rec, fields) {
+      const now = Date.now();
+      Object.assign(rec, { account: '', model: '', line: '', error: '', pending: [], queue: [], children: new Map(), busy: false, phase: 'thinking', startedAt: now, updatedAt: now, finishedAt: 0, ...rec, ...fields });
+      owned.set(`${rec.harness}:${rec.id}`, rec);
+      save();
+      return rec;
+    },
+    begin: rec => Object.assign(rec, { busy: true, phase: 'thinking', error: '', updatedAt: Date.now() }),
+    finish(rec, error = '') {
+      const now = Date.now();
+      Object.assign(rec, { busy: false, error, updatedAt: now, finishedAt: now }, error && { line: error });
+      save();
+    },
+    rested: at => (Date.now() - at < MINUTE ? 'done' : 'idle'),
+    view: (rec, { steer = false, close = false } = {}) => ({
+      id: `${rec.harness}:${rec.id}`, harness: rec.harness, account: rec.account, model: rec.model, name: rec.name, folder: rec.folder, owned: true,
+      status: rec.pending.length ? statusOf(rec.pending[0].ask) : rec.error ? 'error' : rec.busy ? rec.phase : ctx.rested(rec.finishedAt),
+      permission: rec.permission || 'ask', ...(rec.parent && { parentId: rec.parent }), ...(rec.role && { role: rec.role }),
+      line: rec.line, ask: rec.pending[0]?.ask || null, startedAt: rec.startedAt, updatedAt: rec.updatedAt,
+      can: { steer: rec.busy && steer, queue: rec.busy, send: !rec.busy, answer: rec.pending.length > 0, stop: rec.busy || close, open: !rec.busy, permission: !rec.readOnly && !rec.locked },
+    }),
+  };
+  const adapters = Object.fromEntries(makers.map(make => make(ctx)).map(a => [a.id, a]));
+  for (const rec of readJson(file('owned.json'), [])) if (adapters[rec.harness] && isDir(rec.folder)) ctx.own(rec);
+
+  // Agents with no folder of the user's work in one of ours, which is nobody's business on screen.
+  const isPrivate = f => !!f && f.startsWith(file('folders') + path.sep);
+  function dress(a) {
+    const provider = providerOf(a.model, a.harness);
+    return {
+      account: '', parentId: null, model: '', line: '', ask: null, why: '', owned: false, permission: null, ...a,
+      role: a.role || 'Manager', name: a.name || 'New chat', where: a.folder || '',
+      can: { steer: false, queue: false, send: false, answer: false, stop: false, open: false, permission: false, rename: true, ...a.can, readOnly: LOCKS.includes(a.harness) && !!(a.owned || a.closed) },
+      cli: { label: a.cli?.label || '', command: a.cli?.command || '' }, cliArgs: a.cli?.args,
+      provider, via: a.program || via(a.harness, a.account), label: provider === 'other' && a.program ? a.program : PROVIDERS[provider],
+    };
+  }
+  // Chats in a worktree are listed under the repository they belong to.
+  function placeOf(where) {
+    if (!where) return { folder: '', project: '' };
+    if (isPrivate(where)) return { folder: null, project: 'No folder' };
+    const main = git.known(where)?.main || where;
+    return { folder: main, project: path.basename(main) };
+  }
+  function shape(a, labels) {
+    const g = a.where && git.known(a.where), of = reviews.list.filter(r => r.developerId === a.id || r.reviewerId === a.id).at(-1);
+    return {
+      ...a, name: names[a.id] || a.name, named: !!names[a.id], ...placeOf(a.where),
+      modelLabel: labels.get(a.model) || a.model,
+      git: g ? { branch: g.branch, changed: g.changed, ahead: g.ahead, behind: g.behind } : null,
+      review: of?.id || null, reviewOf: of?.reviewerId === a.id ? of.id : null,
+    };
+  }
+  const shaped = () => {
+    const labels = new Map(providers().flatMap(p => p.options.flatMap(o => o.models.map(m => [m.id, m.label]))));
+    return agents.map(a => shape(a, labels));
+  };
+
+  // ---- keeping the picture fresh ----
+  async function refreshInfo(again) {
+    const none = { installed: false, version: '', canStart: false, connected: false, needsConnect: false, why: '', models: [] };
+    await Promise.all([
+      mac.appsFor(Object.values(adapters).flatMap(a => a.app?.scheme || [])).then(found => { apps = found; }, () => {}),
+      ...Object.values(adapters).map(async a => {
+        try { infos[a.id] = { ...none, ...await a.info(again) }; } catch { infos[a.id] = { ...none, why: `${HARNESSES[a.id]} did not answer. Check that it runs in a terminal.` }; }
+      }),
+    ]);
+    const seen = new Map();
+    for (const a of Object.values(adapters)) {
+      try { for (const f of a.folders?.() || []) seen.set(f.path, Math.max(seen.get(f.path) || 0, f.at)); } catch { /* no folders from this one */ }
+    }
+    folders = [...seen].sort((a, b) => b[1] - a[1]).map(([p]) => p).filter(f => isDir(f) && !f.startsWith(dir)).slice(0, 20);
+  }
+
+  // Every tool is read on its own, so a slow or broken one never holds up the rest.
+  const last = {}, now = {}, next = {};
+  async function read(a) {
+    try { last[a.id] = (await a.list()).map(dress); broken[a.id] = ''; } catch (e) {
+      if (process.env.AGENT_OFFICE_DEBUG) console.error(a.id, e);
+      broken[a.id] = `Agent Office could not read ${HARNESSES[a.id]} just now. It keeps trying.`;
+    }
+    arrange();
+  }
+  function arrange() {
+    const gone = new Set(hidden.map(h => h.id));
+    agents = Object.keys(adapters).flatMap(id => last[id] || []).filter(a => !gone.has(a.id) && !gone.has(a.parentId));
+    if (closed) return;
+    onChange();
+    // git is read on the side, at most every few seconds per folder, so a big repository holds nothing up.
+    for (const folder of new Set(agents.map(a => a.where).filter(f => f && !isPrivate(f)))) {
+      const before = JSON.stringify(git.known(folder));
+      git.summary(folder).then(now => { if (!closed && JSON.stringify(now) !== before) onChange(); });
+    }
+    tick();
+  }
+  let ticking = false;
+  async function tick() {
+    if (ticking) return;
+    ticking = true;
+    try {
+      await reviews.tick();
+      await unlock();
+      for (const [id, f] of fills) {
+        if (f.status !== 'waiting') continue;
+        const over = await turnOver(id, f.since);
+        if (!over) continue;
+        const got = pulls.filled(over.text || '');
+        if (got) Object.assign(f, { status: 'done', ...got });
+        else if (over.gone || over.error || over.quiet > 3000) f.status = 'missing';
+        if (f.status !== 'waiting') onChange();
+      }
+    } catch (e) { console.error(e); } finally { ticking = false; }
+  }
+  const logOf = async (a, before) => adapters[a.harness].log?.(rawId(a), before) || { items: [], before: null };
+  // What an agent said in a turn that began after `since`, once that turn is over. null while it is not.
+  async function turnOver(id, since) {
+    const a = agents.find(x => x.id === id);
+    if (!a) return { gone: true, error: 'It left the office.' };
+    const rec = ours(id);
+    if (rec) {
+      if (rec.busy || rec.pending.length || rec.queue.length || rec.finishedAt < since) return null;
+      if (rec.error) return { error: rec.error };
+    } else if (!['done', 'idle', 'error'].includes(a.status) || a.updatedAt < since) return null;
+    const text = rec?.answerAt >= since ? rec.answer : (await logOf(a)).items.filter(i => i.who === 'agent' && i.at >= since).at(-1)?.text;
+    return { text: text || '', quiet: Date.now() - (rec?.finishedAt || a.updatedAt) };
+  }
+  // The promise is for a look that began after this call, so what was just started is in it.
+  function look(a) {
+    if (!now[a.id]) return now[a.id] = read(a).finally(() => { now[a.id] = null; });
+    return next[a.id] ||= now[a.id].then(() => { next[a.id] = null; return look(a); });
+  }
+  const poll = () => {
+    // A rested agent keeps its place but not its program: the next message starts that again.
+    for (const rec of owned.values()) if (!rec.busy && !rec.pending.length && Date.now() - rec.updatedAt > (rec.parent ? LEAVE : RECENT)) adapters[rec.harness].release(rec);
+    return Promise.all(Object.values(adapters).map(look));
+  };
+
+  const providers = () => buildProviders(infos, settings.routes);
+  const allFolders = () => {
+    const used = agents.filter(a => !a.parentId && !isPrivate(a.where) && isDir(a.where)).sort((a, b) => b.updatedAt - a.updatedAt).map(a => a.where);
+    return [...new Set([...used, ...folders])].slice(0, 20);
+  };
+  // `why` says what stands in the way of opening this tool's chats in its app.
+  function appOf(id) {
+    const { scheme, name, link, cannot } = adapters[id]?.app || {}, at = apps[scheme], label = at ? `${path.basename(at, '.app')} app` : name || '';
+    return { installed: !!at, label, why: !name ? 'This tool has no app.' : !at ? `The ${label} is not installed on this Mac.` : link ? '' : cannot };
+  }
+  // The note a middle-sized agent would get now, shown in Settings.
+  const notePreview = () => noteOf(settings.values.delegate, offerOf(providers(), settings.values.delegate, ''));
+  function state() {
+    const seated = seat(shaped(), { restMinutes: settings.values.restMinutes, reviews: reviews.list });
+    return {
+      agents: seated.map(({ cliArgs, program, where, ...a }) => a),
+      harnesses: Object.keys(HARNESSES).filter(id => infos[id] && id !== 'other').map(id => {
+        const { installed, version, canStart, connected, needsConnect, why } = infos[id];
+        return { id, label: HARNESSES[id], installed, version, canStart, connected, needsConnect, why: broken[id] || why, app: appOf(id), auto: AUTO[id], readOnly: LOCKS.includes(id) };
+      }),
+      settings: settings.values,
+      recentModels: settings.recentModels,
+      folders: allFolders(),
+      providers: providers(),
+      reviews: reviews.list.map(({ since, was, ...r }) => r),
+      delegation: {
+        note: notePreview(),
+        // How each provider's helpers would run, for Settings to name.
+        via: Object.fromEntries(providers().flatMap(p => { const w = wayOf(p); return w ? [[p.id, { harness: w.harness, account: w.account, label: w.label }]] : []; })),
+      },
+      notice: settings.damaged ? `Your settings file was damaged, so you have fresh settings. The old file is kept as ${settings.damaged}` : '',
+    };
+  }
+
+  // ---- what the page can do ----
+  function agent(id) {
+    const a = agents.find(x => x.id === id);
+    if (!a) throw new Problem('That agent has left. Pick another one.', 404);
+    return a;
+  }
+  // One of ours, unless its chat is open in another window right now: then that window has it.
+  const ours = id => { const r = owned.get(id); return r && !r.away ? r : undefined; };
+  const rawId = a => a.id.slice(a.harness.length + 1);
+  const text = (v, what, max = 50_000) => {
+    if (typeof v !== 'string' || !v.trim()) throw new Problem(what);
+    if (v.length > max) throw new Problem('That message is too long. Make it shorter.');
+    return v.trim();
+  };
+
+  const MODES = ['ask', 'auto'];
+  // `words` says what the agent is sent for a given tool, when that differs from the task shown. `more` is set on its record.
+  async function start({ provider, folder, task, harness, account, model, name, permission }, words, more = {}) {
+    provider ||= settings.values.provider;
+    if (!provider) throw new Problem('Choose which kind of agent to start, or set a default in Settings.');
+    const p = providers().find(x => x.id === provider);
+    if (!p) throw new Problem('Pick which kind of agent to start.');
+    const usual = !harness || findOption([p.route], { harness, account }); // what is left out comes from the route
+    if (folder !== null && !isDir(folder)) throw new Problem('That folder does not exist. Pick another folder.');
+    if (usual && !p.route.harness) throw new Problem(p.options.some(o => o.ready) ? `Choose what runs ${p.label} in Settings.` : `${p.label} is not set up on this Mac yet. ${p.options[0].why}`, 409);
+    const option = findOption(p.options, usual ? p.route : { harness, account });
+    if (!option) throw new Problem(`${p.label} cannot run there. Pick another way to run it.`);
+    if (!option.ready) throw new Problem(option.why, 409);
+    model = modelFor(provider, option, model || (usual && p.route.model));
+    if (model && !option.models.some(m => m.id === model)) throw new Problem('That model is not available there. Pick another model.');
+    task = words ? words(option.harness) : text(task, 'Type what the agent should do.');
+    const given = cleanName(name);
+    permission ||= settings.values.permission[option.harness] || 'ask';
+    if (!MODES.includes(permission)) throw new Problem('Pick Ask me or Auto.');
+    const own = folder === null && file(`folders/${randomBytes(6).toString('hex')}`);
+    if (own) fs.mkdirSync(own, { recursive: true, mode: 0o700 });
+    let rec;
+    try {
+      rec = await adapters[option.harness].start({ folder: own || fs.realpathSync(folder), task, model, account: option.account, name: given || clip(task, 60), extra: { permission, ...more } });
+    } catch (e) {
+      if (own) fs.rmdirSync(own);
+      throw e;
+    }
+    const id = `${rec.harness}:${rec.id}`;
+    if (given && !more.role) rename(id, given);
+    if (model && !more.role) settings.used({ provider, harness: option.harness, account: option.account, model });
+    await look(adapters[option.harness]);
+    return { id };
+  }
+
+  const cleanName = name => {
+    if (name !== undefined && typeof name !== 'string') throw new Problem('Type a name.');
+    const clean = (name || '').replace(/\s+/g, ' ').trim();
+    if (clean.length > 80) throw new Problem('That name is too long. Use 80 characters or fewer.');
+    return clean;
+  };
+  function rename(id, name) {
+    if (typeof id !== 'string' || !adapters[id.split(':')[0]]) throw new Problem('That agent is not there any more.', 404);
+    const clean = cleanName(name);
+    names = { ...names, [id]: clean };
+    if (!clean) delete names[id];
+    writePrivate(file('names.json'), JSON.stringify(names));
+    onChange();
+    return { ok: true };
+  }
+
+  async function permission(id, { mode }) {
+    if (!MODES.includes(mode)) throw new Problem('Pick Ask me or Auto.');
+    const a = agent(id), rec = ours(id);
+    if (!rec) throw new Problem('You can only change this for agents you started here. Change it in its own window.', 409);
+    if (rec.readOnly) throw new Problem('A reviewer changes nothing, so it keeps asking.', 409);
+    if (rec.locked) throw new Problem('It is reviewing and may change nothing. Change this when the review ends.', 409);
+    const before = rec.permission;
+    rec.permission = mode;
+    try { await adapters[a.harness].permission?.(rec); } catch (e) { rec.permission = before; throw e; }
+    save();
+    await look(adapters[a.harness]);
+    return { ok: true };
+  }
+
+  // ---- an agent that is asked to review may change nothing until the review is over ----
+  const holding = new Set(); // being locked, its review not yet listed
+  async function lock(id) {
+    const a = agent(id);
+    if (!ours(id) && a.closed) await takeOver(a);
+    const rec = ours(id);
+    if (!rec || rec.readOnly) return { readOnly: !!rec && LOCKS.includes(a.harness), done() {} };
+    holding.add(id);
+    rec.locked = true;
+    try { await adapters[a.harness].permission?.(rec); } catch (e) {
+      rec.locked = false;
+      holding.delete(id);
+      throw e;
+    }
+    save();
+    return { readOnly: LOCKS.includes(a.harness), done: () => holding.delete(id) };
+  }
+  // Puts the old mode back, however the review ended, but never in the middle of a turn.
+  async function unlock() {
+    const reviewing = new Set(reviews.list.filter(running).map(r => r.reviewerId));
+    for (const [id, rec] of owned) {
+      if (!rec.locked || rec.busy || rec.pending.length || reviewing.has(id) || holding.has(id)) continue;
+      rec.locked = false;
+      try { await adapters[rec.harness].permission?.(rec); } catch { rec.locked = true; continue; }
+      save();
+      ctx.changed();
+    }
+  }
+
+  // ---- delegation: the one tool an agent gets for handing work to another maker's model ----
+  function tools(rec) {
+    // Reviewers change nothing, helpers do not delegate again, and small models have nothing cheaper to hand work to.
+    if (rec.parent || rec.readOnly || ['small', 'local'].includes(tierOf(rec.model))) return null;
+    const wanted = settings.values.delegate;
+    const offer = delegateUrl ? offerOf(providers(), wanted, providerOf(rec.model, rec.harness)) : [];
+    const note = noteOf(wanted, offer);
+    if (!note) return null;
+    if (!offer.length) return { note, mcp: null };
+    rec.secret ||= randomBytes(32).toString('base64url');
+    secrets.set(rec.secret, rec);
+    const env = { AGENT_OFFICE_URL: delegateUrl, AGENT_OFFICE_SECRET: rec.secret, AGENT_OFFICE_MODELS: offer.map(m => m.key).join(', ') };
+    return { note, mcp: { command: process.execPath, args: [path.join(import.meta.dirname, 'delegate-mcp.js')], env } };
+  }
+
+  // The secret says which agent is asking, so it can only ever add helpers of its own.
+  async function delegate(secret, { task, model }, signal, limit = HELPER_TIME) {
+    const rec = secrets.get(secret), parent = rec && `${rec.harness}:${rec.id}`;
+    if (!rec || owned.get(parent) !== rec) throw new Problem('Not allowed.', 403);
+    // Asked again on every call, with the settings as they are now: what the note said is not a permission.
+    const no = 'You may not hand work to that model. Do this part yourself.';
+    const way = offerOf(providers(), settings.values.delegate, providerOf(rec.model, rec.harness)).find(m => m.key === model);
+    if (!way) throw new Problem(no, 403);
+    // A project's own settings can point a "local" model at another machine, so look in the helper's folder.
+    if (isLocal(way.model) && way.tier === 'local' && (await adapters[way.harness].remote?.(rec.folder))?.has(way.model.split('/')[0].toLowerCase())) throw new Problem(no, 403);
+    task = text(task, 'Say what the helper should do.');
+    const mine = [...owned.values()].filter(r => r.parent === parent && r.busy).length + (starting.get(parent) || 0);
+    if (mine >= HELPERS) throw new Problem(`${HELPERS} helpers are already at work. Do this part yourself, or wait for one to answer.`, 429);
+    starting.set(parent, (starting.get(parent) || 0) + 1);
+    let id;
+    try {
+      ({ id } = await start({ provider: way.provider, harness: way.harness, account: way.account, model: way.model, folder: rec.folder, task, permission: rec.permission }, null, { parent, role: 'Helper' }));
+    } catch (e) {
+      throw e instanceof Problem ? new Problem(`${e.message} Do this part yourself.`, e.status) : e;
+    } finally { starting.set(parent, starting.get(parent) - 1); }
+    const helper = owned.get(id), end = Date.now() + limit;
+    while (helper.busy || helper.pending.length || helper.queue.length) {
+      const why = signal?.aborted || closed ? 'The request was cancelled.' : Date.now() > end ? `The helper took more than ${Math.round(limit / MINUTE)} minutes and was stopped. Split the task, or do it yourself.` : '';
+      if (why) {
+        await adapters[helper.harness].stop(helper);
+        ctx.changed();
+        throw new Problem(why, 504);
+      }
+      await new Promise(ok => setTimeout(ok, 200));
+    }
+    if (helper.error) throw new Problem(`The helper stopped with an error: ${helper.error} Do this part yourself.`, 502);
+    return { answer: helper.answer || helper.line || 'The helper finished without saying anything.' };
+  }
+
+  const changeSettings = changes => { settings.set(changes, providers()); onChange(); return { ok: true }; };
+  const setRoute = (provider, way) => { settings.setRoute(provider, way || {}, providers()); onChange(); return { ok: true }; };
+
+  // A chat that is closed everywhere can safely go on here, as one of ours.
+  async function takeOver(a) {
+    const why = await adapters[a.harness].inUse(rawId(a));
+    if (why) throw new Problem(why, 409);
+    return ctx.own({ id: rawId(a) }, { harness: a.harness, account: a.account, model: a.model, folder: a.where, name: a.name, line: a.line, startedAt: a.startedAt, permission: 'ask' });
+  }
+
+  // The user's own message. A review loop steps aside for it.
+  async function message(id, { text: words, when = 'now' }) {
+    words = text(words, 'Type a message first.');
+    await reviews.spoke(id);
+    await unlock();
+    return send(id, words, when);
+  }
+  async function send(id, words, when) {
+    const a = agent(id), adapter = adapters[a.harness];
+    if (!(a.can.send || a.can.queue || a.can.steer)) throw new Problem(a.why || 'It cannot take messages here. Open its chat instead.', 409);
+    const rec = ours(id) || (a.closed && await takeOver(a));
+    // Tools that cannot be steered read new messages only between turns.
+    const note = await adapter.message(rawId(a), rec, words, a.can.queue && !a.can.steer ? 'done' : when === 'done' ? 'done' : 'now');
+    await look(adapter); // so the answer to this request already finds it working
+    return { ok: true, note };
+  }
+
+  async function reply(id, body) {
+    const a = agent(id), pending = a.can.answer && adapters[a.harness].pending(rawId(a), ours(id));
+    if (!pending) throw new Problem(a.why || 'It is not waiting for an answer.', 409);
+    answer(pending, body);
+    await look(adapters[a.harness]);
+    return { ok: true };
+  }
+
+  async function stop(id) {
+    const a = agent(id), rec = ours(id);
+    if (!rec) throw new Problem('You can only stop agents you started here. Open its chat to stop it.', 403);
+    if (a.can.stop) await adapters[a.harness].stop(rec);
+    for (const helper of owned.values()) if (helper.parent === id && helper.busy) await adapters[helper.harness].stop(helper);
+    ctx.changed();
+    return { ok: true };
+  }
+
+  async function open(id, { in: where } = {}) {
+    const a = agent(id), rec = ours(id), adapter = adapters[a.harness], app = appOf(a.harness);
+    where ??= settings.values.openIn[a.harness] || 'cli';
+    if (!['cli', 'app'].includes(where)) throw new Problem('Pick the command line or the app.');
+    if (!a.can.open || !a.cliArgs) throw new Problem(rec?.busy ? 'It is still working. Wait until it finishes or stop it, then open the chat.' : a.why || 'This one has no chat to open.', 409);
+    if (where === 'cli') {
+      if (rec) await adapter.release(rec);
+      await mac.openInTerminal(a.where, a.cliArgs);
+      return { ok: true, ...(a.cliArgs.includes('--fork-session') && { note: 'That chat is still open in another window, so this is a copy of it.' }) };
+    }
+    if (app.why) throw new Problem(`${app.why} Open the chat in the command line instead.`, 409);
+    const link = await adapter.app.link(rawId(a), a);
+    if (rec) await adapter.release(rec);
+    await mac.openLink(link);
+    return { ok: true };
+  }
+
+  // ---- leaving the office, the history, and coming back ----
+  const saveHidden = () => { hidden = hidden.slice(0, 5000); writePrivate(file('hidden.json'), JSON.stringify(hidden)); };
+
+  async function remove(id, { deleteChat = false }) {
+    const a = shaped().find(x => x.id === id) || agent(id), rec = ours(id), adapter = adapters[a.harness];
+    if (a.parentId) throw new Problem('Employees leave with their manager. Remove the manager instead.');
+    if (typeof deleteChat !== 'boolean') throw new Problem('Say whether to delete the chat too.');
+    if (deleteChat) {
+      if (!adapter.forget) throw new Problem(`Agent Office cannot delete chats of ${a.via}. Remove it here only, or delete the chat there.`, 409);
+      if (!rec) { const why = await adapter.inUse(rawId(a)) || (/working|thinking|question|input|alert/.test(a.status) && 'It is still working in another window.'); if (why) throw new Problem(`${why} Its chat was not deleted.`, 409); }
+    }
+    for (const helper of owned.values()) if (helper.parent === id && helper.busy) await adapters[helper.harness].stop(helper);
+    if (rec) { if (rec.busy) await adapter.stop(rec); await adapter.release(rec); }
+    if (deleteChat) {
+      // Asked again after our own program let go: someone may have opened it in the meantime.
+      const why = await adapter.inUse(rawId(a));
+      if (why) throw new Problem(`${why} Its chat was not deleted.`, 409);
+      await adapter.forget(rawId(a));
+      owned.delete(id);
+      if (isPrivate(a.where) && isDir(a.where)) await mac.trash([a.where]);
+    } else {
+      owned.delete(id);
+    }
+    save();
+    // Hidden even when deleted, so nothing flickers back before the tool has caught up.
+    hidden = [{ id, name: a.name, label: a.label, provider: a.provider, via: a.via, project: a.project, at: Date.now(), deleted: deleteChat,
+      back: { harness: a.harness, account: a.account, model: a.model, folder: a.where, name: a.name, line: a.line, startedAt: a.startedAt } }, ...hidden.filter(h => h.id !== id)];
+    saveHidden();
+    arrange();
+    return { ok: true, note: deleteChat ? `Removed. ${adapter.forgot}` : `Removed. Its chat is still in ${HARNESSES[a.harness]}.` };
+  }
+
+  const everything = createHistory(adapters, index);
+  // Every chat, also the ones only this app knows about so far.
+  async function chats() {
+    const rows = new Map((await everything()).map(r => [r.id, r]));
+    for (const h of hidden) {
+      if (h.deleted) rows.delete(h.id);
+      else if (!rows.has(h.id) && h.back) rows.set(h.id, { id: h.id, ...h.back, updatedAt: h.at });
+    }
+    for (const [id, r] of owned) if (!rows.has(id)) rows.set(id, { id, harness: r.harness, account: r.account, model: r.model, folder: r.folder, name: r.name, updatedAt: r.updatedAt });
+    for (const [id, r] of owned) if (r.parent) rows.delete(id);
+    return [...rows.values()];
+  }
+  async function history({ q = '', provider = '', folder = '', before = '' } = {}) {
+    const removed = new Set(hidden.filter(h => !h.deleted).map(h => h.id)), find = String(q).trim().toLowerCase();
+    const items = (await chats()).map(r => {
+      const p = providerOf(r.model, r.harness);
+      return { id: r.id, provider: p, label: PROVIDERS[p], harness: r.harness, via: via(r.harness, r.account), name: names[r.id] || r.name || 'New chat', ...placeOf(r.folder), updatedAt: Math.round(r.updatedAt), removed: removed.has(r.id) };
+    });
+    return pageOf(items.filter(i => (!provider || i.provider === provider) && (!folder || i.folder === folder) && (!find || `${i.name}\n${i.folder || ''}\n${i.project}`.toLowerCase().includes(find))), before);
+  }
+
+  // Puts a chat back in the break room, ready for a task.
+  async function activate(id) {
+    const was = hidden.find(x => x.id === id && !x.deleted);
+    const row = (await chats()).find(r => r.id === id);
+    if (!row) throw new Problem('That chat is not there any more.', 404);
+    const adapter = adapters[row.harness], raw = id.slice(row.harness.length + 1);
+    if (was) {
+      hidden = hidden.filter(x => x !== was);
+      saveHidden();
+    }
+    const soon = Date.now() - MINUTE;
+    let rec = owned.get(id);
+    if (!rec) {
+      await look(adapter);
+      const live = agents.find(a => a.id === id);
+      if (live && !live.closed) return { ok: true, id }; // already here, or open in another window
+      if (!isDir(row.folder)) throw new Problem('Its folder is gone, so it cannot go on here.', 409);
+      const why = await adapter.inUse(raw);
+      if (why) throw new Problem(why, 409);
+      rec = ctx.own({ id: raw }, { harness: row.harness, account: row.account || '', model: row.model || '', folder: row.folder, name: row.name || 'New chat', startedAt: row.updatedAt, permission: 'ask' });
+      try { rec.line = plain((await adapter.log?.(raw))?.items.filter(i => i.who === 'agent').at(-1)?.text || was?.back?.line || ''); } catch { /* no last words */ }
+    }
+    Object.assign(rec, { updatedAt: soon, finishedAt: soon });
+    save();
+    await look(adapter);
+    arrange();
+    return { ok: true, id };
+  }
+
+  // ---- code work, always in the agent's own worktree ----
+  const folderOf = id => {
+    const a = agent(id);
+    if (!a.where || !isDir(a.where)) throw new Problem('This agent has no folder to look at.', 409);
+    return a.where;
+  };
+  const changes = async id => git.changes(folderOf(id), names[id] || agent(id).name);
+  async function commit(id, body) {
+    const r = await git.commit(folderOf(id), body);
+    ctx.changed();
+    return r;
+  }
+  async function pr(id) {
+    const { commits, ...info } = await pulls.about(folderOf(id)), f = fills.get(id);
+    return { ...info, fill: f ? { status: f.status, title: f.title, body: f.body } : null };
+  }
+  async function createPr(id, body) {
+    const r = await pulls.create(folderOf(id), body);
+    fills.delete(id);
+    ctx.changed();
+    return r;
+  }
+  async function fillPr(id, { template }) {
+    const info = await pulls.about(folderOf(id));
+    // A template's name, or its text as the form holds it now.
+    const chosen = info.templates.find(t => t.name === template)?.body ?? (typeof template === 'string' && template.trim() ? template : info.body);
+    const since = Date.now();
+    await message(id, { text: pulls.fillMessage(chosen, info.commits || []), when: 'done' });
+    fills.set(id, { status: 'waiting', title: '', body: '', since });
+    return { ok: true };
+  }
+
+  async function pickFolder() {
+    const folder = await mac.pickFolder().catch(() => { throw new Problem('The folder window did not open. Type the folder instead.', 502); });
+    return { folder: folder || null };
+  }
+
+  async function connect(id, on) {
+    const a = adapters[id];
+    if (!a?.connect) throw new Problem(`${HARNESSES[id] || 'That tool'} does not need connecting.`, 404);
+    a.connect(!!on);
+    await refreshInfo();
+    await poll();
+    return { ok: true };
+  }
+
+  const log = async (id, before) => logOf(agent(id), before);
+  const reviews = createReviews({
+    file: file('reviews.json'), lock, canLock: harness => LOCKS.includes(harness), agent: id => { const a = agent(id); return shape(a, new Map()); },
+    find: id => agents.find(a => a.id === id), send, start, turnOver,
+    repoOf: async folder => (await git.where(folder))?.main || folder,
+    remember: review => { settings.values.review = review; settings.save(); }, changed: () => onChange(),
+  });
+
+  // Settings asks for this after the user installed something or signed in.
+  async function refresh() { await useLoginPath(); await refreshInfo(true); await poll(); return { ok: true }; }
+
+  let timers = [];
+  return {
+    dir, state, start: b => start(b), setRoute, changeSettings, refresh, message, answer: reply, stop, open, remove, pickFolder, connect, log,
+    rename: (id, { name }) => rename(id, name ?? ''),
+    permission, history, activate, changes, commit, pr, createPr, fillPr, delegate,
+    review: b => reviews.create(b), stopReview: id => reviews.stop(id), skills: folder => ({ items: skills(folder).map(({ file, ...s }) => s) }),
+    listening: url => { delegateUrl = url; },
+    hook: (input, signal) => adapters.claude?.hook(input, signal) ?? null,
+    async run() {
+      // A slow tool must not hold up the page: what it says shows up when it comes.
+      await Promise.race([Promise.all([poll(), refreshInfo()]), new Promise(ok => setTimeout(ok, 4000))]);
+      onChange();
+      for (const a of Object.values(adapters)) a.opened?.();
+      timers = [setInterval(poll, 1500), setInterval(() => refreshInfo().then(onChange), MINUTE)];
+    },
+    close() {
+      closed = true;
+      timers.forEach(clearInterval);
+      clearTimeout(soon);
+      index.save();
+      for (const rec of owned.values()) adapters[rec.harness].release(rec);
+      for (const a of Object.values(adapters)) a.close?.();
+    },
+  };
+}

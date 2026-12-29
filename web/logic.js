@@ -1,0 +1,150 @@
+// What the state means, without any DOM: words, who sits where, and what the user can do to an agent.
+export const STATUS = { working: 'Working', thinking: 'Thinking', question: 'Has a question', input: 'Waiting for your input', alert: 'Needs your OK', done: 'Done', idle: 'Resting', error: 'Hit an error' };
+
+export const asks = (a) => ['question', 'input', 'alert'].includes(a.status);
+export const waits = (a) => asks(a) || a.status === 'error';
+export const isBusy = (a) => a.status === 'working' || a.status === 'thinking';
+// What to call someone: the name of the chat, or for an employee its job.
+export const titleOf = (a) => (a.parentId ? a.role : a.name) || a.name || a.label;
+export const describe = (a) => [titleOf(a), a.label, a.project, (STATUS[a.status] ?? a.status).toLowerCase()].join(', ');
+export const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
+
+const hash = (text) => [...String(text)].reduce((h, c) => (Math.imul(h, 31) + c.codePointAt(0)) >>> 0, 7) % 9973;
+
+// Turns the list of agents into who sits together, by the places the server gave them. Every person, folder and table keeps
+// its position in the order for as long as it is there, whatever order the data arrives in; newcomers go to the end.
+// rooms = [{ id: <provider>, folders: [{ id, name, teams: [{ id, boss: is the manager at its desk, helpers, hot, load, look }] }] }]
+// meetings = [{ id, people, hot }], rest = [{ id, name, people }]; hot = who in the team needs the user, load = how many are busy
+export function makeSeating() {
+  const since = new Map();
+  let next = 0;
+  return (agents, providers) => {
+    const byId = new Map(agents.map((a) => [a.id, a])), here = new Set();
+    const seat = (key) => { here.add(key); if (!since.has(key)) since.set(key, next++); return since.get(key); };
+    const root = (a) => {
+      for (let i = 0; i < 9 && byId.has(a.parentId); i++) a = byId.get(a.parentId);
+      return a;
+    };
+    const into = (map, id, make) => { if (!map.has(id)) map.set(id, { id, n: seat(make.key), ...make }); return map.get(id); };
+    const when = (a) => +new Date(a.startedAt ?? 0) || 0;
+    const rooms = new Map(), tables = new Map(), sofas = new Map();
+    for (const a of [...agents].sort((x, y) => when(x) - when(y) || (x.id < y.id ? -1 : 1))) {
+      const boss = root(a), where = boss.folder ?? '';
+      if (a.place === 'meeting') {
+        const table = into(tables, a.table, { key: `table ${a.table}`, people: [], hot: [] });
+        table.people.push({ id: a.id, n: seat(`at table ${a.id}`) - (boss === a ? 1e9 : 0) }); // managers sit first
+        if (waits(a)) table.hot.push(a.id);
+      }
+      else if (a === boss && a.place === 'break') into(sofas, where, { key: `sofas ${where}`, name: a.project, people: [] }).people.push({ id: a.id, n: seat(`rest ${a.id}`) });
+      else {
+        const provider = providers.includes(boss.provider) ? boss.provider : 'other';
+        const room = into(rooms, provider, { key: `room ${provider}`, folders: new Map() });
+        const folder = into(room.folders, `${provider} ${where}`, { key: `folder ${provider} ${where}`, name: boss.project, teams: new Map() });
+        const team = into(folder.teams, boss.id, { key: `team ${boss.id}`, boss: false, helpers: [], hot: [], load: 0, look: hash(boss.id) });
+        if (a === boss) team.boss = true; else team.helpers.push({ id: a.id, n: seat(`helper ${a.id}`) });
+        if (waits(a)) team.hot.push(a.id);
+        if (isBusy(a)) team.load++;
+      }
+    }
+    for (const key of since.keys()) if (!here.has(key)) since.delete(key);
+    const inOrder = (list) => [...list].sort((a, b) => a.n - b.n).map(({ n, key, ...x }) => x), ids = (list) => inOrder(list).map((x) => x.id);
+    return {
+      rooms: [...new Set([...providers, 'other'])].filter((id) => rooms.has(id)).map((id) => ({ id, folders: inOrder(rooms.get(id).folders.values()).map((f) => ({ ...f, teams: inOrder(f.teams.values()).map((t) => ({ ...t, helpers: ids(t.helpers) })) })) })),
+      meetings: inOrder(tables.values()).map((t) => ({ ...t, people: ids(t.people) })),
+      rest: inOrder(sofas.values()).map((f) => ({ ...f, people: ids(f.people) })),
+    };
+  };
+}
+
+export const teamsOf = ({ rooms }) => rooms.flatMap((r) => r.folders.flatMap((f) => f.teams));
+// Everyone in the order they are seated.
+export const roll = (seats) => [...teamsOf(seats).flatMap((t) => [...(t.boss ? [t.id] : []), ...t.helpers]), ...seats.meetings.flatMap((m) => m.people), ...seats.rest.flatMap((f) => f.people)];
+// The same crew with only one room in it, for the maximised view. Null when that room is empty now.
+export function only(seats, id) {
+  const none = { rooms: [], meetings: [], rest: [] };
+  if (id === 'break') return seats.rest.length ? { ...none, rest: seats.rest } : null;
+  if (id === 'meeting') return seats.meetings.length ? { ...none, meetings: seats.meetings } : null;
+  const rooms = seats.rooms.filter((r) => r.id === id);
+  return rooms.length ? { ...none, rooms } : null;
+}
+
+const NONE = {};
+// Turns `can` into what the pop-up shows. Nothing that would fail gets a button; `why` says what is missing.
+// kind: answer | message | task | none. `to` is who receives a message: the agent, or its manager.
+export function actions(a, parent) {
+  if (a.starting) return { kind: 'none', why: '' }; // a task is on its way to it
+  const can = a.can ?? NONE, boss = parent?.can ?? NONE;
+  const talk = (who, c, label, placeholder) => {
+    const buttons = [];
+    if (isBusy(who) || asks(who)) {
+      if (c.steer) buttons.push({ text: 'Steer now', when: 'now' });
+      if (c.queue) buttons.push({ text: 'Send when done', when: 'done' });
+    }
+    if (!buttons.length && c.send) buttons.push({ text: 'Send', when: 'now' });
+    return buttons.length ? { kind: 'message', to: who.id, label, placeholder, buttons } : null;
+  };
+  if (asks(a) && a.ask) {
+    if (can.answer) return { kind: 'answer' };
+    return { kind: 'none', why: a.why || 'Answer this one in its own chat.' };
+  }
+  // A manager with nothing to do gets a task. If it cannot take one, a new agent can do it instead.
+  if (!parent && !isBusy(a) && !asks(a)) return { kind: 'task', to: a.id, can: !!can.send, why: can.send ? '' : a.why || 'It cannot take messages from here.' };
+  const own = isBusy(a) ? talk(a, can, 'Message', 'Type a message') : talk(a, can, 'Next message', 'What should it do next?');
+  const via = !own && parent && talk(parent, boss, 'Tell its manager', 'Type a message');
+  return own || via || { kind: 'none', why: a.why || parent?.why || 'It cannot take messages from here.' };
+}
+
+// ---- models
+export const optionId = (o) => `${o.harness}|${o.account ?? ''}`;
+export const routeId = (r) => (r ? `${r.provider}|${optionId(r)}|${r.model ?? ''}` : '');
+export const isReady = (p) => p.options.some((o) => o.ready);
+const optionOf = (state, r) => state.providers.find((p) => p.id === r.provider)?.options.find((o) => optionId(o) === optionId(r));
+
+// Everything the model picker can offer: one entry per model and way to run it, only what works on this Mac now.
+// A route may leave the model to the tool; that is an entry too, as long as something uses it.
+export function modelEntries(state, order, { only, using = [] } = {}) {
+  const entries = [];
+  for (const id of order) {
+    const p = state.providers.find((x) => x.id === id);
+    if (!p || (only && only !== id)) continue;
+    for (const o of p.options.filter((x) => x.ready)) {
+      const base = { provider: p.id, harness: o.harness, account: o.account ?? '', group: p.label, quiet: `via ${o.label}` };
+      const plain = { ...base, model: '', label: `${p.label}, usual model` };
+      if (!o.models.length || using.some((r) => routeId(r) === routeId(plain))) entries.push(plain);
+      for (const m of o.models) entries.push({ ...base, model: m.id, label: m.label, ...(m.local && { quiet: `On this Mac, via ${o.label}` }) });
+    }
+  }
+  return entries.map((e) => ({ ...e, id: routeId(e) }));
+}
+// What a saved choice is called, and why it does not work if it does not.
+export function readRoute(state, r) {
+  if (!r?.harness) return null;
+  const p = state.providers.find((x) => x.id === r.provider), o = optionOf(state, r), m = o?.models.find((x) => x.id === r.model);
+  return { label: m?.label ?? (r.model || `${p?.label ?? r.provider}, usual model`), quiet: `${m?.local ? 'On this Mac, via' : 'via'} ${o?.label ?? r.harness}`, why: o?.ready ? '' : o?.why || 'It is not set up on this Mac any more.' };
+}
+
+// ---- time of day
+export const PHASES = { dawn: 'Dawn', morning: 'Morning', afternoon: 'Afternoon', dusk: 'Dusk', evening: 'Evening', night: 'Night', latenight: 'Late night' };
+export const phaseAt = (hour) => (hour >= 21 || hour < 1 ? 'night' : hour < 5 ? 'latenight' : hour < 7 ? 'dawn' : hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : hour < 19 ? 'dusk' : 'evening');
+
+// ---- looks
+// Gives every agent one of n looks and never takes it back. `saved` is remembered between visits. Nobody shares a look with
+// someone of the same provider in the room, nor with anyone of that provider while there are looks left. After that the
+// look worn least comes first, and then the one given out longest ago, so twins never sit next door.
+export function assignLooks(saved, agents, n) {
+  const byId = new Map(agents.map((a) => [a.id, a])), room = (a) => (byId.has(a.parentId) ? a.parentId : a.id);
+  const when = (a) => +new Date(a.startedAt ?? 0) || 0;
+  let added = false;
+  for (const a of [...agents].sort((x, y) => when(x) - when(y) || (x.id < y.id ? -1 : 1))) {
+    if (a.id in saved) continue;
+    const given = Object.keys(saved), kin = agents.filter((b) => b.id in saved && b.provider === a.provider), first = hash(a.id) % n;
+    const cost = (look) => {
+      const worn = kin.filter((b) => saved[b.id] % n === look);
+      return [worn.some((b) => room(b) === room(a)) ? 1 : 0, worn.length, Math.max(-1, ...worn.map((b) => given.indexOf(b.id)))];
+    };
+    const best = Array.from({ length: n }, (_, i) => (first + i) % n).map((look) => ({ look, cost: cost(look) }));
+    saved[a.id] = best.reduce((x, y) => { const i = [0, 1, 2].find((k) => x.cost[k] !== y.cost[k]); return i !== undefined && y.cost[i] < x.cost[i] ? y : x; }).look;
+    added = true;
+  }
+  return added;
+}

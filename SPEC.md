@@ -1,0 +1,168 @@
+# Agent Office: the spec
+
+One local Mac app that is the central place to see and manage every AI agent on this Mac, whoever makes the model and whatever program runs it. Agents are pixel-art workers. Used mostly for software development, on two Macs: home (Claude Code, more later) and work (Claude Code plus GitHub Copilot).
+
+This is the contract between three builders (engine, art, interface). It replaces all earlier versions. Most of it is already built; sections marked **NEW** or **CHANGED** are this round's work. Change the contract only if something is impossible, and say so in your report.
+
+## 1. Rules for everything
+- **The app never uses AI for itself. NEW.** Everything it shows or decides (who sits where, names, status, moods, rooms, summaries) is fixed code reading files and events the tools already write. A model runs only when the user starts an agent, sends a message or task, answers a question, asks for a review or a pull request text, or when an agent delegates (section 7). Nothing polls, warms up, titles or summarises with a model. A test proves it: with stand-in tools that record every call, opening and using every screen makes zero model calls.
+- Plain Node 24 (ESM, `node:*` only), plain browser JS and CSS, a small Swift window. No dependencies, no build step for the page, no framework.
+- Smallest code that fully works; delete what this version no longer needs instead of keeping both. Comment only the why. A shortcut with a limit gets `// shortcut: <limit>, <when to upgrade>`.
+- On screen: short plain words, second person, sentence case, no jargon, no emoji. Every error says what to do next.
+- Accessible: real controls and labels, keyboard, visible focus, 4.5:1 contrast, `prefers-reduced-motion`, status never by colour alone.
+- No favourite provider or tool in code; every default is a setting. No path, name or location of this Mac in code. Works on any Apple silicon Mac.
+
+## 2. Safety rules for builders (absolute)
+- Work only in `agent-office-next/`. The user is running `agent-office/` with data in `~/.agent-office/` on port 4488: never touch any of them. Test with your own `AGENT_OFFICE_HOME`, HOME-like temp folders and another port.
+- Never message, change, delete or resume a chat you did not create in a temp folder. Reading lists and status of existing ones is fine; never copy their content into code, fixtures, logs or reports.
+- Never edit the real settings of any tool. Never install or download anything. Never handle keys or passwords. Never start an agent with all permissions skipped.
+- Tests with a real model: only where a stand-in cannot prove it, tiny, in a temp folder, cleaned up, and always on the cheapest model set explicitly (Haiku for Claude, for employees too).
+- Run independent checks at the same time; keep any single check under about a minute; never skip one to save time. Stop everything you started.
+
+## 3. Words
+- **Provider** = whose model: `anthropic` "Claude", `openai` "OpenAI", `google` "Gemini", `xai` "Grok", `open` "Local and open models", `other` "Other". Decides room, colour and character.
+- **Harness** = the program that runs it: `claude`, `codex`, `antigravity`, `grok` (now also Cursor), `opencode`, `copilot`, `other`. Shown as a small badge and "via ...".
+- **Account** = the login inside a harness that can hold several. **Route** = harness + account + model for a provider.
+- **Manager** = a chat. **Employee** = its subagent.
+
+## 4. Who sits where (fixed rules, in this order) **CHANGED**
+1. **Meeting room**, only while one of these is true; the room does not exist otherwise:
+   - a manager has a working employee from a **different provider**: the manager and those employees sit at one table; its other employees stay at their desks;
+   - a **review** is running (section 9): the developer agent and its reviewer sit at one table.
+2. **Break room**: a manager that finished at least 1 minute ago, until `settings.restMinutes` after its last activity (default 60; choices 15 minutes, 1 hour, 4 hours, 1 day, always). After that it leaves the scene and is found in History.
+3. **Its provider's room**: everyone else. Finished employees leave after 3 minutes.
+The engine computes this once as `place: "desk"|"break"|"meeting"` plus `table: <id>`, in one pure tested function. The interface only draws it.
+
+## 5. State
+```
+Agent {
+  id            "claude:<session>" ; employees "claude:<session>/<agent>"
+  provider, label, harness, account, via
+  name          NEW: the user's own name for it, else the chat's title in its tool, else the first words of its task. Never the folder.
+  named         true when the user named it
+  role          "Manager", "Reviewer", or the employee's type
+  parentId, folder (null = no folder), project (last part of folder, or "No folder")
+  status        working | thinking | question | input | alert | done | idle | error      CHANGED: "needs" is split. question = it asked something with choices; input = it waits for the user to type something; alert = it wants permission
+  place, table  section 4
+  line          the last thing it said, plain text, up to 1200 characters
+  ask           null | { id, kind: question|permission|input, text, detail, options:[{id,label,description}], allowText }
+  can           { steer, queue, send, answer, stop, open, rename, permission } ; why = one plain sentence when limited
+  permission    "ask" | "auto" | null (unknown, started elsewhere)            NEW
+  owned, cli:{label,command}, model, modelLabel, startedAt, updatedAt
+  git           null | { branch, changed, ahead, behind }                      NEW
+  review        null or the id of the review it takes part in (section 9)      NEW
+}
+GET /api/state {
+  agents, harnesses:[{ id,label,installed,version,canStart,connected,needsConnect,why, app:{installed,label,why}, auto:{ available, note } }],
+  providers:[{ id,label,route,options:[{ harness,account,label,ready,why,models:[{id,label,tier,local}] }] }],
+  folders, recentModels, settings }
+settings {
+  provider, folder ("" last used | "none" | path), theme, world, time, openIn:{<harness>:"cli"|"app"}, setupDone,
+  restMinutes, permission:{<harness>:"ask"|"auto"},                                            NEW
+  delegate:{ cheaper:true, local:false, others:[] },                                                      NEW
+  characters:{ <theme>:{ <provider>:"person"|"icon" } } }                                      NEW
+```
+Gone: `desk`, OpenRouter, everything that let a model run the front desk.
+
+## 6. API (local only, token protected, as built)
+```
+GET  /api/state | /api/events (server-sent, at most 4 a second)
+GET  /api/agents/:id/log?before=<cursor>   { items:[{ id, who: you|agent|tool, text, detail, at }], before }   CHANGED: pages through the whole chat, 50 at a time
+POST /api/agents              { provider, task, folder, harness?, account?, model?, name?, permission? } -> { id }
+POST /api/agents/:id/message  { text, when: now|done }      POST .../answer { askId, optionId?, text? }
+POST /api/agents/:id/name     { name }        "" goes back to the chat's own title                       NEW
+POST /api/agents/:id/permission { mode }      for a running agent, where the tool allows it              NEW
+POST /api/agents/:id/open { in? } | /stop | /remove { deleteChat }
+GET  /api/history?q=&provider=&folder=&before=   { items:[{ id,provider,label,harness,via,name,folder,project,updatedAt,removed }], before }   NEW, replaces /api/hidden
+POST /api/history/:id/activate               puts that chat in the break room, ready for a task          NEW
+GET  /api/agents/:id/changes                 { branch, base, files:[{ path, status, added, removed }], diff } read-only git       NEW
+POST /api/routes/:provider | /api/settings | /api/connect/:harness | /api/pick-folder | /api/refresh
+```
+Security stays as built: 127.0.0.1 only, token in a private file and an HttpOnly strict cookie, Host and Origin checks, strict CSP, argument arrays only, existing folders only, agent text rendered as text, Trash rather than erase, never delete a chat that is open or busy elsewhere.
+
+## 7. Starting agents and delegation
+**Front desk. CHANGED.** It is not an agent. It is the friendly face of "New agent": the receptionist in the scene, the first tab of the side panel and the New agent button all lead to the same form.
+Form, in this order: a large task box (8 lines or more, grows, focused), model picker (search, grouped by provider, recent on top, real names, quiet "via", local models marked "On this Mac"), folder (No folder, recent, Choose in Finder), then a quiet row: name (optional) and permissions (Ask me / Auto). Command+Enter starts. Command+N opens it from anywhere.
+
+**Local models. NEW.** They come from opencode, which finds a running Ollama by itself, and from LM Studio the same way if opencode lists it. When nothing is found, Settings says in one line how to get it (install Ollama, download a model). `local: true` on a model means it runs on this Mac and costs nothing.
+
+**Auto permissions. NEW.** `auto` uses the tool's own reviewed mode where it has one: Claude `--permission-mode auto`, Codex automatic review with the workspace sandbox. For harnesses without one, the app answers by fixed rules: reading, editing inside the agent's own folder and a short list of harmless commands go through, everything else still asks. Never a mode that skips every check. `auto.note` says in one line how it works for that tool, including when the tool's own reviewer uses some of the plan. Default per tool in Settings, chosen per agent in the form, switched on a running agent in its pop-up and chat.
+
+**Delegation. NEW.** Only for agents started here, and only by adding text and one tool when they start; no extra model calls by the app.
+- Two switches in Settings: "Use cheaper helpers" (`cheaper`, on) and "Use models on this Mac" (`local`, off until a local model exists; explain what is missing).
+- With a switch on, a new agent gets one short fixed note (under 120 words, one file, `server/delegation.js`): split off suitable work; small mechanical work goes to the cheapest suitable helper; big models choose the helper themselves; do not hand off work that needs its full context or judgement; check what comes back. Settings shows the exact note and its size.
+- **Code stays with the company the user chose, unless they say otherwise.** `cheaper` only means the agent's own provider and its own tool's subagents (a Claude agent uses smaller Claude models). `others` lists the providers whose models agents may also hand work to; it starts empty, is set by ticking providers in Settings ("Agents may also send work and code to:"), and names the harness and account each one goes through. Models marked `local` need only the `local` switch. The engine enforces this on every `delegate` call, whatever the agent asks for. The `delegate` tool is not even added when nothing outside its own tool is allowed.
+- The note names only models that are ready now, each with its tier from a fixed table by name (`top`, `middle`, `small`, `local`; unknown = middle). Agents on `small` or `local` models get no note and no tool, and neither do delegated agents, so nothing delegates twice.
+- Helpers from the same provider use the tool's own subagents. For any other provider or a local model the agent gets one tool, `delegate { task, model }`, from a tiny MCP server (`server/delegate-mcp.js`) added for that session only. The engine starts the helper through its normal route in the same folder, with the parent's permission setting, records it as that agent's employee, and returns its final answer. Asks from the helper show up as usual.
+
+## 8. Screens
+**Office. CHANGED: modular boxes, not columns.** One box per provider ("Claude"), inside it a smaller box per folder ("ereader", "SpaceProjector"), inside that the managers with their employees beside or below them. Boxes snap to a common grid in different sizes (wide, square, tall) like tiles that fit together, never a row of tall columns. The desk sign is the **chat's name**; the folder is on its box. Break room signs show the name with the folder under it, grouped by folder. Boxes grow with their crew and shrink again, with little movement. Only providers with agents get a box; leftover space is shared space that looks meant.
+**Too full. NEW.** Fixed rule: when a provider's box would need more than its share of the window at the smallest readable scale, it shows managers only, each with a "+3" tag for hidden employees; if that is still too much, the busiest and those that need the user first, then "and 4 more". Anyone who needs the user is never hidden. Every room and floor has a **maximise** button that shows that room alone with everyone in it; Escape or the same button goes back.
+**Tower.** The same grouping by floor: a provider's floors together, folders side by side on them, manager left and employees in one line to the right, everyone in side profile. Same rules for too full and maximise.
+**Time of day** follows the clock (dawn, morning, afternoon, dusk, evening, night, late night), or a fixed one.
+**Side panel**, tabs: **Front desk** (the form), **Agents** (by provider, then folder; those that need the user on top; search and filters; quick task, rename, remove one or several), **History** NEW (every chat on this Mac from every tool, read from the tools' own files; newest first; search, provider and folder filter; "Bring back" and "Give it a task"; removed ones marked).
+**Pop-up** on a worker: name (click to rename), who and via, folder and branch, status; **Last response** in a bordered box with its label sitting in the border line (a `fieldset` with a `legend`), readable, scrolls when long; then what fits the moment: answer, permission, message (Steer now / Send when done), or for a resting agent a large focused "Give it a task" with "Start task"; then Open chat, Changes, Ask/Auto switch, Open in app or command line, Stop, Remove.
+**Chat view. NEW.** A full-size view inside the app for any agent: the whole conversation (you, agent, tools folded to one line that opens), loads older parts on scroll, follows new text unless the user scrolled up, code blocks in a code font, answers and permissions inline, the same message box, Ask/Auto switch, and "Open in <app>" / "Open in <command line>" at the top. A second tab, **Changes**, shows section 9. If a chat is watch-only, reading still works and one line says why writing does not.
+**Settings** (gear, Command+comma): Defaults, Providers, Tools, Agents (rest time, permissions per tool, delegation), Look (theme, world, time of day, characters).
+**Characters. NEW.** Settings > Look has, per theme, a switch for each provider: Character or Icon, plus "All" at the top. An icon shows the provider's mark in its colour. Working: the mark stays, with a ring running round it. Otherwise it turns into a sign: a cloud for thinking, "?" for a question, a terminal prompt for input, "!" for an alert, a tick, an x or z's.
+**Themes menu**: name and preview only, no descriptions. CHANGED.
+**Easy to read and click**: controls at least 36 px high, body text 20 px pixel face or 16 px readable face, long text always in the readable face, one main action per area, few nested borders.
+
+## 9. Code work **NEW**
+Everything here is fixed code using `git` and `gh`. Looking is read-only. Anything that changes a repository happens only on the user's click, and shows first exactly what it will do.
+**Seeing the work**
+- Every agent in a git folder shows its branch and how many files have changed. Agents often work in their own git worktree: group them under the main repository's folder and name, show the worktree's branch, and always read, review and commit in the agent's own worktree. The app does not create worktrees; that is the agents' business.
+- **Changes**: file list with added and removed lines, and the diff, split by file, against the last commit including new files. Large or binary files are named, not shown.
+
+**Commit and pull request**, both in the Changes tab
+- **Commit**: tick files (all ticked), write a message, Commit. A normal `git commit`, so the user's own signing, identity and hooks apply; a failing hook shows its output and keeps the message. On the repository's default branch, offer a new branch first with a name the user can edit.
+- **Create pull request**: base branch, title, description, draft or ready, then one button that pushes the branch and opens the pull request with `gh`. It shows the link afterwards. If a pull request already exists for the branch, show and link that instead, with "Push new commits".
+- **The description is filled in by fixed rules.** Use the repository's own template if there is one, found where GitHub looks: `pull_request_template.md` in the root, `docs/` or `.github/` in any letter case, or one of several in a `PULL_REQUEST_TEMPLATE/` folder, which the user picks from. Without one: a short default with Summary, Changes (the commit titles) and Testing. The title starts as the only commit's title, else the branch name in words. Nothing is ever dropped from a template.
+- **Optional: "Ask <agent> to fill this in".** Only on click. Sends the agent one fixed message holding the template and asking for the finished title and description between two fixed marker lines; the app reads what is between them into the form. The user can still edit everything. If the markers are missing, the form stays as it was and says so. Nothing is posted until the user presses Create.
+- Missing `gh`, not signed in, no remote, not GitHub, or no rights: one plain line with the fix; Commit still works.
+
+**Reviews**, always started by the user, never by the app or an agent
+- **Ask for a review** on an agent, or **Start a review** in the meeting room, which also lets the user choose any two agents working in the same repository, or one agent and a new reviewer.
+- Choices: who is reviewed, who reviews (existing agent or a new one with the model picker), **how to review** (the built-in review, or any skill), and **rounds** (1 to 5, starts at 1). A line says what it will cost in turns: "Up to 5 agent turns".
+- One round = the reviewer reviews; if it found something and rounds are left, its findings go to the developer to fix; then the next round. With one round nothing is sent on by itself: the review shows as a card with "Send to <name>".
+- The loop is a fixed state machine, not a judgement by a model: the review prompt asks the reviewer to end with the line `REVIEW: CLEAN` or `REVIEW: CHANGES`. CLEAN ends the loop. CHANGES goes on. No such line: stop and let the user decide. It also stops at the last round, on Stop, on an error, or when either chat gets a message from the user. A question or permission request pauses it until answered. It survives an app restart as "stopped", never by quietly going on.
+- Both sit in the meeting room the whole time, with "Round 2 of 3" on the sign. Clicking the room shows the rounds so far, each review and each fix, and Stop.
+- The reviewer changes nothing: a read-only setting where its tool has one, and always in the prompt.
+
+**Skills**
+- `GET /api/skills` lists the skills on this Mac from the tools' own folders: the user's, the project's and those inside installed plugins (for example `ponytail:ponytail-review`), with name, description and which harness has them. Reviews list those with "review" in the name first, then the rest by search. The last choice is remembered.
+- If the reviewer's own harness has the skill, start it the way that harness does. If it does not, put the skill's own text into the review prompt, and say so in the form.
+
+API: `POST /api/agents/:id/commit { files, message, branch? }`, `GET /api/agents/:id/pr` -> `{ ready, why, base, bases, title, body, templates, existing }`, `POST /api/agents/:id/pr { base, title, body, draft }` -> `{ url }`, `POST /api/agents/:id/pr/fill { template }`, `POST /api/reviews { developerId, reviewerId? | new:{provider,harness,account,model}, skill?, rounds }` -> `{ id }` (replaces `POST /api/agents/:id/review`), `POST /api/reviews/:id/stop`, `GET /api/skills?folder=`.
+State: `reviews:[{ id, developerId, reviewerId, skill, rounds, round, status: reviewing|fixing|paused|clean|stopped|finished, why, steps:[{ kind: review|fix, text, at }] }]`; an agent's `review` and `reviewOf` become the id of its review. `table` in section 4 is the review's id.
+
+**Exact shapes for sections 5 to 9** (agreed between interface and engine)
+- `state.delegation = { note }`: the exact note, shown in Settings with its word count. `settings.restMinutes = 0` means always.
+- `GET /api/skills?folder=` -> `{ items:[{ id, name, description, harnesses:[<harness id>] }] }`; `skill` in `POST /api/reviews` is that id, left out = built-in review.
+- `GET .../changes` also returns `defaultBranch` (null if unknown) and `newBranch` (suggested name). A file not in `diff` (large, binary) is shown by name only.
+- `GET .../pr`: `templates:[{ name, body }]`, bodies filled in as far as fixed rules allow; `existing: null | { number, title, url, unpushed }`; `fill: null | { status: waiting|done|missing, title, body }`. `POST .../pr/fill` returns at once; the page reads `GET .../pr` again while `waiting`.
+- Push new commits to an existing pull request: `POST .../pr { pushOnly: true }` -> `{ url }`. Any other body without a title is refused, so nothing is ever pushed by an empty request.
+- `POST /api/history/:id/activate` also brings back removed chats; `/restore` goes away.
+- A review that stops or pauses says why in `why`.
+- `state.delegation.via = { <provider>: { harness, account, label } }`: how that provider's helpers would run, for Settings to name.
+- Read-only reviewing: `agent.can.readOnly` (existing reviewers) and `harnesses[].readOnly` (new ones) say whether the app can make it read-only; `false` means only the prompt asks. Each review has `readOnly`. An existing reviewer must be idle.
+
+## 10. Themes (art contract)
+`web/themes/index.json` = `[{ id, name }]` in order: `original` Original (default), `retro` 8-Bit, `handheld` Handheld, `space` Space Station, `library` The Library (NEW, replaces `guild`), `neon` Night Arcade.
+```
+theme.json { id, name, scale, css:{ --bg --panel --panel2 --ink --muted --line --accent --accentInk --good --bad }, fonts:{ head, body, bodySize },
+  provider:{ anthropic:{main,dark}, openai, google, xai, open, other, desk },
+  workers:{ cell:[w,h], frames, fps, officeImage, towerImage, looks,
+            rows:["<provider>.<boss|helper|rest|meet>.<look>"..., "desk.boss"], officeRows:[the boss and helper rows and "desk.boss"], states:["working","thinking","question","input","alert","done","idle","error"],
+            boss:{x,y,w,h}, helper, rest, meet:{x,y,w,h, say:{x,y,w,h}} },
+  meeting:{ seats:[[x, facesLeft], six of them] },
+  icons:{ image, cell:[w,h], frames, fps, rows:[<provider>...], states:[same eight] },
+  props:{ <name>:[x,y,w,h] }, phases:{ <phase>:{ light:[r,g,b,a] } },
+  office:{ wall, wallProps, breakProps }, tower:{ floor, lift, breakProps } }
+```
+Column = state index * frames + frame; frame 0 already shows the symbol. `rows` lists the tower sheet, `officeRows` the office sheet: in the Office `boss` and `helper` face us and come from `officeImage`; `rest` and `meet` look the same in both worlds, exist only in `towerImage` and are always drawn from it, with their row number in `rows`. `meet` = seated without a desk, facing right (the page mirrors it) NEW. Props as built (wallTile, floorTile, room.*, level.*, skyTile.<phase>, window.<phase>, ground, lift, roof, door, clock, board, shelf, plant, coffee, game, front, art, table, badge.<harness>) plus `room.meeting` and `level.meeting` NEW; `table` must seat two to six.
+Seats: `x` runs from the table's left edge to the visible `meet` box; the first n are used, more than six people get another table, and the table is drawn in front of them. Left-facing seats are mirrored, so their bubble is covered with the prop `say.question`, `say.input`, `say.done` or `say.idle`, at x = meet.w - say.x - say.w from the visible box and y = say.y in the cell.
+- **The Library. NEW.** Books and quills: writing desks with open books, quills and inkwells, tall shelves, a rolling ladder, card drawers, reading lamps; the tower is a tall old library. It replaces the fantasy guild, which looked like AI art. Restraint is the point: one small shared palette (24 colours at most), one light direction, one pixel density, clean readable shapes, nothing ornamental without a use, no crystal balls, shields, stained glass, glow or noisy textures.
+- **`open` characters** wear a dark blue-grey hoodie (about #4a5a70), not pink. Rooms to match. CHANGED.
+- **Icons. NEW.** Drawn in each theme's own style. Use simple pixel versions of the marks people know these tools by (Claude's spark, OpenAI's knot, Gemini's four-point star, Grok's slashed ring), only to identify them; for `open` and `other` design our own. Make `art/preview/icons.png` with every icon in every state and theme, large enough for the user to review.
+- **Everyone different**: at least 8 looks per provider and role, no twins, same clear provider sign on all.

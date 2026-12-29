@@ -1,0 +1,1226 @@
+{
+ "harnesses": [
+  {
+   "id": "claude",
+   "label": "Claude Code",
+   "installed": true,
+   "version": "2.1.0",
+   "canStart": true,
+   "connected": true,
+   "needsConnect": true,
+   "why": "",
+   "app": {
+    "installed": true,
+    "label": "Claude app",
+    "why": ""
+   },
+   "auto": {
+    "available": true,
+    "note": "Claude Code checks each step with its own reviewer, which uses a little of your plan."
+   }
+  },
+  {
+   "id": "codex",
+   "label": "Codex",
+   "installed": true,
+   "version": "0.98.0",
+   "canStart": true,
+   "connected": true,
+   "needsConnect": false,
+   "why": "",
+   "app": {
+    "installed": true,
+    "label": "Codex app",
+    "why": ""
+   },
+   "auto": {
+    "available": true,
+    "note": "Codex reviews its own steps and stays inside the agent's folder. This uses a little of your plan."
+   }
+  },
+  {
+   "id": "antigravity",
+   "label": "Antigravity",
+   "installed": true,
+   "version": "1.4.2",
+   "canStart": false,
+   "connected": false,
+   "needsConnect": true,
+   "why": "Its settings file has a mistake in it, so it cannot be connected. Fix ~/.agy/settings.json, then try again.",
+   "auto": {
+    "available": false,
+    "note": "Antigravity has no safe way to do this yet."
+   }
+  },
+  {
+   "id": "grok",
+   "label": "Grok Build",
+   "installed": true,
+   "version": "0.7.1",
+   "canStart": true,
+   "connected": false,
+   "needsConnect": true,
+   "why": "",
+   "auto": {
+    "available": true,
+    "note": "Reading, editing in its own folder and harmless commands go through. Everything else still asks you."
+   }
+  },
+  {
+   "id": "opencode",
+   "label": "opencode",
+   "installed": true,
+   "version": "1.6.3",
+   "canStart": true,
+   "connected": true,
+   "needsConnect": false,
+   "why": "",
+   "auto": {
+    "available": true,
+    "note": "Reading, editing in its own folder and harmless commands go through. Everything else still asks you."
+   }
+  },
+  {
+   "id": "copilot",
+   "label": "Copilot CLI",
+   "installed": true,
+   "version": "0.0.412",
+   "canStart": true,
+   "connected": true,
+   "needsConnect": false,
+   "why": "",
+   "app": {
+    "installed": true,
+    "label": "GitHub Copilot app",
+    "why": "The GitHub Copilot app cannot open chats from Copilot CLI."
+   },
+   "auto": {
+    "available": true,
+    "note": "Reading, editing in its own folder and harmless commands go through. Everything else still asks you."
+   }
+  }
+ ],
+ "accounts": {
+  "github-copilot": "GitHub Copilot",
+  "openai": "ChatGPT plan",
+  "openrouter": "OpenRouter",
+  "ollama": "Ollama"
+ },
+ "folders": [
+  "/Users/you/code/reader-app",
+  "/Users/you/code/star-projector",
+  "/Users/you/code/recipe-box",
+  "/Users/you/code/checkout-api",
+  "/Users/you/code/mobile-app",
+  "/Users/you/old/mobile-app"
+ ],
+ "providers": [
+  {
+   "id": "anthropic",
+   "label": "Claude",
+   "route": {
+    "harness": "claude",
+    "account": "",
+    "model": ""
+   },
+   "options": [
+    {
+     "harness": "claude",
+     "account": "",
+     "label": "Claude Code",
+     "ready": true,
+     "why": "",
+     "models": [
+      {
+       "id": "opus",
+       "label": "Claude Opus 5.6",
+       "tier": "top",
+       "local": false
+      },
+      {
+       "id": "sonnet",
+       "label": "Claude Sonnet 5.2",
+       "tier": "middle",
+       "local": false
+      },
+      {
+       "id": "haiku",
+       "label": "Claude Haiku 5",
+       "tier": "small",
+       "local": false
+      }
+     ]
+    },
+    {
+     "harness": "copilot",
+     "account": "",
+     "label": "Copilot CLI",
+     "ready": true,
+     "why": "",
+     "models": [
+      {
+       "id": "claude-sonnet",
+       "label": "Claude Sonnet 5.2",
+       "tier": "middle",
+       "local": false
+      }
+     ]
+    },
+    {
+     "harness": "opencode",
+     "account": "openrouter",
+     "label": "opencode, OpenRouter",
+     "ready": false,
+     "why": "Run opencode auth login and pick OpenRouter.",
+     "models": []
+    }
+   ]
+  },
+  {
+   "id": "openai",
+   "label": "OpenAI",
+   "route": {
+    "harness": "codex",
+    "account": "",
+    "model": ""
+   },
+   "options": [
+    {
+     "harness": "codex",
+     "account": "",
+     "label": "Codex",
+     "ready": true,
+     "why": "",
+     "models": [
+      {
+       "id": "gpt-large",
+       "label": "GPT-6.1",
+       "tier": "top",
+       "local": false
+      },
+      {
+       "id": "gpt-small",
+       "label": "GPT-6.1 mini",
+       "tier": "small",
+       "local": false
+      }
+     ]
+    },
+    {
+     "harness": "copilot",
+     "account": "",
+     "label": "Copilot CLI",
+     "ready": true,
+     "why": "",
+     "models": [
+      {
+       "id": "gpt-large",
+       "label": "GPT-6.1",
+       "tier": "top",
+       "local": false
+      }
+     ]
+    },
+    {
+     "harness": "opencode",
+     "account": "openai",
+     "label": "opencode, ChatGPT plan",
+     "ready": false,
+     "why": "Run opencode auth login and pick OpenAI.",
+     "models": []
+    }
+   ]
+  },
+  {
+   "id": "google",
+   "label": "Gemini",
+   "route": {
+    "harness": "opencode",
+    "account": "github-copilot",
+    "model": "github-copilot/gemini-pro"
+   },
+   "options": [
+    {
+     "harness": "antigravity",
+     "account": "",
+     "label": "Antigravity",
+     "ready": false,
+     "why": "Open Antigravity once and sign in.",
+     "models": []
+    },
+    {
+     "harness": "opencode",
+     "account": "github-copilot",
+     "label": "opencode, GitHub Copilot",
+     "ready": true,
+     "why": "",
+     "models": [
+      {
+       "id": "github-copilot/gemini-pro",
+       "label": "Gemini 3.5 Pro",
+       "tier": "top",
+       "local": false
+      },
+      {
+       "id": "github-copilot/gemini-flash",
+       "label": "Gemini 3.5 Flash",
+       "tier": "small",
+       "local": false
+      }
+     ]
+    },
+    {
+     "harness": "copilot",
+     "account": "",
+     "label": "Copilot CLI",
+     "ready": true,
+     "why": "",
+     "models": [
+      {
+       "id": "gemini-pro",
+       "label": "Gemini 3.5 Pro",
+       "tier": "top",
+       "local": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "xai",
+   "label": "Grok",
+   "route": {
+    "harness": "grok",
+    "account": "",
+    "model": ""
+   },
+   "options": [
+    {
+     "harness": "grok",
+     "account": "",
+     "label": "Grok Build",
+     "ready": true,
+     "why": "",
+     "models": [
+      {
+       "id": "grok-code",
+       "label": "Grok Code 4",
+       "tier": "middle",
+       "local": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "open",
+   "label": "Local and open models",
+   "route": {
+    "harness": "opencode",
+    "account": "ollama",
+    "model": "qwen-coder"
+   },
+   "options": [
+    {
+     "harness": "opencode",
+     "account": "ollama",
+     "label": "opencode, Ollama",
+     "ready": true,
+     "why": "",
+     "models": [
+      {
+       "id": "qwen-coder",
+       "label": "Qwen3 Coder 30B",
+       "tier": "local",
+       "local": true
+      },
+      {
+       "id": "gemma",
+       "label": "Gemma 4 12B",
+       "tier": "local",
+       "local": true
+      }
+     ]
+    },
+    {
+     "harness": "opencode",
+     "account": "openrouter",
+     "label": "opencode, OpenRouter",
+     "ready": false,
+     "why": "Run opencode auth login and pick OpenRouter.",
+     "models": []
+    }
+   ]
+  }
+ ],
+ "all": [
+  {
+   "id": "claude:c1",
+   "provider": "anthropic",
+   "harness": "claude",
+   "project": "checkout-api",
+   "status": "working",
+   "name": "Split the payment webhook",
+   "line": "Splitting the payment webhook into its own service.",
+   "crew": [
+    {
+     "id": "c2",
+     "role": "Explorer",
+     "status": "thinking",
+     "line": "Reading how refunds are handled today."
+    },
+    {
+     "id": "c3",
+     "role": "Test writer",
+     "status": "working",
+     "line": "Writing tests for the webhook."
+    },
+    {
+     "id": "c4",
+     "role": "Reviewer",
+     "status": "working",
+     "provider": "google",
+     "harness": "opencode",
+     "account": "github-copilot",
+     "line": "Reading the new service from top to bottom."
+    }
+   ]
+  },
+  {
+   "id": "codex:x1",
+   "provider": "openai",
+   "harness": "codex",
+   "project": "mobile-app",
+   "status": "question",
+   "name": "New login screen",
+   "line": "",
+   "ask": {
+    "kind": "question",
+    "text": "Which sign-in should the login screen offer?",
+    "options": [
+     {
+      "label": "Email and password",
+      "description": "Works for everyone, needs a reset flow."
+     },
+     {
+      "label": "Apple and Google"
+     },
+     {
+      "label": "Both"
+     }
+    ],
+    "allowText": true
+   },
+   "crew": [
+    {
+     "id": "x2",
+     "role": "Builder",
+     "status": "working",
+     "line": "Updating the login screen."
+    }
+   ]
+  },
+  {
+   "id": "copilot:p1",
+   "provider": "openai",
+   "harness": "copilot",
+   "project": "billing-worker",
+   "status": "alert",
+   "name": "Add invoices",
+   "line": "",
+   "ask": {
+    "kind": "permission",
+    "text": "Can I run this command?",
+    "detail": "npm install pdf-lib --save-exact && npm run build -- --filter=billing-worker",
+    "options": [
+     {
+      "label": "Yes, once"
+     },
+     {
+      "label": "Yes, for this session"
+     },
+     {
+      "label": "No"
+     }
+    ],
+    "allowText": false
+   }
+  },
+  {
+   "id": "opencode:g1",
+   "provider": "google",
+   "harness": "opencode",
+   "account": "github-copilot",
+   "project": "docs-site",
+   "status": "input",
+   "name": "Setup guide",
+   "line": "",
+   "ask": {
+    "kind": "input",
+    "text": "What should the setup guide be called?",
+    "options": [],
+    "allowText": true
+   },
+   "crew": [
+    {
+     "id": "g2",
+     "role": "Browser tester",
+     "status": "error",
+     "line": "The page did not load. It needs the dev server."
+    }
+   ]
+  },
+  {
+   "id": "grok:k1",
+   "provider": "xai",
+   "harness": "grok",
+   "project": "pricing-page",
+   "status": "done",
+   "name": "Plan table",
+   "line": "The plan table is rebuilt and ready to look at.",
+   "cannot": "Connect Grok Build to send messages here."
+  },
+  {
+   "id": "opencode:o1",
+   "provider": "open",
+   "harness": "opencode",
+   "account": "openrouter",
+   "project": "data-pipeline-for-the-quarterly-warehouse-migration-and-reporting-tools",
+   "status": "working",
+   "model": "qwen-coder",
+   "name": "Move the nightly jobs",
+   "line": "Rewriting the nightly job so that it reads from the new warehouse tables, keeps the old column names for the reports that still need them, and writes one line per customer instead of one line per order, which should make the morning report about ten times faster than it is now."
+  },
+  {
+   "id": "claude:s1",
+   "provider": "anthropic",
+   "harness": "claude",
+   "project": "notes",
+   "status": "idle",
+   "name": "Weekly notes",
+   "line": "All tidied up. Anything else?"
+  }
+ ],
+ "claude": [
+  {
+   "id": "claude:a1",
+   "project": "checkout-api",
+   "status": "working",
+   "name": "Split the payment webhook",
+   "line": "Splitting the payment webhook into its own service.",
+   "crew": [
+    {
+     "id": "1",
+     "role": "Explorer",
+     "status": "thinking",
+     "line": "Reading how refunds are handled today."
+    },
+    {
+     "id": "2",
+     "role": "Test writer",
+     "status": "working",
+     "line": "Writing tests for the webhook."
+    }
+   ]
+  },
+  {
+   "id": "claude:a2",
+   "project": "mobile-app",
+   "status": "alert",
+   "name": "New login screen",
+   "line": "",
+   "ask": {
+    "kind": "permission",
+    "text": "Can I run this command?",
+    "detail": "npm install expo-auth-session",
+    "options": [
+     {
+      "label": "Yes, once"
+     },
+     {
+      "label": "Yes, for this session"
+     },
+     {
+      "label": "No"
+     }
+    ],
+    "allowText": true
+   }
+  },
+  {
+   "id": "claude:a3",
+   "project": "docs-site",
+   "status": "working",
+   "name": "Setup guide",
+   "line": "Writing the page about first setup."
+  },
+  {
+   "id": "claude:a4",
+   "project": "pricing-page",
+   "status": "done",
+   "name": "Plan table",
+   "line": "The plan table is rebuilt and ready to look at."
+  },
+  {
+   "id": "claude:a5",
+   "project": "notes",
+   "status": "idle",
+   "name": "Weekly notes",
+   "line": "All tidied up. Anything else?",
+   "model": "sonnet"
+  },
+  {
+   "id": "claude:a6",
+   "project": "search-index",
+   "status": "thinking",
+   "name": "Faster search",
+   "line": "Working out why the index is rebuilt twice.",
+   "crew": [
+    {
+     "id": "1",
+     "role": "Explorer",
+     "status": "done",
+     "line": "Found both places that start a rebuild."
+    }
+   ]
+  },
+  {
+   "id": "claude:a7",
+   "project": "checkout-api",
+   "status": "working",
+   "name": "Refund emails",
+   "line": "Adding the refund email."
+  },
+  {
+   "id": "claude:a8",
+   "project": "home-server",
+   "status": "error",
+   "name": "Backups",
+   "line": "The backup script stopped with an error."
+  },
+  {
+   "id": "claude:a9",
+   "project": "photo-sorter",
+   "status": "idle",
+   "name": "Duplicates",
+   "line": "Removed the duplicates you picked.",
+   "cannot": "This chat was started before Agent Office was connected, so it cannot take messages from here."
+  },
+  {
+   "id": "claude:a10",
+   "project": "game-jam",
+   "status": "working",
+   "name": "Level two",
+   "line": "Building the second level."
+  }
+ ],
+ "work": [
+  {
+   "id": "claude:w1",
+   "provider": "anthropic",
+   "harness": "claude",
+   "project": "orders-service",
+   "status": "working",
+   "name": "Retry failed orders",
+   "line": "Adding a retry for orders that time out.",
+   "crew": [
+    {
+     "id": "1",
+     "role": "Test writer",
+     "status": "working",
+     "line": "Writing a test for the timeout."
+    }
+   ]
+  },
+  {
+   "id": "copilot:w2",
+   "provider": "anthropic",
+   "harness": "copilot",
+   "project": "web-app",
+   "status": "done",
+   "name": "Tidy the header",
+   "line": "The header is tidied up on every page."
+  },
+  {
+   "id": "copilot:w3",
+   "provider": "openai",
+   "harness": "copilot",
+   "project": "admin-tools",
+   "status": "question",
+   "name": "Export button",
+   "line": "",
+   "ask": {
+    "kind": "question",
+    "text": "Should the export include closed accounts?",
+    "options": [
+     {
+      "label": "Yes"
+     },
+     {
+      "label": "No"
+     }
+    ],
+    "allowText": true
+   }
+  },
+  {
+   "id": "copilot:w4",
+   "provider": "google",
+   "harness": "copilot",
+   "project": "handbook",
+   "status": "thinking",
+   "name": "New starter guide",
+   "line": "Comparing the two old guides."
+  }
+ ],
+ "logs": [
+  {
+   "who": "you",
+   "text": "The page turn feels stiff. Can you make it follow my finger, and let it fall back when I let go too early?"
+  },
+  {
+   "who": "agent",
+   "text": "Yes. I will look at how a page is drawn now, then change the turn in small steps so that you can try each one."
+  },
+  {
+   "who": "tool",
+   "text": "Read src/reader/PageView.tsx",
+   "detail": "import { useRef } from \"react\";\n\nexport function PageView({ page }) {\n  const node = useRef(null);\n  return <article ref={node}>{page.body}</article>;\n}"
+  },
+  {
+   "who": "tool",
+   "text": "Read src/reader/turn.ts",
+   "detail": "export const turn = (from, to) => animate(from, to, { duration: 300 });"
+  },
+  {
+   "who": "tool",
+   "text": "Search for \"animate(\"",
+   "detail": "src/reader/turn.ts:1\nsrc/library/Cover.tsx:22"
+  },
+  {
+   "who": "agent",
+   "text": "The turn is one fixed animation of **300 ms**, so it cannot follow a finger. My plan:\n\n1. Track the finger and set the angle of the page from it.\n2. When you let go, finish the turn if you are past the middle or moving fast.\n3. Otherwise let the page fall back.\n\nThe heart of it is small:\n\n```ts\nexport function release(angle: number, speed: number) {\n  const goesOn = angle > 90 || speed > 0.6;\n  return animate(angle, goesOn ? 180 : 0, { spring: true });\n}\n```\n\nI will keep `turn()` for the arrow keys, because nothing is dragged there."
+  },
+  {
+   "who": "you",
+   "text": "Good. Keep it at 60 frames a second on the old tablet."
+  },
+  {
+   "who": "tool",
+   "text": "Edit src/reader/turn.ts",
+   "detail": "-export const turn = (from, to) => animate(from, to, { duration: 300 });\n+export const turn = (from, to) => animate(from, to, { spring: true });\n+export function release(angle, speed) {\n+  return animate(angle, angle > 90 || speed > 0.6 ? 180 : 0, { spring: true });\n+}"
+  },
+  {
+   "who": "tool",
+   "text": "Run npm test -- reader",
+   "detail": "Test Files  4 passed (4)\n     Tests  31 passed (31)\n  Duration  1.92s"
+  }
+ ],
+ "dev": [
+  {
+   "provider": "anthropic",
+   "harness": "claude",
+   "id": "claude:d1",
+   "project": "reader-app",
+   "status": "working",
+   "model": "opus",
+   "owned": true,
+   "permission": "auto",
+   "name": "Page turn animation",
+   "git": {
+    "branch": "page-turn",
+    "changed": 6,
+    "ahead": 2,
+    "behind": 0
+   },
+   "line": "The page now follows your finger. I am working on the shadow under the fold, so that it looks right on the dark theme too.",
+   "crew": [
+    {
+     "id": "1",
+     "role": "Explorer",
+     "status": "thinking",
+     "line": "Looking for every place that draws a page."
+    },
+    {
+     "id": "2",
+     "role": "Test writer",
+     "status": "working",
+     "line": "Writing a test for a fast swipe."
+    }
+   ]
+  },
+  {
+   "provider": "anthropic",
+   "harness": "claude",
+   "id": "claude:d2",
+   "project": "reader-app",
+   "status": "working",
+   "owned": true,
+   "permission": "ask",
+   "model": "sonnet",
+   "name": "Fix bookmark sync",
+   "git": {
+    "branch": "bookmark-sync",
+    "changed": 4,
+    "ahead": 1,
+    "behind": 0
+   },
+   "line": "Both findings make sense. I am fixing the lost update first, then the missing test."
+  },
+  {
+   "provider": "anthropic",
+   "harness": "claude",
+   "id": "claude:d3",
+   "project": "reader-app",
+   "status": "question",
+   "owned": true,
+   "permission": "ask",
+   "name": "Import books from files",
+   "git": {
+    "branch": "main",
+    "changed": 0,
+    "ahead": 0,
+    "behind": 0
+   },
+   "line": "",
+   "ask": {
+    "kind": "question",
+    "text": "What should happen when a book is already in the library?",
+    "options": [
+     {
+      "label": "Keep both",
+      "description": "The new one gets a number behind its name."
+     },
+     {
+      "label": "Replace the old one",
+      "description": "Bookmarks and notes stay."
+     },
+     {
+      "label": "Ask every time"
+     }
+    ],
+    "allowText": true
+   }
+  },
+  {
+   "provider": "anthropic",
+   "harness": "claude",
+   "id": "claude:d4",
+   "project": "star-projector",
+   "status": "working",
+   "model": "opus",
+   "owned": true,
+   "permission": "auto",
+   "name": "Constellation names in twelve languages",
+   "git": {
+    "branch": "star-names",
+    "changed": 12,
+    "ahead": 3,
+    "behind": 1
+   },
+   "line": "The local helper translates the names, and I check each language when it comes back.",
+   "crew": [
+    {
+     "id": "1",
+     "role": "Translator",
+     "status": "working",
+     "provider": "open",
+     "harness": "opencode",
+     "account": "ollama",
+     "model": "qwen-coder",
+     "line": "Seven of twelve languages are done."
+    },
+    {
+     "id": "2",
+     "role": "Explorer",
+     "status": "working",
+     "line": "Checking which names are used on the labels."
+    }
+   ]
+  },
+  {
+   "provider": "anthropic",
+   "harness": "claude",
+   "id": "claude:d5",
+   "project": "star-projector",
+   "status": "alert",
+   "owned": true,
+   "permission": "ask",
+   "name": "Calibrate the lens",
+   "git": {
+    "branch": "lens",
+    "changed": 2,
+    "ahead": 0,
+    "behind": 0
+   },
+   "line": "",
+   "ask": {
+    "kind": "permission",
+    "text": "Can I run this command?",
+    "detail": "npm run calibrate -- --port /dev/tty.usbserial --write",
+    "options": [
+     {
+      "label": "Yes, once"
+     },
+     {
+      "label": "Yes, for this session"
+     },
+     {
+      "label": "No"
+     }
+    ],
+    "allowText": false
+   }
+  },
+  {
+   "provider": "anthropic",
+   "harness": "claude",
+   "id": "claude:d6",
+   "project": "star-projector",
+   "status": "done",
+   "owned": true,
+   "permission": "ask",
+   "name": "Night mode colours",
+   "git": {
+    "branch": "night-mode",
+    "changed": 0,
+    "ahead": 2,
+    "behind": 0
+   },
+   "line": "Night mode is finished. All colours stay below the brightness limit, and the review found nothing else."
+  },
+  {
+   "provider": "anthropic",
+   "harness": "claude",
+   "id": "claude:d7",
+   "project": "recipe-box",
+   "status": "working",
+   "owned": true,
+   "permission": "ask",
+   "name": "Shopping list",
+   "git": {
+    "branch": "shopping-list",
+    "changed": 3,
+    "ahead": 0,
+    "behind": 0
+   },
+   "line": "Waiting for the review of the shopping list."
+  },
+  {
+   "provider": "anthropic",
+   "harness": "claude",
+   "id": "claude:d8",
+   "project": "recipe-box",
+   "status": "done",
+   "owned": true,
+   "permission": "ask",
+   "name": "Search by ingredient",
+   "git": {
+    "branch": "ingredient-search",
+    "changed": 5,
+    "ahead": 1,
+    "behind": 0
+   },
+   "line": "Search by ingredient works, also with more than one ingredient at once.\n\nWhat I changed:\n- A small index of ingredients that is built when a recipe is saved\n- The search box splits what you type at commas\n- Results with every ingredient come first\n\nI tested it with 400 recipes. The slowest search took 18 ms."
+  },
+  {
+   "provider": "anthropic",
+   "harness": "claude",
+   "id": "claude:d12",
+   "project": "recipe-box",
+   "status": "input",
+   "owned": true,
+   "permission": "ask",
+   "name": "Import old recipes",
+   "git": {
+    "branch": "import",
+    "changed": 1,
+    "ahead": 0,
+    "behind": 0
+   },
+   "line": "I can read the export of your old recipe app. I only need to know where it is.",
+   "ask": {
+    "kind": "input",
+    "text": "Where is the export of your old recipes? Paste the path or a link.",
+    "options": [],
+    "allowText": true
+   }
+  },
+  {
+   "provider": "anthropic",
+   "harness": "claude",
+   "id": "claude:d9",
+   "project": "reader-app",
+   "status": "idle",
+   "name": "Release notes for 2.4",
+   "git": {
+    "branch": "main",
+    "changed": 0,
+    "ahead": 0,
+    "behind": 0
+   },
+   "line": "The release notes are ready to publish."
+  },
+  {
+   "provider": "anthropic",
+   "harness": "claude",
+   "id": "claude:d10",
+   "project": "reader-app",
+   "status": "idle",
+   "name": "Smaller app icon",
+   "git": {
+    "branch": "main",
+    "changed": 0,
+    "ahead": 0,
+    "behind": 0
+   },
+   "line": "The icon is 40 percent smaller and looks the same."
+  },
+  {
+   "provider": "anthropic",
+   "harness": "claude",
+   "id": "claude:d11",
+   "project": "recipe-box",
+   "status": "idle",
+   "name": "Weekly menu",
+   "git": {
+    "branch": "main",
+    "changed": 0,
+    "ahead": 0,
+    "behind": 0
+   },
+   "line": "All tidied up. Anything else?"
+  }
+ ],
+ "reviewers": [
+  {
+   "id": "codex:r1",
+   "provider": "openai",
+   "harness": "codex",
+   "project": "reader-app",
+   "status": "thinking",
+   "role": "Reviewer",
+   "owned": true,
+   "name": "Review of Fix bookmark sync",
+   "git": {
+    "branch": "bookmark-sync",
+    "changed": 4,
+    "ahead": 1,
+    "behind": 0
+   },
+   "line": "Reading the changes."
+  },
+  {
+   "provider": "anthropic",
+   "harness": "claude",
+   "id": "claude:r2",
+   "project": "recipe-box",
+   "status": "question",
+   "role": "Reviewer",
+   "owned": true,
+   "name": "Review of Shopping list",
+   "git": {
+    "branch": "shopping-list",
+    "changed": 3,
+    "ahead": 0,
+    "behind": 0
+   },
+   "line": "",
+   "ask": {
+    "kind": "question",
+    "text": "Should I also look at the changes in the translations?",
+    "options": [
+     {
+      "label": "Yes"
+     },
+     {
+      "label": "No, only the code"
+     }
+    ],
+    "allowText": true
+   }
+  }
+ ],
+ "reviews": [
+  {
+   "id": "review1",
+   "developerId": "claude:d2",
+   "reviewerId": "codex:r1",
+   "skill": "",
+   "rounds": 3,
+   "round": 2,
+   "status": "reviewing",
+   "why": "",
+   "steps": [
+    {
+     "kind": "review",
+     "text": "I found two problems.\n\n1. `src/sync/bookmarks.ts:88`: two devices that save at the same moment overwrite each other. The later write wins without a warning, so a bookmark can disappear.\n2. `src/sync/bookmarks.test.ts`: nothing tests what happens when the connection drops half way.\n\nREVIEW: CHANGES"
+    },
+    {
+     "kind": "fix",
+     "text": "Fixed both.\n\n- Every bookmark now has its own time, and the newest one per page wins. Nothing is dropped.\n- There is a test that cuts the connection after the first half."
+    }
+   ]
+  },
+  {
+   "id": "review2",
+   "developerId": "claude:d7",
+   "reviewerId": "claude:r2",
+   "skill": "tidy:code-review",
+   "rounds": 2,
+   "round": 1,
+   "status": "paused",
+   "why": "The reviewer asks a question. Answer it to go on.",
+   "steps": []
+  },
+  {
+   "id": "review3",
+   "developerId": "claude:d6",
+   "reviewerId": "codex:r3",
+   "skill": "",
+   "rounds": 2,
+   "round": 1,
+   "status": "clean",
+   "why": "",
+   "steps": [
+    {
+     "kind": "review",
+     "text": "I read all nine changed files. The colours stay below the limit, the setting is saved, and the tests cover both modes. I have nothing to add.\n\nREVIEW: CLEAN"
+    }
+   ]
+  },
+  {
+   "id": "review4",
+   "developerId": "claude:d8",
+   "reviewerId": "claude:r4",
+   "skill": "",
+   "rounds": 1,
+   "round": 1,
+   "status": "finished",
+   "why": "",
+   "steps": [
+    {
+     "kind": "review",
+     "text": "Two things to change, the first one matters most.\n\n1. `src/search/index.ts:41`: the index is not updated when a recipe is deleted, so deleted recipes still show up in the results.\n2. `src/search/parse.ts:12`: an ingredient with a comma in its name, such as \"flour, plain\", is split in two.\n\n```ts\nfor (const part of query.split(\",\")) terms.add(part.trim());\n```\n\nREVIEW: CHANGES"
+    }
+   ]
+  }
+ ],
+ "skills": [
+  {
+   "id": "tidy:code-review",
+   "name": "code-review",
+   "description": "Reviews the current changes for bugs and says how sure it is of each one.",
+   "harnesses": [
+    "claude"
+   ]
+  },
+  {
+   "id": "ponytail:ponytail-review",
+   "name": "ponytail-review",
+   "description": "Is the logic right, is it safe, and is every line needed?",
+   "harnesses": [
+    "claude",
+    "codex"
+   ]
+  },
+  {
+   "id": "security-review",
+   "name": "security-review",
+   "description": "Looks for security problems in the current changes.",
+   "harnesses": [
+    "claude"
+   ]
+  },
+  {
+   "id": "accessibility",
+   "name": "accessibility",
+   "description": "Checks screens for contrast, keyboard use and labels.",
+   "harnesses": [
+    "claude"
+   ]
+  },
+  {
+   "id": "release-notes",
+   "name": "release-notes",
+   "description": "Writes release notes from the commits since the last release.",
+   "harnesses": [
+    "codex"
+   ]
+  },
+  {
+   "id": "write-tests",
+   "name": "write-tests",
+   "description": "Adds the tests that are missing for the current changes.",
+   "harnesses": [
+    "claude",
+    "opencode"
+   ]
+  }
+ ],
+ "changes": {
+  "files": [
+   {
+    "path": "src/reader/turn.ts",
+    "status": "modified",
+    "added": 5,
+    "removed": 1
+   },
+   {
+    "path": "src/reader/PageView.tsx",
+    "status": "modified",
+    "added": 4,
+    "removed": 1
+   },
+   {
+    "path": "src/reader/release.test.ts",
+    "status": "added",
+    "added": 8,
+    "removed": 0
+   },
+   {
+    "path": "assets/paper.png",
+    "status": "added",
+    "added": 0,
+    "removed": 0,
+    "note": "binary"
+   },
+   {
+    "path": "src/reader/oldTurn.ts",
+    "status": "deleted",
+    "added": 0,
+    "removed": 3
+   }
+  ],
+  "diff": "diff --git a/src/reader/turn.ts b/src/reader/turn.ts\nindex 1f0c2aa..7be1d02 100644\n--- a/src/reader/turn.ts\n+++ b/src/reader/turn.ts\n@@ -1,4 +1,8 @@\n import { animate } from \"../motion\";\n \n-export const turn = (from, to) => animate(from, to, { duration: 300 });\n+export const turn = (from, to) => animate(from, to, { spring: true });\n+\n+export function release(angle: number, speed: number) {\n+  return animate(angle, angle > 90 || speed > 0.6 ? 180 : 0, { spring: true });\n+}\n export const flat = 0;\ndiff --git a/src/reader/PageView.tsx b/src/reader/PageView.tsx\nindex 77aa001..90bb1c4 100644\n--- a/src/reader/PageView.tsx\n+++ b/src/reader/PageView.tsx\n@@ -12,5 +12,8 @@ export function PageView({ page }) {\n   const node = useRef(null);\n+  const drag = useDrag(node, { onEnd: release });\n   return (\n-    <article ref={node}>{page.body}</article>\n+    <article ref={node} style={{ \"--angle\": drag.angle }}>\n+      {page.body}\n+    </article>\n   );\n }\ndiff --git a/src/reader/release.test.ts b/src/reader/release.test.ts\nnew file mode 100644\nindex 0000000..ab12cd3\n--- /dev/null\n+++ b/src/reader/release.test.ts\n@@ -0,0 +1,8 @@\n+import { release } from \"./turn\";\n+\n+test(\"falls back when it is let go too early\", () => {\n+  expect(release(40, 0.1).to).toBe(0);\n+});\n+test(\"finishes a fast swipe\", () => {\n+  expect(release(40, 0.9).to).toBe(180);\n+});\ndiff --git a/src/reader/oldTurn.ts b/src/reader/oldTurn.ts\ndeleted file mode 100644\nindex 55aa66b..0000000\n--- a/src/reader/oldTurn.ts\n+++ /dev/null\n@@ -1,3 +0,0 @@\n-// The turn from version 1.\n-export const oldTurn = 0;\n-export default oldTurn;\n"
+ },
+ "templates": [
+  {
+   "name": "pull_request_template.md",
+   "body": "## What does this change?\n\n<!-- One or two sentences. -->\n\n## Changes\n\n- Let the page follow the finger\n- Let the page fall back when it is let go too early\n\n## How did you test it?\n\n- [ ] On a phone\n- [ ] On a tablet\n"
+  },
+  {
+   "name": "bugfix.md",
+   "body": "## The bug\n\n## The fix\n\n- Let the page follow the finger\n- Let the page fall back when it is let go too early\n\n## Could it come back?\n"
+  }
+ ],
+ "past": [
+  "Dark theme for the reader",
+  "Faster start",
+  "Fix the broken link on the start page",
+  "Sort books by author",
+  "Move the settings to one page",
+  "Bigger buttons on the remote",
+  "Star map for the southern sky",
+  "Update the packages",
+  "Print a recipe",
+  "Metric and imperial units",
+  "Undo for deleted recipes",
+  "A quieter fan",
+  "Translate the help page",
+  "Crash when a cover is missing",
+  "Weekly backup",
+  "Search as you type"
+ ],
+ "note": "You can hand work to helpers. Split off parts that stand on their own, such as searching, reading many files, simple edits and translations, and give each to the cheapest helper that can do it well. Decide yourself which helper fits. Do not hand off work that needs everything you know, or your judgement. Always check what comes back before you use it. Helpers ready now: Claude Haiku 5 (small), Qwen3 Coder 30B (local, free), Gemma 4 12B (local, free)."
+}

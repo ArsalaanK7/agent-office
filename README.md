@@ -1,0 +1,77 @@
+# Agent Office
+
+One window for every AI agent on this Mac. Each agent is a worker at a desk; its helpers sit with it. Click one to message it, answer it or open its chat. Start new ones from the Front Desk or the New agent button, which open the same form.
+
+It runs only on your computer. It needs Node 24 and nothing else. The app itself never asks a model anything: a model runs only when you start an agent, send it something, answer it, ask for a review or a pull request text, or when an agent hands work to a helper.
+
+## Start it
+
+Double-click `start.command`, or run `node server/index.js`. Your browser opens by itself. Close the terminal window to stop it. Agents you started here stop with it, and a message brings them back.
+
+To use it on another Mac, copy this folder there. Your settings stay on each Mac, in `~/.agent-office`.
+
+## What works
+
+"Real" means tested with the real program. "Pretend" means tested only with a stand-in we wrote.
+
+| Tool | See agents | Start and control agents here | Control chats started elsewhere |
+|---|---|---|---|
+| Claude Code | Real | Real program, pretend model | Real program, pretend model, after Connect |
+| Codex | Real | Real | No. Open the chat |
+| opencode | Real | Real program with Claude, pretend model | No. Open the chat |
+| Copilot CLI | Untested | Sign-in check is real, the rest is pretend | No. Open the chat |
+| Grok Build | Untested | Pretend | No. Open the chat |
+| Antigravity | Untested | Pretend | No. Open the chat |
+| Aider, Goose, Amp and others | Untested | No | No |
+
+"Open the chat" uses iTerm, or Terminal if you do not have iTerm. This has not been tested on a real screen yet. macOS asks once if it may.
+
+## Ask me or Auto
+
+Agents you start here ask before they change files or run commands. Choose **Auto** in the form, in Settings per tool, or on a running agent:
+
+- Claude Code uses its own auto mode, which needs a recent model (Haiku 5.5 or later). Its checks use a little of your plan.
+- Codex uses its own automatic reviewer inside the folder. That uses a little of your plan too.
+- opencode, Copilot, Grok and Antigravity: Agent Office lets reading, editing inside the folder and a few plain commands through (such as `ls` or `git status`). Everything else still asks.
+
+No mode skips every check. In opencode, agents started here use these rules instead of your own.
+
+## Helpers and models on this Mac
+
+Settings > Agents has two switches. **Use cheaper helpers** tells new agents to give small work to cheaper helpers. **Use models on this Mac** adds local ones: install [Ollama](https://ollama.com), download a model, and use opencode, which finds it by itself. An agent can then hand a task to another maker's model or a local one. The helper shows as its employee, at most three at once, with the same Ask or Auto, and it hands nothing further on. Small and local models get no helpers.
+
+## Code work
+
+For agents in a git folder: branch and number of changed files, the changes themselves, commit, and a pull request through your own `gh` (run `gh auth login` once). The description comes from the repository's template; "Ask the agent to fill this in" is the only part that uses a model. Looking never runs anything a folder names. Commit and push are ordinary git, so your hooks and signing apply.
+
+**Reviews** are started by you: pick who reviews, how (built in or one of your skills) and 1 to 5 rounds. The loop stops at a clean review, the last round, Stop, an error, or when you send either agent a message.
+
+## History
+
+Every chat from every tool, newest first. A chat that finished rests in the break room for an hour (Settings > Agents changes that), then waits in History, where **Bring back** puts it in the office again. Names you give agents are kept by Agent Office.
+
+## Sign in first
+
+Agent Office never sees a password or key. Sign in with each tool's own command, then come back:
+
+- Claude Code: `claude auth login`. The Claude desktop app's sign-in does not count here.
+- Codex: `codex login`
+- opencode: `opencode auth login`, once per account. For your Claude plan: `opencode auth login claude-agent`
+- Copilot CLI: `copilot login`
+- Grok Build: `grok login`
+- Antigravity: run `agy` once
+
+In Settings, choose what runs each kind of agent, for example Gemini through opencode with your GitHub Copilot account.
+
+## Connect Claude
+
+Claude chats you start in another window are shown, but you can only watch them. **Connect** in Settings lets you message and answer them here too. It adds a few hooks to your Claude settings file and keeps a copy of the old file next to it. While Agent Office is closed the hooks do nothing. Turn Connect off to remove them.
+
+If your company manages Claude Code's hooks, Connect is not available. Everything else works.
+
+## Add a tool
+
+1. Add a file to `server/adapters/`. If the tool speaks the Agent Client Protocol, copy `grok.js`: it only says how to start the tool and where its chats are.
+2. Add the file to the list in `server/office.js`, and its name to `server/providers.js`.
+
+Run the tests with `npm test`. They use temp folders and pretend models, so they cost nothing.

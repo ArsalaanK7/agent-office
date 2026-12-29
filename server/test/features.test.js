@@ -1,0 +1,340 @@
+// The fixed rules, and git and gh on temp repositories with a stand-in gh. No model, no network.
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { after, test } from 'node:test';
+import { about as claudeAbout, chat } from '../adapters/claude.js';
+import { awayFrom } from '../adapters/opencode.js';
+import { noteOf, offerOf, tierOf } from '../delegation.js';
+import * as git from '../git.js';
+import { createHistory, pageOf } from '../history.js';
+import { createIndex, MINUTE, page } from '../lib.js';
+import { seat } from '../place.js';
+import * as pulls from '../pr.js';
+import { buildProviders, providerOf } from '../providers.js';
+import { step, verdict } from '../review.js';
+import { autoAllows, harmless } from '../rules.js';
+import { skills, withSkill } from '../skills.js';
+import { tempDir } from '../pretend/helpers.js';
+
+const dirs = [], temp = () => (dirs.push(tempDir()), dirs.at(-1));
+after(() => dirs.forEach(d => fs.rmSync(d, { recursive: true, force: true })));
+const put = (file, text) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text); };
+
+test('who sits where: every rule', () => {
+  const now = 100_000_000;
+  const a = (id, status = 'working', ago = 0, more = {}) => ({ id, provider: 'anthropic', parentId: null, status, updatedAt: now - ago * MINUTE, ...more });
+  const kid = (id, status, ago, provider = 'anthropic', parent = 'm') => a(id, status, ago, { parentId: parent, provider });
+  const review = status => [{ id: 'r1', developerId: 'm', reviewerId: 'v', status }];
+  const cases = [
+    ['a working manager has a desk', [a('m')], {}, { m: 'desk' }],
+    ['just finished stays a minute', [a('m', 'done', 0.5)], {}, { m: 'desk' }],
+    ['then the break room', [a('m', 'done', 1)], {}, { m: 'break' }],
+    ['until the rest time', [a('m', 'idle', 60)], {}, { m: 'break' }],
+    ['then it leaves', [a('m', 'idle', 61)], {}, {}],
+    ['15 minutes', [a('m', 'idle', 16)], { restMinutes: 15 }, {}],
+    ['always', [a('m', 'idle', 60 * 24 * 30)], { restMinutes: 0 }, { m: 'break' }],
+    ['one that asks never leaves', [a('m', 'question', 999), a('n', 'alert', 999), a('i', 'input', 999)], {}, { m: 'desk', n: 'desk', i: 'desk' }],
+    ['an error stays at its desk, then leaves', [a('m', 'error', 5), a('n', 'error', 90)], {}, { m: 'desk' }],
+    ['same provider employee: no meeting', [a('m'), kid('k', 'working', 0)], {}, { m: 'desk', k: 'desk' }],
+    ['another provider: a meeting, only with them', [a('m'), kid('k', 'working', 0, 'openai'), kid('s', 'working', 0)], {}, { m: 'meeting:m', k: 'meeting:m', s: 'desk' }],
+    ['finished employee: meeting over', [a('m'), kid('k', 'done', 1, 'openai')], {}, { m: 'desk', k: 'desk' }],
+    ['employees leave after 3 minutes', [a('m'), kid('k', 'done', 4)], {}, { m: 'desk' }],
+    ['a manager with busy crew has not finished', [a('m', 'idle', 90), kid('k', 'working', 0)], {}, { m: 'desk', k: 'desk' }],
+    ['employees go with their manager', [a('m', 'idle', 90), kid('k', 'done', 0)], {}, {}],
+    ...['reviewing', 'fixing', 'paused'].map(s => [`review ${s}`, [a('m', 'done', 5), a('v')], { reviews: review(s) }, { m: 'meeting:r1', v: 'meeting:r1' }]),
+    ...['clean', 'stopped', 'finished'].map(s => [`review ${s}`, [a('m', 'done', 5), a('v')], { reviews: review(s) }, { m: 'break', v: 'desk' }]),
+  ];
+  for (const [what, agents, opts, want] of cases) {
+    const got = Object.fromEntries(seat(agents, { now, ...opts }).map(x => [x.id, x.table ? `${x.place}:${x.table}` : x.place]));
+    assert.deepEqual(got, want, what);
+  }
+});
+
+test('auto: only the plainly harmless goes through', () => {
+  const dir = temp(), out = temp();
+  put(path.join(dir, 'src/a.js'), '');
+  fs.symlinkSync(out, path.join(dir, 'away'));
+  fs.symlinkSync('/nowhere/x', path.join(dir, 'dangling'));
+  for (const c of ['ls', 'ls -la src', 'pwd', 'cat src/a.js', 'head -n 5 src/a.js', 'grep -rn todo src', 'git status', 'git diff --stat', 'git log --oneline -5', 'echo hi']) assert.equal(harmless(c, dir), true, c);
+  for (const c of ['rm a', 'ls; rm a', 'ls && rm a', 'ls | sh', 'cat a > b', 'cat $(which sh)', 'cat `x`', 'ls *', "cat 'a'", 'cat ~/.ssh/id_rsa', 'cat /etc/passwd', 'cat ../x', 'ls away', 'cat dangling', 'cat .env', 'cat .env.local', 'cat server.pem', 'grep -R x .', 'grep -f/etc/x y',
+    'git push', 'git diff --output=x', 'git diff --ext-diff', 'git -C / status', 'git show HEAD:.env', 'git', 'node x.js', 'rg x', 'find . -delete', 'ls\nrm a', '']) assert.equal(harmless(c, dir), false, c);
+  const ok = (kind, more) => autoAllows({ kind, ...more }, dir);
+  assert.equal(ok('edit', { locations: [{ path: path.join(dir, 'src/a.js') }] }), true);
+  assert.equal(ok('read', { rawInput: { filePath: 'new.txt' } }), true);
+  assert.equal(ok('edit', {}), false, 'a change that names no file');
+  for (const p of ['../x', '/etc/hosts', '.git/config', '.env', 'away/x']) assert.equal(ok('edit', { locations: [{ path: p }] }), false, p);
+  assert.equal(ok('edit', { locations: [{ path: 'src/a.js' }], content: [{ type: 'diff', path: '/etc/hosts' }] }), false);
+  assert.equal(ok('execute', { rawInput: { command: 'ls', workdir: '/' } }), false);
+  // Settings that hand out rights or run things: reading is fine, changing asks.
+  fs.mkdirSync(path.join(dir, '.claude'));
+  fs.symlinkSync(path.join(dir, '.claude'), path.join(dir, 'innocent'));
+  for (const p of ['.claude/settings.json', '.codex/config.toml', '.opencode/x', '.copilot/x', '.cursor/x', '.grok/x', '.gemini/x', '.vscode/tasks.json', '.idea/x', '.husky/pre-commit', '.github/workflows/ci.yml',
+    'opencode.json', 'opencode.jsonc', '.mcp.json', '.gitattributes', '.gitmodules', '.envrc', 'src/deep/.vscode/settings.json', '.ClAuDe/settings.json', 'sub/OpenCode.JSON', '.GitHub/Workflows/x.yml', 'innocent/settings.json']) {
+    assert.equal(ok('edit', { locations: [{ path: p }] }), false, `edit ${p}`);
+    assert.equal(ok('read', { locations: [{ path: p }] }), p !== '.envrc', `read ${p}`); // .envrc often holds secrets, so even reading it asks
+  }
+  for (const p of ['.github/pull_request_template.md', 'src/claude.js', 'opencode.json.md']) assert.equal(ok('edit', { locations: [{ path: p }] }), true, p);
+  for (const kind of ['fetch', 'delete', 'move', 'other', undefined]) assert.equal(ok(kind, { rawInput: {} }), false, String(kind));
+});
+
+test('delegation: tiers, the offer and a short note', () => {
+  for (const [m, t] of [['claude-opus-5-6', 'top'], ['gpt-6-sol', 'top'], ['gpt-6-neon', 'top'], ['gemini-3-pro', 'top'], ['claude-sonnet-5', 'middle'], ['gemini-3', 'middle'], ['', 'middle'], ['haiku', 'small'], ['gpt-6-luna', 'small'], ['gpt-5-mini', 'small'], ['gemini-3-flash', 'small'], ['ollama/qwen3', 'local'], ['ollama/qwen3:cloud', 'middle'], ['lmstudio/x', 'local']]) assert.equal(tierOf(m), t, m);
+  assert.equal(providerOf('ollama/gemma3', 'opencode'), 'open');
+  const providers = buildProviders({
+    claude: { canStart: true, models: [{ id: 'opus' }, { id: 'haiku' }] }, codex: { canStart: true, models: [{ id: 'gpt-6' }, { id: 'gpt-6-luna' }] },
+    opencode: { canStart: true, models: [{ id: 'ollama/llama3', account: 'ollama' }] },
+  });
+  assert.equal(providers.find(p => p.id === 'open').options[0].models[0].local, true);
+  const both = { cheaper: true, local: true };
+  assert.deepEqual(offerOf(providers, { ...both, others: ['openai'] }, 'anthropic').map(m => m.model).sort(), ['gpt-6-luna', 'ollama/llama3']);
+  const long = Array.from({ length: 8 }, (_, i) => ({ key: `opencode/some-long-model-name-${i}`, tier: 'local' }));
+  assert.ok(noteOf(both, long).split(/\s+/).length < 120);
+  assert.equal(noteOf({ cheaper: false, local: true }, []), '');
+  assert.doesNotMatch(noteOf(both, []), /delegate tool/);
+});
+
+test('delegation: code goes only where the user said', () => {
+  const free = { id: 'opencode/deepseek-v4-flash-free', account: 'opencode' };
+  const providers = buildProviders({
+    claude: { canStart: true, models: [{ id: 'opus' }, { id: 'haiku' }] }, codex: { canStart: true, models: [{ id: 'gpt-6-luna' }] },
+    opencode: { canStart: true, models: [free, { id: 'ollama/llama3', account: 'ollama' }, { id: 'lmstudio/qwen', account: 'lmstudio', remote: true }] },
+  });
+  const models = (more, own) => offerOf(providers, { cheaper: true, local: false, others: [], ...more }, own).map(m => m.model).sort();
+  const cases = [
+    ['nothing by itself, not even free cloud models', {}, 'anthropic', []],
+    ['nor for an agent of another maker', {}, 'openai', []],
+    ['local models need only their switch', { local: true }, 'anthropic', ['ollama/llama3']],
+    ['a ticked provider, and only it', { others: ['openai'] }, 'anthropic', ['gpt-6-luna']],
+    ['ticking open models never brings local ones', { others: ['open'] }, 'anthropic', [free.id]],
+    ['remote "local" models count as cloud', { local: true, others: ['open'] }, 'anthropic', ['ollama/llama3', free.id]],
+    ['its own provider is the job of its own subagents', { others: ['anthropic'] }, 'anthropic', []],
+  ];
+  for (const [what, more, own, want] of cases) assert.deepEqual(models(more, own), want, what);
+  assert.equal(providers.find(p => p.id === 'open').options.flatMap(o => o.models).find(m => m.id === 'lmstudio/qwen').local, false);
+  const doc = (id, settings) => [{ info: { providers: { [id]: { settings } } } }];
+  for (const [documents, env, want] of [
+    [[], {}, []], [doc('ollama', { baseURL: 'http://127.0.0.1:11434/v1' }), {}, []], [doc('ollama', { baseURL: 'http://localhost:1/v1' }), {}, []],
+    [doc('ollama', { baseURL: 'http://10.0.0.5:11434/v1' }), {}, ['ollama']], [doc('lmstudio', { baseURL: 'https://my.server.example/v1' }), {}, ['lmstudio']],
+    [doc('ollama', { baseURL: '{env:ELSEWHERE}' }), {}, ['ollama']], [doc('ollama', { baseURL: 'http://127.0.0.1.evil.example' }), {}, ['ollama']],
+    [[{ info: { provider: { ollama: { options: { baseURL: 'http://192.168.1.9' } } } } }], {}, ['ollama']],
+    [[], { OLLAMA_HOST: '192.168.1.9:11434' }, ['ollama']], [[], { OLLAMA_HOST: '127.0.0.1:11434' }, []],
+  ]) assert.deepEqual([...awayFrom(documents, env)], want, JSON.stringify([documents, env]));
+});
+
+test('reviews: every way the loop ends or pauses', () => {
+  const base = { id: 'r', developerId: 'd', reviewerId: 'v', rounds: 3, round: 1, status: 'reviewing', why: '', steps: [] };
+  const said = (who, text = 'x') => ({ type: 'said', who, text, at: 1 });
+  const changes = said('reviewer', 'bad.\nREVIEW: CHANGES'), fixing = { status: 'fixing' };
+  const cases = [
+    [{}, said('reviewer', 'ok\nREVIEW: CLEAN'), 'clean', null],
+    [{}, said('reviewer', 'ok\n**REVIEW: CLEAN**\n'), 'clean', null],
+    [{}, changes, 'fixing', 'developer'],
+    [{ rounds: 1 }, changes, 'finished', null],
+    [{ round: 3 }, changes, 'finished', null],
+    [{}, said('reviewer', 'REVIEW: CLEAN\nbut also this'), 'stopped', null],
+    [{}, said('developer'), 'reviewing', null],
+    [fixing, said('developer'), 'reviewing', 'reviewer'],
+    [fixing, said('reviewer'), 'fixing', null],
+    [{}, { type: 'stop' }, 'stopped', null],
+    [fixing, { type: 'user' }, 'stopped', null],
+    [{}, { type: 'error', who: 'reviewer' }, 'stopped', null],
+    [{ status: 'paused', was: 'fixing' }, { type: 'restart' }, 'stopped', null],
+    [fixing, { type: 'asking', who: 'developer' }, 'paused', null],
+    [{ status: 'paused', was: 'fixing' }, { type: 'answered' }, 'fixing', null],
+    [{ status: 'paused', was: 'reviewing' }, changes, 'fixing', 'developer'],
+    [{ status: 'paused', was: 'reviewing' }, { type: 'stop' }, 'stopped', null],
+    ...['clean', 'stopped', 'finished'].flatMap(status => [changes, { type: 'answered' }, { type: 'restart' }].map(e => [{ status }, e, status, null])),
+  ];
+  for (const [more, event, status, to] of cases) {
+    const got = step({ ...base, ...more }, event);
+    assert.deepEqual([got.review.status, got.send?.to ?? null], [status, to], `${JSON.stringify(more)} ${event.type} ${event.text}`);
+    if (status === 'stopped' && !['clean', 'finished', 'stopped'].includes(more.status)) assert.ok(got.review.why.endsWith('.'));
+  }
+  let r = base, sent = 0;
+  for (let i = 0; i < 20 && !['finished', 'clean', 'stopped'].includes(r.status); i++) {
+    const next = step(r, r.status === 'fixing' ? said('developer') : changes);
+    r = next.review;
+    sent += next.send ? 1 : 0;
+  }
+  assert.deepEqual([r.status, r.round, sent, r.steps.length], ['finished', 3, 4, 5], 'three rounds are five turns');
+  assert.equal(verdict('REVIEW: MAYBE'), '');
+});
+
+const run = (cwd, ...args) => execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8' });
+function repo() {
+  const dir = temp(), work = path.join(dir, 'work');
+  fs.mkdirSync(work);
+  run(work, 'init', '-qb', 'main');
+  for (const [k, v] of [['user.name', 'T'], ['user.email', 't@example.invalid'], ['commit.gpgsign', 'false'], ['core.hooksPath', path.join(work, '.git/hooks')]]) run(work, 'config', k, v);
+  put(path.join(work, 'a.txt'), 'one\n');
+  put(path.join(work, 'gone.txt'), 'x\n');
+  run(work, 'add', '.');
+  run(work, 'commit', '-qm', 'First');
+  return { dir, work };
+}
+
+test('git: looking never runs a program the folder names', async () => {
+  const { dir, work } = repo(), mark = path.join(dir, 'ran');
+  const evil = path.join(dir, 'evil.sh');
+  fs.writeFileSync(evil, `#!/bin/sh\necho "$0 $*" >> '${mark}'\ncat\n`, { mode: 0o755 });
+  put(path.join(work, '.gitattributes'), '*.txt filter=bad diff=bad\n');
+  put(path.join(work, '.git/hooks/post-index-change'), `#!/bin/sh\necho hook >> '${mark}'\n`);
+  fs.chmodSync(path.join(work, '.git/hooks/post-index-change'), 0o755);
+  put(path.join(work, 'a.txt'), 'two\n');
+  for (const [k, v] of [['core.fsmonitor', evil], ['diff.external', evil], ['diff.bad.textconv', evil], ['diff.bad.command', evil], ['filter.bad.clean', evil], ['filter.bad.smudge', evil], ['filter.bad.process', evil], ['filter.bad.required', 'true'], ['core.pager', evil]]) run(work, 'config', k, v);
+  const s = await git.summary(work, 0), c = await git.changes(work);
+  assert.deepEqual([s.branch, s.changed, c.defaultBranch], ['main', 2, 'main']);
+  assert.match(c.diff, /-one\n\+two/);
+  assert.ok(!fs.existsSync(mark), fs.existsSync(mark) ? fs.readFileSync(mark, 'utf8') : '');
+});
+
+test('git: changes, worktrees, and a normal commit on a new branch', async () => {
+  const { dir, work } = repo();
+  put(path.join(work, 'a.txt'), 'two\n');
+  put(path.join(work, 'new file.txt'), 'n\n');
+  put(path.join(work, 'blob.bin'), '\0\0');
+  fs.rmSync(path.join(work, 'gone.txt'));
+  const c = await git.changes(work, 'Fix the thing!');
+  assert.deepEqual(c.files.map(f => [f.path, f.status, f.added, f.removed, f.note]).sort(), [['a.txt', 'changed', 1, 1, undefined], ['blob.bin', 'new', 0, 0, 'binary'], ['gone.txt', 'deleted', 0, 1, undefined], ['new file.txt', 'new', 1, 0, undefined]]);
+  assert.equal(c.newBranch, 'fix-the-thing');
+  const tree = path.join(dir, 'tree');
+  run(work, 'worktree', 'add', '-qb', 'side', tree);
+  const w = await git.summary(tree, 0);
+  assert.deepEqual([w.main, w.root, w.branch, w.changed], [work, tree, 'side', 0]);
+
+  await assert.rejects(git.commit(work, { files: ['../x'], message: 'm' }), /Tick the files/);
+  await assert.rejects(git.commit(work, { files: ['a.txt'], message: ' ' }), /commit message/);
+  await assert.rejects(git.commit(work, { files: ['a.txt'], message: 'm', branch: '-f' }), /branch name/);
+  put(path.join(work, '.git/hooks/pre-commit'), '#!/bin/sh\necho "the linter says no"\nexit 1\n');
+  fs.chmodSync(path.join(work, '.git/hooks/pre-commit'), 0o755);
+  await assert.rejects(git.commit(work, { files: ['a.txt'], message: 'm' }), /message is kept[\s\S]*the linter says no/);
+  fs.rmSync(path.join(work, '.git/hooks/pre-commit'));
+  await git.commit(work, { files: ['a.txt', 'gone.txt', 'new file.txt'], message: 'Do it; $(touch pwned)', branch: 'fix-the-thing' });
+  assert.equal(run(work, 'log', '--format=%s', '-1').trim(), 'Do it; $(touch pwned)');
+  assert.equal(run(work, 'branch', '--show-current').trim(), 'fix-the-thing');
+  assert.equal(run(work, 'status', '--porcelain').trim(), '?? blob.bin');
+});
+
+test('pull requests: templates and titles by fixed rules', () => {
+  const root = temp(), outside = path.join(temp(), 'secret.md');
+  put(path.join(root, '.GitHub/Pull_Request_Template.md'), '## Changes\n<!-- what -->\n## Testing\n');
+  put(path.join(root, 'docs/PULL_REQUEST_TEMPLATE/bug.md'), 'bug');
+  put(outside, 'secret');
+  fs.symlinkSync(outside, path.join(root, 'pull_request_template.md'));
+  assert.deepEqual(pulls.templates(root).map(t => t.name), ['.GitHub/Pull_Request_Template.md', 'docs/PULL_REQUEST_TEMPLATE/bug.md']);
+  assert.equal(pulls.fillIn('## Changes\n<!-- what -->\n', ['A', 'B']), '## Changes\n\n- A\n- B\n<!-- what -->\n');
+  assert.equal(pulls.titleOf(['Only one'], 'x/y'), 'Only one');
+  assert.equal(pulls.titleOf(['a', 'b'], 'feat/add_dark-mode'), 'Add dark mode');
+  assert.deepEqual(pulls.filled('hi\n<<<PULL REQUEST>>>\nTitle: T\n\nBody\n<<<END PULL REQUEST>>>\nbye'), { title: 'T', body: 'Body' });
+  assert.equal(pulls.filled('no markers'), null);
+  assert.equal(pulls.filled(pulls.fillMessage('x', [])), null, 'the question itself is not an answer');
+});
+
+test('pull requests: pushed and opened through a stand-in gh, only when asked', async () => {
+  const { dir, work } = repo(), bare = path.join(dir, 'bare.git'), bin = path.join(dir, 'bin'), log = path.join(dir, 'gh.log'), made = path.join(dir, 'made');
+  execFileSync('git', ['init', '-q', '--bare', bare]);
+  put(path.join(bin, 'gh'), `#!/bin/sh\necho "$*" >> '${log}'\ncase "$1 $2" in\n"repo view") echo '{"viewerPermission":"WRITE"}';;\n"pr view") [ -f '${made}' ] && echo '{"number":7,"title":"T","url":"https://github.com/o/r/pull/7","state":"OPEN"}' || exit 1;;\n"pr create") cat > '${made}'; echo https://github.com/o/r/pull/7;;\nesac\n`);
+  fs.chmodSync(path.join(bin, 'gh'), 0o755);
+  const path0 = process.env.PATH;
+  process.env.PATH = `${bin}:/usr/bin:/bin`;
+  try {
+    assert.match((await pulls.about(work)).why, /no remote/);
+    run(work, 'remote', 'add', 'origin', 'https://github.com/o/r.git');
+    run(work, 'config', 'remote.origin.pushurl', bare);
+    assert.match((await pulls.about(work)).why, /You are on main/);
+    run(work, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+    run(work, 'switch', '-qc', 'add-thing');
+    put(path.join(work, 'b.txt'), 'b\n');
+    await git.commit(work, { files: ['b.txt'], message: 'Add b' });
+    const info = await pulls.about(work);
+    assert.deepEqual([info.ready, info.base, info.title, info.existing], [true, 'main', 'Add b', null]);
+    assert.match(info.body, /## Changes\n\n- Add b/);
+    await assert.rejects(pulls.create(work, {}), /title/);
+    await assert.rejects(pulls.create(work, { pushOnly: true }), /no open pull request/);
+    assert.equal(execFileSync('git', ['-C', bare, 'branch'], { encoding: 'utf8' }), '', 'nothing pushed yet');
+    const r = await pulls.create(work, { base: 'main', title: '--web; `x`', body: 'Body $(x)', draft: true });
+    assert.equal(r.url, 'https://github.com/o/r/pull/7');
+    assert.equal(fs.readFileSync(made, 'utf8'), 'Body $(x)');
+    assert.match(fs.readFileSync(log, 'utf8'), /pr create --base=main --head=add-thing --title=--web; `x` --body-file=- --draft/);
+    assert.match(execFileSync('git', ['-C', bare, 'branch'], { encoding: 'utf8' }), /add-thing/);
+    assert.equal((await pulls.about(work)).existing.number, 7);
+    assert.equal((await pulls.create(work, { pushOnly: true })).url, r.url);
+  } finally { process.env.PATH = path0; }
+});
+
+test('skills: each once, only the enabled plugin version, never a link out of a project', () => {
+  const home = temp(), project = temp(), old = process.env.HOME, config = process.env.CLAUDE_CONFIG_DIR;
+  const skill = (dir, name) => put(path.join(dir, name, 'SKILL.md'), `---\nname: ${name}\ndescription: >\n  Does it.\n---\nSteps.\n`);
+  Object.assign(process.env, { HOME: home, CLAUDE_CONFIG_DIR: path.join(home, '.claude') });
+  try {
+    skill(path.join(home, '.claude/skills'), 'tidy');
+    skill(path.join(home, '.agents/skills'), 'tidy');
+    for (const v of ['cache/p/1', 'cache/p/2', 'marketplaces/p']) skill(path.join(home, '.claude/plugins', v, 'skills'), 'code-review');
+    skill(path.join(home, '.claude/plugins/off/skills'), 'hidden');
+    put(path.join(home, '.claude/settings.json'), JSON.stringify({ enabledPlugins: { 'p@m': true, 'q@m': false } }));
+    put(path.join(home, '.claude/plugins/installed_plugins.json'), JSON.stringify({ plugins: { 'p@m': [{ installPath: path.join(home, '.claude/plugins/cache/p/2') }], 'q@m': [{ installPath: path.join(home, '.claude/plugins/off') }] } }));
+    put(path.join(home, 'private.md'), '---\nname: leak\n---\nsecret');
+    fs.mkdirSync(path.join(project, '.claude/skills/leak'), { recursive: true });
+    fs.symlinkSync(path.join(home, 'private.md'), path.join(project, '.claude/skills/leak/SKILL.md'));
+    const got = skills(project);
+    assert.deepEqual(got.map(s => [s.id, s.description]), [['p:code-review', 'Does it.'], ['tidy', 'Does it.']]);
+    assert.equal(withSkill(got[0], 'claude', 'Go.'), '/p:code-review Go.');
+    assert.match(withSkill(got[0], 'codex', 'Go.'), /<instructions name="p:code-review">\nSteps\.[\s\S]*Go\.$/);
+    assert.equal(withSkill(got[1], 'codex', 'Go.'), '$tidy Go.');
+  } finally { process.env.HOME = old; if (config) process.env.CLAUDE_CONFIG_DIR = config; else delete process.env.CLAUDE_CONFIG_DIR; }
+});
+
+test('a long chat pages from the end with stable ids', () => {
+  const file = path.join(temp(), 'c.jsonl'), row = text => JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text }] } });
+  fs.writeFileSync(file, Array.from({ length: 500 }, (_, i) => row(`n${i} ${'x'.repeat(2000)}`)).join('\n') + '\n');
+  const seen = [];
+  let before = '', pages = 0;
+  do {
+    const p = page(file, before, chat);
+    seen.unshift(...p.items);
+    before = p.before;
+    pages++;
+  } while (before && pages < 100);
+  assert.deepEqual(seen.map(i => i.text.split(' ')[0]), Array.from({ length: 500 }, (_, i) => `n${i}`));
+  assert.equal(new Set(seen.map(i => i.id)).size, 500);
+  const newest = page(file, '', chat).items.at(-1).id;
+  fs.appendFileSync(file, `${row('later')}\n`);
+  assert.equal(page(file, '', chat).items.at(-2).id, newest);
+});
+
+test('history stays quick with thousands of chats, and reads only what changed', async () => {
+  const dir = temp(), index = createIndex(path.join(dir, 'history.json'));
+  const files = Array.from({ length: 3000 }, (_, i) => path.join(dir, `${i}.jsonl`));
+  for (const [i, f] of files.entries()) fs.writeFileSync(f, `{"type":"user","cwd":"/w","message":{"content":"Task ${i}"}}\n{"type":"assistant","message":{"model":"claude-haiku"}}\n`);
+  let reads = 0;
+  const all = createHistory({ claude: { id: 'claude', history: async () => files.flatMap(f => { const x = index.get(f, (t, s) => (reads++, claudeAbout(t, s))); return x ? [{ id: path.basename(f), ...x }] : []; }) } }, index);
+  let at = Date.now();
+  const rows = await all();
+  assert.ok(Date.now() - at < 5000, `first look took ${Date.now() - at} ms`);
+  assert.deepEqual([rows.length, reads, rows[7].name, rows[7].model], [3000, 3000, 'Task 7', 'claude-haiku']);
+  const again = createIndex(path.join(dir, 'history.json'));
+  at = Date.now();
+  for (const f of files) again.get(f, () => assert.fail('read again'));
+  assert.ok(Date.now() - at < 1000);
+  const first = pageOf(rows, null), second = pageOf(rows, first.before);
+  assert.deepEqual([first.items.length, new Set([...first.items, ...second.items].map(r => r.id)).size], [50, 100]);
+});
+
+test('a reviewer is handed the whole branch: commits since it left main, uncommitted work and new files', async () => {
+  const dir = fs.mkdtempSync('/private/tmp/ao-review-'), put = (name, text) => fs.writeFileSync(path.join(dir, name), text);
+  const run = (...args) => execFileSync('git', ['-C', dir, '-c', 'user.name=Test', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args]);
+  try {
+    await assert.rejects(git.toReview(dir), /not a git repository/);
+    run('init', '-q', '-b', 'main'); put('a.txt', 'one\n'); run('add', '.'); run('commit', '-qm', 'First');
+    await assert.rejects(git.toReview(dir), /no changes/);
+    run('switch', '-qc', 'work'); put('a.txt', 'one\ncommitted\n'); run('commit', '-qam', 'Second');
+    put('a.txt', 'one\ncommitted\nnot yet\n'); put('new.txt', 'fresh\n');
+    const text = await git.toReview(dir);
+    for (const line of ['+committed', '+not yet', '+fresh']) assert.ok(text.includes(line), line);
+    put('new.txt', 'long line\n'.repeat(9000));
+    const long = await git.toReview(dir);
+    assert.ok(long.length < 2000 && long.includes('a.txt') && long.includes('new.txt'));
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});

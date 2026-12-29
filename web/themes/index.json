@@ -1,0 +1,26 @@
+[
+ {
+  "id": "original",
+  "name": "Original"
+ },
+ {
+  "id": "retro",
+  "name": "8-Bit"
+ },
+ {
+  "id": "handheld",
+  "name": "Handheld"
+ },
+ {
+  "id": "space",
+  "name": "Space Station"
+ },
+ {
+  "id": "library",
+  "name": "The Library"
+ },
+ {
+  "id": "neon",
+  "name": "Night Arcade"
+ }
+]

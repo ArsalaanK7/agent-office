@@ -1,0 +1,79 @@
+import { isLocal, tierOf } from './delegation.js';
+
+// Whose model it is (provider), which program runs it (harness), and which login it uses (account).
+export const PROVIDERS = { anthropic: 'Claude', openai: 'OpenAI', google: 'Gemini', xai: 'Grok', open: 'Local and open models', other: 'Other' };
+export const HARNESSES = {
+  claude: 'Claude Code', codex: 'Codex', antigravity: 'Antigravity', grok: 'Grok Build', opencode: 'opencode', copilot: 'Copilot CLI', other: 'Other',
+};
+const MAKER = { claude: 'anthropic', codex: 'openai', antigravity: 'google', grok: 'xai', opencode: 'open' };
+const NAMES = [
+  ['anthropic', /claude|anthropic|\b(opus|sonnet|haiku|fable)\b/],
+  ['openai', /gpt|openai|codex|\bo[1-9]\b/],
+  ['google', /gemini|gemma|google/],
+  ['xai', /grok|\bx-?ai\b|composer/],
+  ['open', /deepseek|qwen|qwq|kimi|moonshot|glm|z-?ai\b|minimax|llama|mistral|mixtral|codestral|devstral|nemotron|\bphi\b|hermes/],
+];
+
+// The model's own name decides ("github-copilot/gemini-3" is Google), then the parts before it, then the harness's maker.
+export function providerOf(modelId, harness) {
+  if (isLocal(modelId)) return 'open';
+  for (const part of String(modelId || '').toLowerCase().split('/').reverse()) {
+    const hit = NAMES.find(([, re]) => re.test(part));
+    if (hit) return hit[0];
+  }
+  return MAKER[harness] || 'other';
+}
+
+const ACCOUNTS = {
+  'github-copilot': 'GitHub Copilot', 'claude-agent': 'Claude Agent', openai: 'OpenAI', anthropic: 'Anthropic', google: 'Google',
+  xai: 'xAI', openrouter: 'OpenRouter', ollama: 'Ollama', lmstudio: 'LM Studio', opencode: 'OpenCode Zen',
+};
+export const accountName = id => ACCOUNTS[id] || id;
+export const via = (harness, account) => HARNESSES[harness] + (account ? `, ${accountName(account)}` : '');
+
+// Ways worth listing before they are set up, so Settings can say what each one needs. The order means nothing: ready ones go first.
+const KNOWN = {
+  anthropic: ['claude', 'copilot', 'opencode/claude-agent', 'opencode/github-copilot'],
+  openai: ['codex', 'copilot', 'opencode/openai', 'opencode/github-copilot'],
+  google: ['antigravity', 'copilot', 'opencode/google', 'opencode/github-copilot'],
+  xai: ['grok', 'copilot', 'opencode/xai'],
+  open: ['opencode/ollama', 'opencode/openrouter'],
+  other: [],
+};
+const keyOf = ({ harness, account }) => (account ? `${harness}/${account}` : harness);
+export const findOption = (options, way) => options.find(o => keyOf(o) === keyOf(way));
+
+// Every way to run each provider, from what the tools say about themselves. `infos` is { harness: info }.
+export function buildProviders(infos, routes = {}) {
+  const readyFirst = ready => (a, b) => ready(b) - ready(a);
+  return Object.entries(PROVIDERS).map(([id, label]) => {
+    // A saved choice stays listed even when its login is gone, so the page can say what happened.
+    const ways = new Map([...KNOWN[id], ...(routes[id] ? [keyOf(routes[id])] : [])].map(k => [k, []]));
+    for (const [harness, info] of Object.entries(infos)) {
+      for (const m of info.models || []) {
+        if (providerOf(m.id, harness) !== id) continue;
+        const key = keyOf({ harness, account: m.account });
+        ways.set(key, [...(ways.get(key) || []), { id: m.id, label: m.label || m.id, tier: tierOf(m.id, isLocal(m.id) && !m.remote), local: isLocal(m.id) && !m.remote }]);
+      }
+    }
+    const options = [...ways].map(([key, models]) => {
+      const [harness, account = ''] = key.split('/'), info = infos[harness] || {};
+      // The maker's own tool can run on its default model; any other tool must name a model of this provider.
+      const ready = !!info.canStart && (models.length > 0 || (!account && MAKER[harness] === id));
+      return { harness, account, label: via(harness, account), ready, why: ready ? '' : whyNot(harness, account, info), models };
+    }).sort(readyFirst(o => o.ready));
+    const only = options.filter(o => o.ready);
+    const { harness = '', account = '', model = '' } = routes[id] || (only.length === 1 ? { harness: only[0].harness, account: only[0].account } : {});
+    return { id, label, route: { harness, account, model }, options };
+  }).filter(p => p.options.length).sort(readyFirst(p => p.options.some(o => o.ready)));
+}
+
+// Which model to name. A tool that runs many makers' models would otherwise start on a default of its own.
+export const modelFor = (provider, option, model) => model || (option.account || MAKER[option.harness] !== provider ? option.models[0]?.id || '' : '');
+
+function whyNot(harness, account, info) {
+  if (!info.canStart) return info.why || `${HARNESSES[harness]} is not set up yet.`;
+  if (account === 'ollama') return 'Install Ollama, download a model, then press Look again.';
+  if (account) return `Sign in to ${accountName(account)} in ${HARNESSES[harness]}: run opencode auth login${account === 'claude-agent' ? ' claude-agent' : ''} in a terminal.`;
+  return `${HARNESSES[harness]} offers no model of this kind on your plan.`;
+}
