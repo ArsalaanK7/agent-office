@@ -129,6 +129,9 @@ canvas { image-rendering: pixelated; flex: none; }
 .worker[aria-pressed=true]::after { content: ""; position: absolute; inset: auto 0 -5px; height: 5px; background: var(--accent); }
 .worker .window { position: absolute; left: 0; bottom: 0; }
 .worker:focus-visible { outline-offset: 0; }
+.worker.unread::before, .who.unread b::before { content: "\2709\FE0E" / "New reply"; background: var(--accent); color: var(--accentInk); font: 18px/1 var(--text); padding: 2px 4px; }
+.worker.unread::before { position: absolute; top: 0; right: 0; z-index: 1; pointer-events: none; }
+.who.unread b::before { margin-right: 8px; }
 .worker .front { position: absolute; left: 0; bottom: 0; }
 .worker .say, #workers .table { position: absolute; pointer-events: none; }
 
@@ -139,6 +142,7 @@ canvas { image-rendering: pixelated; flex: none; }
 #popup header { display: flex; align-items: flex-start; gap: 14px; }
 #popup header > div { flex: 1; min-width: 0; display: grid; gap: 4px; }
 #popup .chip { justify-self: start; margin: 2px 0; }
+#popup .rest { justify-self: start; }
 .rename { min-height: 36px; padding: 4px 8px; margin: -6px -8px; background: none; text-align: left; line-height: 1.35; overflow-wrap: anywhere; }
 .rename:not(:disabled):hover { background: var(--panel2); }
 .rename:disabled { opacity: 1; }
@@ -336,8 +340,13 @@ h4 { margin: 8px 0 2px 8px; font: 400 16px/1.4 var(--text); color: var(--muted);
 #past-more { width: 100%; margin-top: 12px; }
 #usage h2 { margin: 12px 0 8px; font-size: 18px; }
 #usage section { margin-bottom: 16px; }
-#usage .limit p { margin: 8px 0 4px; }
-#usage meter { width: 100%; height: 18px; }
+#usage .limit p, #popup .limit p { margin: 8px 0 4px; }
+#usage meter, #popup meter { width: 100%; height: 18px; }
+.usage summary { display: flex; align-items: center; }
+.usage summary > span { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.gauge { display: grid; grid-template-columns: 5em minmax(60px, 1fr) minmax(0, 1.4fr); gap: 10px; align-items: center; }
+.gauge[hidden] { display: none; }
+.gauge span { grid-column: 3; }
 #chats-used { display: grid; gap: 4px; }
 #chats-used button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; text-align: left; }
 #chats-used b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -411,6 +420,7 @@ dialog header .close { margin: 0 -10px 0 0; }
 .more { display: grid; gap: 8px; color: var(--muted); }
 .more li { display: flex; gap: 10px; align-items: flex-start; }
 .more b { font-weight: 600; }
+#providers details details { margin-left: 17px; }
 .opens { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 #not-ready { display: grid; gap: 12px; }
 #not-ready ul { display: grid; gap: 10px; }

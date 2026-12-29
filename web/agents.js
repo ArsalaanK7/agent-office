@@ -39,6 +39,7 @@ export function createAgents(app) {
     paint(pic, t, { provider: a.provider, kind: pose, look: app.look(a.id), status: resting ? 'idle' : a.status, world: app.world, scale: 1, icon: asIcon(t, app.state.settings, a.provider) });
     pic.style.width = Math.max(t.workers.boss.w, t.workers.rest.w) + 'px';
     setText(who.firstChild, titleOf(a));
+    who.classList.toggle('unread', app.unread(a));
     setText(state, STATUS[a.status]);
     state.className = waits(a) ? 'hot' : '';
     setText(says, [kind === 'pin' && a.project, boss && a.provider !== boss.provider && a.label, a.ask?.text || clean(a.line)].filter(Boolean).join(', '));

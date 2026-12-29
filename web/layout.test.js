@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { office, tower, fit, place, sizesOf } from './layout.js';
-import { makeSeating, actions, assignLooks, modelEntries, only, phaseAt, readRoute, roll, teamsOf } from './logic.js';
+import { makeSeating, actions, assignLooks, contextUsed, gauges, markRead, modelEntries, planFor, only, phaseAt, readRoute, roll, teamsOf, unread } from './logic.js';
 
 const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url)));
 const themes = read('themes/index.json').map(({ id }) => read(`themes/${id}/theme.json`));
@@ -218,4 +218,30 @@ test('the model picker lists what works here, and the same model once per way to
   assert.equal(modelEntries(state, ['a'], { using: [usual] })[0].label, 'A, usual model');
   assert.equal(readRoute(state, { provider: 'a', harness: 'z', account: '', model: 'm1' }).why, 'Install Z.');
   assert.equal(readRoute(state, usual).why, '');
+});
+
+test('a reply stays unread until its agent is looked at', () => {
+  const read = {}, a = { id: 'a', status: 'done', line: 'Hi' }, old = { id: 'b', status: 'idle', line: 'Old' };
+  markRead(read, [a, old], null);
+  assert.deepEqual([unread(read, a), unread(read, old)], [true, false]);
+  markRead(read, [a], 'a');
+  assert.equal(unread(read, a), false);
+  markRead(read, [{ ...a, status: 'working' }], null);
+  assert.equal(unread(read, a), true); // the same words again are a new reply
+});
+
+test('usage: context only with a known window, and a plan only for agents that draw on it', () => {
+  assert.equal(contextUsed({ context: 90, window: 200 }), 45);
+  assert.equal(contextUsed({ context: 90 }), null);
+  const plans = [{ id: 'claude' }];
+  assert.equal(planFor({ harness: 'claude', account: '' }, plans), plans[0]);
+  assert.equal(planFor({ harness: 'claude', account: 'ollama' }, plans), undefined);
+  assert.equal(planFor({ harness: 'opencode', account: '' }, plans), undefined);
+});
+
+test('usage gauges: the fullest plan limit shows, and an unknown window is said, not drawn', () => {
+  const plan = { limits: [{ label: '5 hours', used: 92 }, { label: 'This week', used: 37 }] };
+  assert.deepEqual(gauges({ context: 90, window: 200 }, plan), { context: { value: 45, text: '45% full' }, plan: { value: 92, text: '92% used, 5 hours, nearly gone' } });
+  assert.deepEqual(gauges({ context: 90 }), { context: { value: null, text: '90 tokens, size not reported' }, plan: null });
+  assert.equal(gauges(null).context.text, 'not reported');
 });

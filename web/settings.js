@@ -170,9 +170,9 @@ export function createSettings(app) {
         entries: () => { const now = app.provider(p.id); return modelEntries(app.state, app.order, { only: p.id, using: now.options.map((o) => ({ provider: p.id, harness: o.harness, account: o.account, model: '' })) }); },
         pick: (e) => choose(p.id, routeOf(e), () => saveRoute(routeOf(e))) });
       rows.set(p.id, picker);
-      return el('section', {}, el('span', { className: 'face' }, el('span', { className: 'sprite' })), el('div', { className: 'main' }, el('h3'), picker.node, el('p', { className: 'warn' }), el('p', { role: 'status' }), el('ul', { className: 'more' })));
+      return el('section', {}, el('span', { className: 'face' }, el('span', { className: 'sprite' })), el('div', { className: 'main' }, el('h3'), picker.node, el('p', { className: 'warn' }), el('p', { role: 'status' }), el('ul', { className: 'more' }), el('details', {}, el('summary'), el('p', { className: 'hint' }, 'Only ticked models can be picked for new agents and helpers.'), el('ul'))));
     }, (n, p) => {
-      const face = n.firstChild, [title, , warn, status, more] = n.lastChild.children, box = t.workers.boss, scale = Math.max(1, Math.round(90 / box.h));
+      const face = n.firstChild, [title, , warn, status, more, models] = n.lastChild.children, box = t.workers.boss, scale = Math.max(1, Math.round(90 / box.h));
       paint(face, t, { provider: p.id, kind: 'boss', status: 'working', scale });
       setText(title, p.label + (settings.provider === p.id ? ', your default' : ''));
       const why = rows.get(p.id).draw(picks.get(p.id) ?? { provider: p.id, ...p.route }, 'Choose a model');
@@ -182,6 +182,22 @@ export function createSettings(app) {
         badge(k.firstChild, t, o.harness, 2);
         setText(k.lastChild.firstChild, `${o.label} is not ready. `);
         setText(k.lastChild.lastChild, o.why);
+      });
+      // One tick for each model. With several tools, each has its own list to open.
+      const ways = p.options.filter((o) => o.ready && o.models.length), off = settings.modelsOff ?? [], nested = ways.length > 1;
+      const count = (list) => { const ids = new Set(list.map((m) => m.id)); return `${[...ids].filter((id) => !off.includes(id)).length} of ${ids.size}`; };
+      models.hidden = !ways.length;
+      setText(models.firstChild, `Models for new agents: ${count(ways.flatMap((o) => o.models))}`);
+      sync(models.lastChild, ways, (o) => `${nested} ${optionId(o)}`, () => el('li', {}, nested ? el('details', {}, el('summary'), el('ul')) : el('ul')), (li, o) => {
+        if (nested) setText(li.firstChild.firstChild, `${o.label}: ${count(o.models)}`);
+        sync(nested ? li.firstChild.lastChild : li.firstChild, o.models, (m) => m.id, (m) => {
+          const box = el('input', { type: 'checkbox', onchange: () => { const now = app.state.settings.modelsOff ?? []; change(p.id, () => app.save({ modelsOff: box.checked ? now.filter((x) => x !== m.id) : [...new Set([...now, m.id])] })); } });
+          return el('li', {}, el('label', { className: 'check' }, box, el('span')));
+        }, (row, m) => {
+          const [box, text] = row.firstChild.children;
+          box.checked = !off.includes(m.id);
+          setText(text, m.label);
+        });
       });
     });
     const rest = providers.filter((p) => !isReady(p));

@@ -4,7 +4,7 @@ import { isDir, Problem, readJson, stat, writePrivate } from './lib.js';
 import { findOption, HARNESSES, PROVIDERS } from './providers.js';
 
 const EMPTY = { provider: '', folder: '', theme: '', world: '', time: 'auto', openIn: {}, setupDone: false,
-  breakMinutes: 15, restMinutes: 60, permission: {}, delegate: { local: false, cheaper: true, others: [] }, characters: {}, review: { skill: '', rounds: 1 } };
+  breakMinutes: 15, restMinutes: 60, permission: {}, delegate: { local: false, cheaper: true, others: [] }, characters: {}, review: { skill: '', rounds: 1 }, modelsOff: [] };
 const TIMES = ['auto', 'dawn', 'morning', 'afternoon', 'dusk', 'evening', 'night', 'latenight'];
 const themes = () => (readJson(path.join(import.meta.dirname, '../web/themes/index.json')) || []).map(t => t.id);
 const isWay = v => v && ['harness', 'account', 'model'].every(k => typeof v[k] === 'string');
@@ -24,6 +24,7 @@ const FITS = {
   characters: v => every(v, (theme, m) => themes().includes(theme) && every(m, (p, x) => Object.hasOwn(PROVIDERS, p) && ['person', 'icon'].includes(x))),
   review: v => isMap(v) && typeof v.skill === 'string' && Number.isInteger(v.rounds) && v.rounds >= 1 && v.rounds <= 5,
   setupDone: v => typeof v === 'boolean',
+  modelsOff: v => Array.isArray(v) && v.every(x => typeof x === 'string'),
 };
 const WRONG = {
   provider: 'Pick a provider from the list.', folder: 'That folder does not exist. Pick another folder.', theme: 'That theme does not exist. Pick one from the list.',

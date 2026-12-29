@@ -12,7 +12,7 @@ import { createHistory, pageOf } from '../history.js';
 import { createIndex, MINUTE, page } from '../lib.js';
 import { seat } from '../place.js';
 import * as pulls from '../pr.js';
-import { buildProviders, providerOf } from '../providers.js';
+import { buildProviders, modelFor, providerOf } from '../providers.js';
 import { step, verdict } from '../review.js';
 import { autoAllows, harmless } from '../rules.js';
 import { skills, withSkill } from '../skills.js';
@@ -44,6 +44,8 @@ test('who sits where: every rule', () => {
     ['employees leave after 3 minutes', [a('m'), kid('k', 'done', 4)], {}, { m: 'desk' }],
     ['a manager with busy crew has not finished', [a('m', 'idle', 90), kid('k', 'working', 0)], {}, { m: 'desk', k: 'desk' }],
     ['employees go with their manager', [a('m', 'idle', 90), kid('k', 'done', 0)], {}, {}],
+    ['sent to the break room by the user', [a('m', 'done', 1)], { sent: { m: now - MINUTE } }, { m: 'break' }],
+    ['back at its desk after new activity', [a('m', 'done', 1)], { sent: { m: now - 2 * MINUTE } }, { m: 'desk' }],
     ...['reviewing', 'fixing', 'paused'].map(s => [`review ${s}`, [a('m', 'done', 5), a('v')], { reviews: review(s) }, { m: 'meeting:r1', v: 'meeting:r1' }]),
     ...['clean', 'stopped', 'finished'].map(s => [`review ${s}`, [a('m', 'done', 20), a('v')], { reviews: review(s) }, { m: 'break', v: 'desk' }]),
   ];
@@ -338,4 +340,13 @@ test('a reviewer is handed the whole branch: commits since it left main, uncommi
     const long = await git.toReview(dir);
     assert.ok(long.length < 2000 && long.includes('a.txt') && long.includes('new.txt'));
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('a model that is switched off is never chosen for a new agent', () => {
+  const infos = { claude: { canStart: true, models: [{ id: 'opus' }, { id: 'haiku' }] } };
+  const p = buildProviders(infos, { anthropic: { harness: 'claude', account: '', model: 'opus' } }, ['opus']).find(x => x.id === 'anthropic');
+  const option = p.options.find(o => o.harness === 'claude');
+  assert.equal(p.route.model, 'haiku');
+  assert.equal(modelFor('anthropic', option, ''), 'haiku');
+  assert.deepEqual(offerOf([p], { others: ['anthropic'] }, 'openai').map(m => m.model), ['haiku']);
 });

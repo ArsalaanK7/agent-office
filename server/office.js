@@ -44,6 +44,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
   let hidden = readJson(file('hidden.json'), []);
   if (!Array.isArray(hidden)) hidden = [];
   let names = readJson(file('names.json'), {});
+  let sent = readJson(file('sent.json'), {}); // id -> its last activity when the user sent it to the break room
   const secrets = new Map(), starting = new Map(), fills = new Map();
   let delegateUrl = '';
   const index = createIndex(file('history.json'));
@@ -209,7 +210,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
     return Promise.all(Object.values(adapters).map(look));
   };
 
-  const providers = () => buildProviders(infos, settings.routes);
+  const providers = () => buildProviders(infos, settings.routes, settings.values.modelsOff);
   const allFolders = () => {
     const used = agents.filter(a => !a.parentId && !isPrivate(a.where) && isDir(a.where)).sort((a, b) => b.updatedAt - a.updatedAt).map(a => a.where);
     return [...new Set([...used, ...folders])].slice(0, 20);
@@ -222,7 +223,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
   // The note a middle-sized agent would get now, shown in Settings.
   const notePreview = () => noteOf(settings.values.delegate, offerOf(providers(), settings.values.delegate, ''));
   function state() {
-    const seated = seat(shaped(), { breakMinutes: settings.values.breakMinutes, restMinutes: settings.values.restMinutes, reviews: reviews.list });
+    const seated = seat(shaped(), { breakMinutes: settings.values.breakMinutes, restMinutes: settings.values.restMinutes, reviews: reviews.list, sent });
     return {
       agents: seated.map(({ cliArgs, program, where, ...a }) => a),
       harnesses: Object.keys(HARNESSES).filter(id => infos[id] && id !== 'other').map(id => {
@@ -274,6 +275,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
     if (!option.ready) throw new Problem(option.why, 409);
     model = modelFor(provider, option, model || (usual && p.route.model));
     if (model && !option.models.some(m => m.id === model)) throw new Problem('That model is not available there. Pick another model.');
+    if (option.models.length && !option.models.some(m => !m.off && (!model || m.id === model))) throw new Problem('That model is switched off. Pick another one, or switch it on in Settings.', 409);
     task = words ? words(option.harness) : text(task, 'Type what the agent should do.');
     const given = cleanName(name);
     permission ||= settings.values.permission[option.harness] || 'auto';
@@ -306,6 +308,16 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
     names = { ...names, [id]: clean };
     if (!clean) delete names[id];
     writePrivate(file('names.json'), JSON.stringify(names));
+    onChange();
+    return { ok: true };
+  }
+
+  function rest(id) {
+    const a = agent(id);
+    const busy = x => !['done', 'idle', 'error'].includes(x.status);
+    if (a.parentId || busy(a) || agents.some(k => k.parentId === id && busy(k))) throw new Problem('It is still at work.', 409);
+    sent = { ...sent, [id]: a.updatedAt };
+    writePrivate(file('sent.json'), JSON.stringify(sent));
     onChange();
     return { ok: true };
   }
@@ -606,7 +618,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
   return {
     dir, state, start: b => start(b), setRoute, changeSettings, refresh, message, answer: reply, stop, open, remove, pickFolder, connect, log,
     rename: (id, { name }) => rename(id, name ?? ''),
-    permission, history, activate, changes, commit, pr, createPr, fillPr, delegate,
+    rest, permission, history, activate, changes, commit, pr, createPr, fillPr, delegate,
     review: b => reviews.create(b), stopReview: id => reviews.stop(id), skills: folder => ({ items: skills(folder).map(({ file, ...s }) => s) }),
     listening: url => { delegateUrl = url; },
     hook: (input, signal) => adapters.claude?.hook(input, signal) ?? null,

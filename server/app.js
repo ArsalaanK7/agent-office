@@ -64,7 +64,7 @@ export function createApp({ office, token, hookToken }) {
       const b = await body(req);
       if (what === 'agents' && !id) return send(res, 200, await o.start(b));
       if (what === 'agents' && verb === 'pr') return send(res, 200, await (more === 'fill' ? o.fillPr(id, b) : o.createPr(id, b)));
-      if (what === 'agents' && ['message', 'answer', 'open', 'stop', 'remove', 'commit', 'permission'].includes(verb)) return send(res, 200, await o[verb](id, b));
+      if (what === 'agents' && ['message', 'answer', 'open', 'stop', 'remove', 'commit', 'permission', 'rest'].includes(verb)) return send(res, 200, await o[verb](id, b));
       if (what === 'agents' && verb === 'name') return send(res, 200, o.rename(id, b));
       if (what === 'history' && verb === 'activate') return send(res, 200, await o.activate(id));
       if (what === 'reviews') return send(res, 200, await (id ? o.stopReview(id) : o.review(b)));

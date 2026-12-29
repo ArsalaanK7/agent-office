@@ -4,16 +4,42 @@ const short = new Intl.NumberFormat('en', { notation: 'compact', maximumFraction
 export function usedText(u) {
   if (!u?.tokens) return '';
   return [`${short.format(u.tokens)} tokens`,
-    u.context && (u.window ? `context ${Math.min(100, Math.round((u.context / u.window) * 100))}% full` : `${short.format(u.context)} in context`),
+    u.context && (u.window ? `context ${contextUsed(u)}% full` : `${short.format(u.context)} in context`),
     u.requests && `${u.requests} premium ${u.requests === 1 ? 'request' : 'requests'}`,
     u.cost && `$${u.cost.toFixed(2)}`].filter(Boolean).join(', ');
 }
+
+export const contextUsed = (u) => (u?.context && u.window ? Math.min(100, Math.round((u.context / u.window) * 100)) : null);
+// The two lines the popup shows before it is opened up: how full the chat is, and the plan limit closest to running out.
+export function gauges(u, plan) {
+  const full = contextUsed(u), top = plan?.limits.reduce((a, b) => (b.used > a.used ? b : a));
+  return {
+    context: { value: full, text: full !== null ? `${full}% full` : u?.context ? `${short.format(u.context)} tokens, size not reported` : 'not reported' },
+    plan: top ? { value: top.used, text: `${Math.round(top.used)}% used, ${top.label}${top.used >= 90 ? ', nearly gone' : ''}` } : null,
+  };
+}
+export const contextText = (u) => (contextUsed(u) === null ? '' : `Context: ${short.format(u.context)} of ${short.format(u.window)} tokens`);
+// The plan this agent draws on. One run through another account (a local or keyed model) uses none of it.
+export const planFor = (a, plans = []) => (a.account ? undefined : plans.find((p) => p.id === a.harness));
 
 export const STATUS = { working: 'Working', thinking: 'Thinking', question: 'Has a question', input: 'Waiting for your input', alert: 'Needs your OK', done: 'Done', idle: 'Resting', error: 'Hit an error' };
 
 export const asks = (a) => ['question', 'input', 'alert'].includes(a.status);
 export const waits = (a) => asks(a) || a.status === 'error';
 export const isBusy = (a) => a.status === 'working' || a.status === 'thinking';
+// read: agent id -> the reply the user has seen, or null once the agent went back to work, so a same-worded one counts as new.
+export const unread = (read, a) => !isBusy(a) && !!a.line && read[a.id] !== a.line;
+// `open` is whoever the user is looking at. One first met already resting is old news. -> whether `read` changed
+export function markRead(read, agents, open) {
+  let changed = false;
+  for (const a of agents) {
+    const seen = isBusy(a) ? null : a.id === open || (!(a.id in read) && a.status === 'idle') ? a.line : undefined;
+    if (seen === undefined || read[a.id] === seen) continue;
+    read[a.id] = seen;
+    changed = true;
+  }
+  return changed;
+}
 // What to call someone: the name of the chat, or for an employee its job.
 export const titleOf = (a) => (a.parentId ? a.role : a.name) || a.name || a.label;
 export const describe = (a) => [titleOf(a), a.label, a.project, (STATUS[a.status] ?? a.status).toLowerCase()].join(', ');
@@ -120,8 +146,9 @@ export function modelEntries(state, order, { only, using = [] } = {}) {
     for (const o of p.options.filter((x) => x.ready)) {
       const base = { provider: p.id, harness: o.harness, account: o.account ?? '', group: p.label, quiet: `via ${o.label}` };
       const plain = { ...base, model: '', label: `${p.label}, usual model` };
-      if (!o.models.length || using.some((r) => routeId(r) === routeId(plain))) entries.push(plain);
-      for (const m of o.models) entries.push({ ...base, model: m.id, label: m.label, ...(m.local && { quiet: `On this Mac, via ${o.label}` }) });
+      // The usual model could be one that is switched off.
+      if (!o.models.length || (!o.models.some((m) => m.off) && using.some((r) => routeId(r) === routeId(plain)))) entries.push(plain);
+      for (const m of o.models.filter((x) => !x.off)) entries.push({ ...base, model: m.id, label: m.label, ...(m.local && { quiet: `On this Mac, via ${o.label}` }) });
     }
   }
   return entries.map((e) => ({ ...e, id: routeId(e) }));

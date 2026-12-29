@@ -165,6 +165,7 @@ export async function call(method, path, body = {}) {
     send();
     return { ok: true, note: body.deleteChat ? 'Removed. The chat is in the Trash.' : 'Removed from here. You find it in History.' };
   }
+  if (what === 'rest') { change(a, { place: 'break' }); return { ok: true }; }
   if (what === 'stop') { state.agents = state.agents.filter((x) => x.parentId !== id); change(a, { status: 'done', line: 'Stopped.' }); return { ok: true }; }
   if (kind === 'agents') { const made = start(body); say(made, 'you', body.task); send(); return { id: made.id }; }
   if (kind === 'settings') { Object.assign(state.settings, body); send(); return { ok: true }; }

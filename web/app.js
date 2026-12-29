@@ -1,5 +1,5 @@
 import { $, el, isMac, setText, remember } from './dom.js';
-import { asks, assignLooks, isBusy, makeSeating, phaseAt, roll, waits } from './logic.js';
+import { asks, assignLooks, isBusy, makeSeating, markRead, phaseAt, roll, unread, waits } from './logic.js';
 import { applyTheme, loadTheme } from './theme.js';
 import { createWorld } from './world.js';
 import { createTalk } from './talk.js';
@@ -16,6 +16,8 @@ let byId = new Map(), notice = 'Looking for agents.', latest = null, expectedHer
 const expected = new Map(); // agent id -> until when: tasks on their way to someone who was resting
 let looks = {};
 try { looks = JSON.parse(remember('looks')) ?? {}; } catch { /* a fresh start */ }
+let replies = {};
+try { replies = JSON.parse(remember('replies')) ?? {}; } catch { /* a fresh start */ }
 
 const app = {
   api, state: null, seats: null, theme: null, selected: null, order: [],
@@ -23,6 +25,7 @@ const app = {
   time: remember('time') || 'auto',
   get phase() { return app.time === 'auto' ? phaseAt(new Date().getHours()) : app.time; },
   look: (id) => looks[id] ?? 0,
+  unread: (a) => unread(replies, a),
   routes: () => Object.fromEntries(app.state.providers.map((p) => [p.id, { provider: p.id, ...p.route }])),
   agent: (id) => byId.get(id),
   harness: (id) => app.state.harnesses.find((h) => h.id === id),
@@ -101,6 +104,10 @@ function render() {
   $('waiting').disabled = !waiting;
   document.title = (waiting ? `(${waiting}) ` : '') + 'Agent Office';
   if (!state || !app.theme) return;
+  if (markRead(replies, state.agents, document.hidden ? null : app.selected)) {
+    remember('replies', JSON.stringify(Object.fromEntries(Object.entries(replies).slice(-600))));
+    queueMicrotask(ingest); // whoever was just read may now go and rest
+  }
   app.worldView.render();
   app.popup.update();
   app.chat.update();
@@ -162,7 +169,8 @@ let seen = {};
 function ingest() {
   if (!latest) return;
   const agents = latest.agents.map((a) => {
-    if (!expected.has(a.id)) return a;
+    // Nobody with an unread reply is shown in the break room.
+    if (!expected.has(a.id)) return a.place === 'break' && unread(replies, a) ? { ...a, place: 'desk' } : a;
     if (isBusy(a) || asks(a) || Date.now() > expected.get(a.id)) { expected.delete(a.id); return a; }
     return { ...a, status: 'working', place: a.place === 'break' ? 'desk' : a.place, starting: true };
   });

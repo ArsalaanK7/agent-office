@@ -154,7 +154,8 @@ export function createWorld(app) {
     } else {
       const a = app.agent(w.id);
       who = { provider: a.provider, kind: w.kind, look: app.look(a.id), flip: w.flip, status: w.kind === 'rest' ? 'idle' : a.status, icon: asIcon(t, app.state.settings, a.provider) };
-      label = describe(a);
+      label = describe(a) + (app.unread(a) ? ', new reply' : '');
+      n.classList.toggle('unread', app.unread(a));
       n.setAttribute('aria-pressed', String(app.selected === a.id));
       n.classList.toggle('calls', asks(a));
       n.classList.toggle('still', !isBusy(a) && !asks(a));

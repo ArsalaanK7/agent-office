@@ -10,7 +10,7 @@ export const tierOf = (id, local = isLocal(id)) => (local ? 'local' : SMALL.test
 
 // How a ticked provider's helpers are run: the chosen route, else the first way listed that is ready.
 export function wayOf(p) {
-  const cloud = o => o?.ready && o.models.some(m => !m.local);
+  const cloud = o => o?.ready && o.models.some(m => !m.local && !m.off);
   const chosen = p.options.find(o => o.harness === p.route?.harness && o.account === p.route?.account);
   // A route that only holds models on this Mac says nothing about where cloud work should go.
   return cloud(chosen) ? chosen : p.options.find(cloud) || null;
@@ -22,10 +22,10 @@ export function offerOf(providers, { local, others = [] }, own) {
   const out = [];
   const offered = (p, o, m) => ({ provider: p.id, harness: o.harness, account: o.account, model: m.id, tier: tierOf(m.id, !!m.local), key: m.id });
   for (const p of providers) {
-    if (local) out.push(...p.options.filter(o => o.ready).flatMap(o => o.models.filter(m => m.local).map(m => offered(p, o, m))).slice(0, 4));
+    if (local) out.push(...p.options.filter(o => o.ready).flatMap(o => o.models.filter(m => m.local && !m.off).map(m => offered(p, o, m))).slice(0, 4));
     const way = p.id !== own && others.includes(p.id) && wayOf(p);
     if (!way) continue;
-    const models = way.models.filter(m => !m.local).map(m => offered(p, way, m));
+    const models = way.models.filter(m => !m.local && !m.off).map(m => offered(p, way, m));
     const pick = models.find(m => m.tier === 'small') || models.find(m => m.tier === 'middle') || models[0];
     if (pick) out.push(pick);
   }

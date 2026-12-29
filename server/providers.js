@@ -44,7 +44,7 @@ const keyOf = ({ harness, account }) => (account ? `${harness}/${account}` : har
 export const findOption = (options, way) => options.find(o => keyOf(o) === keyOf(way));
 
 // Every way to run each provider, from what the tools say about themselves. `infos` is { harness: info }.
-export function buildProviders(infos, routes = {}) {
+export function buildProviders(infos, routes = {}, off = []) {
   const readyFirst = ready => (a, b) => ready(b) - ready(a);
   return Object.entries(PROVIDERS).map(([id, label]) => {
     // A saved choice stays listed even when its login is gone, so the page can say what happened.
@@ -53,7 +53,7 @@ export function buildProviders(infos, routes = {}) {
       for (const m of info.models || []) {
         if (providerOf(m.id, harness) !== id) continue;
         const key = keyOf({ harness, account: m.account });
-        ways.set(key, [...(ways.get(key) || []), { id: m.id, label: m.label || m.id, tier: tierOf(m.id, isLocal(m.id) && !m.remote), local: isLocal(m.id) && !m.remote }]);
+        ways.set(key, [...(ways.get(key) || []), { id: m.id, label: m.label || m.id, tier: tierOf(m.id, isLocal(m.id) && !m.remote), local: isLocal(m.id) && !m.remote, ...(off.includes(m.id) && { off: true }) }]);
       }
     }
     const options = [...ways].map(([key, models]) => {
@@ -64,12 +64,15 @@ export function buildProviders(infos, routes = {}) {
     }).sort(readyFirst(o => o.ready));
     const only = options.filter(o => o.ready);
     const { harness = '', account = '', model = '' } = routes[id] || (only.length === 1 ? { harness: only[0].harness, account: only[0].account } : {});
-    return { id, label, route: { harness, account, model }, options };
+    // A choice that was switched off gives way to one that is on. The saved one stays, for when it is switched on again.
+    const there = findOption(options, { harness, account })?.models || [];
+    return { id, label, route: { harness, account, model: there.some(m => m.off && (!model || m.id === model)) || (!model && there.some(m => m.off)) ? there.find(m => !m.off)?.id || '' : model }, options };
   }).filter(p => p.options.length).sort(readyFirst(p => p.options.some(o => o.ready)));
 }
 
 // Which model to name. A tool that runs many makers' models would otherwise start on a default of its own.
-export const modelFor = (provider, option, model) => model || (option.account || MAKER[option.harness] !== provider ? option.models[0]?.id || '' : '');
+// With one switched off, the tool's own default could be that one, so a model is named then too.
+export const modelFor = (provider, option, model) => model || (option.account || MAKER[option.harness] !== provider || option.models.some(m => m.off) ? option.models.find(m => !m.off)?.id || '' : '');
 
 function whyNot(harness, account, info) {
   if (!info.canStart) return info.why || `${HARNESSES[harness]} is not set up yet.`;
