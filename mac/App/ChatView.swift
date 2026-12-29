@@ -111,7 +111,7 @@ struct ChatView: View {
 }
 struct BackButton: View {
     let act: () -> Void
-    var body: some View { Button(action: act) { HStack(spacing: 8) { Image(systemName: "chevron.left").font(.system(size: 14, weight: .black)); Text("Back") } }.buttonStyle(.pixel).help("Back to the office (Escape)") }
+    var body: some View { Button(action: act) { HStack(spacing: 8) { Image(systemName: "chevron.left").font(.system(size: 14, weight: .black)); Text("Back").fixedSize() } }.buttonStyle(.pixel).help("Back to the office (Escape)") }
 }
 
 private struct Log: View {

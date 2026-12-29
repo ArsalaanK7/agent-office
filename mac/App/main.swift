@@ -76,6 +76,30 @@ import SwiftUI
 
     func applicationShouldTerminate(_ app: NSApplication) -> NSApplication.TerminateReply {
         store.prefs.save()
+        let unsaved = Shelf.unsaved
+        if !unsaved.isEmpty && !stopping {
+            let box = NSAlert()
+            box.messageText = unsaved.count == 1 ? "\(lastPart(unsaved[0].path)) is not saved." : "\(unsaved.count) files are not saved."
+            box.informativeText = unsaved.count == 1 ? "What you typed is lost if you quit without saving." : "\(unsaved.prefix(8).map(\.path).joined(separator: "\n"))\n\nWhat you typed is lost if you quit without saving."
+            for title in ["Save and quit", "Cancel", "Quit without saving"] { box.addButton(withTitle: title) }
+            box.buttons[2].hasDestructiveAction = true
+            switch box.runModal() {
+            case .alertFirstButtonReturn:
+                Task {
+                    var failed: OpenFile?
+                    for f in unsaved where !(await f.save(store.api)) { failed = failed ?? f }
+                    // Not from inside this task: quitting waits for the main queue, which would be standing still.
+                    guard let failed else { return RunLoop.main.perform { NSApp.terminate(nil) } }
+                    let no = NSAlert()
+                    no.messageText = "\(lastPart(failed.path)) was not saved, so Agent Office stays open."; no.informativeText = failed.said
+                    no.runModal()
+                    store.openDev(tab: "files")
+                }
+                return .terminateCancel
+            case .alertThirdButtonReturn: break
+            default: return .terminateCancel
+            }
+        }
         guard server.isRunning, !stopping else { return .terminateNow } // someone else's server stays
         let count = store.agents.filter { $0.owned && ($0.isBusy || $0.asks) }.count
         if count > 0 {
@@ -120,6 +144,13 @@ func item(_ title: String, _ action: Selector?, _ key: String = "", _ mods: NSEv
     return i
 }
 
+// The text view's own find bar reads what to do from the item's tag.
+func find(_ title: String, _ action: NSTextFinder.Action, _ key: String, _ mods: NSEvent.ModifierFlags = .command) -> NSMenuItem {
+    let i = item(title, #selector(NSResponder.performTextFinderAction(_:)), key, mods)
+    i.tag = action.rawValue
+    return i
+}
+
 let app = NSApplication.shared
 let office = MainActor.assumeIsolated { App() }
 app.delegate = office
@@ -131,10 +162,11 @@ bar.addItem(menu("Agent Office", [
     item("Hide Agent Office", #selector(NSApplication.hide(_:)), "h"), item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]), .separator(),
     item("Quit Agent Office", #selector(NSApplication.terminate(_:)), "q"),
 ]))
-bar.addItem(menu("File", [item("New Agent", #selector(App.newAgent(_:)), "n"), item("Developer Room", #selector(App.developerRoom(_:)), "d", [.command, .shift])]))
+bar.addItem(menu("File", [item("New Agent", #selector(App.newAgent(_:)), "n"), item("Developer Room", #selector(App.developerRoom(_:)), "d", [.command, .shift]), .separator(), item("Save", Selector(("saveDocument:")), "s")]))
 bar.addItem(menu("Edit", [
     item("Undo", Selector(("undo:")), "z"), item("Redo", Selector(("redo:")), "z", [.command, .shift]), .separator(),
-    item("Cut", #selector(NSText.cut(_:)), "x"), item("Copy", #selector(NSText.copy(_:)), "c"), item("Paste", #selector(NSText.paste(_:)), "v"), item("Select All", #selector(NSText.selectAll(_:)), "a"),
+    item("Cut", #selector(NSText.cut(_:)), "x"), item("Copy", #selector(NSText.copy(_:)), "c"), item("Paste", #selector(NSText.paste(_:)), "v"), item("Select All", #selector(NSText.selectAll(_:)), "a"), .separator(),
+    find("Find…", .showFindInterface, "f"), find("Find Next", .nextMatch, "g"), find("Find Previous", .previousMatch, "g", [.command, .shift]),
 ]))
 bar.addItem(menu("View", [item("Show or Hide Panel", #selector(App.panel(_:)), "0"), item("Next Agent That Needs You", #selector(App.nextWaiting(_:)), "j"), .separator(), item("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control])]))
 let windows = menu("Window", [item("Close", #selector(NSWindow.performClose(_:)), "w"), item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"), item("Zoom", #selector(NSWindow.performZoom(_:)))])

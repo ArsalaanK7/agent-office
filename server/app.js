@@ -69,15 +69,16 @@ export function createApp({ office, token, hookToken }) {
       return o.terminals.watch(res);
     }
     if (get && what === 'terminals') return send(res, 200, { items: o.terminals.list() });
-    if (get && what === 'dev') return send(res, 200, await o.lookAt(Object.fromEntries(query)));
+    if (get && what === 'dev') return send(res, 200, await (id ? o.devGet(id, Object.fromEntries(query)) : o.lookAt(Object.fromEntries(query))));
     if (!get) {
       const b = await body(req);
       if (what === 'terminals' && !id) return send(res, 200, await o.openTerminal(b));
       if (what === 'terminals' && ['input', 'size', 'close'].includes(verb)) return send(res, 200, await o.terminals[verb](id, b));
       if (what === 'dev' && id === 'open') return send(res, 200, await o.openApp(b));
+      if (what === 'dev' && id) return send(res, 200, await o.devAct(id, b));
       if (what === 'agents' && !id) return send(res, 200, await o.start(b));
       if (what === 'agents' && verb === 'pr') return send(res, 200, await (more === 'fill' ? o.fillPr(id, b) : o.createPr(id, b)));
-      if (what === 'agents' && ['message', 'answer', 'open', 'stop', 'remove', 'commit', 'permission', 'rest'].includes(verb)) return send(res, 200, await o[verb](id, b));
+      if (what === 'agents' && ['message', 'apart', 'answer', 'open', 'stop', 'remove', 'commit', 'permission', 'rest'].includes(verb)) return send(res, 200, await o[verb](id, b));
       if (what === 'agents' && verb === 'name') return send(res, 200, o.rename(id, b));
       if (what === 'history' && verb === 'activate') return send(res, 200, await o.activate(id));
       if (what === 'reviews') return send(res, 200, await (id ? o.stopReview(id) : o.review(b)));

@@ -3,6 +3,27 @@ import { LEAVE, MINUTE } from './lib.js';
 
 const atWork = a => ['working', 'thinking', 'question', 'input', 'alert'].includes(a.status);
 const finished = a => a.status === 'done' || a.status === 'idle';
+// A manager that uses an MCP server is shown with a helper in the hard hat beside it, and keeps its own clothes. The helper
+// is only a picture of that work: it takes no messages, has its manager's chat, and leaves with the turn.
+const NOTHING = { steer: false, queue: false, send: false, answer: false, stop: false, open: false, permission: false, rename: false, readOnly: false };
+export const withHats = agents => agents.flatMap(a => {
+  if (a.parentId || !a.mcp) return [a];
+  const own = { ...a, mcp: '' };
+  if (!atWork(a)) return [own];
+  return [own, { ...own, id: `${a.id}/mcp`, hat: true, parentId: a.id, mcp: a.mcp, role: a.mcp, name: a.mcp, status: ['working', 'thinking'].includes(a.status) ? 'working' : 'idle',
+    line: '', said: '', ask: null, limit: null, owned: false, closed: false, permission: null, used: null, can: NOTHING, why: `This is ${a.mcp}, an MCP server its manager is using.` }];
+});
+
+// Who works in the very same copy of a repository at the same time: id -> the others. A reviewer changes nothing, so it does not count.
+export function sharing(agents, rootOf, reviews = []) {
+  const reading = new Set(reviews.filter(r => running(r)).map(r => r.reviewerId)), copies = new Map();
+  for (const a of agents) {
+    const root = !a.parentId && atWork(a) && a.role === 'Manager' && !reading.has(a.id) && rootOf(a.where);
+    if (root) copies.set(root, [...(copies.get(root) || []), a.id]);
+  }
+  return new Map([...copies.values()].filter(ids => ids.length > 1).flatMap(ids => ids.map(id => [id, ids.filter(x => x !== id)])));
+}
+
 export const running = r => ['reviewing', 'fixing', 'paused'].includes(r.status);
 
 // Returns the agents still in the scene, each with `place` and `table`. A finished manager stays at its desk for `breakMinutes`, then rests for `restMinutes` (0: never leaves).

@@ -2,13 +2,40 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
 import { formAsk, permission, questions } from '../asks.js';
-import { clip, home, isDir, lastWords, LEAVE, list, MINUTE, page, plain, Problem, readJson, rpc, run, stat, tail, which } from '../lib.js';
+import { clip, home, head, isDir, lastTurn, lastWords, LEAVE, list, MINUTE, page, plain, Problem, readJson, rpc, run, stat, stays, tail, which } from '../lib.js';
 
 const base = () => process.env.CODEX_HOME || home('.codex');
 
 const ELSEWHERE = 'This chat is still open in another window. Close it there first.';
 // Codex keeps a lock file for as long as some program can write to a chat.
 const held = id => !!stat(path.join(base(), 'thread-writer-locks', `${id}.lock`));
+
+// The Codex app copies chats of other tools in and stamps every old message with the time of the copy.
+let imports = { key: '', at: new Map() };
+function importedAt(id) {
+  const file = path.join(base(), 'external_agent_session_imports.json'), key = `${file}:${stat(file)?.mtimeMs}`;
+  if (key !== imports.key) imports = { key, at: new Map((readJson(file)?.records || []).map(r => [r.imported_thread_id, r.imported_at * 1000])) };
+  return imports.at.get(id) || 0;
+}
+// Run by a program (`codex exec`, the SDK, MCP, or this app's own errands and helpers), not typed at.
+const programs = new Map();
+function byProgram(t) {
+  if (!programs.has(t.log)) {
+    const by = head(t.log).match(/"originator":"([^"]*)"/)?.[1];
+    if (by === undefined) return /^(exec|mcp)$/.test(t.source);
+    programs.set(t.log, /^(exec|mcp)$/.test(t.source) || /^(codex_exec|codex_sdk|agent-office)/.test(by));
+  }
+  return programs.get(t.log);
+}
+export function codexTurn({ type, payload: p }) {
+  if (type === 'response_item') return p.type === 'message' && p.role !== 'assistant' ? null : 'work';
+  if (type !== 'event_msg') return null;
+  if (/^(task_complete|turn_aborted)$/.test(p.type)) return 'end';
+  const text = p.type === 'user_message' ? p.message : p.type === 'item_completed' && p.item?.type === 'UserMessage' ? (p.item.content || []).map(c => c.text || '[picture]').join('') : null;
+  if (typeof text !== 'string') return null;
+  const said = text.replace(/<system-reminder>[\s\S]*?<\/system-reminder>/g, '').trim();
+  return !said || /^<(task-notification|subagent_notification|command-|local-command|environment_context)/.test(said) ? 'machine' : 'user';
+}
 
 export default ctx => {
   const mine = () => [...ctx.owned.values()].filter(r => r.harness === 'codex');
@@ -152,7 +179,7 @@ export default ctx => {
       return seen.rows;
     };
   };
-  const threads = cached(`SELECT t.id, t.rollout_path AS log, t.cwd, coalesce(nullif(t.name, ''), t.title) AS name, t.model, t.agent_nickname AS nick, t.agent_role AS role,
+  const threads = cached(`SELECT t.id, t.rollout_path AS log, t.cwd, coalesce(nullif(t.name, ''), t.title) AS name, t.model, t.agent_nickname AS nick, t.agent_role AS role, t.source,
     t.created_at_ms AS startedAt, t.updated_at_ms AS updatedAt, e.parent_thread_id AS parent FROM threads t LEFT JOIN thread_spawn_edges e ON e.child_thread_id = t.id
     WHERE ${SHOWN} ORDER BY t.updated_at_ms DESC LIMIT 200`);
   const every = cached(`SELECT t.id, t.cwd AS folder, substr(coalesce(nullif(t.name, ''), t.title), 1, 200) AS name, t.model, t.updated_at_ms AS updatedAt, t.rollout_path AS log
@@ -189,6 +216,13 @@ export default ctx => {
       for (const t of rows.filter(t => !t.parent)) {
         const a = !seenIds.has(`codex:${t.id}`) && !t.cwd.startsWith(ctx.aside) && agentOf(t);
         if (!a) continue;
+        // One of ours that is open in another window now stays whatever was said.
+        if (!ctx.owned.has(`codex:${t.id}`)) {
+          const turn = !byProgram(t) && lastTurn(t.log, codexTurn), copied = importedAt(t.id);
+          const since = stays(turn && turn.asked > copied + 5000 ? turn : null, { busy: !['idle', 'error'].includes(a.status), window: ctx.window(), kept: ctx.kept(`codex:${t.id}`) });
+          if (!since) continue;
+          if (['idle', 'error'].includes(a.status)) a.updatedAt = since;
+        }
         seenIds.add(`codex:${t.id}`);
         const closed = !held(t.id) && ['idle', 'error'].includes(a.status);
         out.push({ ...a, id: `codex:${t.id}`, closed, can: { open: true, send: closed }, why: closed ? '' : ELSEWHERE, cli: cli(t.id) });

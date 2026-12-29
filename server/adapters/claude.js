@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { claudeAsk, statusOf } from '../asks.js';
 import { hooksBlocked, hooksCurrent, hooksOn, nudge, setHooks } from '../claude-hooks.js';
-import { alive, childEnv, clip, ends, field, head, home, isDir, jsonLines, lastWords, LEAVE, list, MINUTE, page, pause, plain, Problem, ps, readJson, RECENT, run, stat, tail, tally, which } from '../lib.js';
+import { alive, childEnv, clip, ends, field, head, home, isDir, jsonLines, lastTurn, lastWords, LEAVE, list, MINUTE, page, pause, plain, Problem, ps, readJson, RECENT, run, stat, stays, tail, tally, which } from '../lib.js';
 
 const base = () => process.env.CLAUDE_CONFIG_DIR || home('.claude');
 
@@ -43,6 +43,29 @@ export function count(sum, r) {
   sum.tokens = (sum.tokens || 0) + all - (sum.seen.get(r.message.id) || 0);
   sum.seen.set(r.message.id, all);
   sum.context = context;
+}
+// What a chat began with. Going back in a chat, or branching off, leaves the old file behind and copies its rows into a new one.
+const roots = new Map();
+function rootOf(file) {
+  if (!roots.has(file)) { const id = head(file, 256 << 10).match(/"uuid":"([\w-]+)"/)?.[1]; if (!id) return ''; roots.set(file, id); } // the start of a file never changes
+  return roots.get(file);
+}
+
+// Who a row of a transcript speaks for. Claude Code marks what did not come from the user; SDK entrypoints (`claude -p`, programs) never do.
+export function claudeTurn(r) {
+  if (r.isSidechain) return null;
+  if (r.type === 'assistant') return /end_turn|stop_sequence|max_tokens/.test(r.message?.stop_reason || '') ? 'end' : 'work';
+  const queued = r.type === 'attachment' && r.attachment?.type === 'queued_command' && r.attachment; // typed while it was busy
+  if (!queued && r.type !== 'user') return null;
+  const c = queued ? queued.prompt : r.message?.content, blocks = Array.isArray(c) ? c : [{ type: 'text', text: String(c ?? '') }];
+  if (blocks.some(b => b.type === 'tool_result')) return 'work';
+  const from = (queued || r).origin?.kind, said = blocks.map(b => (b.type === 'text' ? b.text : '')).join('').replace(/<system-reminder>[\s\S]*?<\/system-reminder>/g, '').trim();
+  if ((from && from !== 'human') || r.entrypoint?.startsWith('sdk')) return 'machine';
+  if (said.startsWith('[Request interrupted')) return 'end';
+  if (r.isMeta || r.isCompactSummary || r.hostSaysNotTyped || (queued && queued.commandMode !== 'prompt')) return null;
+  if (from === 'human') return said.startsWith('<task-notification') || !(said || blocks.some(b => b.type === 'image')) ? null : 'user';
+  // Older versions do not say who: anything in angle brackets is one of their own notes.
+  return said && !r.mayNotBeTyped && !/^(<|Caveat:)/.test(said) ? 'user' : null;
 }
 const usedIn = file => {
   const { seen, ...used } = (file && tally(file, '"usage"', count)) || {};
@@ -200,29 +223,34 @@ export default ctx => {
     });
   }
 
+  // null for one that does not belong in the office (see `stays`).
   function stranger(s, connected, blocked) {
     const file = transcript(s.sessionId, s.cwd), t = (file && tail(file, summary)) || {}, x = strangers.get(s.sessionId);
-    const busy = working(s, t), waiting = s.status === 'waiting';
+    const busy = working(s, t), waiting = s.status === 'waiting', atWork = busy || waiting || !!x?.pending.length;
     if (x) {
       x.pid = s.pid;
       settle(x, waiting || !s.status); // older versions do not say whether they wait
       if (busy) x.sentAt = 0;
       if (!busy && x.wake && x.now.length + x.later.length) x.wake({ wake: told([...x.now.splice(0), ...x.later.splice(0)]) });
     }
-    const at = s.statusUpdatedAt || s.startedAt, waking = !busy && Date.now() - (x?.sentAt || 0) < 8000;
+    // One of ours that is open in another window now stays whatever was said.
+    const since = ctx.owned.has(`claude:${s.sessionId}`) ? s.statusUpdatedAt || s.startedAt
+      : stays(file && lastTurn(file, claudeTurn), { busy: atWork, window: ctx.window(), kept: ctx.kept(`claude:${s.sessionId}`) });
+    const waking = !busy && Date.now() - (x?.sentAt || 0) < 8000;
+    if (!since) return null;
     const ask = x?.pending[0]?.ask || (waiting && t.open ? readOnly(t.open) : null);
     // Claude names a chat after its folder until it has a title, and that is not a name.
     const given = s.name && (s.nameSource === 'user' || !s.name.startsWith(path.basename(s.cwd))) ? s.name : '';
     const name = (s.nameSource === 'user' && s.name) || t.title || (file && ctx.index.get(file, about)?.name) || given || 'New chat';
     return {
       id: `claude:${s.sessionId}`, harness: 'claude', name, folder: s.cwd, model: t.model || '',
-      status: waiting || x?.pending.length ? (ask ? statusOf(ask) : 'alert') : busy ? t.phase || 'working' : waking ? 'thinking' : ctx.rested(at), line: t.line || '', said: t.said || '', ask,
+      status: waiting || x?.pending.length ? (ask ? statusOf(ask) : 'alert') : busy ? t.phase || 'working' : waking ? 'thinking' : ctx.rested(since), line: t.line || '', said: t.said || '', ask,
       can: { steer: !!x && busy, queue: (!!x && busy) || waking || (connected && waiting), send: !!x?.wake && !busy && !waking, answer: !!x?.pending.length, stop: false, open: true },
       why: blocked || (!connected ? 'Connect Claude to send messages here.'
         : waiting && !x?.pending.length ? 'It asked before Agent Office was listening. Open the chat to answer.'
           : !x && busy ? 'You can send messages here after its next step.'
             : !busy && !x?.wake && !waking ? (hooksCurrent(base(), ctx.dir) ? 'Its window is not listening yet. Send it one message there, then you can give it tasks here.' : AGAIN) : ''),
-      cli: cli(s.sessionId, true), startedAt: s.startedAt, updatedAt: Math.max(at, stat(file)?.mtimeMs || 0),
+      cli: cli(s.sessionId, true), startedAt: s.startedAt, updatedAt: atWork || waking ? Math.max(since, stat(file)?.mtimeMs || 0) : since,
     };
   }
   const working = (s, t) => (s.status ? s.status !== 'idle' : !t?.done); // older versions do not write a status
@@ -300,31 +328,42 @@ export default ctx => {
     async list() {
       const sessions = live(await ps()), blocked = hooksBlocked(base()), connected = !blocked && hooksOn(base());
       const pids = new Set(mine().map(r => r.proc?.pid));
-      const out = [], seen = new Set();
+      const out = [], seen = new Set(), newest = new Map(); // what a chat began with -> when its newest copy was last at work
       const add = (agent, file, running, size) => {
         seen.add(agent.id);
+        const root = file && rootOf(file);
+        if (root) newest.set(root, Math.max(newest.get(root) || 0, agent.updatedAt));
         const used = usedIn(file), t = (file && tail(file, summary)) || {}, stopped = t.error && ['done', 'idle'].includes(agent.status);
         out.push({ ...agent, said: agent.said || t.said || '', mcp: agent.mcp || t.mcp, ...(stopped && { status: 'error', line: t.error }), used: used && { ...used, ...room(agent.model, size) } }, ...(file ? employees(agent.id.slice(7), file, running).map(e => ({ ...e, folder: e.folder || agent.folder })) : []));
       };
       for (const s of sessions) {
         if (pids.has(s.pid) || s.cwd?.startsWith(ctx.aside)) continue; // ours, or the Front Desk
-        add(stranger(s, connected, blocked), transcript(s.sessionId, s.cwd), true);
+        const a = stranger(s, connected, blocked);
+        if (a) add(a, transcript(s.sessionId, s.cwd), true);
       }
       for (const rec of mine()) {
         rec.away = seen.has(`claude:${rec.id}`); // opened in a terminal or the app: that window has it now
         if (rec.away) continue;
         add({ ...ctx.view(rec, { steer: true, close: !!rec.proc }), model: rec.modelNow || rec.model, cli: cli(rec.id) }, transcript(rec.id, rec.folder), !!rec.proc, rec.compactWindow);
       }
-      for (const { id, file, at, startedAt } of recent()) {
+      const closed = [];
+      for (const { id, file, startedAt } of recent()) {
         if (seen.has(`claude:${id}`)) continue;
         const t = tail(file, summary);
-        if (!t?.cwd || !t.spoke || t.cwd.startsWith(ctx.aside)) continue;
+        const since = t?.cwd && !t.cwd.startsWith(ctx.aside) && stays(lastTurn(file, claudeTurn), { window: ctx.window(), kept: ctx.kept(`claude:${id}`) });
+        if (since) closed.push({ id, file, startedAt, t, since });
+      }
+      const back = x => (ctx.kept(`claude:${x.id}`) ? 1 : 0); // brought back by the user: it hides no other copy, so it goes last
+      for (const { id, file, startedAt, t, since } of closed.sort((a, b) => back(a) - back(b) || b.since - a.since)) {
+        // An older copy of a chat that is here already, unless the user asked for this very one.
+        if (newest.get(rootOf(file)) >= since && !ctx.kept(`claude:${id}`)) continue;
         add({
           id: `claude:${id}`, harness: 'claude', name: t.title || ctx.index.get(file, about)?.name || 'New chat', folder: t.cwd, model: t.model, status: 'idle', line: t.line, ask: null,
-          closed: true, can: { open: true, send: true }, cli: cli(id), startedAt, updatedAt: at,
+          closed: true, can: { open: true, send: true }, cli: cli(id), startedAt, updatedAt: since,
         }, file, false);
       }
-      for (const id of strangers.keys()) if (!seen.has(`claude:${id}`)) { const x = strangers.get(id); x.wake?.(null); x.pending.forEach(p => p.drop()); strangers.delete(id); }
+      const open = new Set(sessions.map(s => s.sessionId));
+      for (const id of strangers.keys()) if (!open.has(id) && !seen.has(`claude:${id}`)) { const x = strangers.get(id); x.wake?.(null); x.pending.forEach(p => p.drop()); strangers.delete(id); }
       return out;
     },
 
@@ -448,7 +487,7 @@ export default ctx => {
 
 // What the end of a transcript says about its session.
 export function summary(rows) {
-  const s = { line: '', said: '', error: '', mcp: '', model: '', title: '', cwd: '', phase: 'thinking', open: null, done: false, spoke: false };
+  const s = { line: '', said: '', error: '', mcp: '', model: '', title: '', cwd: '', phase: 'thinking', open: null, done: false };
   const open = new Map();
   for (const r of rows) {
     if (r.cwd) s.cwd = r.cwd;
@@ -458,7 +497,6 @@ export function summary(rows) {
     const blocks = Array.isArray(r.message?.content) ? r.message.content : [];
     if (r.type === 'assistant') {
       s.error = r.isApiErrorMessage ? clip(blocks[0]?.text) : '';
-      s.spoke = true;
       if (r.message.model && r.message.model !== '<synthetic>') s.model = r.message.model;
       for (const b of blocks) {
         s.phase = b.type === 'thinking' ? 'thinking' : 'working';

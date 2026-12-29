@@ -18,7 +18,39 @@ async function chats(window) {
     seen = { at: Date.now(), key, rows: seen.rows };
     seen.rows = (await api('/api/session?limit=50&archived=false')).data || [];
   }
-  return sessions(seen.rows, Date.now(), window);
+  const out = sessions(seen.rows, Date.now(), window);
+  for (const a of out) if (!a.parentId) a.turn = await turnOf(a.id.slice(9), a.updatedAt);
+  return out;
+}
+// The user's last message and the last answer to it, asked of opencode again only when the chat changed.
+const turns = new Map();
+async function turnOf(id, updated) {
+  const old = turns.get(id);
+  if (old?.updated === updated) return old.turn;
+  const rows = [];
+  let turn = null;
+  for (let cursor = '', n = 0; n < 10 && !turn?.asked; n++) { // shortcut: a message further back than 500 is not found, raise when a turn is that long
+    const page = await api(`/api/session/${id}/message?limit=50${cursor ? `&cursor=${encodeURIComponent(cursor)}` : '&order=desc'}`).catch(() => null);
+    if (!page) return old?.turn || null;
+    rows.push(...page.data || []);
+    turn = opencodeTurn(rows);
+    cursor = page.data?.length === 50 && page.cursor?.next;
+    if (!cursor) break;
+  }
+  turns.set(id, { updated, turn });
+  return turn;
+}
+// `rows` newest first.
+export function opencodeTurn(rows) {
+  const from = rows.findIndex(m => m.type === 'user' && (m.text?.trim() || m.files?.length));
+  if (from < 0) return null;
+  const asked = rows[from].time?.created || 0;
+  let end = asked;
+  for (const m of rows.slice(0, from).reverse()) {
+    if (m.type === 'synthetic') break; // a turn something else started
+    if (m.type === 'assistant') end = Math.max(end, m.time?.completed || m.time?.created || 0);
+  }
+  return { asked, end, mine: !rows.slice(0, from).some(m => m.type === 'synthetic') };
 }
 export const sessions = (rows, now = Date.now(), window = RECENT) => rows.filter(s => now - s.time.updated < window).map(s => {
   const busy = (s.time.busy || 0) > (s.time.idle || 0) && now - s.time.updated < 5 * 60_000;

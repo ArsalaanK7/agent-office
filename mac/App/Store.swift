@@ -3,7 +3,7 @@ import AppKit
 import Observation
 import SwiftUI
 
-enum Sheet: Equatable { case settings(String), setup, review(String?), rounds(String), remove([String]) }
+enum Sheet: Equatable { case settings(String), setup, review(String?), rounds(String), remove([String]), hand(Hand) }
 struct Place: Equatable { var folder = ""; var agent: String?; var tab = "git" } // agent: whose copy, nil for the folder itself
 struct Sent: Equatable { enum Kind { case sending, sent, failed }; var text: String, note: String, kind: Kind }
 struct TerminalOrder: Equatable { var id = UUID(); var folder: String?; var agent: String?; var args: [String]?; var title: String?; var type: String? }
@@ -30,6 +30,7 @@ struct TerminalOrder: Equatable { var id = UUID(); var folder: String?; var agen
     var drafts: [String: String] = [:]
     var formGiven: (task: String, folder: String?, route: Route?)? // for the front desk's form, from an agent that cannot take the work
     var readNotice = ""
+    var readShares = ""       // the warning about a shared copy that was read
     @ObservationIgnored let prefs = Prefs()
     @ObservationIgnored var api: API?
     // Set by the scene: where a worker stands, from the top left of the world, and bringing one into view.
@@ -76,6 +77,10 @@ struct TerminalOrder: Equatable { var id = UUID(); var folder: String?; var agen
         (gone.gone, gone.status, gone.ask, gone.review, gone.can, gone.why) = (true, "idle", nil, nil, Can(), "This agent has left the office. You find its chat in History.")
         return gone
     }
+    // Two that work in one copy of a repository, until the user has read that.
+    func sharesKey(_ a: Agent) -> String { ([a.id] + a.shares).sorted().joined(separator: " ") }
+    var crowded: Agent? { agents.first { !$0.shares.isEmpty && sharesKey($0) != readShares } }
+    func project(_ folder: String?) -> Project { folder.flatMap { settings.projects[$0] } ?? Project() }
     var waiting: [String] { roll(seats).filter { byId[$0]?.waits == true } }
     var routes: [Route] { state?.providers.compactMap { p in p.route.map { Route(provider: p.id, harness: $0.harness, account: $0.account, model: $0.model) } } ?? [] }
     func route(of provider: String?) -> Route? { routes.first { $0.provider == provider } }

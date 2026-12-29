@@ -37,6 +37,20 @@ export const TOLD = `Your last message is shown in a small box the user glances 
 Do not retell your steps. Give detail only when asked.`;
 export const HANDOFF = `Delegation: split off work that does not need your full context or judgement, and check what comes back. Give small, mechanical work to the cheapest suitable helper, and choose the helper yourself.`;
 
+// Two agents in one copy of a repository overwrite each other. The app only warns; making a worktree is the agent's own business.
+export const WORKTREE = `Worktrees: other agents may work in this repository at the same time. Before you change files here, look with "git worktree list" and "git status". If someone else is at work in this copy, or it holds changes that are not yours, make a git worktree of your own on a new branch, do all your work there, and name both in your last message.`;
+export const SHARED = 'Another agent is working in this copy of the repository right now, so start with a worktree of your own.';
+export const MOVE = `Another agent is working in this same copy of the repository, so the two of you can overwrite each other. Make a git worktree of your own on a new branch, bring only your own changes along, and go on there. Leave the other agent's changes as they are. If you cannot tell whose a change is, stop and ask me.`;
+
+// The model an errand of the app's own goes to unless the user picked one: small, and the cheapest kind of small first.
+// shortcut: goes by names, since no tool tells its prices; add a word here when a maker names a cheaper one.
+const CHEAP = [word('nano|luna'), word('lite|spark|instant'), word('mini|flash|haiku'), SMALL];
+export function cheapest(providers) {
+  const all = providers.flatMap(p => p.options.filter(o => o.ready).flatMap(o => o.models.filter(m => !m.off && !m.local && tierOf(m.id) === 'small').map(m => ({ provider: p.id, harness: o.harness, account: o.account, model: m.id }))));
+  const rank = m => CHEAP.findIndex(re => re.test(m.model));
+  return all.sort((a, b) => rank(a) - rank(b))[0] || null;
+}
+
 export function noteOf({ cheaper }, offer = [], words = HANDOFF) {
   if (!cheaper && !offer.length) return '';
   const by = new Map();

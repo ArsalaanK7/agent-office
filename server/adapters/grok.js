@@ -1,9 +1,14 @@
 import path from 'node:path';
 import { acpAdapter } from '../acp.js';
-import { clip, home, list, plain, Problem, readJson, run, stat } from '../lib.js';
+import { clip, home, lastTurn, list, plain, Problem, readJson, run, stat } from '../lib.js';
 
 const root = () => path.join(process.env.GROK_HOME || home('.grok'), 'sessions');
 
+// updates.jsonl holds ACP session updates, as Grok Build sends them.
+export function grokTurn(r) {
+  const u = r.params?.update || r.update || r;
+  return u.sessionUpdate === 'user_message_chunk' ? 'user' : /^(agent_|tool_call)/.test(u.sessionUpdate || '') ? 'work' : null;
+}
 // One chat folder: summary.json, updates.jsonl, subagents/ (docs: xai-org/grok-build user guide, 17-sessions.md).
 function session(dir, window, parentId = null, meta = {}) {
   const sum = readJson(path.join(dir, 'summary.json')), at = Math.max(...['updates.jsonl', 'summary.json'].map(f => stat(path.join(dir, f))?.mtimeMs || 0));
@@ -13,6 +18,7 @@ function session(dir, window, parentId = null, meta = {}) {
     id: parentId ? `${parentId}/${id}` : `grok:${id}`, parentId, name: clip(sum.generated_title || sum.session_summary || meta.description || 'New chat', 80),
     role: parentId ? meta.agent_type || meta.subagent_type || 'Employee' : 'Manager', folder: sum.info?.cwd || '', model: sum.current_model_id || '',
     line: plain(sum.last_turn_summary), status: busy ? 'working' : parentId ? 'done' : 'idle', startedAt: Date.parse(sum.created_at) || at, updatedAt: at,
+    ...(!parentId && { turn: lastTurn(path.join(dir, 'updates.jsonl'), grokTurn) }),
   };
   const helpers = parentId ? [] : list(path.join(dir, 'subagents')).flatMap(f => {
     const m = readJson(path.join(dir, 'subagents', f, 'meta.json')) || readJson(path.join(dir, 'subagents', f)) || {};

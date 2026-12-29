@@ -91,6 +91,7 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
     private let stage = CALayer(), ground = CALayer(), before = CALayer(), signs = CALayer(), people = CALayer(), tables = CALayer(), glow = CALayer(), ring = CALayer()
     private let jobs = OperationQueue()
     private var planned: Plan?, shown: Plan?, last: Geometry.Picture?, art: Art?
+    private let developer = SpriteLayer()
     private var figures: [String: Figure] = [:], signLayers: [String: CALayer] = [:], rooms: [String: CGRect] = [:]
     private var spots: [String: Spot] = [:], order: [Spot] = [], rects: [CGRect] = []
     private var hovered: Spot?, pressed: Spot?, byKey = false
@@ -237,6 +238,16 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
             kept.insert(w.id); here.append(x)
         }
         for (id, f) in figures where !kept.contains(id) { f.layer.removeFromSuperlayer(); figures[id] = nil }
+        if let p = m.props.first(where: { $0.name == "developer" }), let sprite = Person.sprite(store.settings.developer ?? Developer(), height: CGFloat(p.h) * s, backing: backing) {
+            let box = CGRect(x: CGFloat(p.x) * s, y: CGFloat(p.y) * s, width: CGFloat(p.w) * s, height: CGFloat(p.h) * s)
+            people.addSublayer(developer)
+            developer.bounds = CGRect(origin: .zero, size: sprite.size)
+            developer.position = CGPoint(x: box.midX, y: box.maxY - sprite.size.height / 2) // feet on the floor line
+            developer.show(sprite, sharp: true)
+            let x = spot("developer") // after the room, so it is the one that is hit
+            (x.look, x.label, x.help, x.rect, x.act) = (.button, "Developer", "Developer room. Git, terminal and tools", box.offsetBy(dx: left, dy: 0), { [store] in store.openDev() })
+            here.append(x)
+        } else { developer.removeFromSuperlayer() }
         // The tables come last: they stand in front of the people.
         tables.show(m.tables.map { Piece(CGRect(x: CGFloat($0.x) * s, y: CGFloat($0.y) * s, width: CGFloat($0.w) * s, height: CGFloat($0.h) * s), prop: t.prop("table")) }, backing, sharp: sharp)
 

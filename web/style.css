@@ -141,6 +141,7 @@ canvas { image-rendering: pixelated; flex: none; }
 .worker.dev:hover { box-shadow: inset 0 0 0 4px var(--accent); }
 .worker.dev:focus-visible { outline-offset: -3px; }
 .worker .front { position: absolute; left: 0; bottom: 0; }
+.worker.developer canvas { position: absolute; bottom: 0; image-rendering: pixelated; }
 .worker .say, #workers .table { position: absolute; pointer-events: none; }
 
 /* Pop-up */
@@ -383,13 +384,14 @@ h4 { margin: 8px 0 2px 8px; font: 400 16px/1.4 var(--text); color: var(--muted);
 .context ul { display: grid; gap: 4px; padding: 4px 0 6px 17px; color: var(--muted); }
 .more-acts > .permission { margin: 4px 0 10px; }
 /* Plan usage: a ring that fills up, with the number in it. */
-#plan-rings { display: flex; flex-wrap: wrap; gap: 4px; }
+#plan-rings { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 0 6px; }
 #plan-rings:empty { display: none; }
-.ring { display: flex; align-items: center; gap: 8px; padding: 2px 8px; background: none; font: 400 15px/1 var(--text); color: var(--muted); }
+.ring { display: flex; align-items: center; gap: 8px; padding: 2px 0; background: none; font: 400 15px/1 var(--text); color: var(--muted); }
 .ring i { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; font: 600 13px/1 var(--text); color: var(--ink); background: radial-gradient(circle, var(--panel) 0 13px, transparent 14px), conic-gradient(var(--ring, var(--good)) var(--used), var(--panel2) 0); }
 /* The tool's badge stands for its name where the bar is short of room. */
 @media (max-width: 1800px) { .ring span { display: none; } }
-.ring.low { --ring: var(--bad); color: var(--bad); }
+.ring.low, .ring.low i { color: var(--bad); }
+.ring.low i { font-weight: 800; }
 /* Skills offered while typing "/" */
 /* Never squeezed by the page it is in, which would leave a line of nothing. */
 .talk, #popup .body, form .page { grid-auto-rows: max-content; }

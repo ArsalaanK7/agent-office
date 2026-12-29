@@ -20,14 +20,14 @@ export function patchPlan(n, p) {
   setText(n.lastChild, `${p.limits.length ? '' : `${spentText(p)} `}Read ${when(p.at).toLowerCase()}`);
 }
 
-// One ring for each plan, in the top bar: the limit closest to running out. A click shows the rest.
+// One ring for each plan, in the top bar, in its agents' colour: the limit closest to running out. A click shows the rest.
 export function drawPlans(app, box) {
-  sync(box, app.state.plans ?? [], (p) => p.id, () => el('button', { type: 'button', className: 'ring', onclick: () => app.panel.show('usage') }, el('i', { 'aria-hidden': 'true' }), el('canvas', { 'aria-hidden': 'true' }), el('span')), (n, p) => {
+  sync(box, app.state.plans ?? [], (p) => p.id, () => el('button', { type: 'button', className: 'ring', onclick: () => app.panel.show('usage') }, el('canvas', { 'aria-hidden': 'true' }), el('i', { 'aria-hidden': 'true' }), el('span')), (n, p) => {
     const used = Math.round(Math.max(0, ...p.limits.map((l) => l.used))), spent = p.limits.length ? '' : count(p.spent ?? 0);
     n.style.setProperty('--used', `${used}%`);
     n.classList.toggle('low', used >= 90);
-    setText(n.firstChild, spent || String(used)); setText(n.lastChild, p.label);
-    if (app.theme) mark(n.children[1], app.theme, p.provider);
+    setText(n.children[1], spent || String(used)); setText(n.lastChild, p.label);
+    if (app.theme) { mark(n.firstChild, app.theme, p.provider); n.style.setProperty('--ring', app.theme.provider[p.provider]?.main ?? 'var(--good)'); }
     n.title = `${p.label}\n` + (p.limits.map((l) => [l.label, `${Math.round(l.used)}% used`, resets(l.resets)].filter(Boolean).join(', ')).join('\n') || spentText(p));
     n.setAttribute('aria-label', `Plan usage of ${n.title.replace(/\n/g, '. ')}`);
   });

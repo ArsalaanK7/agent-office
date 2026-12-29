@@ -45,10 +45,20 @@ struct DevRoom: View {
                     if !here.isEmpty { pick("Whose copy", here.map { ($0.id, $0.title + ($0.git.map { ", on \($0.branch)" } ?? "")) } + [("", "The folder itself")], place.agent ?? "") { store.dev?.agent = $0.isEmpty ? nil : $0 } }
                 }
                 ViewThatFits(in: .horizontal) { HStack(spacing: 18) { title; Spacer(minLength: 0); picks }; VStack(alignment: .leading, spacing: 10) { title; picks } }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.vertical, 12)
-                Tabs(tabs: [("git", "Git"), ("terminal", "Terminal"), ("tools", "Tools")], value: place.tab) { store.dev?.tab = $0 }
+                let tabs = [("git", "Git"), ("files", "Files"), ("prs", "Pull requests"), ("checks", "Checks"), ("terminal", "Terminal"), ("servers", "Servers"), ("cluster", "Cluster"), ("tools", "Tools")]
+                // In two rows where one would break the words.
+                ViewThatFits(in: .horizontal) {
+                    Tabs(tabs: tabs, value: place.tab) { store.dev?.tab = $0 }.frame(minWidth: 780)
+                    VStack(spacing: 0) { Tabs(tabs: Array(tabs.prefix(4)), value: place.tab) { store.dev?.tab = $0 }; Tabs(tabs: Array(tabs.suffix(4)), value: place.tab) { store.dev?.tab = $0 } }
+                }
                 Group {
                     switch place.tab {
                     case "terminal": TerminalTab(place: place)
+                    case "files": FilesTab(place: place)
+                    case "prs": PullsTab(place: place)
+                    case "checks": ChecksTab(place: place)
+                    case "servers": ServersTab(place: place)
+                    case "cluster": ClusterTab(place: place)
                     case "tools": ToolsTab(place: place)
                     default: if let a, a.git != nil { ChangesView(agent: a).id(a.id) } else { FolderGit(place: place) }
                     }

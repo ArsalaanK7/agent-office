@@ -68,6 +68,9 @@ import WebKit
     private func paint(_ t: Theme) -> String { Self.colours.map { "document.documentElement.style.setProperty('--\($0)', '\((t.file.css["--\($0)"] ?? "").filter { $0.isLetter || $0.isNumber || $0 == "#" })');" }.joined() }
     func wear(_ t: Theme) { web?.underPageBackgroundColor = t.bg; web?.evaluateJavaScript(paint(t)) }
 
+    // What is selected in the terminal in front, or else the last lines it shows.
+    func words() async -> String { (try? await web?.evaluateJavaScript("window.officeWords?.() ?? ''")) as? String ?? "" }
+
     // A minute after the room was left the page goes. The shells stay with the engine, and so does what they said.
     func stay() { leaving?.cancel() }
     func leave(_ store: Store) { leaving = Task { if (try? await Task.sleep(for: .seconds(60))) != nil, store.dev == nil { drop() } } }
@@ -108,9 +111,13 @@ struct TerminalTab: View {
     @Environment(Store.self) var store
     let place: Place
     private let terminals = Terminals.one
+    @State private var empty = false
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 16) { Button("New terminal") { Task { await terminals.open(store, place) } }.buttonStyle(.go).disabled(place.folder.isEmpty); Outcome(terminals.note, bad: true) }.padding(.horizontal, 20).padding(.vertical, 12)
+            HStack(spacing: 16) { Button("New terminal") { Task { await terminals.open(store, place) } }.buttonStyle(.go).disabled(place.folder.isEmpty);
+                if terminals.web != nil { Button("Send to an agent") { Task { let text = await terminals.words(); if text.isEmpty { empty = true } else { empty = false; store.sheet = .hand(Hand(title: "Send this from the terminal", text: text, say: "Please look at this output from my terminal and tell me what is wrong.", folder: place.folder)) } } }.buttonStyle(.pixel).help("What you selected in the terminal, or else its last lines") }
+                if empty { Hint("There is nothing in the terminal yet.") }
+                Outcome(terminals.note, bad: true) }.padding(.horizontal, 20).padding(.vertical, 12)
             if let web = terminals.web { Pane(web: web).id(ObjectIdentifier(web)) } else { Spacer(minLength: 0) }
         }.frame(maxWidth: .infinity, alignment: .leading).onChange(of: store.theme.id) { _, _ in terminals.wear(store.theme) }
     }

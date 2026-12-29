@@ -290,6 +290,53 @@ export function tally(file, needle, add) {
   return t.sum;
 }
 
+// Who started the turns of a chat kept as JSON lines, and when the user's last one was last at work.
+// `kind(row)` says 'user' (typed by the user), 'machine' (a turn something else started), 'work', 'end' (work that ends a turn) or null.
+const turns = new Map();
+export function lastTurn(file, kind) {
+  const s = stat(file);
+  if (!s) return null;
+  const slot = `${kind.name}:${file}`;
+  let t = turns.get(slot);
+  if (t?.size === s.size) return t;
+  if (!t || s.size < t.size) turns.set(slot, t = { at: null, size: 0, asked: 0, end: 0, mine: false, done: true });
+  const fd = fs.openSync(file, 'r');
+  const rows = from => {
+    const buf = Buffer.alloc(s.size - from);
+    fs.readSync(fd, buf, 0, buf.length, from);
+    const start = from && t.at === null ? buf.indexOf(10) + 1 || buf.length : 0, to = Math.max(start, buf.lastIndexOf(10) + 1); // a row still being written waits
+    const out = buf.toString('utf8', start, to).split('\n').flatMap(l => { try { const r = JSON.parse(l), k = kind(r); return k ? [[k, Date.parse(r.timestamp ?? r.created_at) || r.timestamp * 1000 || 0]] : []; } catch { return []; } });
+    return { out, next: from + to };
+  };
+  try {
+    let got;
+    // The first time: further and further back from the end until the user's last message is in it. After that, only what is new.
+    if (t.at !== null) got = rows(t.at);
+    else for (let bytes = 256 << 10; ; bytes *= 4) {
+      const from = Math.max(0, s.size - bytes);
+      got = rows(from);
+      if (!from || got.out.some(([k]) => k === 'user')) break;
+    }
+    for (const [k, at] of got.out) {
+      if (k === 'user') Object.assign(t, { asked: at, end: at, mine: true, done: false });
+      else if (k === 'machine') { if (t.done) t.mine = false; } // one that arrives mid-turn is part of the user's turn
+      else {
+        if (t.done && at - t.end > 2 * MINUTE) t.mine = false; // long after it finished: something else woke it
+        if (t.mine) t.end = Math.max(t.end, at);
+        t.done = k === 'end';
+      }
+    }
+    Object.assign(t, { at: got.next, size: s.size });
+  } finally { fs.closeSync(fd); }
+  return t;
+}
+// Whether a chat started elsewhere belongs in the office: only for a message of the user's (or one sent from here, `kept`),
+// for as long as the agent is at it, then for `window` after its last work on it. Returns since when it has rested, or 0.
+export function stays(turn, { busy = false, window, kept = 0 }) {
+  const since = Math.max(turn?.asked ? turn.end : 0, kept);
+  return (busy && turn?.asked && turn.mine) || (since && Date.now() - since < window) ? since || Date.now() : 0;
+}
+
 // A JSON string value found by name in raw text, without parsing whole rows.
 export function field(text, name, last = false) {
   const all = text.matchAll(new RegExp(`"${name}":\\s*("(?:[^"\\\\]|\\\\.)*")`, 'g'));

@@ -56,6 +56,7 @@ function acp() {
     if (m.method !== 'session/prompt') return answer({});
     const text = m.params.prompt[0].text;
     if (/REVIEW: CLEAN/.test(text)) say(reviews++ ? 'All fixed.\nREVIEW: CLEAN' : 'a.txt:1 is wrong.\nREVIEW: CHANGES');
+    else if (/<<<TEST COMMAND>>>/.test(text)) say('<<<TEST COMMAND>>>\nmake unit\n<<<END TEST COMMAND>>>');
     else if (/<<<PULL REQUEST>>>/.test(text)) say('Done.\n<<<PULL REQUEST>>>\nAdd a file\n## Summary\nIt adds a file.\n<<<END PULL REQUEST>>>');
     else if (/AUTO/.test(text)) {
       const answers = [];

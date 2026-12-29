@@ -22,7 +22,7 @@ before(async () => {
   fs.mkdirSync(bin);
   const script = (name, text) => fs.writeFileSync(path.join(bin, name), text, { mode: 0o755 });
   for (const t of ['claude', 'codex', 'copilot', 'opencode']) script(t, `#!/bin/sh\nexec '${process.execPath}' '${path.join(import.meta.dirname, '../pretend/fake-tool.js')}' ${t} "$@"\n`);
-  script('shell', `#!/bin/sh\nprintf '<path>${bin}:/usr/bin:/bin</path>'\n`);
+  script('shell', `#!/bin/sh\n[ "$1" = -c ] && exec /bin/sh "$@"\nprintf '<path>${bin}:/usr/bin:/bin</path>'\n`);
   git('init', '-qb', 'main');
   git('-c', 'user.name=T', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', 'commit', '-qm', 'First', '--allow-empty');
   fs.writeFileSync(path.join(work, 'a.txt'), 'a\n');
@@ -56,6 +56,19 @@ test('opening and using every screen calls no model', async () => {
   assert.deepEqual((await get(`/agents/${OLD}/changes`)).files.map(f => f.path), ['a.txt']);
   assert.equal((await get(`/agents/${OLD}/pr`)).ready, false);
   await get(`/skills?folder=${encodeURIComponent(work)}`);
+  for (const at of [`agent=${encodeURIComponent(OLD)}`, `folder=${encodeURIComponent(work)}`]) {
+    assert.deepEqual((await get(`/dev/files?${at}`)).files, ['a.txt']);
+    assert.equal((await get(`/dev/file?${at}&path=a.txt`)).text, 'a\n');
+    assert.match((await get(`/dev/sides?${at}&path=a.txt`)).diff, /\+a/);
+    assert.deepEqual((({ command, found, run, fill }) => [command, found, run, fill])(await get(`/dev/tests?${at}`)), ['', null, null, null]);
+    assert.match((await get(`/dev/ci?${at}`)).actions.why, /no remote/);
+    assert.equal((await get(`/dev/cluster?${at}`)).set, null);
+    assert.equal((await office.call('GET', `/api/dev/prs?${at}`)).status, 409);
+  }
+  assert.ok(Array.isArray((await get('/dev/ports')).items));
+  await office.post('/settings', { projects: { [work]: { test: 'cat a.txt' } } });
+  await office.post('/dev/test', { agent: OLD });
+  assert.equal((await until('the tests', async () => { const { run } = await get(`/dev/tests?folder=${encodeURIComponent(work)}`); return run.endedAt && run; })).output, 'a\n');
   await office.post('/settings', { restMinutes: 0, permission: { opencode: 'auto' }, delegate: { local: true }, characters: { original: { anthropic: 'icon' } } });
   await office.post('/refresh');
   const s = await office.state();
@@ -106,6 +119,36 @@ test('a review goes round until it is clean, then a pull request text is asked f
   await office.post(`/reviews/${two.id}/stop`);
   assert.equal((await office.state()).reviews.find(x => x.id === two.id).why, 'You stopped it.');
   await office.post(`/agents/${id}/stop`);
+});
+
+test('the test command: looked for by one agent that may change nothing, and never used before the user takes it', async () => {
+  const route = { provider: 'openai', harness: 'opencode', account: 'github-copilot', model: 'github-copilot/gpt-5' }, before = modelCalls().length;
+  await assert.rejects(office.post('/dev/fill', { folder: work }), /Pick who to ask/);
+  const { id } = await office.post('/dev/fill', { folder: work, route });
+  const f = await until('the command', async () => { const { fill } = await get(`/dev/tests?folder=${encodeURIComponent(work)}`); return fill.status !== 'waiting' && fill; });
+  assert.deepEqual(f, { id, status: 'done', command: 'make unit' });
+  assert.equal((await get(`/dev/tests?folder=${encodeURIComponent(work)}`)).command, 'cat a.txt');
+  assert.deepEqual([(await office.agent(id)).role, modelCalls().length - before], ['Helper', 1]);
+});
+
+test('a question about a pull request: asked once, by the model that was picked, and the answer is kept', async () => {
+  const shop = path.join(home, 'shop'), route = { provider: 'openai', harness: 'opencode', account: 'github-copilot', model: 'github-copilot/gpt-5' }, at = `folder=${encodeURIComponent(shop)}`;
+  execFileSync('git', ['init', '-qb', 'main', shop]);
+  execFileSync('git', ['-C', shop, 'remote', 'add', 'origin', 'https://github.com/o/r.git']);
+  const view = { number: 7, title: 'T', author: { login: 'ann' }, baseRefName: 'main', headRefName: 'x', body: '', headRefOid: 'a'.repeat(40), updatedAt: '2026-01-01T00:00:00Z' };
+  fs.writeFileSync(path.join(home, 'bin/gh'), `#!/bin/sh\ncase "$*" in\n"pr view"*) echo '${JSON.stringify(view)}';;\n"pr diff"*) printf 'diff --git a/a b/a\\n--- a/a\\n+++ b/a\\n@@ -1 +1 @@\\n-1\\n+2\\n';;\nesac\n`, { mode: 0o755 });
+  const before = modelCalls().length;
+  assert.equal((await get(`/dev/pr?${at}&n=7`)).changed[0].path, 'a');
+  assert.equal(modelCalls().length, before, 'looking asks nobody');
+  const { id, key } = await office.post('/dev/ask', { folder: shop, n: 7, text: 'Is it safe?', path: 'a', lines: 'line 1', snippet: '+2', route });
+  const heard = async () => (await get(`/dev/answers?${at}&keys=${key}`)).items[0];
+  const got = await until('the answer', async () => { const a = await heard(); return a.status !== 'waiting' && a; });
+  assert.equal(got.status, 'done');
+  assert.match(got.text, /Is it safe\?/);
+  assert.deepEqual([(await office.agent(id)).role, modelCalls().length - before], ['Helper', 1]);
+  await office.post(`/agents/${id}/remove`, {});
+  assert.deepEqual(await heard(), got, 'also after it has left');
+  assert.deepEqual((await get(`/dev/answers?${at}`)).items, []);
 });
 
 test('an agent can only add helpers of its own, three at once, and they delegate no further', async () => {

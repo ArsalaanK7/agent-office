@@ -55,7 +55,7 @@ for (const [name, world] of Object.entries({ office, tower })) {
     for (const b of [...out.workers, ...out.tables]) must(out.boxes.some((r) => inside(b, r)), () => `${at}: ${b.id} is outside every room`);
     // No shared room is ever bare, and there is always something to eat.
     const has = (id, name) => out.boxes.some((b) => b.id === id && out.props.some((p) => p.name === name && inside(p, b)));
-    for (const id of new Set(out.boxes.filter((b) => b.kind === 'shared').map((b) => b.id))) for (const name of { break: ['plant', 'snackbar'], dev: ['plant', 'bench'] }[id] ?? ['plant']) must(has(id, name), () => `${at}: no ${name} in ${id}`);
+    for (const id of new Set(out.boxes.filter((b) => b.kind === 'shared').map((b) => b.id))) for (const name of { break: ['plant', 'snackbar'], dev: ['plant', 'bench', 'developer'] }[id] ?? ['plant']) must(has(id, name), () => `${at}: no ${name} in ${id}`);
     // Everyone is on screen or counted, and who needs the user is always on screen.
     const here = new Set(out.workers.map((w) => w.id)), hot = [...teamsOf(c), ...c.meetings].flatMap((x) => x.hot);
     must(here.size === out.workers.length, () => `${at}: someone is there twice`);

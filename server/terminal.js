@@ -91,7 +91,7 @@ export function createTerminals({ dir }) {
   };
 
   return {
-    open, list,
+    open, list, shells: () => [...all.values()].filter(t => !t.ended).map(t => ({ pid: t.proc.pid, title: t.title })),
     watch(res) {
       tell('list', list(), [res]);
       for (const t of all.values()) if (t.seen) tell('seen', { id: t.id, text: t.seen }, [res]);

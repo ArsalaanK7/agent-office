@@ -1,5 +1,5 @@
 import { $, el, isMac, setText, remember } from './dom.js';
-import { asks, assignLooks, isBusy, makeSeating, markRead, phaseAt, roll, unread, waits } from './logic.js';
+import { asks, assignLooks, isBusy, makeSeating, markRead, phaseAt, roll, titleOf, unread, waits } from './logic.js';
 import { applyTheme, loadTheme } from './theme.js';
 import { createWorld } from './world.js';
 import { createTalk } from './talk.js';
@@ -14,7 +14,7 @@ import { drawPlans } from './usage.js';
 
 const api = await import(new URLSearchParams(location.search).has('mock') ? './mock.js' : './api.js');
 const arrange = makeSeating();
-let byId = new Map(), notice = 'Looking for agents.', latest = null, expectedHere = null, expectedReview = null, read = '';
+let byId = new Map(), notice = 'Looking for agents.', latest = null, expectedHere = null, expectedReview = null, read = '', readShares = '';
 const expected = new Map(); // agent id -> until when: tasks on their way to someone who was resting
 let looks = {};
 try { looks = JSON.parse(remember('looks')) ?? {}; } catch { /* a fresh start */ }
@@ -97,10 +97,18 @@ function render() {
   for (const b of document.querySelectorAll('[data-world]')) b.setAttribute('aria-pressed', String(b.dataset.world === app.world));
   const { state } = app, waiting = state?.agents.filter(waits).length ?? 0, empty = state && !state.agents.length, bar = $('notice');
   const news = state?.notice !== read && state?.notice; // something the server wants the user to know once
-  bar.hidden = !notice && !empty && !news;
+  const a = state?.agents.find((x) => x.shares?.length), crowd = a && [a.id, ...a.shares].sort().join(' '), crowded = crowd && crowd !== readShares;
+  bar.hidden = !notice && !empty && !news && !crowded;
   bar.classList.toggle('lost', !!notice && !!state);
   if (notice) setText(bar, notice);
   else if (news) { if (bar.dataset.news !== news || !bar.firstElementChild) { bar.dataset.news = news; bar.replaceChildren(el('p', {}, news), el('button', { type: 'button', onclick: () => { read = news; bar.replaceChildren(); render(); } }, 'OK')); } }
+  else if (crowded) {
+    if (bar.dataset.crowd !== crowd || !bar.firstElementChild) {
+      bar.dataset.crowd = crowd;
+      bar.replaceChildren(el('p', {}, `${[a, ...a.shares.map((id) => app.agent(id)).filter(Boolean)].map(titleOf).join(' and ')} are working in the same copy of ${a.project}, so they can overwrite each other.`),
+        el('button', { type: 'button', className: 'go', onclick: () => app.go(a.id) }, 'Show'), el('button', { type: 'button', onclick: () => { readShares = crowd; bar.replaceChildren(); render(); } }, 'OK'));
+    }
+  }
   else if (empty && !bar.querySelector('button')) {
     bar.replaceChildren(el('p', {}, 'Nobody is at work yet. Say what you need at the front desk, or open an agent in any tool and it walks in by itself.'), el('button', { type: 'button', className: 'go', onclick: () => app.newAgent.open() }, 'Start an agent'));
   }

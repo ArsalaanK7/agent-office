@@ -6,10 +6,45 @@ import { asIcon, flag, inkOn, ledgeOf, mark, paint, phased, prop, stamp } from '
 const SHARED = { desk: 'Front desk', break: 'Break room', meeting: 'Meeting room', dev: 'Developer room' };
 
 // Draws the scene on a canvas at art size, blown up by CSS, and puts the workers on top as buttons.
+const shade = (c) => c.map((v) => Math.round(v * 0.76)), lit = (c) => c.map((v) => Math.round(v + (255 - v) * 0.22));
+const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const PATTERN = { stripes: (x, y) => y % 4 === 0, checks: (x, y) => (Math.floor(x / 2) + Math.floor(y / 2)) % 2 === 0, dots: (x, y) => y % 3 === 0 && x % 4 === (y % 6 === 3 ? 2 : 0) };
+
+// One frame of the developer, from web/developer.json and the user's look. The same rules as mac/App/Person.swift.
+function person(canvas, art, look, frame) {
+  const [w, h] = art.size, ctx = canvas.getContext('2d'), image = ctx.createImageData(w, h), skin = rgb(look.skin);
+  canvas.width = w; canvas.height = h;
+  for (const layer of art.order) {
+    const part = layer === 'hairBack' ? look.hair : look[layer], kinds = art.parts[layer];
+    const frames = kinds?.[['hair', 'hairBack', 'glasses', 'top', 'bottom'].includes(layer) ? part.kind : layer === 'beard' ? part : 'all']?.rows;
+    if (!frames) continue;
+    const rows = frames[Math.min(frame, frames.length - 1)], down = art.shift?.[layer]?.[frame] ?? 0, cloth = layer === 'top' || layer === 'bottom';
+    const main = rgb(layer === 'hair' || layer === 'hairBack' || layer === 'beard' ? look.hair.color : layer === 'glasses' ? look.glasses.color : cloth ? look[layer].color : layer === 'shoes' ? look.shoes : look.skin);
+    const second = cloth ? rgb(look[layer].second) : main, patterned = cloth ? PATTERN[look[layer].pattern] : null;
+    const fixed = { o: [27, 22, 38], d: second, e: shade(second), s: skin, t: shade(skin), u: lit(skin), w: [255, 253, 244], k: [27, 22, 38], m: [163, 74, 62] };
+    rows.forEach((row, y) => {
+      if (y + down >= h) return;
+      for (let x = 0; x < w; x++) {
+        const ch = row[x];
+        let c = fixed[ch];
+        if (ch === 'a' || ch === 'b' || ch === 'c') { const base = patterned?.(x, y) ? second : main; c = ch === 'a' ? base : ch === 'b' ? shade(base) : lit(base); }
+        if (c) image.data.set([...c, 255], ((y + down) * w + x) * 4);
+      }
+    });
+  }
+  ctx.putImageData(image, 0, 0);
+}
+
 export function createWorld(app) {
   const view = $('world'), scene = $('scene'), canvas = $('canvas'), before = $('before'), signs = $('signs'), workers = $('workers'), step = devicePixelRatio >= 2 ? 0.5 : 1;
   const flags = {}, flagged = (t, kind) => (flags[t.id + kind] ??= `url(${flag(document.createElement('canvas'), t, kind).toDataURL()})`);
   let drawn = '', last = null, phase = '', big = null, planned = '';
+
+  // The developer in the developer room. Frame 0 alone with less motion.
+  let art = null, tick = 0;
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  const pose = () => { const c = workers.querySelector('.developer canvas'); if (c && art && app.state?.settings.developer) person(c, art, app.state.settings.developer, still.matches ? 0 : tick % art.frames); };
+  fetch('developer.json').then((r) => (r.ok ? r.json() : null)).then((j) => { if (!j) return; art = j; pose(); setInterval(() => { if (!document.hidden && !still.matches) { tick++; pose(); } }, 1000 / j.fps); });
 
   // Laying out takes a moment, so it is only done when someone came, went, moved, or the window changed.
   function layout() {
@@ -49,7 +84,7 @@ export function createWorld(app) {
     const fill = (c, x, y, w, h) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
     const frame = (c, b) => { fill(c, b.x, b.y, b.w, thin); fill(c, b.x, b.y + b.h - thin, b.w, thin); fill(c, b.x, b.y, thin, b.h); fill(c, b.x + b.w - thin, b.y, thin, b.h); };
     const windows = m.props.filter((p) => p.name === 'window');
-    const things = () => { for (const p of m.props) if (p.name !== 'window') put(p.name, p.x, p.y); };
+    const things = () => { for (const p of m.props) if (p.name !== 'window' && p.name !== 'developer') put(p.name, p.x, p.y); }; // the developer is drawn with the workers
     // The light of the hour lies over rooms and furniture. The sky and the windows are painted for the hour already,
     // and signs and workers are drawn after it, so what the user reads never changes.
     const light = (x, y, w, h) => { const l = t.phases?.[phase]?.light; if (l) fill(`rgba(${l.join()})`, x, y, w, h); };
@@ -229,14 +264,25 @@ export function createWorld(app) {
     for (const g of m.signs) { const k = `${g.kind} ${g.id}`; twins[k] = (twins[k] ?? 0) + 1; g.key = `${k} ${twins[k]}`; }
     sync(signs, m.signs, (g) => g.key, makeSign, (n, g) => sign(n, g, m));
     // The tables come last: they stand in front of the people.
-    sync(workers, [...m.boxes.filter((b) => b.id === 'dev').map((b) => ({ ...b, kind: 'dev' })), ...m.workers, ...m.tables.map((x) => ({ ...x, id: `table ${x.id}`, kind: 'table' }))], (w) => w.id, (w) => {
+    sync(workers, [...m.boxes.filter((b) => b.id === 'dev').map((b) => ({ ...b, kind: 'dev' })), ...m.workers, ...m.props.filter((p) => p.name === 'developer').map((p) => ({ ...p, id: 'developer', kind: 'developer' })), ...m.tables.map((x) => ({ ...x, id: `table ${x.id}`, kind: 'table' }))], (w) => w.id, (w) => {
       if (w.kind === 'table') return el('canvas', { className: 'table' });
       if (w.kind === 'dev') return el('button', { type: 'button', className: 'worker dev', title: 'Developer room. Git, terminal and tools', ariaLabel: 'Developer room. Git, terminal and tools', onclick: () => app.dev?.open() });
+      if (w.kind === 'developer') return el('button', { type: 'button', className: 'worker developer', title: 'Developer', ariaLabel: 'Developer', onclick: () => app.dev?.open() }, el('canvas'));
       const desk = w.id === 'desk';
       const n = el('button', { type: 'button', className: 'worker', onclick: () => (desk ? app.newAgent.open() : app.toggle(w.id)) }, el('span', { className: 'window' }, el('span', { className: 'sprite' })));
       if (desk) n.append(el('canvas', { className: 'front' }));
       return n;
-    }, (n, w) => { if (w.kind === 'dev') return at(n, w, m.s); if (w.kind !== 'table') return worker(n, w, m); prop(n, t, 'table', m.s); at(n, w, m.s); });
+    }, (n, w) => {
+      if (w.kind === 'dev') return at(n, w, m.s);
+      if (w.kind === 'developer') {
+        // Whole screen pixels to a cell, so that it stays sharp: a little smaller than its box.
+        const k = (w.h * m.s * devicePixelRatio) / 46, cell = (Math.floor(k) / k > 0.85 ? Math.floor(k) : k) / devicePixelRatio, c = n.firstChild.style;
+        at(n, w, m.s);
+        c.width = 28 * cell + 'px'; c.height = 46 * cell + 'px'; c.left = (w.w * m.s - 28 * cell) / 2 + 'px';
+        return pose();
+      }
+      if (w.kind !== 'table') return worker(n, w, m); prop(n, t, 'table', m.s); at(n, w, m.s);
+    });
   }
 
   const find = (box, key) => [...box.children].find((n) => n.dataset.key === key);

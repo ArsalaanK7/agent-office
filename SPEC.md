@@ -190,11 +190,24 @@ Seats: `x` runs from the table's left edge to the visible `meet` box; the first 
 - **Own buttons.** `shortcuts:[{ kind: app|command, name, what }]`; `POST /api/dev/open { shortcut }` runs `open -a` with the saved name only.
 - **Plans.** Also from Antigravity (`agy usage --json`), Copilot (`account.getQuota` of its headless server) and opencode (`spent`: tokens today, no limits).
 - **Art contract.** `fine` (default 1): how many picture pixels make one art unit, 3 in Line Art for its thin lines; draw props with `stamp()`. `#` in a sheet's file pattern: one file per person. Rows `<provider>.<kind>.mcp` hold the MCP outfit, not counted in `looks`. Props `flag.usage` and `flag.context` stand in the name plate and win over the envelope.
+- **Who comes in.** A chat started elsewhere is in the office only because of a message the user typed in it (`lastTurn`, `stays` in `server/lib.js`; each adapter says what a row is: `user`, `machine`, `work`, `end`), for as long as the agent is at it and then for the usual time after its last work, not after the file's date. `ctx.kept(id)`: when the user brought it back or wrote to it from here, which counts the same. Of several copies of one Claude chat, which begin with the same row, only the newest shows. Tests that need "another window" set `CLAUDE_CODE_ENTRYPOINT`, and must have the pretend settings.
+- **MCP outfits, again.** An agent that uses an MCP server keeps its own clothes. The engine adds an employee `<agent id>/mcp` in the hard hat, named after the server, for as long as the turn lasts (`withHats` in `server/place.js`). It takes no messages; its chat is its manager's.
+- **One copy, two agents.** `agent.shares`: ids of the other managers at work in the same copy of a repository (`sharing`). `POST /api/agents/:id/apart` sends the fixed text `MOVE`. New agents get `WORKTREE`, and `SHARED` when somebody is there already (`server/delegation.js`).
+- **Developer room, more pages.** `server/devroom.js` holds them; every call names a place with `agent` or `folder`.
+  - `GET /api/dev/ports|files|file|sides|prs|pr|ci|log|tests|cluster|choices|podlog`, `POST /api/dev/stopport|save|review|reply|ask|test|stoptest|fill`.
+  - Only `ask` and `fill` start a model, both on the user's click, with an agent of role "Helper" that may only read (`ask` can also go to an agent that is here).
+  - `settings.projects: { <folder>: { test, jenkins, cluster } }`, merged per project, an empty value takes it away. `settings.errand`: the model for small jobs, null: `state.cheapest`.
+  - A review is one request to GitHub with everything in it. Unsent comments are kept by the window.
+  - `save` needs the version that was opened and answers 412 when the file is another one by now.
+  - Jenkins is read with `curl --netrc-optional`, so no sign-in passes through this app. An address with a name or password in it is refused.
+  - `cluster` hands on names, states and images, never the settings of a container, which can hold secrets.
+- **Your developer.** `settings.developer: { skin, hair:{kind,color}, beard, glasses:{kind,color}, top:{kind,color,second,pattern}, bottom:{kind,color,second,pattern}, shoes }`, sent whole in the state; a POST may hold any part of it. `web/developer.json` (made by `art/developer.py`) holds the parts as rows of letters for colour roles; `mac/App/Person.swift` and `person` in `web/world.js` colour and draw them by the same rules. The person stands in the developer room as the prop `developer`, `boss.h` art units tall.
 
 ## 12. The native window
 The Mac app is Swift (`mac/App/*.swift`, no packages, compiled by `swiftc`), so that no web page has to stay in memory. It talks to the engine over the same API as the page in `web/`, which still works in a browser.
 - `Store` holds the engine's state and what the window adds (who is selected, drafts, unread replies, looks). Views read it and call it. `Prefs` keeps what only this window remembers in `~/.agent-office/window.json`.
 - `Theme` reads the same theme folders. Sheets are cut to the frames on screen and let go again; never keep a whole sheet or a view-sized bitmap.
 - The rules in `Logic.swift`, `Seats.swift` and `Layout.swift` are ports of `web/logic.js` and `web/layout.js`. Change both, and run `mac/test`.
+- Files, Pull requests, Checks, Servers and Cluster exist only here, not on the page in `web/`.
 - The terminal is the one web view, made when a terminal is opened and dropped afterwards.
 - `mac/dev.sh <folder>` makes a quick build that can show made-up agents and save a picture of its window (`Dev.swift`).

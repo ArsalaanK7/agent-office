@@ -32,15 +32,34 @@ To use it on another Mac, copy this folder there. Your settings stay on each Mac
 
 The room in the office, or **Developer room** at the top:
 
-- **Git**: changes, commit and pull request for the folder, in the copy (worktree) of the agent you pick.
-- **Terminal**: real shells in tabs. They keep running while the room is closed and end when Agent Office quits. Shift+Escape leaves the terminal with the keyboard.
+- **Git**: changes, commit and pull request for the folder, in the copy (worktree) of the agent you pick. In one column or side by side.
+- **Files**: a simple editor with a file tree, search, colours and a comparison with the last commit. It never saves over a file that an agent changed in the meantime without asking you.
+- **Pull requests**: the open ones on GitHub, those that wait for your review first. Pick lines to comment on them or to ask an agent about them, or ask about the whole pull request; you choose which model answers. Comments stay on this Mac until you press **Send review**.
+- **Checks**: the project's test command, and the builds of GitHub Actions and Jenkins for the branch, with the log of a failed one.
+- **Terminal**: real shells in tabs. They keep running while the room is closed and end when Agent Office quits. Shift+Escape leaves the terminal with the keyboard. **Send to an agent** hands what you selected, or the last lines, to the agent or model you pick.
+- **Servers**: which program listens on which port, whose project it belongs to and where it was started, with a button to stop it.
+- **Cluster**: what runs for the project in a Kubernetes namespace (through `kubectl`) or an Azure Container Apps environment (through `az`), with logs. It only looks; nothing here changes a cluster.
 - **Tools**: opens the folder in Finder, VS Code, PyCharm or IntelliJ IDEA, and starts Bruno, MongoDB Compass and Docker, whichever are installed. It also shows the folder's Python. **Add a button** makes your own: an app that opens the folder, or a command that runs in the terminal.
+
+All of this is read by fixed rules from git, `gh`, macOS and your own command line tools, and uses no model. A model runs only when you press a button that asks an agent.
+
+The browser version has Git, Terminal and Tools. The other pages are in the Mac app only.
+
+**Your developer.** The person in the room is yours to dress: in the Mac app, **Settings**, **Developer** (top, bottom, hair, facial hair, glasses, skin, shoes, and their colours and patterns). A click on them opens the room.
+
+**Tests.** Agent Office suggests a command from the project's own files (a Makefile, `package.json`, `pyproject.toml` and so on). If it finds none, **Ask an agent to fill it in** has the cheapest small model you have look for it, or another one you pick. The command is saved per project and only ever runs when you press **Run tests**.
+
+**Jenkins.** Paste the address of the job in Checks. A job with branches in it finds the branch by itself. If Jenkins wants a sign-in, put it in the file `.netrc` in your home folder (`machine ci.example.com login NAME password TOKEN`); Agent Office never sees it.
+
+## Two agents in one folder
+
+Two agents that change the same copy of a repository can overwrite each other. Agent Office warns you when that happens, and **Ask it to use its own worktree** on an agent sends it a fixed message about it. New agents started here are told about worktrees from the start.
 
 ## Skills and MCP servers
 
 Type `/` in any message or task box and pick a skill. If the agent's tool does not have that skill, its text is sent along instead.
 
-Agents use the MCP servers their own tool already has. Servers added in Settings > Tools go to every agent started here, whichever tool runs it. They are kept in a private file in `~/.agent-office`, and the page only sees their names.
+Agents use the MCP servers their own tool already has. Servers added in Settings > Tools go to every agent started here, whichever tool runs it. They are kept in a private file in `~/.agent-office`, and the page only sees their names. While an agent uses an MCP server, a helper in a hard hat sits next to it, named after the server.
 
 ## Ask me or Auto
 
@@ -66,7 +85,7 @@ For agents in a git folder: branch and number of changed files, the changes them
 
 ## Usage
 
-The rings at the top show each plan's fullest limit. An agent's **Context** bar opens to show the tokens in its chat, how many are left, and when the tool auto-compacts it. The auto-compact window can be set for Claude Code and Codex, in Settings > Agents for all new agents or in the form for one.
+The rings at the top show each plan's fullest limit, in the colour of its agents. An agent's **Context** bar opens to show the tokens in its chat, how many are left, and when the tool auto-compacts it. The auto-compact window can be set for Claude Code and Codex, in Settings > Agents for all new agents or in the form for one.
 
 An agent that has used up its plan, or whose chat is full, says so in its status and its last response.
 
@@ -74,7 +93,11 @@ The **Usage** tab shows how much of each plan is used and when it resets (Claude
 
 ## History
 
-Every chat from every tool, newest first. A chat that finished stays at its desk for 15 minutes, then rests in the break room for an hour (Settings > Agents changes both), then waits in History, where **Bring back** puts it in the office again. Names you give agents are kept by Agent Office.
+Every chat from every tool, newest first.
+
+A chat you started in another window comes into the office only after **you typed a message** in it. Opening or resuming one, scripted runs such as `claude -p`, and messages from other agents bring nobody in. Going back in a Claude chat leaves an older copy of it behind; only the newest copy shows.
+
+A chat that finished stays at its desk for 15 minutes, then rests in the break room for an hour (Settings > Agents changes both), then waits in History, where **Bring back** puts it in the office again. Names you give agents are kept by Agent Office.
 
 ## Sign in first
 

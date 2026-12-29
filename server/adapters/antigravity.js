@@ -1,14 +1,20 @@
 import path from 'node:path';
 import { acpAdapter } from '../acp.js';
-import { clip, cwdOf, field, head, home, lastWords, list, page, pause, plain, Problem, programs, ps, run, stat, tail } from '../lib.js';
+import { clip, cwdOf, field, head, home, lastTurn, lastWords, list, page, pause, plain, Problem, programs, ps, run, stat, tail } from '../lib.js';
 
 const root = () => home('.gemini/antigravity-cli/brain');
 const log = id => path.join(root(), id, '.system_generated/logs/transcript.jsonl');
+// A log with no conversation beside it is not a chat the user has: `agy` leaves these behind for runs of its own.
+const kept = id => ['db', 'pb'].some(x => stat(path.join(root(), '../conversations', `${id}.${x}`)));
 
 const asked = s => String(s ?? '').replace(/^\s*<USER_REQUEST>|<\/USER_REQUEST>[\s\S]*$/g, '').trim();
 export function about(rows) {
   const last = rows.filter(r => r.source === 'MODEL' && r.content).pop();
   return { line: plain(last?.content), said: lastWords(last?.content), model: String(last?.model || '').replace(/-(low|medium|high|xhigh)$/, ''), used: last && { context: (last.input_tokens || 0) + (last.cache_read_tokens || 0) + (last.output_tokens || 0) } };
+}
+export function antigravityTurn(r) {
+  if (r.type === 'USER_INPUT') return /SYSTEM|MODEL/.test(r.source || '') || !asked(r.content) ? 'machine' : 'user';
+  return r.source === 'MODEL' ? 'work' : null;
 }
 export const messages = rows => rows.flatMap(r => {
   const who = r.type === 'USER_INPUT' ? 'you' : r.source === 'MODEL' ? 'agent' : '', text = who === 'you' ? asked(r.content) : String(r.content ?? '').trim();
@@ -31,13 +37,13 @@ export default acpAdapter({
   forget: (bin, id) => run(bin, ['conversations', 'clean', '--yes', id]).catch(() => { throw new Problem('Antigravity did not delete the chat. It may be open in another window.', 502); }),
   app: { scheme: 'antigravity', name: 'Antigravity app', cannot: 'The Antigravity app cannot be told which chat to open.' },
   others: async window => {
-    const chats = list(root()).flatMap(id => { const s = stat(log(id)); return s && Date.now() - s.mtimeMs < window ? [{ id, s }] : []; });
+    const chats = list(root()).flatMap(id => { const s = stat(log(id)); return s && Date.now() - s.mtimeMs < window && kept(id) ? [{ id, s }] : []; });
     if (!chats.length) return [];
     const open = (await ps()).find(p => programs(p.command).includes('agy'));
     return Promise.all(chats.map(async ({ id, s }) => {
       // shortcut: with no folder in the log, a chat gets the first agy window's folder, read it from the chat once the docs say where it is
       const folder = field(head(log(id)), 'cwd') || (open ? await cwdOf(open.pid) : '');
-      return { id: `antigravity:${id}`, name: title(log(id)), folder, ...tail(log(id), about), status: Date.now() - s.mtimeMs < 15_000 ? 'working' : 'idle', startedAt: s.birthtimeMs, updatedAt: s.mtimeMs };
+      return { id: `antigravity:${id}`, name: title(log(id)), folder, ...tail(log(id), about), status: Date.now() - s.mtimeMs < 15_000 ? 'working' : 'idle', startedAt: s.birthtimeMs, updatedAt: s.mtimeMs, turn: lastTurn(log(id), antigravityTurn) };
     }));
   },
   history: async ctx => {

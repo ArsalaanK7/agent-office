@@ -2,12 +2,16 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { acpAdapter } from '../acp.js';
-import { childEnv, clip, ends, field, head, home, lastWords, list, page, pause, plain, Problem, stat, tail, tally } from '../lib.js';
+import { childEnv, clip, ends, field, head, home, lastTurn, lastWords, list, page, pause, plain, Problem, stat, tail, tally } from '../lib.js';
 
 const root = () => path.join(process.env.COPILOT_HOME || home('.copilot'), 'session-state');
 function about(rows) {
   const said = rows.filter(r => r.type === 'assistant.message').pop();
   return { line: plain(said?.data?.content), said: lastWords(said?.data?.content), model: rows.map(r => r.data?.chosenModel || r.data?.newModel || r.data?.model).filter(m => typeof m === 'string').pop() || '' };
+}
+export function copilotTurn({ type, data }) {
+  if (type === 'user.message') return data?.parentAgentTaskId || !String(data?.content ?? '').trim() ? 'machine' : 'user';
+  return type === 'assistant.turn_end' || type === 'abort' ? 'end' : /^(assistant|tool)\./.test(type) ? 'work' : null;
 }
 export function count(sum, r) {
   const u = r.type === 'session.usage_record' && r.data?.usage;
@@ -89,7 +93,7 @@ export default acpAdapter({
   app: { scheme: 'ghapp', name: 'GitHub Copilot app', cannot: 'The GitHub Copilot app cannot open chats from Copilot CLI.' },
   used,
   plan: async bin => planOf(await quota(bin)),
-  others: async window => (await chats(null, window)).map(({ id, file, ...x }) => ({ id: `copilot:${id}`, ...x, ...tail(file, about), used: used(id), status: Date.now() - x.updatedAt < 15_000 ? 'working' : 'idle' })),
+  others: async window => (await chats(null, window)).map(({ id, file, ...x }) => ({ id: `copilot:${id}`, ...x, ...tail(file, about), used: used(id), status: Date.now() - x.updatedAt < 15_000 ? 'working' : 'idle', turn: lastTurn(file, copilotTurn) })),
   history: ctx => chats(ctx),
   log: (id, before) => (/^[\w-]+$/.test(id) ? page(path.join(root(), id, 'events.jsonl'), before, events) : null),
 });

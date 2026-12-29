@@ -9,7 +9,7 @@ const SECRET = /(^|\/)(\.env[^/]*|\.git|\.ssh|\.aws|\.npmrc|\.netrc|id_(rsa|dsa|
 const POWER = /(^|\/)(\.claude|\.codex|\.opencode|\.copilot|\.cursor|\.grok|\.gemini|\.vscode|\.idea|\.husky|\.github\/workflows|opencode\.jsonc?|\.mcp\.json|\.gitattributes|\.gitmodules|\.envrc)(\/|$)/i;
 
 // Where a name really leads, links followed, also for a file that does not exist yet.
-function real(file) {
+export function real(file) {
   try { return fs.realpathSync(file); } catch {
     if (fs.lstatSync(file, { throwIfNoEntry: false })) return ''; // a link to nowhere could lead anywhere later
     const parent = path.dirname(file);

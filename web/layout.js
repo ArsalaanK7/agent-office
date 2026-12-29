@@ -68,8 +68,10 @@ export function sizesOf(props) {
 }
 const DEV = ['rack', 'board', 'shelf', 'plant'];
 // What a shared room always has, however small it is.
-const MUST = { break: ['snackbar', 'plant'], dev: ['bench', 'plant'], desk: ['plant'], meeting: ['plant'] };
+const MUST = { break: ['snackbar', 'plant'], dev: ['bench', 'developer', 'plant'], desk: ['plant'], meeting: ['plant'] };
 const musts = (id, o) => (MUST[id] ?? ['plant']).map((name) => ({ name, w: o.size[name][0], h: o.size[name][1] }));
+// The person in the developer room is as tall as a worker with its desk, and 28 to 46 wide (web/developer.json).
+const withDeveloper = (o) => ({ ...o, size: { ...o.size, developer: [Math.ceil((o.box.boss.h * 28) / 46), o.box.boss.h] } });
 const seats = (ids, kind, box) => ids.map((id) => ({ id, kind, ...box }));
 
 // Stands lines of workers and furniture in a room, spread over its height. A tall room gets extra lines of furniture.
@@ -363,8 +365,8 @@ export function office(crew, o) {
   const out = arrange(crew, o);
   return out.ok || !o.last ? out : arrange(crew, { ...o, last: null });
 }
-function arrange(crew, o) {
-  const own = [
+function arrange(crew, given) {
+  const o = withDeveloper(given), own = [
     ...crew.rooms.map((r) => providerBox(r, o)),
     ...(crew.meetings.length ? [meetingBox(crew.meetings, crew.tables, o)] : []),
     ...(o.all ? [] : [sharedBox('dev', [], DEV, 0, o, 0.6), sharedBox('desk', seats(['desk'], 'desk', o.box.desk), ['plant', 'shelf'], 0, o, 0.8)]),
@@ -401,7 +403,8 @@ function decorate(cell, o) {
 
 // Floors from the ground up, each a row of cells. A folder is one cell with its teams in a line: the manager at the left,
 // its employees to its right. Folders of one provider share a floor as long as they fit.
-export function tower(crew, o) {
+export function tower(crew, given) {
+  const o = withDeveloper(given);
   const { boss, helper, plus, desk, rest, meet } = o.box, side = o.lift + 3, full = o.w - 2 * EDGE - side, tall = Math.max(o.floor, boss.h, helper.h, rest.h + o.tag2 - o.tag, meet.h + o.tag2 - o.tag, desk.h); // names in two lines reach down into the room
   const pitch = tall + o.head + o.tag, street = o.size.ground[1], roof = EDGE + o.size.roof[1];
   const least = (id) => sum(musts(id, o), (p) => p.w + AIR) + AIR, deskW = desk.w + least('desk') + 3 * AIR, devW = Math.max(o.minRoom, least('dev') + o.size.rack[0] + AIR), breakW = Math.max(o.minRoom, least('break') + rest.w + AIR);

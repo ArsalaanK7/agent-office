@@ -35,7 +35,15 @@ export function fillIn(body, commits) {
   return body.replace(/^(#{1,6}[ \t]*(?:list of )?(?:changes|what (?:has )?changed)\b[^\n]*\n)/im, (_, heading) => `${heading}\n${commits.map(c => `- ${c}`).join('\n')}\n`);
 }
 
-const gh = (folder, args, input) => run(which('gh'), args, { cwd: folder, input, timeout: 60_000, env: { GH_PROMPT_DISABLED: '1', NO_COLOR: '1' } });
+export const gh = (folder, args, input) => run(which('gh'), args, { cwd: folder, input, timeout: 60_000, env: { GH_PROMPT_DISABLED: '1', NO_COLOR: '1' } });
+
+// What stands between this repository and GitHub, or ''.
+export async function reach(root) {
+  const remote = (await git.look(root, ['remote', 'get-url', 'origin']).catch(() => '')).trim();
+  if (!remote) return 'This repository has no remote called origin. Add one with git remote add, then try again.';
+  if (!which('gh')) return 'The GitHub command line, gh, is not installed. Get it from cli.github.com, then come back.';
+  return /(^|@|\/\/)[^/:]*github[^/:]*[:/]/i.test(remote) ? '' : 'The origin remote is not on GitHub, so open the pull request on your host’s website.';
+}
 
 export async function about(folder) {
   const none = why => ({ ready: false, why, base: '', bases: [], title: '', body: '', templates: [], existing: null });
@@ -49,10 +57,8 @@ export async function about(folder) {
   const found = templates(at.root).map(t => ({ name: t.name, body: fillIn(t.body, commits) }));
   const info = { ...none(''), base, bases: bases.length ? bases : [base], branch, title: titleOf(commits, branch), body: found[0]?.body ?? plainBody(commits), templates: found, commits };
   const stop = why => ({ ...info, why });
-  const remote = (await git.look(at.root, ['remote', 'get-url', 'origin']).catch(() => '')).trim();
-  if (!remote) return stop('This repository has no remote called origin. Add one with git remote add, then try again.');
-  if (!which('gh')) return stop('The GitHub command line, gh, is not installed. Get it from cli.github.com, then come back.');
-  if (!/(^|@|\/\/)[^/:]*github[^/:]*[:/]/i.test(remote)) return stop('The origin remote is not on GitHub, so open the pull request on your host’s website.');
+  const no = await reach(at.root);
+  if (no) return stop(no);
   if (branch === '(detached)') return stop('You are not on a branch. Make one by committing first.');
   if (branch === base) return stop(`You are on ${base}. Commit to a new branch first.`);
   try { await gh(at.root, ['auth', 'status']); } catch { return stop('gh is not signed in. Run gh auth login in a terminal.'); }

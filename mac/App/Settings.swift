@@ -31,7 +31,7 @@ struct SettingsSheet: View {
     var body: some View {
         VStack(spacing: 0) {
             SheetHead(title: "Settings")
-            Tabs(tabs: [("defaults", "Defaults"), ("providers", "Providers"), ("tools", "Tools"), ("staff", "Agents"), ("look", "Look")], value: page) { page = $0 }
+            Tabs(tabs: [("defaults", "Defaults"), ("providers", "Providers"), ("tools", "Tools"), ("staff", "Agents"), ("look", "Look"), ("developer", "Developer")], value: page) { page = $0 }
             ScrollView {
                 VStack(alignment: .leading, spacing: 26) {
                     switch page {
@@ -39,6 +39,7 @@ struct SettingsSheet: View {
                     case "tools": ToolsPage()
                     case "staff": StaffPage()
                     case "look": LookPage()
+                    case "developer": DeveloperEditor().field("Your developer", hint: "The person in the developer room.")
                     default: DefaultsPage()
                     }
                 }.padding(22).frame(maxWidth: .infinity, alignment: .leading)

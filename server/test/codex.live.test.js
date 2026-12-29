@@ -63,6 +63,9 @@ test('Codex: a chat has one writer; closed ones go on here, and Codex deletes th
   await two.run();
   const there = () => two.state().agents.find(a => a.id === id);
   try {
+    assert.equal(there(), undefined, 'nobody typed in it there');
+    await two.activate(id);
+    await until('it to be brought back', there);
     assert.deepEqual([there().can.send, there().why], [false, 'This chat is still open in another window. Close it there first.']);
     await assert.rejects(two.remove(id, { deleteChat: true }), /still open in another window/);
     await office.remove(id, {}); // lets go

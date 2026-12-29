@@ -1,11 +1,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { isJob } from './ci.js';
+import { isCluster } from './cluster.js';
 import { isDir, Problem, readJson, stat, writePrivate } from './lib.js';
 import { findOption, HARNESSES, PROVIDERS } from './providers.js';
 
 const EMPTY = { provider: '', folder: '', theme: '', world: '', time: 'auto', openWith: {}, terminal: 'cli', shortcuts: [], setupDone: false,
   breakMinutes: 15, restMinutes: 60, permission: {}, delegate: { local: false, cheaper: true, elsewhere: false }, characters: {}, review: { skill: '', rounds: 1 }, modelsOff: [],
-  groupBy: 'provider', splitRooms: true, told: null, handoff: null, compactWindow: 0 }; // told, handoff: null means our own words
+  groupBy: 'provider', splitRooms: true, told: null, handoff: null, compactWindow: 0, projects: {}, errand: null,
+  developer: { skin: '#c68642', hair: { kind: 'waves', color: '#2b1b14' }, beard: 'none', glasses: { kind: 'none', color: '#1b1626' },
+    top: { kind: 'hoodie', color: '#2f7d73', second: '#f6f2e4', pattern: 'plain' }, bottom: { kind: 'jeans', color: '#3d5a8c', second: '#e0a43a', pattern: 'plain' }, shoes: '#f6f2e4' } }; // told, handoff: null means our own words. errand: the model for small jobs, null: the cheapest
 // Auto-compact windows a new agent can be given, in tokens. 0: the tool decides.
 export const WINDOWS = [0, 200_000, 400_000, 600_000, 800_000, 1_000_000];
 const TIMES = ['auto', 'dawn', 'morning', 'afternoon', 'dusk', 'evening', 'night', 'latenight'];
@@ -13,6 +17,23 @@ const themes = () => (readJson(path.join(import.meta.dirname, '../web/themes/ind
 const isWay = v => v && ['harness', 'account', 'model'].every(k => typeof v[k] === 'string');
 const isMap = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const every = (v, ok) => isMap(v) && Object.entries(v).every(([k, x]) => ok(k, x));
+// The person in the developer room: what each part of the look may be.
+const colour = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
+const oneOf = (...list) => v => list.includes(v);
+const clothes = (...kinds) => ({ kind: oneOf(...kinds), color: colour, second: colour, pattern: oneOf('plain', 'stripes', 'checks', 'dots') });
+const LOOK = { skin: colour, hair: { kind: oneOf('waves', 'curls', 'crop', 'buzz', 'bob', 'long', 'bun', 'none'), color: colour }, beard: oneOf('none', 'goatee', 'full'),
+  glasses: { kind: oneOf('none', 'round', 'square', 'browline'), color: colour }, top: clothes('hoodie', 'shirt', 'sweater'), bottom: clothes('jeans', 'slacks', 'skirt'), shoes: colour };
+const fitsPart = (k, v) => Object.hasOwn(LOOK, k) && (typeof LOOK[k] === 'function' ? LOOK[k](v) : every(v, (f, x) => Object.hasOwn(LOOK[k], f) && LOOK[k][f](x)));
+// What was saved, with the default wherever something is missing or wrong.
+const wholeLook = saved => Object.fromEntries(Object.entries(EMPTY.developer).map(([k, d]) => [k, typeof LOOK[k] === 'function' ? (LOOK[k](saved?.[k]) ? saved[k] : d)
+  : Object.fromEntries(Object.entries(d).map(([f, x]) => [f, LOOK[k][f](saved?.[k]?.[f]) ? saved[k][f] : x]))]));
+
+// What belongs to one project: the command that runs its tests, its Jenkins job, and where it runs. An empty one is taken away.
+const PROJECT = {
+  test: v => typeof v === 'string' && v.length <= 500 && !/[\x00-\x1f\x7f]/.test(v),
+  jenkins: v => v === '' || (typeof v === 'string' && isJob(v)),
+  cluster: v => v === null || isCluster(v),
+};
 const FITS = {
   provider: v => v === '' || Object.hasOwn(PROVIDERS, v),
   folder: v => ['', 'none'].includes(v) || isDir(v),
@@ -36,12 +57,16 @@ const FITS = {
   splitRooms: v => typeof v === 'boolean',
   compactWindow: v => WINDOWS.includes(v),
   modelsOff: v => Array.isArray(v) && v.every(x => typeof x === 'string'),
+  projects: v => every(v, (folder, p) => path.isAbsolute(folder) && every(p, (k, x) => Object.hasOwn(PROJECT, k) && PROJECT[k](x))),
+  errand: v => v === null || (isWay(v) && Object.hasOwn(PROVIDERS, v.provider)),
+  developer: v => every(v, fitsPart),
 };
 const WRONG = {
   provider: 'Pick a provider from the list.', folder: 'That folder does not exist. Pick another folder.', theme: 'That theme does not exist. Pick one from the list.',
   world: 'Pick Office or Tower.', time: 'Pick a time of day from the list.', openWith: 'Pick a tool from the list.', terminal: 'Pick where terminals open.', shortcuts: 'Give each button a name of its own, and an app or a command.', splitRooms: 'Turn that on or off.', setupDone: 'That setting has a value it cannot have.',
   breakMinutes: 'Type a number of minutes from 1 to 300.', restMinutes: 'Type a number of minutes from 0 to 300.', permission: 'Pick Ask me or Auto.', delegate: 'Turn that helper setting on or off.', characters: 'Pick Character or Icon.', review: 'Pick 1 to 5 rounds.',
   groupBy: 'Pick by provider or by folder.', told: 'That text is too long. Use 4,000 characters or fewer.', handoff: 'That text is too long. Use 4,000 characters or fewer.', compactWindow: 'Pick a size from the list.', modelsOff: 'Pick models from the list.',
+  projects: 'Check what you typed: a test command is one line, and a Jenkins address is that of a job, without a name or password in it.', errand: 'Pick a model from the list.', developer: 'Pick a look from the choices, and colours written like #2b1b14.',
 };
 
 // Everything the user chose, in one file in the app's own folder.
@@ -62,6 +87,7 @@ export function createSettings(dir) {
   if (Array.isArray(saved.delegate?.others)) { const { others, ...rest } = saved.delegate; saved.delegate = { ...rest, elsewhere: others.length > 0 }; }
   const values = Object.fromEntries(Object.keys(EMPTY).map(k => [k, k in saved && (k === 'folder' || FITS[k](saved[k])) ? saved[k] : EMPTY[k]]));
   values.delegate = { ...EMPTY.delegate, ...values.delegate }; // saved before `elsewhere` existed
+  values.developer = wholeLook(saved.developer);
   const routes = Object.fromEntries(Object.entries(saved.routes || {}).filter(([k, v]) => Object.hasOwn(PROVIDERS, k) && isWay(v)));
   const recentModels = (Array.isArray(saved.recentModels) ? saved.recentModels : []).filter(w => isWay(w) && Object.hasOwn(PROVIDERS, w.provider)).slice(0, 5);
   const save = () => writePrivate(file, JSON.stringify({ ...values, routes, recentModels }, null, 2) + '\n');
@@ -87,6 +113,19 @@ export function createSettings(dir) {
         if (!FITS[k](v)) throw new Problem(WRONG[k]);
         if (k === 'delegate' && v.local && !providers.some(p => p.options.some(o => o.ready && o.models.some(m => m.local)))) {
           throw new Problem('No model on this Mac is ready. Install Ollama, download a model, then press Look again.', 409);
+        }
+        if (k === 'projects') {
+          const all = { ...values.projects };
+          for (const [folder, p] of Object.entries(v)) {
+            all[folder] = Object.fromEntries(Object.entries({ ...all[folder], ...p }).filter(([, x]) => x));
+            if (!Object.keys(all[folder]).length) delete all[folder];
+          }
+          next.projects = all;
+          continue;
+        }
+        if (k === 'developer') { // one part of one thing keeps the rest
+          next.developer = { ...values.developer, ...Object.fromEntries(Object.entries(v).map(([part, x]) => [part, isMap(x) ? { ...values.developer[part], ...x } : x])) };
+          continue;
         }
         next[k] = k === 'characters' ? Object.fromEntries([...Object.entries(values.characters), ...Object.entries(v).map(([theme, m]) => [theme, { ...values.characters[theme], ...m }])])
           : ['openWith', 'permission', 'delegate'].includes(k) ? { ...values[k], ...v } : v;

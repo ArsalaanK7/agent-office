@@ -46,6 +46,9 @@ after(async () => {
   model?.close();
   if (dir) fs.rmSync(dir, { recursive: true, force: true });
 });
+// What the user types into. Without the entry point Claude Code notes that a program runs it, and such chats stay out of the office.
+// Asked for when it is needed: without the pretend settings this would be the user's own Claude.
+const window = () => { assert.ok(env?.CLAUDE_CONFIG_DIR && env.ANTHROPIC_BASE_URL); return cleanEnv({ ...env, CLAUDE_CODE_ENTRYPOINT: 'claude-desktop' }); };
 const begin = task => office.post('/agents', { provider: 'anthropic', harness: 'claude', account: '', model: 'haiku', folder: work, task, permission: 'ask' }).then(r => r.id);
 
 test('an agent started here: permission, steer, question, queue, send later, resume, stop', { skip }, async () => {
@@ -113,7 +116,7 @@ test('a chat started elsewhere: seen, then steered, queued, answered and woken t
   assert.equal(JSON.parse(fs.readFileSync(file, 'utf8')).hooks.Stop.length, 3);
 
   // A program the office did not start, like another app or window would.
-  const p = spawn(which('claude'), ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--permission-prompt-tool', 'stdio', '--permission-mode', 'manual', '--model', 'haiku'], { cwd: work, env: cleanEnv(env), stdio: ['pipe', 'pipe', 'ignore'] });
+  const p = spawn(which('claude'), ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--permission-prompt-tool', 'stdio', '--permission-mode', 'manual', '--model', 'haiku'], { cwd: work, env: window(), stdio: ['pipe', 'pipe', 'ignore'] });
   let out = '';
   p.stdout.on('data', d => { out += d; });
   const say = t => p.stdin.write(JSON.stringify({ type: 'user', message: { role: 'user', content: t }, parent_tool_use_id: null }) + '\n');
@@ -155,7 +158,7 @@ test('a chat started elsewhere: seen, then steered, queued, answered and woken t
 test('a chat that was already resting before Connect takes a task, also after the office restarts', { skip }, async () => {
   const file = path.join(env.CLAUDE_CONFIG_DIR, 'settings.json');
   fs.writeFileSync(file, '{"theme":"dark"}');
-  const p = spawn(which('claude'), ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--permission-prompt-tool', 'stdio', '--model', 'haiku'], { cwd: work, env: cleanEnv(env), stdio: ['pipe', 'ignore', 'ignore'] });
+  const p = spawn(which('claude'), ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--permission-prompt-tool', 'stdio', '--model', 'haiku'], { cwd: work, env: window(), stdio: ['pipe', 'ignore', 'ignore'] });
   try {
     p.stdin.write(JSON.stringify({ type: 'user', message: { role: 'user', content: 'FIRST MSG' }, parent_tool_use_id: null }) + '\n');
     const a = await until('the other chat to rest', async () => (await office.state()).agents.find(x => !x.owned && x.line === 'Heard: FIRST MSG' && x.can.open && /done|idle/.test(x.status) && x.why));

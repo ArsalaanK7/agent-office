@@ -116,8 +116,10 @@ enum Geometry {
     static let DEV = ["rack", "board", "shelf", "plant"]
     // What a shared room always has, however small it is.
     static func musts(_ id: String, _ o: Options) -> [Block] {
-        (["break": ["snackbar", "plant"], "dev": ["bench", "plant"]][id] ?? ["plant"]).map { Block(name: $0, w: o.size[$0]?.w ?? 0, h: o.size[$0]?.h ?? 0) }
+        (["break": ["snackbar", "plant"], "dev": ["bench", "developer", "plant"]][id] ?? ["plant"]).map { Block(name: $0, w: o.size[$0]?.w ?? 0, h: o.size[$0]?.h ?? 0) }
     }
+    // The person in the developer room is as tall as a worker with its desk, and 28 to 46 wide (web/developer.json).
+    static func withDeveloper(_ o: Options) -> Options { var o = o; o.size["developer"] = Size(w: (o.boss.h * 28 + 45) / 46, h: o.boss.h); return o }
     static func seats(_ ids: [String], _ kind: Kind, _ box: Size) -> [Block] { ids.map { Block(id: $0, kind: kind, w: box.w, h: box.h) } }
     static func plus(_ t: Team, _ o: Options) -> [Block] { t.more > 0 ? [Block(id: t.id, kind: .plus, n: t.more, w: o.plus.w, h: o.plus.h)] : [] }
 
@@ -470,7 +472,8 @@ enum Geometry {
         o.last = nil
         return arrange(crew, o)
     }
-    private static func arrange(_ crew: Seats, _ o: Options) -> Picture {
+    private static func arrange(_ crew: Seats, _ given: Options) -> Picture {
+        let o = withDeveloper(given)
         var own = crew.rooms.map { providerBox($0, o) }, extra: [String] = []
         if !crew.meetings.isEmpty { own.append(meetingBox(crew.meetings, crew.tables, o)) }
         if !o.all { own += [sharedBox("dev", [], DEV, 0, o, 0.6), sharedBox("desk", seats(["desk"], .desk, o.desk), ["plant", "shelf"], 0, o, 0.8)] }
@@ -512,7 +515,8 @@ enum Geometry {
 
     // Floors from the ground up, each a row of cells. A folder is one cell with its teams in a line: the manager at the left,
     // its employees to its right. Folders of one provider share a floor as long as they fit.
-    static func tower(_ crew: Seats, _ o: Options) -> Picture {
+    static func tower(_ crew: Seats, _ given: Options) -> Picture {
+        let o = withDeveloper(given)
         let desk = o.desk, rest = o.rest, side = o.lift + 3, full = o.w - 2 * EDGE - side, tall = max(o.floor, o.boss.h, o.helper.h, rest.h + o.tag2 - o.tag, o.meet.h + o.tag2 - o.tag, desk.h) // names in two lines reach down into the room
         let pitch = tall + o.head + o.tag, street = o.size["ground"]!.h, roof = EDGE + o.size["roof"]!.h
         func least(_ id: String) -> Int { sum(musts(id, o)) { $0.w + AIR } + AIR }

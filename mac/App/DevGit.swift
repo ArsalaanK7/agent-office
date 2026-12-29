@@ -133,6 +133,8 @@ struct ChangesView: View {
     @FocusState private var words: Bool
     @FocusState private var titled: Bool
     @FocusState private var body_: Bool
+    @State private var chosen: Bool?
+    private var sides: Bool { chosen ?? store.prefs["sides", false] }
     var body: some View {
         let s = Changes.of(agent.id), t = store.theme!
         GeometryReader { g in
@@ -167,6 +169,7 @@ struct ChangesView: View {
                 Button("Look again") { Task { await s.load(store.api, byHand: true) } }.buttonStyle(.quiet).fixedSize()
             }
             Outcome(s.looking ? "Looking" : s.error, bad: !s.looking)
+            if d?.files.isEmpty == false { Choices(label: "How to show changes", options: [Choice(id: "one", label: "One column"), Choice(id: "sides", label: "Side by side")], value: sides ? "sides" : "one") { chosen = $0 == "sides"; store.prefs["sides", false] = $0 == "sides" } }
             ForEach(d?.files ?? []) { f in file(f, s, t) }
         }
     }
@@ -186,6 +189,7 @@ struct ChangesView: View {
                         }.font(reading(13)).fixedSize()
                     }.padding(.trailing, 14).frame(minHeight: 40).contentShape(Rectangle())
                 }.buttonStyle(.plain).help(f.path).accessibilityValue(open ? "Open" : "Closed")
+                if f.status != "deleted", let place = store.dev { Button("Open file") { Shelf.of(place).open(f.path); store.dev?.tab = "files" }.buttonStyle(.quiet).fixedSize().padding(.trailing, 12).accessibilityLabel("Open file \(f.path)") }
             }.padding(.leading, 12)
             if open { diff(f, s, t).overlay(alignment: .top) { Color(t.panel).frame(height: 2) }.padding(.bottom, 8).accessibilityElement(children: .contain).accessibilityLabel("Changes in \(f.path)") }
         }.background(Color(t.bg))
@@ -195,7 +199,7 @@ struct ChangesView: View {
     @ViewBuilder private func diff(_ f: Changed, _ s: Changes, _ t: Theme) -> some View {
         if let all = s.lines[f.path], !all.isEmpty {
             let whole = s.whole.contains(f.path) || all.count <= Self.many
-            DiffView(diff: laid(f.path, all, whole, s, t))
+            if sides { SidesView(lines: whole ? all : Array(all.prefix(Self.many)), path: f.path) } else { DiffView(diff: laid(f.path, all, whole, s, t)) }
             if !whole { Button("Show all \(all.count) lines") { s.whole.insert(f.path) }.buttonStyle(.pixel(.plain, small: true)).padding(8) }
         } else { Hint(Self.why[f.note] ?? (s.lines[f.path] != nil || f.status == "renamed" ? "Nothing in it changed." : "This file is too large or not text, so it is not shown here.")).padding(12) }
     }

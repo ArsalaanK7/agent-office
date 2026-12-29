@@ -2,14 +2,15 @@ import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { answer, statusOf } from './asks.js';
-import { HANDOFF, isLocal, noteOf, offerOf, tierOf, TOLD } from './delegation.js';
+import { cheapest, HANDOFF, isLocal, MOVE, noteOf, offerOf, SHARED, tierOf, TOLD, WORKTREE } from './delegation.js';
+import { createDevRoom } from './devroom.js';
 import * as devtools from './devtools.js';
 import * as git from './git.js';
 import { createHistory, pageOf } from './history.js';
 import { clip, createIndex, home, isDir, lastWords, LEAVE, limitOf, MINUTE, plain, Problem, readJson, RECENT, useLoginPath, writePrivate } from './lib.js';
 import * as realMac from './mac.js';
 import { createMcp } from './mcp.js';
-import { running, seat } from './place.js';
+import { running, seat, sharing, withHats } from './place.js';
 import * as pulls from './pr.js';
 import { buildProviders, findOption, HARNESSES, makerOf, modelFor, providerOf, PROVIDERS, via } from './providers.js';
 import { createReviews } from './reviews.js';
@@ -50,6 +51,8 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
   if (!Array.isArray(hidden)) hidden = [];
   let names = readJson(file('names.json'), {});
   let sent = readJson(file('sent.json'), {}); // id -> its last activity when the user sent it to the break room
+  let kept = readJson(file('kept.json'), {}); // id -> when the user brought it back or sent it a message from here
+  const keep = id => { kept = { ...kept, [id]: Date.now() }; writePrivate(file('kept.json'), JSON.stringify(kept)); };
   const secrets = new Map(), starting = new Map(), fills = new Map();
   let delegateUrl = '';
   const index = createIndex(file('history.json'));
@@ -62,6 +65,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
     // The auto-compact window of agents that were not given one of their own. 0: the tool decides.
     compactWindow: () => settings.values.compactWindow,
     dir, owned, save, trash: files => mac.trash(files), index, tools,
+    kept: id => kept[id] || 0,
     // How long a finished chat stays in the office.
     window: () => (settings.values.restMinutes ? (settings.values.breakMinutes + settings.values.restMinutes) * MINUTE : Infinity),
     privateJson(name, value) { const f = file(`mcp/${name}.json`); writePrivate(f, JSON.stringify(value)); return f; },
@@ -166,7 +170,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
   }
   function arrange() {
     const gone = new Set(hidden.map(h => h.id));
-    agents = Object.keys(adapters).flatMap(id => last[id] || []).filter(a => !gone.has(a.id) && !gone.has(a.parentId));
+    agents = withHats(Object.keys(adapters).flatMap(id => last[id] || []).filter(a => !gone.has(a.id) && !gone.has(a.parentId)));
     if (closed) return;
     onChange();
     // git is read on the side, at most every few seconds per folder, so a big repository holds nothing up.
@@ -182,6 +186,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
     ticking = true;
     try {
       await reviews.tick();
+      await more.tick();
       await unlock();
       for (const [id, f] of fills) {
         if (f.status !== 'waiting') continue;
@@ -231,12 +236,14 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
   // What new agents are told: our words, which the user can change, and what agents of any maker could hand work to now.
   function telling() {
     const offer = offerOf(providers(), settings.values.delegate, '');
-    return { told: TOLD, handoff: HANDOFF, note: noteOf(settings.values.delegate, offer, ''), offer: providers().flatMap(p => { const models = offer.filter(m => m.provider === p.id).map(m => m.model); return models.length ? [{ id: p.id, label: p.label, models }] : []; }) };
+    return { told: TOLD, handoff: HANDOFF, note: [noteOf(settings.values.delegate, offer, ''), WORKTREE].filter(Boolean).join('\n\n'), offer: providers().flatMap(p => { const models = offer.filter(m => m.provider === p.id).map(m => m.model); return models.length ? [{ id: p.id, label: p.label, models }] : []; }) };
   }
+  const rootOf = where => (where && git.known(where)?.root) || '', shared = () => sharing(agents, rootOf, reviews.list);
   function state() {
     const seated = seat(shaped(), { breakMinutes: settings.values.breakMinutes, restMinutes: settings.values.restMinutes, reviews: reviews.list, sent });
+    const shares = shared();
     return {
-      agents: seated.map(({ cliArgs, program, where, ...a }) => a),
+      agents: seated.map(({ cliArgs, program, where, hat, ...a }) => ({ ...a, shares: shares.get(a.id) || [] })),
       harnesses: Object.keys(HARNESSES).filter(id => infos[id] && id !== 'other').map(id => {
         const { installed, version, canStart, connected, needsConnect, why } = infos[id];
         return { id, label: HARNESSES[id], cli: CLI[id].label, installed, version, canStart, connected, needsConnect, why: broken[id] || why, app: appOf(id), auto: AUTO[id], readOnly: LOCKS.includes(id) };
@@ -244,6 +251,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
       plans: Object.entries(plans).filter(([id, p]) => p.limits && infos[id]?.canStart).map(([id, { plan, limits, spent, read }]) => ({ id, provider: providerOf('', id), label: HARNESSES[id], plan, limits, ...(spent !== undefined && { spent }), at: read })),
       settings: settings.values,
       recentModels: settings.recentModels,
+      cheapest: cheapest(providers()),
       folders: allFolders(),
       providers: providers(),
       reviews: reviews.list.map(({ since, was, ...r }) => r),
@@ -292,6 +300,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
     if (compactWindow !== undefined && !WINDOWS.includes(compactWindow)) throw new Problem('Pick an auto-compact window from the list.');
     const own = folder === null && file(`folders/${randomBytes(6).toString('hex')}`);
     if (own) fs.mkdirSync(own, { recursive: true, mode: 0o700 });
+    if (!own) await git.summary(fs.realpathSync(folder)); // so that it can be told about worktrees, and about who else is there
     let rec;
     try {
       rec = await adapters[option.harness].start({ folder: own || fs.realpathSync(folder), task: sent, model, account: option.account, name: given || clip(task, 60), extra: { permission, ...(compactWindow !== undefined && { compactWindow }), ...more } });
@@ -385,7 +394,8 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
     // Small models have nothing cheaper to hand work to.
     const small = ['small', 'local'].includes(tierOf(rec.model));
     const offer = delegateUrl && !small ? offerOf(providers(), wanted, providerOf(rec.model, rec.harness)) : [];
-    const note = [told ?? TOLD, small ? '' : noteOf(wanted, offer, handoff ?? HANDOFF)].filter(Boolean).join('\n\n');
+    const root = rootOf(rec.folder), crowded = root && agents.some(a => a.id !== `${rec.harness}:${rec.id}` && !a.parentId && ['working', 'thinking', 'question', 'input', 'alert'].includes(a.status) && rootOf(a.where) === root);
+    const note = [told ?? TOLD, small ? '' : noteOf(wanted, offer, handoff ?? HANDOFF), root && WORKTREE, crowded && SHARED].filter(Boolean).join('\n\n');
     if (!offer.length) return { note, mcp: null, more };
     rec.secret ||= randomBytes(32).toString('base64url');
     secrets.set(rec.secret, rec);
@@ -449,6 +459,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
     const a = agent(id), adapter = adapters[a.harness];
     if (!(a.can.send || a.can.queue || a.can.steer)) throw new Problem(a.why || 'It cannot take messages here. Open its chat instead.', 409);
     const rec = ours(id) || (a.closed && await takeOver(a));
+    if (!rec) keep(id);
     // Tools that cannot be steered read new messages only between turns.
     const note = await adapter.message(rawId(a), rec, words, a.can.queue && !a.can.steer ? 'done' : when === 'done' ? 'done' : 'now');
     await look(adapter); // so the answer to this request already finds it working
@@ -576,6 +587,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
     const rested = Date.now() - settings.values.breakMinutes * MINUTE;
     let rec = owned.get(id);
     if (!rec) {
+      keep(id);
       await look(adapter);
       const live = agents.find(a => a.id === id);
       if (live && !live.closed) return { ok: true, id }; // already here, or open in another window
@@ -638,7 +650,9 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
     return { ok: true };
   }
 
-  const log = async (id, before) => logOf(agent(id), before);
+  const log = async (id, before) => { const a = agent(id); return logOf(a.hat ? agent(a.parentId) : a, before); };
+  // Sent on the user's click, when two of them share one copy of a repository.
+  const apart = id => message(id, { text: MOVE, when: 'now' });
   const reviews = createReviews({
     file: file('reviews.json'), lock, canLock: harness => LOCKS.includes(harness), agent: id => { const a = agent(id); return shape(a, new Map()); },
     find: id => agents.find(a => a.id === id), send, start, turnOver,
@@ -651,8 +665,15 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
 
   // ---- the developer room: a folder, or where one agent works ----
   const terminals = createTerminals({ dir }), at = b => (b.agent ? folderOf(b.agent) : b.folder);
+  const more = createDevRoom({
+    at, turnOver, shells: terminals.shells, changed: () => onChange(), project: folder => settings.values.projects[folder] || {},
+    file: file('answers.json'), message: (id, text) => message(id, { text, when: 'done' }), // after what it is doing, so that the answer stands alone
+    // An errand: it reads and answers, and may change nothing.
+    start: (way, text, name) => start({ ...way, name, permission: 'ask' }, () => text, { role: 'Helper', readOnly: true }),
+  });
   const room = {
     terminals,
+    devGet: more.get, devAct: more.act,
     openTerminal: b => terminals.open({ folder: at(b), args: b.args, title: b.title }),
     lookAt: b => devtools.lookAt(at(b)),
     openApp: b => (b.shortcut === undefined ? devtools.openApp(b.app, at(b)) : devtools.openOwn(settings.values.shortcuts.find(x => x.kind === 'app' && x.name === b.shortcut), at(b))),
@@ -662,7 +683,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
   return {
     ...room,
     changeMcp: ({ add, remove }) => { const r = typeof remove === 'string' ? mcp.remove(remove) : mcp.add(add); onChange(); return r; },
-    windows, dir, state, start: b => start(b), setRoute, changeSettings, refresh, message, answer: reply, stop, open, remove, pickFolder, connect, log,
+    windows, dir, state, start: b => start(b), setRoute, changeSettings, refresh, message, apart, answer: reply, stop, open, remove, pickFolder, connect, log,
     rename: (id, { name }) => rename(id, name ?? ''),
     rest, permission, history, activate, changes, commit, pr, createPr, fillPr, delegate,
     review: b => reviews.create(b), stopReview: id => reviews.stop(id), skills: folder => ({ items: skills(folder).map(({ file, ...s }) => s) }),
@@ -678,6 +699,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
     close() {
       closed = true;
       terminals.closeAll();
+      more.close();
       timers.forEach(clearInterval);
       clearTimeout(soon);
       index.save();

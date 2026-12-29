@@ -27,6 +27,12 @@ struct Popup: View {
             }
             if a.used?.context ?? 0 > 0 || a.used?.tokens ?? 0 > 0 { ContextBar(agent: a, open: $context) }
             if !said.isEmpty { LastResponse(text: said) }
+            if !a.shares.isEmpty {
+                Framed(label: "Same copy") {
+                    Text("\(a.shares.compactMap { store.agent($0)?.title }.formatted(.list(type: .and))) \(a.shares.count == 1 ? "is" : "are") also working in this copy of \(a.project), so they can overwrite each other.").font(reading(16)).fixedSize(horizontal: false, vertical: true)
+                    if a.may.steer || a.may.queue || a.may.send { Button("Ask it to use its own worktree") { Task { await store.run(a.id, "apart", [:], done: "Asked. It makes a worktree of its own.") } }.buttonStyle(.pixel).help("This sends the agent one message.") }
+                }
+            }
             ReviewCard(agent: a)
             TalkBox(agent: a)
             Color(t.panel2).frame(height: 2)
@@ -34,6 +40,7 @@ struct Popup: View {
                 HStack(spacing: 10) {
                     Button("Open chat") { store.openChat(a.id) }.buttonStyle(.pixel(.plain, wide: true))
                     if let g = a.git, g.changed > 0 { Button("Git, \(plural(g.changed, "change"))") { store.openDev(agent: a.id, tab: "git") }.buttonStyle(.pixel(.plain, wide: true)) }
+                    if a.parentId == nil && !a.isBusy && !a.asks && a.git != nil && !store.project(a.folder).test.isEmpty { Button("Run tests") { store.runTests(a) }.buttonStyle(.pixel(.plain, wide: true)) }
                     if a.may.stop && !stopping { Button("Stop") { stopping = true }.buttonStyle(.pixel(.plain, wide: true)) }
                 }
             }

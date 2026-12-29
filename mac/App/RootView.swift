@@ -34,6 +34,7 @@ private struct SheetView: View {
             case .review(let agent): ReviewSheet(agent: agent)
             case .rounds(let id): RoundsSheet(id: id)
             case .remove(let ids): RemoveSheet(ids: ids)
+            case .hand(let hand): HandSheet(hand: hand)
             case nil: EmptyView()
             }
         }.foregroundStyle(Color(t.ink)).font(t.body()).background(Color(t.panel)).tint(Color(t.accent)).onExitCommand { store.sheet = nil }
@@ -93,7 +94,7 @@ private struct TopBar: View {
         HStack(spacing: 10) {
             Choices(label: "World", options: [Choice(id: "office", label: "Office"), Choice(id: "tower", label: "Tower")], value: store.world) { store.setWorld($0) }
             Button(n > 0 ? "\(n) \(n == 1 ? "needs" : "need") you" : "All good") { store.nextWaiting() }.buttonStyle(.bare).foregroundStyle(Color(n > 0 ? t.accent : t.muted)).overlay { if n > 0 { Rectangle().stroke(Color(t.accent), lineWidth: 2) } }.disabled(n == 0).help(n > 0 ? "Go to the next one (Command+J)" : "")
-            HStack(spacing: 4) { ForEach(store.state?.plans ?? []) { PlanRing(plan: $0) } }.accessibilityElement(children: .contain).accessibilityLabel("Plan usage")
+            HStack(spacing: 14) { ForEach(store.state?.plans ?? []) { PlanRing(plan: $0) } }.padding(.horizontal, 6).accessibilityElement(children: .contain).accessibilityLabel("Plan usage")
             Spacer(minLength: 4)
             Button("Developer room") { store.dev == nil ? store.openDev() : (store.dev = nil) }.buttonStyle(.pixel).accessibilityAddTraits(store.dev != nil ? .isSelected : [])
             Button("New agent") { store.newAgent() }.buttonStyle(.go).help("New agent (Command+N)")
@@ -103,21 +104,21 @@ private struct TopBar: View {
         }.lineLimit(1).padding(.horizontal, 14).padding(.vertical, 9).background(Color(t.panel)).overlay(alignment: .bottom) { Color(t.line).frame(height: 3) }
     }
 }
-// One ring for each plan: the limit closest to running out, with the mark its agents wear. A click shows the rest.
+// One ring for each plan: its agents' mark, then the limit closest to running out, in its agents' colour. A click shows the rest.
 private struct PlanRing: View {
     @Environment(Store.self) var store
     let plan: Plan
     var body: some View {
-        let t = store.theme!, used = plan.limits.map(\.used).max() ?? 0, says = plan.limits.isEmpty ? spentText(plan) : plan.limits.map { [$0.label, "\(Int($0.used.rounded()))% used", resets($0.resets)].filter { !$0.isEmpty }.joined(separator: ", ") }.joined(separator: "\n")
+        let t = store.theme!, colour = t.provider(plan.provider)?.main ?? t.good, used = plan.limits.map(\.used).max() ?? 0, says = plan.limits.isEmpty ? spentText(plan) : plan.limits.map { [$0.label, "\(Int($0.used.rounded()))% used", resets($0.resets)].filter { !$0.isEmpty }.joined(separator: ", ") }.joined(separator: "\n")
         Button { store.show("usage") } label: {
-            HStack(spacing: 6) {
+            HStack(spacing: 7) {
+                MarkView(provider: plan.provider).overlay(Color(colour)).mask(MarkView(provider: plan.provider))
                 ZStack {
-                    Circle().stroke(Color(t.panel2), lineWidth: 5)
-                    Circle().trim(from: 0, to: used / 100).stroke(Color(used >= 90 ? t.bad : t.good), lineWidth: 5).rotationEffect(.degrees(-90))
-                    Text(plan.limits.isEmpty ? count(plan.spent ?? 0) : String(Int(used.rounded()))).font(reading(plan.limits.isEmpty ? 10 : 12, .semibold)).minimumScaleFactor(0.7)
-                }.frame(width: 32, height: 32)
-                MarkView(provider: plan.provider)
-            }.padding(.horizontal, 4).contentShape(Rectangle())
+                    Circle().stroke(Color(t.panel2), lineWidth: 4)
+                    Circle().trim(from: 0, to: min(used, 100) / 100).stroke(Color(colour), style: StrokeStyle(lineWidth: 4, lineCap: .butt)).rotationEffect(.degrees(-90))
+                    Text(plan.limits.isEmpty ? count(plan.spent ?? 0) : String(Int(used.rounded()))).font(reading(plan.limits.isEmpty ? 10 : 12, used >= 90 ? .heavy : .semibold)).minimumScaleFactor(0.7).foregroundStyle(Color(used >= 90 ? t.bad : t.ink)).frame(width: 26)
+                }.frame(width: 34, height: 34)
+            }.padding(.vertical, 2).contentShape(Rectangle())
         }.buttonStyle(.plain).help("\(plan.label)\n\(says)").accessibilityLabel("Plan usage of \(plan.label). \(says.replacingOccurrences(of: "\n", with: ". "))")
     }
 }
@@ -129,6 +130,13 @@ private struct Notice: View {
         let t = store.theme!, news = store.state?.notice ?? ""
         if !store.notice.isEmpty { bar { Text(store.notice).foregroundStyle(Color(store.state == nil ? t.ink : t.bad)) } }
         else if !news.isEmpty && news != store.readNotice { bar { Text(news).textSelection(.enabled); Button("OK") { store.readNotice = news }.buttonStyle(.pixel) } }
+        else if let a = store.crowded {
+            bar {
+                Text("\(([a] + a.shares.compactMap { store.agent($0) }).map(\.title).formatted(.list(type: .and))) are working in the same copy of \(a.project), so they can overwrite each other.")
+                Button("Show") { store.go(a.id) }.buttonStyle(.go)
+                Button("OK") { store.readShares = store.sharesKey(a) }.buttonStyle(.pixel)
+            }
+        }
         else if store.state?.agents.isEmpty == true { bar { Text("Nobody is at work yet. Say what you need at the front desk, or open an agent in any tool and it walks in by itself."); Button("Start an agent") { store.newAgent() }.buttonStyle(.go) } }
     }
     private func bar<C: View>(@ViewBuilder _ c: () -> C) -> some View { HStack(spacing: 18, content: c).font(reading(17)).frame(maxWidth: .infinity).padding(.horizontal, 16).padding(.vertical, 10).background(Color(store.theme.panel2)) }

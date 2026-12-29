@@ -137,6 +137,14 @@ function listen() {
     if (es.readyState === EventSource.CLOSED) setTimeout(listen, 3000);
   };
 }
+// For the Mac app: what is selected in front, or else the last lines that say something.
+window.officeWords = () => {
+  if (!now) return '';
+  const picked = now.term.getSelection(), b = now.term.buffer.active, out = [];
+  if (picked.trim()) return picked;
+  for (let i = 0; i < b.length; i++) { const l = b.getLine(i), text = l?.translateToString(true) ?? ''; if (l?.isWrapped && out.length) out[out.length - 1] += text; else out.push(text); }
+  return out.join('\n').trimEnd().split('\n').slice(-60).join('\n').trim();
+};
 addEventListener('hashchange', () => { const t = all.get(location.hash.slice(1)); if (t) show(t); });
 addEventListener('focus', () => { if (document.activeElement === document.body) now?.term.focus(); });
 // Escape in the terminal belongs to its program. Next to it, it means what it means everywhere in the office.

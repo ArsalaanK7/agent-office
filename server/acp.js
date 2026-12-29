@@ -1,7 +1,7 @@
 // One client for every tool that speaks the Agent Client Protocol (agentclientprotocol.com) over stdio:
 // opencode, Copilot CLI, Grok Build and Antigravity. Each adapter only says how its tool differs.
 import { ALLOW, formAsk, showAll } from './asks.js';
-import { clip, lastWords, LEAVE, MINUTE, pageList, plain, Problem, programs, ps, rpc, run, which } from './lib.js';
+import { clip, lastWords, LEAVE, MINUTE, pageList, plain, Problem, programs, ps, rpc, run, stays, which } from './lib.js';
 import { autoAllows } from './rules.js';
 
 const HELLO = { protocolVersion: 1, clientInfo: { name: 'agent-office', version: '0.1.0' }, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false, elicitation: { form: {} } } };
@@ -219,8 +219,14 @@ export const acpAdapter = tool => ctx => {
           ...[...helpers].map(([hid, c]) => ({ role: 'Employee', ...c, id: hid, harness: tool.id, name: clip(c.name, 80), line: c.line || '', said: lastWords(c.answer) }))];
       });
       const seen = new Set(out.map(a => a.id)), elsewhere = others.length && tool.goesOn ? await inUse() : '';
-      for (const a of others) {
+      for (const { turn, ...a } of others) {
         if (seen.has(a.id) || a.folder?.startsWith(ctx.aside)) continue;
+        // Helpers come with their manager. One of ours stays whatever was said.
+        if (!a.parentId && !ctx.owned.has(a.id)) {
+          const busy = a.status !== 'idle', since = stays(turn, { busy, window: ctx.window(), kept: ctx.kept(a.id) });
+          if (!since) continue;
+          if (!busy) a.updatedAt = since;
+        }
         const closed = !!tool.goesOn && !a.parentId && a.status === 'idle' && !elsewhere;
         out.push({ harness: tool.id, closed, can: { open: !a.parentId, send: closed }, why: a.parentId || closed ? '' : elsewhere || 'It was started in another window. Open the chat to reply.', cli: a.parentId ? null : cli(a.id.slice(tool.id.length + 1)), ...a });
       }

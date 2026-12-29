@@ -11,10 +11,11 @@ import { pretendMac, tempDir, until } from '../pretend/helpers.js';
 let dir, work, chats, mac, office;
 const id = raw => `claude:${raw}`;
 const row = (text, more) => JSON.stringify({ type: 'assistant', cwd: work, timestamp: new Date().toISOString(), message: { model: 'claude-haiku-5-5', stop_reason: 'end_turn', content: [{ type: 'text', text }] }, ...more });
+const asked = () => JSON.stringify({ type: 'user', cwd: work, timestamp: new Date().toISOString(), message: { content: 'Do it' } });
 // A finished chat like Claude Code leaves behind, with one employee's file.
 function chat(text = 'All done.') {
   const raw = randomUUID(), file = path.join(chats, `${raw}.jsonl`);
-  fs.writeFileSync(file, `${row(text)}\n`);
+  fs.writeFileSync(file, `${asked()}\n${row(text)}\n`);
   fs.mkdirSync(path.join(chats, raw, 'subagents'), { recursive: true });
   fs.writeFileSync(path.join(chats, raw, 'subagents/agent-a1.jsonl'), `${row('Helped.')}\n`);
   return { raw, file, id: id(raw) };
@@ -24,7 +25,7 @@ function openElsewhere(raw, extra = {}) {
   const p = spawn(path.join(dir, 'bin/claude'), ['window'], { stdio: ['pipe', 'ignore', 'ignore'] });
   const entry = path.join(process.env.CLAUDE_CONFIG_DIR, 'sessions', `${p.pid}.json`);
   fs.mkdirSync(path.dirname(entry), { recursive: true });
-  fs.writeFileSync(entry, JSON.stringify({ pid: p.pid, sessionId: raw, cwd: work, startedAt: Date.now(), statusUpdatedAt: Date.now(), status: 'idle', name: 'Open one', entrypoint: 'cli', ...extra }));
+  fs.writeFileSync(entry, JSON.stringify({ pid: p.pid, sessionId: raw, cwd: work, startedAt: Date.now(), statusUpdatedAt: Date.now(), status: 'idle', name: 'Open one', nameSource: 'user', entrypoint: 'cli', ...extra }));
   return () => { p.kill(); fs.rmSync(entry); };
 }
 const make = () => createOffice({ dir: path.join(dir, 'office'), mac });
@@ -93,7 +94,7 @@ test('delete is refused while the chat is open or busy elsewhere, and nothing mo
 
 test('delete never follows a link out of the chats folder', async () => {
   const c = chat(), outside = path.join(dir, 'precious.jsonl');
-  fs.writeFileSync(outside, `${row('Precious.')}\n`);
+  fs.writeFileSync(outside, `${asked()}\n${row('Precious.')}\n`);
   fs.rmSync(c.file);
   fs.symlinkSync(outside, c.file);
   await shown(c.id);
