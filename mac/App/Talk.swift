@@ -202,6 +202,7 @@ func permissionOptions(_ h: Harness?, off: String = "") -> [Choice] {
 struct NamePlate: View {
     @Environment(Store.self) var store
     let agent: Agent
+    var lines = 3
     @State private var name = ""
     @State private var editing = false
     @FocusState private var focus: Bool
@@ -211,7 +212,7 @@ struct NamePlate: View {
                 .onSubmit { done(true) }.onExitCommand { done(false) }.onChange(of: focus) { _, now in if !now { done(true) } }.onAppear { focus = true }
         } else {
             Button { start() } label: {
-                HStack(alignment: .firstTextBaseline, spacing: 8) { Text(agent.title).font(store.theme.head(17)).lineSpacing(6).multilineTextAlignment(.leading).lineLimit(3); if agent.may.rename { Image(systemName: "pencil").font(.system(size: 13, weight: .bold)).foregroundStyle(Color(store.theme.muted)).accessibilityHidden(true) } }.contentShape(Rectangle())
+                HStack(alignment: .firstTextBaseline, spacing: 8) { Text(agent.title).font(store.theme.head(17)).lineSpacing(6).multilineTextAlignment(.leading).lineLimit(lines); if agent.may.rename { Image(systemName: "pencil").font(.system(size: 13, weight: .bold)).foregroundStyle(Color(store.theme.muted)).accessibilityHidden(true) } }.contentShape(Rectangle())
             }.buttonStyle(.plain).disabled(!agent.may.rename).help(agent.may.rename ? "Rename" : "").accessibilityAddTraits(.isHeader)
                 .onChange(of: store.editingName, initial: true) { _, now in if now { store.editingName = false; start() } }
         }

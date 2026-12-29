@@ -8,7 +8,7 @@ import { summary } from '../adapters/claude.js';
 import { rollout } from '../adapters/codex.js';
 import * as copilot from '../adapters/copilot.js';
 import { spentToday } from '../adapters/opencode.js';
-import { limitOf } from '../lib.js';
+import { limitOf, plain } from '../lib.js';
 import { createMcp } from '../mcp.js';
 import { makerOf, providerOf } from '../providers.js';
 import { createSettings } from '../settings.js';
@@ -96,4 +96,9 @@ test('minutes are typed, buttons of one\'s own are checked', () => {
   assert.deepEqual([s.values.breakMinutes, s.values.restMinutes], [7, 300]);
   for (const bad of [{ breakMinutes: 0 }, { breakMinutes: 301 }, { breakMinutes: 1.5 }, { restMinutes: '5' }, { compactWindow: 5 }, { shortcuts: [{ kind: 'command', name: 'a', what: 'x\ny' }] }, { shortcuts: [{ kind: 'x', name: 'a', what: 'b' }] }, { shortcuts: [{ kind: 'app', name: 'a', what: 'b' }, { kind: 'app', name: 'a', what: 'c' }] }]) assert.throws(() => s.set(bad, []), /\w/, JSON.stringify(bad));
   fs.rmSync(dir, { recursive: true });
+});
+
+test('a table in a preview line reads as words', () => {
+  assert.equal(plain('Done:\n| File | Lines |\n|---|---:|\n| `a.py` | 1 |'), 'Done: File, Lines. a.py, 1.');
+  assert.equal(plain('a - b\n- one'), 'a - b one');
 });

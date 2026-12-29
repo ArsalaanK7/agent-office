@@ -98,7 +98,7 @@ struct ChatView: View {
             BackButton { store.chat = nil }
             SpriteView(who: store.who(a), height: 60)
             VStack(alignment: .leading, spacing: 4) {
-                NamePlate(agent: a)
+                NamePlate(agent: a, lines: 1)
                 HStack(spacing: 8) {
                     let place = Hint([a.project, a.git.map { "on \($0.branch)" } ?? "", usedText(a.used)].filter { !$0.isEmpty }.joined(separator: ", ")).help(a.folder ?? "")
                     MarkView(provider: a.provider)

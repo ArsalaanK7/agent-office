@@ -164,7 +164,7 @@ struct TerminalOrder: Equatable { var id = UUID(); var folder: String?; var agen
     }
 
     // ---- moving around
-    func open(_ id: String) { chat = nil; dev = nil; selected = id; editingName = false; ingest() }
+    func open(_ id: String) { if selected != id && sent[id]?.kind != .sending { sent[id] = nil }; chat = nil; dev = nil; selected = id; editingName = false; ingest() }
     func toggle(_ id: String) { if selected == id { selected = nil } else { open(id) } }
     // From a list or a button, where the worker may be out of sight. While a chat is open, that is where the next one opens.
     func go(_ id: String) { if chat != nil { openChat(id) } else { reveal(id); open(id) } }
