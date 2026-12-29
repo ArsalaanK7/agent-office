@@ -113,9 +113,10 @@ struct Boxed: ViewModifier {
     func body(content: Content) -> some View { content.background(Color(store.theme.bg)).overlay(Rectangle().stroke(Color(focused ? store.theme.accent : store.theme.muted), lineWidth: focused ? 3 : 2)) }
 }
 struct LineField: View {
+    @Environment(Store.self) var store
     let label: String; var placeholder = ""; @Binding var text: String; var submit: () -> Void = {}
     @FocusState private var focus: Bool
-    var body: some View { TextField(placeholder, text: $text).textFieldStyle(.plain).font(reading(16)).padding(.horizontal, 10).frame(minHeight: 38).focused($focus).onSubmit(submit).modifier(Boxed(focused: focus)).accessibilityLabel(label) }
+    var body: some View { TextField("", text: $text, prompt: Text(placeholder).foregroundStyle(Color(store.theme.muted))).textFieldStyle(.plain).font(reading(16)).padding(.horizontal, 10).frame(minHeight: 38).focused($focus).onSubmit(submit).modifier(Boxed(focused: focus)).accessibilityLabel(label) }
 }
 // A drop-down of the system, in the theme's colours.
 struct Drop: View {
@@ -156,7 +157,7 @@ struct PickList<Foot: View>: View {
     var body: some View {
         let shown = shown, theme = store.theme!
         VStack(alignment: .leading, spacing: 8) {
-            TextField(search, text: $words).textFieldStyle(.plain).font(reading(16)).padding(.horizontal, 10).frame(minHeight: 36).focused($focus).modifier(Boxed(focused: focus))
+            TextField("", text: $words, prompt: Text(search).foregroundStyle(Color(store.theme.muted))).textFieldStyle(.plain).font(reading(16)).padding(.horizontal, 10).frame(minHeight: 36).focused($focus).modifier(Boxed(focused: focus))
                 .onSubmit { if shown.indices.contains(at) { pick(shown[at]) } }
                 .onKeyPress(.downArrow) { at = min(at + 1, shown.count - 1); return .handled }.onKeyPress(.upArrow) { at = max(at - 1, 0); return .handled }
             ScrollViewReader { reader in

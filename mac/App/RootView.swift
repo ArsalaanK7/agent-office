@@ -1,6 +1,160 @@
+// The window: the top bar, the world with whatever lies over it, and the side panel.
 import SwiftUI
 
 struct RootView: View {
     @Environment(Store.self) var store
-    var body: some View { SceneView().foregroundStyle(Color(store.theme.ink)) }
+    var body: some View {
+        @Bindable var store = store
+        let t = store.theme!
+        VStack(spacing: 0) {
+            TopBar()
+            HStack(spacing: 0) {
+                VStack(spacing: 0) {
+                    Notice()
+                    World()
+                }
+                if store.panelOpen { Color(t.line).frame(width: 3); Panel().frame(width: 420).frame(maxHeight: .infinity).background(Color(t.panel)) }
+            }
+        }
+        .foregroundStyle(Color(t.ink)).font(t.body()).background(Color(t.bg)).tint(Color(t.accent))
+        .sheet(isPresented: Binding(get: { store.sheet != nil }, set: { if !$0 { store.sheet = nil } })) { SheetView().environment(store) }
+        .onChange(of: store.waiting.count, initial: true) { _, n in NSApp.dockTile.badgeLabel = n > 0 ? String(n) : nil }
+        .onExitCommand { store.back() }
+    }
+}
+
+private struct SheetView: View {
+    @Environment(Store.self) var store
+    var body: some View {
+        let t = store.theme!
+        Group {
+            switch store.sheet {
+            case .settings(let page): SettingsSheet(page: page)
+            case .setup: SetupSheet()
+            case .review(let agent): ReviewSheet(agent: agent)
+            case .rounds(let id): RoundsSheet(id: id)
+            case .remove(let ids): RemoveSheet(ids: ids)
+            case nil: EmptyView()
+            }
+        }.foregroundStyle(Color(t.ink)).font(t.body()).background(Color(t.panel)).tint(Color(t.accent)).onExitCommand { store.sheet = nil }
+    }
+}
+// The head every sheet has: what it is, and a way out.
+struct SheetHead: View {
+    @Environment(Store.self) var store
+    let title: String
+    var body: some View { HStack(alignment: .top) { Heading(title, 17); Spacer(); IconButton(symbol: "xmark", label: "Close") { store.sheet = nil } }.padding(EdgeInsets(top: 16, leading: 20, bottom: 8, trailing: 12)) }
+}
+
+// Whether something covers the world completely.
+private struct World: View {
+    @Environment(Store.self) var store
+    @State private var height: CGFloat = 0
+    var body: some View {
+        GeometryReader { g in
+            ZStack(alignment: .topLeading) {
+                SceneView().frame(maxWidth: .infinity, maxHeight: .infinity).accessibilityHidden(store.chat != nil || store.dev != nil)
+                if let id = store.chat { ChatView(id: id).id(id).frame(maxWidth: .infinity, maxHeight: .infinity).background(Color(store.theme.panel)) }
+                if store.dev != nil { DevRoom().frame(maxWidth: .infinity, maxHeight: .infinity).background(Color(store.theme.panel)) }
+                if let id = store.selected { popup(id, g.size) }
+            }
+        }.clipped()
+    }
+    // Beside its worker where it fits, else over it.
+    private func popup(_ id: String, _ size: CGSize) -> some View {
+        _ = store.sceneMoved
+        let width = min(540, size.width - 28), most = size.height - 28, h = min(height, most)
+        let at = place(store.frameOf(id) ?? CGRect(x: 0, y: 14, width: 0, height: 0), CGSize(width: width, height: h), CGRect(x: 14, y: 14, width: size.width - 28, height: most))
+        return ScrollView { Popup(id: id).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 } }
+            .scrollBounceBehavior(.basedOnSize).frame(width: width, height: max(h, 60)).background(Color(store.theme.panel)).border(Color(store.theme.ink), width: 3).overlay(Rectangle().stroke(Color(store.theme.line), lineWidth: 4).padding(-2))
+            .offset(x: at.x, y: at.y).accessibilityElement(children: .contain).accessibilityAddTraits(.isModal)
+    }
+}
+// Where a box of `size` goes next to `anchor` without covering it, if there is room.
+func place(_ anchor: CGRect, _ size: CGSize, _ a: CGRect, gap: CGFloat = 12) -> CGPoint {
+    func clamp(_ v: CGFloat, _ lo: CGFloat, _ hi: CGFloat) -> CGFloat { max(lo, min(v, hi)) }
+    let y = clamp(anchor.minY, a.minY, a.maxY - size.height), x = clamp(anchor.minX, a.minX, a.maxX - size.width)
+    if size.height <= a.height {
+        if anchor.maxX + gap + size.width <= a.maxX { return CGPoint(x: max(a.minX, anchor.maxX + gap), y: y) }
+        if anchor.minX - gap - size.width >= a.minX { return CGPoint(x: min(anchor.minX - gap, a.maxX) - size.width, y: y) }
+    }
+    if size.width <= a.width {
+        if anchor.maxY + gap + size.height <= a.maxY { return CGPoint(x: x, y: max(a.minY, anchor.maxY + gap)) }
+        if anchor.minY - gap - size.height >= a.minY { return CGPoint(x: x, y: min(anchor.minY - gap, a.maxY) - size.height) }
+    }
+    return CGPoint(x: anchor.midX > a.midX ? a.minX : max(a.minX, a.maxX - size.width), y: clamp(anchor.minY, a.minY, max(a.minY, a.maxY - size.height)))
+}
+
+private struct TopBar: View {
+    @Environment(Store.self) var store
+    @State private var themes = false
+    var body: some View {
+        let t = store.theme!, n = store.waiting.count
+        HStack(spacing: 10) {
+            Choices(label: "World", options: [Choice(id: "office", label: "Office"), Choice(id: "tower", label: "Tower")], value: store.world) { store.setWorld($0) }
+            Button(n > 0 ? "\(n) \(n == 1 ? "needs" : "need") you" : "All good") { store.nextWaiting() }.buttonStyle(.bare).foregroundStyle(Color(n > 0 ? t.accent : t.muted)).overlay { if n > 0 { Rectangle().stroke(Color(t.accent), lineWidth: 2) } }.disabled(n == 0).help(n > 0 ? "Go to the next one (Command+J)" : "")
+            HStack(spacing: 4) { ForEach(store.state?.plans ?? []) { PlanRing(plan: $0) } }.accessibilityElement(children: .contain).accessibilityLabel("Plan usage")
+            Spacer(minLength: 4)
+            Button("Developer room") { store.dev == nil ? store.openDev() : (store.dev = nil) }.buttonStyle(.pixel).accessibilityAddTraits(store.dev != nil ? .isSelected : [])
+            Button("New agent") { store.newAgent() }.buttonStyle(.go).help("New agent (Command+N)")
+            Button("Theme") { themes = true }.buttonStyle(.pixel).popover(isPresented: $themes, arrowEdge: .bottom) { ThemeCards().padding(12).frame(width: 340).background(Color(store.theme.panel)).environment(store) }
+            Button(store.panelOpen ? "Hide panel" : "Show panel") { store.togglePanel() }.buttonStyle(.pixel)
+            IconButton(symbol: "gearshape.fill", label: "Settings") { store.sheet = .settings("defaults") }.help("Settings (Command+comma)")
+        }.lineLimit(1).padding(.horizontal, 14).padding(.vertical, 9).background(Color(t.panel)).overlay(alignment: .bottom) { Color(t.line).frame(height: 3) }
+    }
+}
+// One ring for each plan: the limit closest to running out, with the mark its agents wear. A click shows the rest.
+private struct PlanRing: View {
+    @Environment(Store.self) var store
+    let plan: Plan
+    var body: some View {
+        let t = store.theme!, used = plan.limits.map(\.used).max() ?? 0, says = plan.limits.isEmpty ? spentText(plan) : plan.limits.map { [$0.label, "\(Int($0.used.rounded()))% used", resets($0.resets)].filter { !$0.isEmpty }.joined(separator: ", ") }.joined(separator: "\n")
+        Button { store.show("usage") } label: {
+            HStack(spacing: 6) {
+                ZStack {
+                    Circle().stroke(Color(t.panel2), lineWidth: 5)
+                    Circle().trim(from: 0, to: used / 100).stroke(Color(used >= 90 ? t.bad : t.good), lineWidth: 5).rotationEffect(.degrees(-90))
+                    Text(plan.limits.isEmpty ? count(plan.spent ?? 0) : String(Int(used.rounded()))).font(reading(plan.limits.isEmpty ? 10 : 12, .semibold)).minimumScaleFactor(0.7)
+                }.frame(width: 32, height: 32)
+                MarkView(provider: plan.provider)
+            }.padding(.horizontal, 4).contentShape(Rectangle())
+        }.buttonStyle(.plain).help("\(plan.label)\n\(says)").accessibilityLabel("Plan usage of \(plan.label). \(says.replacingOccurrences(of: "\n", with: ". "))")
+    }
+}
+func spentText(_ p: Plan) -> String { "\(count(p.spent ?? 0)) tokens today. It does not report a limit." }
+
+private struct Notice: View {
+    @Environment(Store.self) var store
+    var body: some View {
+        let t = store.theme!, news = store.state?.notice ?? ""
+        if !store.notice.isEmpty { bar { Text(store.notice).foregroundStyle(Color(store.state == nil ? t.ink : t.bad)) } }
+        else if !news.isEmpty && news != store.readNotice { bar { Text(news).textSelection(.enabled); Button("OK") { store.readNotice = news }.buttonStyle(.pixel) } }
+        else if store.state?.agents.isEmpty == true { bar { Text("Nobody is at work yet. Say what you need at the front desk, or open an agent in any tool and it walks in by itself."); Button("Start an agent") { store.newAgent() }.buttonStyle(.go) } }
+    }
+    private func bar<C: View>(@ViewBuilder _ c: () -> C) -> some View { HStack(spacing: 18, content: c).font(reading(17)).frame(maxWidth: .infinity).padding(.horizontal, 16).padding(.vertical, 10).background(Color(store.theme.panel2)) }
+}
+
+// Theme cards, each dressed in its own colours. Used by the Theme menu and the Look page.
+struct ThemeCards: View {
+    @Environment(Store.self) var store
+    var body: some View {
+        VStack(spacing: 8) {
+            ForEach(Theme.list) { x in
+                if let t = x.id == store.theme.id ? store.theme : Theme.load(x.id) {
+                    Button { store.setTheme(x.id) } label: {
+                        HStack(spacing: 14) { ThemeFace(theme: t, provider: store.order.first ?? "anthropic"); Text(x.name).font(t.body()); Spacer() }
+                            .foregroundStyle(Color(t.ink)).padding(10).background(Color(t.bg)).border(Color(x.id == store.theme.id ? t.accent : t.line), width: x.id == store.theme.id ? 4 : 2).contentShape(Rectangle())
+                    }.buttonStyle(.plain).accessibilityAddTraits(x.id == store.theme.id ? .isSelected : [])
+                }
+            }
+        }.onDisappear { Theme.forget(but: store.theme.id) }
+            .task { if await Fonts.fetch(Theme.list.compactMap { Theme.load($0.id) }.flatMap(\.families), into: Prefs.dir) { store.wear(store.theme.id) } }
+    }
+}
+private struct ThemeFace: View {
+    let theme: Theme, provider: String
+    var body: some View {
+        let scale = max(1, (72 / theme.pose("boss").h).rounded()), s = theme.sprite(Who(provider: provider), scale: scale)
+        if let f = s.frames.first { Image(decorative: f, scale: 1).resizable().interpolation(theme.fine > 1 ? .high : .none).frame(width: s.size.width, height: s.size.height) }
+    }
 }

@@ -39,13 +39,14 @@ import SwiftUI
         server.standardInput = leash
         let out = Pipe()
         server.standardOutput = out
-        var said = ""
+        final class Said: @unchecked Sendable { var text = "" } // only the pipe's own queue touches it
+        let said = Said()
         // It prints its address, and then either keeps running or leaves because another one already runs.
         out.fileHandleForReading.readabilityHandler = { handle in
             let data = handle.availableData
             if data.isEmpty { handle.readabilityHandler = nil; return }
-            said += String(decoding: data, as: UTF8.self)
-            guard let r = said.range(of: #"http://127\.0\.0\.1:\d+/\?token=[\w-]+(?=\s)"#, options: .regularExpression), let url = URL(string: String(said[r])) else { return }
+            said.text += String(decoding: data, as: UTF8.self)
+            guard let r = said.text.range(of: #"http://127\.0\.0\.1:\d+/\?token=[\w-]+(?=\s)"#, options: .regularExpression), let url = URL(string: String(said.text[r])) else { return }
             handle.readabilityHandler = { if $0.availableData.isEmpty { $0.readabilityHandler = nil } }
             DispatchQueue.main.async { self.link = url; self.store.connect(API(link: url)) }
         }

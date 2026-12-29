@@ -84,7 +84,7 @@ struct Who: Equatable { var provider: String; var kind = "boss"; var look = 0; v
 
     // ---- fonts. Three faces: head for headings and signs, body for names and buttons, and the system's own for sentences.
     private static func family(_ css: String) -> String { css.split(separator: ",").first.map { $0.trimmingCharacters(in: CharacterSet(charactersIn: " '\"")) } ?? "" }
-    private func font(_ css: String, _ size: CGFloat) -> NSFont { NSFont(name: Fonts.name(Self.family(css)), size: size) ?? .monospacedSystemFont(ofSize: size * 0.82, weight: .regular) }
+    private func font(_ css: String, _ size: CGFloat) -> NSFont { NSFont(name: Fonts.name(Self.family(css)), size: size) ?? .monospacedSystemFont(ofSize: css.hasPrefix("ui-") ? size : size * 0.82, weight: .regular) }
     var rem: CGFloat { (file.fonts.bodySize * 1.09).rounded() }
     func headFont(_ size: CGFloat) -> NSFont { font(file.fonts.head, size) }
     func bodyFont(_ size: CGFloat? = nil) -> NSFont { font(file.fonts.body, size ?? rem) }
