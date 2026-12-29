@@ -113,13 +113,17 @@ export default ctx => {
     return 'Queued. Sends when it finishes.';
   }
 
+  const models = () => readJson(path.join(base(), 'models_cache.json'))?.models || [];
+  const most = model => { const m = models().find(m => m.slug === model); return m?.max_context_window || m?.context_window || 0; };
+
   // The note and the one extra tool for handing work on.
   function extras(rec) {
-    const { note, mcp, more = {} } = ctx.tools(rec) || {}, compactAt = rec.compactAt = ctx.compactAt();
+    const { note, mcp, more = {} } = ctx.tools(rec) || {}, size = rec.compactWindow ??= ctx.compactWindow();
     const servers = { ...Object.fromEntries(Object.entries(more).map(([name, s]) => [name, s.url ? { url: s.url, http_headers: s.headers } : s])), ...(mcp && { office: { ...mcp, tool_timeout_sec: 35 * 60, default_tools_approval_mode: 'approve' } }) };
     return {
       ...(note && { developerInstructions: note }),
-      config: { features: { default_mode_request_user_input: true }, ...(compactAt && { model_auto_compact_token_limit: compactAt }), ...(Object.keys(servers).length && { mcp_servers: servers }) },
+      config: { features: { default_mode_request_user_input: true }, // Never more than the model can hold, or the service would refuse the chat.
+        ...(size && size <= most(rec.model) && { model_context_window: size, model_auto_compact_token_limit: Math.round(size * 0.9) }), ...(Object.keys(servers).length && { mcp_servers: servers }) },
     };
   }
 
@@ -159,7 +163,7 @@ export default ctx => {
     if (Date.now() - at > ctx.window()) return null;
     const s = tail(t.log, rollout) || {}, busy = s.busy ?? Date.now() - at < MINUTE;
     const live = busy && Date.now() - at < 15 * MINUTE; // shortcut: a turn silent for 15 minutes is taken as dead, ask the running Codex when it can be reached safely
-    return { harness: 'codex', name: clip(t.name || 'New chat', 80), folder: t.cwd, model: t.model || '', line: s.line || '', said: s.said || '', used: s.used, status: live ? s.phase || 'working' : 'idle', startedAt: t.startedAt, updatedAt: at };
+    return { harness: 'codex', name: clip(t.name || 'New chat', 80), folder: t.cwd, model: t.model || '', line: s.error || s.line || '', said: s.said || '', used: s.used, mcp: s.mcp, status: live ? s.phase || 'working' : s.error ? 'error' : 'idle', startedAt: t.startedAt, updatedAt: at };
   };
 
   return {
@@ -172,21 +176,21 @@ export default ctx => {
       const bin = which('codex');
       if (!bin) return { installed: false, why: 'Codex is not installed. Get it from openai.com/codex, then come back.' };
       const [version, signedIn] = await Promise.all([run(bin, ['--version']), run(bin, ['login', 'status']).then(() => true, () => false)]);
-      const models = (readJson(path.join(base(), 'models_cache.json'))?.models || []).filter(m => m.visibility === 'list').map(m => ({ id: m.slug, label: m.display_name || m.slug }));
-      return { installed: true, version: version.match(/\d[\w.-]*/)?.[0] || '', canStart: signedIn, models: signedIn ? models : [], why: signedIn ? '' : 'Codex is not signed in. Run codex login in a terminal.' };
+      const listed = models().filter(m => m.visibility === 'list').map(m => ({ id: m.slug, label: m.display_name || m.slug }));
+      return { installed: true, version: version.match(/\d[\w.-]*/)?.[0] || '', canStart: signedIn, models: signedIn ? listed : [], why: signedIn ? '' : 'Codex is not signed in. Run codex login in a terminal.' };
     },
     async list() {
       const rows = threads(), byId = new Map(rows.map(t => [t.id, t]));
       const top = t => { let p = t; for (let i = 0; p.parent && byId.has(p.parent) && i < 9; i++) p = byId.get(p.parent); return p; };
       for (const rec of mine()) rec.away = !rec.conn && !rec.busy && held(rec.id); // another window has it now
-      const used = (id, compactAt) => { const log = byId.get(id)?.log, u = log && tail(log, rollout)?.used; return u ? { ...u, compact: Math.min(compactAt || Infinity, u.compact || Infinity) } : null; };
-      const out = mine().filter(rec => !rec.away).map(rec => ({ ...ctx.view(rec, { steer: true, close: !!rec.conn }), used: used(rec.id, rec.compactAt), cli: cli(rec.id) }));
+      const now = id => { const log = byId.get(id)?.log; return (log && tail(log, rollout)) || {}; }, used = id => now(id).used || null;
+      const out = mine().filter(rec => !rec.away).map(rec => ({ ...ctx.view(rec, { steer: true, close: !!rec.conn }), used: used(rec.id), cli: cli(rec.id) }));
       const seenIds = new Set(out.map(a => a.id));
       for (const t of rows.filter(t => !t.parent)) {
         const a = !seenIds.has(`codex:${t.id}`) && !t.cwd.startsWith(ctx.aside) && agentOf(t);
         if (!a) continue;
         seenIds.add(`codex:${t.id}`);
-        const closed = !held(t.id) && a.status === 'idle';
+        const closed = !held(t.id) && ['idle', 'error'].includes(a.status);
         out.push({ ...a, id: `codex:${t.id}`, closed, can: { open: true, send: closed }, why: closed ? '' : ELSEWHERE, cli: cli(t.id) });
       }
       for (const t of rows.filter(t => t.parent)) {
@@ -223,7 +227,8 @@ export default ctx => {
       await run(which('codex'), ['delete', '--force', id]).catch(() => { throw new Problem('Codex did not delete the chat. It may be open in another window. Close it there and try again.', 409); });
     },
     forgot: 'Codex deleted its chat for good.',
-    app: { scheme: 'codex', name: 'Codex app', link: id => `codex://threads/${id}`, arrived: held }, // documented: developers.openai.com/codex/app/commands
+    app: { scheme: 'codex', name: 'Codex app', link: id => `codex://threads/${id}`, arrived: held, fresh: folder => `codex://threads/new?path=${encodeURIComponent(folder)}` },
+    windowOf: async model => most(model), // documented: developers.openai.com/codex/app/commands
     log(id, before) {
       const raw = id.split('/').pop(), t = threads().find(t => t.id === raw) || every().find(t => t.id === raw);
       return t ? page(t.log, before, chat) : { items: [], before: null };
@@ -247,9 +252,11 @@ export function planOf(r) {
 
 const words = c => (c || []).map(b => b.text || '').join('');
 export function rollout(rows) {
-  const s = { line: '', said: '', phase: 'thinking' };
+  const s = { line: '', said: '', error: '', mcp: '', phase: 'thinking' };
   for (const { type, payload: p } of rows) {
-    if (type === 'event_msg' && p?.type === 'task_started') s.busy = true;
+    if (type === 'event_msg' && p?.type === 'task_started') { s.busy = true; s.error = s.mcp = ''; }
+    if (type === 'event_msg' && p?.type === 'error') s.error = clip(p.message);
+    s.mcp = (p?.type === 'mcp_tool_call_begin' && p.invocation?.server) || p?.namespace?.match(/^mcp__(?!office)(\w+?)(__)?$/)?.[1] || s.mcp;
     if (type === 'event_msg' && /^(task_complete|turn_aborted)$/.test(p?.type)) s.busy = false;
     if (type === 'event_msg' && p?.type === 'token_count' && p.info?.total_token_usage) {
       s.used = { tokens: p.info.total_token_usage.total_tokens, context: p.info.last_token_usage?.total_tokens, window: p.info.model_context_window || undefined, compact: Math.round(p.info.model_context_window * 0.9) || undefined }; // Codex sums up at nine tenths unless told otherwise

@@ -25,7 +25,7 @@ function people(n, mix, providers) {
   if (mix === 2) for (const b of list.filter((a) => !a.parentId && a.place === 'desk').slice(0, 3)) for (const a of [b, list.find((k) => k.parentId === b.id)]) if (a) Object.assign(a, { place: 'meeting', table: b.id });
   return list;
 }
-const crew = (n, mix, providers, groupBy) => makeSeating()(people(n, mix, providers), PROVIDERS, groupBy);
+const crew = (n, mix, providers, groupBy, split) => makeSeating()(people(n, mix, providers), PROVIDERS, groupBy, split);
 // The same settings as world.js, for a window of px by py.
 const setup = (t, isTower, px, py) => (s) => {
   const size = sizesOf(t.props), W = t.workers, dims = ({ w, h }) => ({ w, h });
@@ -83,6 +83,18 @@ for (const [name, world] of Object.entries({ office, tower })) {
       sound(out, c, at);
       for (const b of out.boxes.filter((x) => x.kind === 'folder')) must(b.room.startsWith('folder:') && PROVIDERS.includes(b.provider), () => `${at}: ${JSON.stringify(b)}`);
       if (win[0] >= 1020 && n <= 10) must(out.h * out.s <= win[1], () => `${at}: has to scroll`);
+    }
+  });
+
+  test(`${name}: a room per folder with everybody together`, () => {
+    for (const t of themes) for (const win of windows) for (const n of [1, 3, 10, 40]) for (const mix of [0, 1, 2]) {
+      if (themes.indexOf(t) > (win[0] === 1020 && n < 40 ? 9 : 0)) continue;
+      const c = crew(n, mix, 5, 'folder', false), out = lay(t, c, win), at = `together: ${name}, ${t.id}, ${win.join('x')}, ${n} agents, mix ${mix}, scale ${out.s}`;
+      sound(out, c, at);
+      must(c.rooms.every((r) => r.folders.length === 1), () => `${at}: more than one box in a room`);
+      must(!out.signs.some((s) => s.kind === 'folder' && name === 'office'), () => `${at}: a sign for a box inside`);
+      if (win[0] >= 1020 && n <= 10) must(out.h * out.s <= win[1], () => `${at}: has to scroll`);
+      for (const { id } of n === 10 ? c.rooms : []) { const one = only(c, id), big = lay(t, one, win, { all: true }); sound(big, one, `${at}, ${id} alone`); assert.deepEqual(big.workers.map((w) => w.id).sort(), roll(one).sort()); }
     }
   });
 
@@ -193,6 +205,10 @@ test('seats by folder: every provider of a project in its room, no folder gets a
   assert.deepEqual(first.rooms.map((r) => [r.id, r.provider, r.name, ...r.folders.map((f) => `${f.provider}: ${f.teams.map((t) => [t.id, ...t.helpers].join(' '))}`)]), [
     ['folder:x', null, 'x', 'anthropic: b b/1', 'openai: a'], ['folder:y', null, 'y', 'openai: c'], ['folder:', null, 'No folder', 'other: d']]);
   assert.deepEqual(seat([...list].reverse(), ['anthropic', 'openai', 'google'], 'folder'), first);
+  // Not split: one box, which only has a provider when it is everybody's, whoever came last.
+  const say = (l) => makeSeating()(l, ['anthropic', 'openai', 'google'], 'folder', false).rooms.map((r) => [r.id, ...r.folders.map((f) => `${f.provider}: ${f.teams.map((t) => [t.id, ...t.helpers].join(' ')).join(', ')}`)]);
+  assert.deepEqual(say(list), [['folder:x', 'null: a, b b/1'], ['folder:y', 'openai: c'], ['folder:', 'other: d']]);
+  assert.deepEqual(say([...list, a('e', 'openai', 'x')])[0], ['folder:x', 'null: a, b b/1, e']);
 });
 
 test('the pop-up only offers what can work', () => {
@@ -242,9 +258,9 @@ test('the model picker lists what works here, and the same model once per way to
   const state = { providers: [
     { id: 'a', label: 'A', options: [{ harness: 'h', account: '', label: 'H', ready: true, models: [model] }, { harness: 'o', account: 'x', label: 'O, X', ready: true, models: [model] }, { harness: 'z', account: '', label: 'Z', ready: false, why: 'Install Z.', models: [model] }] },
     { id: 'b', label: 'B', options: [{ harness: 'b', account: '', label: 'Bee', ready: true, models: [] }] }] };
-  assert.deepEqual(modelEntries(state, ['a', 'b']).map((e) => `${e.label} ${e.quiet}`), ['Model One via H', 'Model One via O, X', 'B, usual model via Bee']);
+  assert.deepEqual(modelEntries(state, ['a', 'b']).map((e) => `${e.label} ${e.quiet}`), ['Model One via H', 'Model One via O, X', 'Bee auto via Bee']);
   const usual = { provider: 'a', harness: 'h', account: '', model: '' };
-  assert.equal(modelEntries(state, ['a'], { using: [usual] })[0].label, 'A, usual model');
+  assert.equal(modelEntries(state, ['a'], { using: [usual] })[0].label, 'H auto');
   assert.equal(readRoute(state, { provider: 'a', harness: 'z', account: '', model: 'm1' }).why, 'Install Z.');
   assert.equal(readRoute(state, usual).why, '');
 });
@@ -260,10 +276,10 @@ test('a reply stays unread until its agent is looked at', () => {
   assert.equal(unread(read, a), true); // the same words again are a new reply
 });
 
-test('usage: how full, how much is left and when it sums itself up, and what a tool does not say is said', () => {
+test('usage: how full, how much is left and when it auto-compacts, and what a tool does not say is said', () => {
   assert.equal(contextUsed({ context: 90, window: 200 }), 45);
   assert.equal(contextUsed({ context: 90 }), null);
-  assert.deepEqual(contextLines({ context: 50_000, window: 200_000, compact: 167_000 }), ['50K tokens in the chat now', '150K left of 200K', 'Sums itself up at about 167K, 117K from now']);
+  assert.deepEqual(contextLines({ context: 50_000, window: 200_000, compact: 167_000 }), ['50K tokens in the chat now', '150K left of 200K', 'Auto-compacts at about 167K, 117K from now']);
   assert.match(contextLines({ context: 170_000, window: 200_000, compact: 167_000 })[2], /soon$/);
   assert.equal(contextLines({ context: 90 })[1], 'Its tool does not say how many fit.');
   assert.equal(contextLines(null).length, 1);

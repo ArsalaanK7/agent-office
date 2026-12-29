@@ -1,5 +1,5 @@
-import { $, SEND_KEYS, choices, grow, remember, sendOnCommandEnter, setText } from './dom.js';
-import { isReady, routeId, modelEntries } from './logic.js';
+import { $, SEND_KEYS, choices, fill, grow, remember, sendOnCommandEnter, setText } from './dom.js';
+import { count, isReady, routeId, modelEntries } from './logic.js';
 import { createFolderPicker, createModelPicker } from './picker.js';
 import { suggestSkills } from './skills.js';
 import { permissionOptions } from './talk.js';
@@ -21,6 +21,16 @@ export function createNewAgent(app) {
   task.value = remember('task') ?? '';
   task.addEventListener('input', () => { remember('task', task.value); tell(''); });
 
+  // The auto-compact windows this model can be given. The field is only there when there is something to choose.
+  const windows = new Map(), size = $('new-window');
+  function drawWindows() {
+    const key = route && new URLSearchParams({ harness: route.harness, model: route.model ?? '' }).toString(), items = windows.get(key);
+    if (key && !items) { windows.set(key, []); app.api.call('GET', `/windows?${key}`).then((r) => { windows.set(key, r.items); drawWindows(); }, () => windows.delete(key)); }
+    $('new-window-field').hidden = !items?.length;
+    const usual = app.state.settings.compactWindow;
+    if (items?.length) fill(size, [['', usual ? `As in Settings, ${count(usual)}` : 'Let the tool decide'], ...items.map((n) => [String(n), `${count(n)} tokens`])]);
+  }
+
   // The defaults fill in what the user has not picked, and follow Settings until then.
   function defaults() {
     const { settings, folders } = app.state, p = app.provider(settings.provider);
@@ -40,6 +50,7 @@ export function createNewAgent(app) {
       : why ? `This model is not ready. ${why}` : !route && mine && !isReady(mine) ? `${mine.label} is your default, but it is not ready. ${mine.options.find((o) => o.why)?.why ?? ''}` : '';
     setText($('new-note').firstElementChild, note);
     $('new-note').hidden = !note;
+    drawWindows();
     const now = able ? mode ?? settings.permission?.[route?.harness] ?? 'auto' : 'ask';
     modes.draw(now, permissionOptions(h));
     setText($('new-auto'), now === 'auto' || !able ? h?.auto?.note ?? '' : '');
@@ -54,7 +65,7 @@ export function createNewAgent(app) {
     start.setAttribute('aria-disabled', 'true');
     tell('Starting');
     try {
-      const { id } = await app.api.call('POST', '/agents', { provider: route.provider, harness: route.harness, account: route.account ?? '', ...(route.model && { model: route.model }), folder: folder.value, task: text, ...(name.value.trim() && { name: name.value.trim() }), permission: draw() });
+      const { id } = await app.api.call('POST', '/agents', { provider: route.provider, harness: route.harness, account: route.account ?? '', ...(route.model && { model: route.model }), folder: folder.value, task: text, ...(name.value.trim() && { name: name.value.trim() }), ...(!$('new-window-field').hidden && size.value && { compactWindow: +size.value }), permission: draw() });
       if (task.value.trim() === text) { task.value = name.value = ''; remember('task', ''); }
       mode = null;
       fit();

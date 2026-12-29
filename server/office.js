@@ -6,14 +6,14 @@ import { HANDOFF, isLocal, noteOf, offerOf, tierOf, TOLD } from './delegation.js
 import * as devtools from './devtools.js';
 import * as git from './git.js';
 import { createHistory, pageOf } from './history.js';
-import { clip, createIndex, home, isDir, lastWords, LEAVE, MINUTE, plain, Problem, readJson, RECENT, useLoginPath, writePrivate } from './lib.js';
+import { clip, createIndex, home, isDir, lastWords, LEAVE, limitOf, MINUTE, plain, Problem, readJson, RECENT, useLoginPath, writePrivate } from './lib.js';
 import * as realMac from './mac.js';
 import { createMcp } from './mcp.js';
 import { running, seat } from './place.js';
 import * as pulls from './pr.js';
 import { buildProviders, findOption, HARNESSES, makerOf, modelFor, providerOf, PROVIDERS, via } from './providers.js';
 import { createReviews } from './reviews.js';
-import { createSettings } from './settings.js';
+import { createSettings, WINDOWS } from './settings.js';
 import { skills, spellOut } from './skills.js';
 import { createTerminals } from './terminal.js';
 
@@ -30,6 +30,8 @@ const HELPERS = 3, HELPER_TIME = 30 * MINUTE, PLAN_AGE = 5 * MINUTE;
 // Tools this app can make read-only while one of their chats reviews.
 const LOCKS = ['claude', 'codex', 'opencode'];
 const RULES = 'Agent Office lets reading, editing inside the folder and a few harmless commands through. Everything else still asks.';
+// How each tool starts in a terminal.
+const CLI = { claude: { bin: 'claude', label: 'Claude Code CLI' }, codex: { bin: 'codex', label: 'Codex CLI' }, antigravity: { bin: 'agy', label: 'Antigravity CLI' }, grok: { bin: 'grok', label: 'Grok Build CLI' }, opencode: { bin: 'opencode', label: 'opencode CLI' }, copilot: { bin: 'copilot', label: 'Copilot CLI' } };
 const AUTO = {
   claude: { available: true, note: 'Claude checks risky actions itself. Those checks use a little of your plan. It needs a recent model.' },
   codex: { available: true, note: 'Codex has its own reviewer check each step that leaves the folder. It uses a little of your plan.' },
@@ -54,11 +56,11 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
 
   // ---- what every adapter gets ----
   const save = () => writePrivate(file('owned.json'), JSON.stringify([...owned.values()].map(
-    r => Object.fromEntries(['id', 'harness', 'account', 'model', 'folder', 'name', 'line', 'startedAt', 'updatedAt', 'permission', 'parent', 'role', 'readOnly', 'locked', 'compactAt'].map(k => [k, r[k]])))));
+    r => Object.fromEntries(['id', 'harness', 'account', 'model', 'folder', 'name', 'line', 'startedAt', 'updatedAt', 'permission', 'parent', 'role', 'readOnly', 'locked', 'compactWindow'].map(k => [k, r[k]])))));
   let soon = null;
   const ctx = {
-    // From how many tokens on a chat sums up its older part. 0: the tool decides.
-    compactAt: () => settings.values.compactAt,
+    // The auto-compact window of agents that were not given one of their own. 0: the tool decides.
+    compactWindow: () => settings.values.compactWindow,
     dir, owned, save, trash: files => mac.trash(files), index, tools,
     // How long a finished chat stays in the office.
     window: () => (settings.values.restMinutes ? (settings.values.breakMinutes + settings.values.restMinutes) * MINUTE : Infinity),
@@ -85,7 +87,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
     view: (rec, { steer = false, close = false } = {}) => ({
       id: `${rec.harness}:${rec.id}`, harness: rec.harness, account: rec.account, model: rec.model, name: rec.name, folder: rec.folder, owned: true,
       status: rec.pending.length ? statusOf(rec.pending[0].ask) : rec.error ? 'error' : rec.busy ? rec.phase : ctx.rested(rec.finishedAt),
-      permission: rec.permission || 'ask', ...(rec.parent && { parentId: rec.parent }), ...(rec.role && { role: rec.role }),
+      permission: rec.permission || 'ask', ...(rec.parent && { parentId: rec.parent }), ...(rec.role && { role: rec.role }), ...((rec.mcp || rec.parent) && { mcp: rec.mcp || 'Agent Office' }),
       line: rec.line, said: lastWords(rec.answer), ask: rec.pending[0]?.ask || null, startedAt: rec.startedAt, updatedAt: rec.updatedAt,
       can: { steer: rec.busy && steer, queue: rec.busy, send: !rec.busy, answer: rec.pending.length > 0, stop: rec.busy || close, open: !rec.busy, permission: !rec.readOnly && !rec.locked },
     }),
@@ -98,7 +100,8 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
   function dress(a) {
     const provider = providerOf(a.model, a.harness, infos[a.harness]?.models?.find(m => m.id === a.model)?.label);
     return {
-      account: '', parentId: null, model: '', line: '', said: '', ask: null, why: '', owned: false, permission: null, ...a,
+      account: '', parentId: null, model: '', line: '', said: '', mcp: '', ask: null, why: '', owned: false, permission: null, ...a,
+      ...(a.status === 'error' && { said: a.line, limit: limitOf(a.line) }), // what stopped it is the last word
       role: a.role || 'Manager', name: a.name || 'New chat', where: a.folder || '',
       can: { steer: false, queue: false, send: false, answer: false, stop: false, open: false, permission: false, rename: true, ...a.can, readOnly: LOCKS.includes(a.harness) && !!(a.owned || a.closed) },
       cli: { label: a.cli?.label || '', command: a.cli?.command || '' }, cliArgs: a.cli?.args,
@@ -236,9 +239,9 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
       agents: seated.map(({ cliArgs, program, where, ...a }) => a),
       harnesses: Object.keys(HARNESSES).filter(id => infos[id] && id !== 'other').map(id => {
         const { installed, version, canStart, connected, needsConnect, why } = infos[id];
-        return { id, label: HARNESSES[id], installed, version, canStart, connected, needsConnect, why: broken[id] || why, app: appOf(id), auto: AUTO[id], readOnly: LOCKS.includes(id) };
+        return { id, label: HARNESSES[id], cli: CLI[id].label, installed, version, canStart, connected, needsConnect, why: broken[id] || why, app: appOf(id), auto: AUTO[id], readOnly: LOCKS.includes(id) };
       }),
-      plans: Object.entries(plans).filter(([id, p]) => p.limits && infos[id]?.canStart).map(([id, { plan, limits, read }]) => ({ id, label: HARNESSES[id], plan, limits, at: read })),
+      plans: Object.entries(plans).filter(([id, p]) => p.limits && infos[id]?.canStart).map(([id, { plan, limits, spent, read }]) => ({ id, label: HARNESSES[id], plan, limits, ...(spent !== undefined && { spent }), at: read })),
       settings: settings.values,
       recentModels: settings.recentModels,
       folders: allFolders(),
@@ -267,7 +270,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
 
   const MODES = ['ask', 'auto'];
   // `words` says what the agent is sent for a given tool, when that differs from the task shown. `more` is set on its record.
-  async function start({ provider, folder, task, harness, account, model, name, permission }, words, more = {}) {
+  async function start({ provider, folder, task, harness, account, model, name, permission, compactWindow }, words, more = {}) {
     provider ||= settings.values.provider;
     if (!provider) throw new Problem('Choose which kind of agent to start, or set a default in Settings.');
     const p = providers().find(x => x.id === provider);
@@ -286,11 +289,12 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
     const given = cleanName(name);
     permission ||= settings.values.permission[option.harness] || 'auto';
     if (!MODES.includes(permission)) throw new Problem('Pick Ask me or Auto.');
+    if (compactWindow !== undefined && !WINDOWS.includes(compactWindow)) throw new Problem('Pick an auto-compact window from the list.');
     const own = folder === null && file(`folders/${randomBytes(6).toString('hex')}`);
     if (own) fs.mkdirSync(own, { recursive: true, mode: 0o700 });
     let rec;
     try {
-      rec = await adapters[option.harness].start({ folder: own || fs.realpathSync(folder), task: sent, model, account: option.account, name: given || clip(task, 60), extra: { permission, ...more } });
+      rec = await adapters[option.harness].start({ folder: own || fs.realpathSync(folder), task: sent, model, account: option.account, name: given || clip(task, 60), extra: { permission, ...(compactWindow !== undefined && { compactWindow }), ...more } });
     } catch (e) {
       if (own) fs.rmdirSync(own);
       throw e;
@@ -468,26 +472,43 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
     return { ok: true };
   }
 
-  async function open(id, { in: where } = {}) {
-    const a = agent(id), rec = ours(id), adapter = adapters[a.harness], app = appOf(a.harness);
-    where ??= settings.values.openIn[a.harness] || 'cli';
-    if (!['cli', 'app', 'here'].includes(where)) throw new Problem('Pick the command line or the app.');
-    if (!a.can.open || !a.cliArgs) throw new Problem(rec?.busy ? 'It is still working. Wait until it finishes or stop it, then open the chat.' : a.why || 'This one has no chat to open.', 409);
-    if (where !== 'app') {
-      if (rec) await adapter.release(rec);
-      if (where === 'cli') await mac.openInTerminal(a.where, a.cliArgs);
-      return { ok: true, ...(where === 'here' && { terminal: { folder: a.where, args: a.cliArgs, title: names[id] || a.name } }), ...(a.cliArgs.includes('--fork-session') && { note: 'That chat is still open in another window, so this is a copy of it.' }) };
+  // `in`: its app, its command line, or a plain shell in its folder. The user can have a provider's agents open in
+  // another tool: that one cannot show this chat, so it starts a new one in the same folder.
+  async function open(id, { in: where = 'cli' } = {}) {
+    const a = agent(id), title = names[id] || a.name;
+    if (!['cli', 'app', 'shell'].includes(where)) throw new Problem('Pick the app, the command line or a terminal.');
+    const inTerminal = async (args, name) => {
+      if (settings.values.terminal === 'here') return { terminal: { folder: a.where, ...(args.length && { args }), title: name } };
+      await mac.openInTerminal(a.where, args);
+      return {};
+    };
+    if (where === 'shell') return { ok: true, ...await inTerminal([], a.project || path.basename(a.where)) };
+    const chosen = settings.values.openWith[a.provider], tool = chosen && infos[chosen]?.installed ? chosen : a.harness, foreign = tool !== a.harness, adapter = adapters[tool], app = appOf(tool);
+    if (where === 'app' && app.why) throw new Problem(`${app.why} Open it in the command line instead.`, 409);
+    if (foreign) {
+      const note = `This chat belongs to ${HARNESSES[a.harness]}, so ${where === 'app' ? `the ${app.label}` : CLI[tool].label} opens a new one in its folder.`;
+      if (where === 'cli') return { ok: true, note, ...await inTerminal([CLI[tool].bin], CLI[tool].label) };
+      const link = adapter.app.fresh?.(a.where);
+      await (link ? mac.openLink(link) : mac.openApp(apps[adapter.app.scheme]));
+      return { ok: true, note: link ? note : `${adapter.app.cannot} Choose the folder ${path.basename(a.where)} in it.` };
     }
-    if (app.why) throw new Problem(`${app.why} Open the chat in the command line instead.`, 409);
+    const rec = ours(id);
+    if (!a.can.open || !a.cliArgs) throw new Problem(rec?.busy ? 'It is still working. Wait until it finishes or stop it, then open the chat.' : a.why || 'This one has no chat to open.', 409);
+    if (where === 'cli') {
+      if (rec) await adapter.release(rec);
+      return { ok: true, ...await inTerminal(a.cliArgs, title), ...(a.cliArgs.includes('--fork-session') && { note: 'That chat is still open in another window, so this is a copy of it.' }) };
+    }
     const link = await adapter.app.link?.(rawId(a), a);
     if (rec) await adapter.release(rec);
     if (!link) {
       await mac.openApp(apps[adapter.app.scheme]);
-      return { ok: true, note: `${adapter.app.cannot} Look for "${clip(names[id] || a.name, 60)}" in its list.` };
+      return { ok: true, note: `${adapter.app.cannot} Look for "${clip(title, 60)}" in its list.` };
     }
     await mac.openLink(link, adapter.app.arrived && (() => adapter.app.arrived(rawId(a))));
     return { ok: true };
   }
+  // The auto-compact windows a model can be given, none where its tool has no such setting.
+  const windows = async ({ harness = '', model = '' }) => { const most = await adapters[harness]?.windowOf?.(model) || 0; return { items: WINDOWS.filter(n => n && n <= most) }; };
 
   // ---- leaving the office, the history, and coming back ----
   const saveHidden = () => { hidden = hidden.slice(0, 5000); writePrivate(file('hidden.json'), JSON.stringify(hidden)); };
@@ -634,14 +655,14 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
     terminals,
     openTerminal: b => terminals.open({ folder: at(b), args: b.args, title: b.title }),
     lookAt: b => devtools.lookAt(at(b)),
-    openApp: b => devtools.openApp(b.app, at(b)),
+    openApp: b => (b.shortcut === undefined ? devtools.openApp(b.app, at(b)) : devtools.openOwn(settings.values.shortcuts.find(x => x.kind === 'app' && x.name === b.shortcut), at(b))),
   };
 
   let timers = [];
   return {
     ...room,
     changeMcp: ({ add, remove }) => { const r = typeof remove === 'string' ? mcp.remove(remove) : mcp.add(add); onChange(); return r; },
-    dir, state, start: b => start(b), setRoute, changeSettings, refresh, message, answer: reply, stop, open, remove, pickFolder, connect, log,
+    windows, dir, state, start: b => start(b), setRoute, changeSettings, refresh, message, answer: reply, stop, open, remove, pickFolder, connect, log,
     rename: (id, { name }) => rename(id, name ?? ''),
     rest, permission, history, activate, changes, commit, pr, createPr, fillPr, delegate,
     review: b => reviews.create(b), stopReview: id => reviews.stop(id), skills: folder => ({ items: skills(folder).map(({ file, ...s }) => s) }),

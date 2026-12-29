@@ -130,12 +130,20 @@ test('open: command line or app, by setting or by choice, with the exact link', 
   assert.deepEqual(last(), ['cli', work, `claude --resume ${c.raw}`]);
   await office.open(c.id, { in: 'app' });
   assert.deepEqual(last(), ['app', `claude://resume?session=${c.raw}`]);
-  office.changeSettings({ openIn: { claude: 'app' } });
-  await office.open(c.id);
-  assert.equal(last()[0], 'app');
-  await office.open(c.id, { in: 'cli' });
-  assert.equal(last()[0], 'cli');
-  await refused(office.open(c.id, { in: 'web' }), 400, /command line or the app/);
+  await office.open(c.id, { in: 'shell' });
+  assert.deepEqual(last(), ['cli', work, ''], 'a plain terminal in its folder');
+  // Agents of one maker can be sent to another tool, which starts fresh in the same folder.
+  fs.writeFileSync(path.join(dir, 'bin/codex'), '#!/bin/sh\necho codex-cli 1.0\n', { mode: 0o755 });
+  await office.refresh();
+  office.changeSettings({ openWith: { anthropic: 'codex' } });
+  assert.match((await office.open(c.id, { in: 'cli' })).note, /belongs to Claude Code/);
+  assert.deepEqual(last(), ['cli', work, 'codex']);
+  await office.open(c.id, { in: 'app' });
+  assert.deepEqual(last(), ['app', `codex://threads/new?path=${encodeURIComponent(work)}`]);
+  office.changeSettings({ openWith: { anthropic: '' }, terminal: 'here' });
+  assert.deepEqual((await office.open(c.id, { in: 'cli' })).terminal, { folder: work, args: ['claude', '--resume', c.raw], title: find(c.id).name });
+  office.changeSettings({ terminal: 'cli' });
+  await refused(office.open(c.id, { in: 'web' }), 400, /app, the command line or a terminal/);
   const count = mac.did.length;
   let close = openElsewhere(c.raw);
   await until('it to be open elsewhere', () => find(c.id)?.name === 'Open one');
@@ -161,9 +169,9 @@ test('the folder window: a folder, or null when cancelled', async () => {
 });
 
 test('settings: time of day, no folder, where chats open', () => {
-  office.changeSettings({ time: 'latenight', folder: 'none', openIn: { codex: 'cli' } });
-  const { time, folder, openIn } = office.state().settings;
-  assert.deepEqual([time, folder, openIn], ['latenight', 'none', { claude: 'app', codex: 'cli' }]);
+  office.changeSettings({ time: 'latenight', folder: 'none', openWith: { openai: 'codex' } });
+  const { time, folder, openWith } = office.state().settings;
+  assert.deepEqual([time, folder, openWith], ['latenight', 'none', { anthropic: '', openai: 'codex' }]);
   assert.throws(() => office.changeSettings({ time: 'noon' }), /time of day/);
 });
 

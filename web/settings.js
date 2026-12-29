@@ -75,20 +75,23 @@ export function createSettings(app) {
   }
 
   // ---- agents: how long they rest, what they may do, who helps them
-  const BREAK = { 1: '1 minute', 5: '5 minutes', 15: '15 minutes', 30: '30 minutes', 60: '1 hour' };
-  $('break').onchange = () => change('break', () => app.save({ breakMinutes: +$('break').value }));
-  const REST = { 15: '15 minutes', 60: '1 hour', 240: '4 hours', 1440: '1 day', 0: 'Always' };
-  $('rest').onchange = () => change('rest', () => app.save({ restMinutes: +$('rest').value }));
+  // Minutes are typed. They are saved when the user leaves the box or presses Enter.
+  const MINUTES = { break: ['breakMinutes', 1], rest: ['restMinutes', 0] };
+  for (const [id, [key, least]] of Object.entries(MINUTES)) {
+    $(id).onchange = () => {
+      const n = Number($(id).value.trim() || NaN);
+      if (Number.isInteger(n) && n >= least && n <= 300) return change(id, () => app.save({ [key]: n }));
+      notes.set(id, { text: `Type a whole number of minutes from ${least} to 300.`, bad: true }); update();
+    };
+  }
   const saveHelp = (part) => change('help', () => app.save({ delegate: { ...app.state.settings.delegate, ...part } }));
   for (const [id, key] of [['help-cheaper', 'cheaper'], ['help-local', 'local'], ['help-elsewhere', 'elsewhere']]) $(id).onchange = () => saveHelp({ [key]: $(id).checked });
   function drawStaff() {
     const { settings, harnesses, providers, delegation } = app.state, local = providers.some((p) => p.options.some((o) => o.ready && o.models.some((m) => m.local)));
-    fill($('break'), Object.entries(BREAK));
-    if (document.activeElement !== $('break')) $('break').value = String(settings.breakMinutes ?? 15);
-    note($('break-note'), 'break');
-    fill($('rest'), Object.entries(REST).map(([k, v]) => [k, v]).sort((a, b) => (+a[0] || 1e9) - (+b[0] || 1e9)));
-    if (document.activeElement !== $('rest')) $('rest').value = String(settings.restMinutes ?? 60);
-    note($('rest-note'), 'rest');
+    for (const [id, [key]] of Object.entries(MINUTES)) {
+      if (document.activeElement !== $(id) && !notes.get(id)?.bad) $(id).value = String(settings[key]);
+      note($(id + '-note'), id);
+    }
     const able = harnesses.filter((h) => h.installed && h.canStart);
     setText($('modes-none'), able.length ? '' : 'No tool on this Mac can start agents yet.');
     sync($('modes'), able, (h) => h.id, (h) => {
@@ -108,8 +111,8 @@ export function createSettings(app) {
     $('help-elsewhere').checked = !!settings.delegate?.elsewhere;
     setText($('help-elsewhere-why'), delegation?.offer?.length ? `They choose by themselves among: ${delegation.offer.map((p) => `${p.label} (${p.models.length})`).join(', ')}. Whoever they pick sees the task and your code. Untick single models under Providers.` : 'They choose by themselves. Whoever they pick sees the task and your code.');
     note($('help-note'), 'help');
-    fill($('compact'), [0, 100_000, 200_000, 400_000, 600_000, 800_000].map((n) => [String(n), n ? `${count(n)} tokens` : 'Let the tool decide']));
-    if (document.activeElement !== $('compact')) $('compact').value = String(settings.compactAt ?? 0);
+    fill($('compact'), [0, 200_000, 400_000, 600_000, 800_000, 1_000_000].map((n) => [String(n), n ? `${count(n)} tokens` : 'Let the tool decide']));
+    if (document.activeElement !== $('compact')) $('compact').value = String(settings.compactWindow ?? 0);
     note($('compact-note'), 'compact');
     for (const key of ['told', 'handoff']) {
       const box = $(key), now = settings[key] ?? delegation?.[key] ?? '';
@@ -122,7 +125,7 @@ export function createSettings(app) {
     setText($('help-text').querySelector('p.text'), delegation?.note ?? '');
     $('help-text').hidden = !delegation?.note;
   }
-  $('compact').onchange = () => change('compact', () => app.save({ compactAt: +$('compact').value }), 'Saving', 'Saved. It counts from when an agent starts or wakes up.');
+  $('compact').onchange = () => change('compact', () => app.save({ compactWindow: +$('compact').value }), 'Saving', 'Saved. New agents get it.');
   for (const key of ['told', 'handoff']) {
     $(key).oninput = () => { $(key + '-save').disabled = $(key).value === $(key).dataset.now; };
     $(key + '-save').onclick = () => change(key, () => app.save({ [key]: $(key).value }), 'Saving', 'Saved. New agents are told this.');
@@ -184,14 +187,16 @@ export function createSettings(app) {
         entries: () => { const now = app.provider(p.id); return modelEntries(app.state, app.order, { only: p.id, using: now.options.map((o) => ({ provider: p.id, harness: o.harness, account: o.account, model: '' })) }); },
         pick: (e) => choose(p.id, routeOf(e), () => saveRoute(routeOf(e))) });
       rows.set(p.id, picker);
-      return el('section', {}, el('span', { className: 'face' }, el('span', { className: 'sprite' })), el('div', { className: 'main' }, el('h3'), picker.node, el('p', { className: 'warn' }), el('p', { role: 'status' }), el('ul', { className: 'more' }), el('details', {}, el('summary'), el('p', { className: 'hint' }, 'Only ticked models can be picked for new agents and helpers.'), el('ul'))));
+      return el('section', {}, el('span', { className: 'face' }, el('span', { className: 'sprite' })), el('div', { className: 'main' }, el('h3'), picker.node, el('p', { className: 'warn' }), el('p', { role: 'status' }), el('label', { className: 'open-with' }, el('span', {}, 'Open its agents in'), el('select', { onchange: (e) => change(p.id, () => app.save({ openWith: { [p.id]: e.target.value } })) })), el('ul', { className: 'more' }), el('details', {}, el('summary'), el('p', { className: 'hint' }, 'Only ticked models can be picked for new agents and helpers.'), el('ul'))));
     }, (n, p) => {
-      const face = n.firstChild, [title, , warn, status, more, models] = n.lastChild.children, box = t.workers.boss, scale = Math.max(1, Math.round(90 / box.h));
+      const face = n.firstChild, [title, , warn, status, opens, more, models] = n.lastChild.children, target = opens.lastChild, box = t.workers.boss, scale = Math.max(1, Math.round(90 / box.h));
       paint(face, t, { provider: p.id, kind: 'boss', status: 'working', scale });
       setText(title, p.label + (settings.provider === p.id ? ', your default' : ''));
       const why = rows.get(p.id).draw(picks.get(p.id) ?? { provider: p.id, ...p.route }, 'Choose a model');
       setText(warn, why && `What you chose is not ready any more. ${why}`);
       note(status, p.id);
+      fill(target, [['', 'The tool that runs it'], ...app.state.harnesses.filter((h) => h.installed).map((h) => [h.id, h.app?.installed ? `${h.app.label} or ${h.cli}` : h.cli])]);
+      if (document.activeElement !== target) target.value = settings.openWith?.[p.id] ?? '';
       sync(more, p.options.filter((o) => !o.ready), optionId, () => el('li', {}, el('canvas'), el('span', {}, el('b'), el('span'))), (k, o) => {
         badge(k.firstChild, t, o.harness, 2);
         setText(k.lastChild.firstChild, `${o.label} is not ready. `);
@@ -223,33 +228,23 @@ export function createSettings(app) {
   }
 
   // ---- tools
+  const term = choices('Terminals open in', [{ id: 'cli', label: 'Your terminal app' }, { id: 'here', label: 'Agent Office' }], (terminal) => change('term', () => app.save({ terminal })));
+  $('term').append(term.node);
   function drawTools() {
+    term.draw(app.state.settings.terminal ?? 'cli'); note($('term-note'), 'term');
     drawMcp();
     const logins = (h) => [...new Set(app.state.providers.flatMap((p) => p.options).filter((o) => o.harness === h.id && o.ready && o.account).map((o) => o.label.replace(`${h.label}, `, '')))];
     sync($('tools').querySelector('.rows'), [...app.state.harnesses].sort((a, b) => b.installed - a.installed), (h) => h.id, () => el('section', {},
       el('canvas'),
       el('div', { className: 'main' }, el('h3'), el('p'), el('p', { className: 'warn' }),
-        el('div', { className: 'opens' }, el('span', {}, 'Open chats in'), el('div', { className: 'switch', role: 'group', 'aria-label': 'Open chats in' }, el('button', { type: 'button' }, 'Terminal here'), el('button', { type: 'button' }, 'Terminal app'), el('button', { type: 'button' })), el('p', { className: 'hint' })),
         el('button', { type: 'button' }), el('p', { className: 'hint' }), el('p', { role: 'status' }))),
     (n, h) => {
       badge(n.firstChild, app.theme, h.id, 3);
-      const [name, facts, why, opens, button, effect, status] = n.lastChild.children, can = h.installed && h.needsConnect, accounts = logins(h);
+      const [name, facts, why, button, effect, status] = n.lastChild.children, can = h.installed && h.needsConnect, accounts = logins(h);
       setText(name, h.label);
       setText(facts, !h.installed ? (h.why ? '' : 'Not installed') : [`Installed${h.version ? ' ' + h.version : ''}`, can && (h.connected ? 'connected' : 'not connected'), accounts.length && `signed in to ${accounts.join(' and ')}`].filter(Boolean).join(', '));
       setText(why, h.why ?? '');
       why.className = h.installed ? 'warn' : 'hint';
-      opens.hidden = !h.installed;
-      setText(opens.firstChild, 'Offer first for its chats');
-      if (h.installed) {
-        const wanted = app.state.settings.openIn?.[h.id], [here, cli, own] = opens.children[1].children;
-        own.hidden = !h.app?.installed;
-        setText(own, h.app?.label ?? '');
-        for (const [b, where] of [[here, 'here'], [cli, 'cli'], [own, 'app']]) {
-          b.setAttribute('aria-pressed', String(wanted === where));
-          b.onclick = () => change(h.id, () => app.save({ openIn: { ...app.state.settings.openIn, [h.id]: where } }));
-        }
-        setText(opens.lastChild, h.app?.note ?? '');
-      }
       button.hidden = !can;
       setText(button, `${h.connected ? 'Disconnect' : 'Connect'} ${h.label}`);
       button.className = h.connected ? '' : 'go';
@@ -290,7 +285,9 @@ export function createSettings(app) {
     });
     note($('cast-note'), 'cast');
   }
+  $('split').onchange = () => change('group', () => app.save({ splitRooms: $('split').checked }));
   function drawLook() {
+    $('split').checked = app.state.settings.splitRooms !== false; $('split').disabled = app.state.settings.groupBy !== 'folder';
     groups.draw(app.state.settings.groupBy ?? 'provider');
     note($('group-note'), 'group');
     drawCast();

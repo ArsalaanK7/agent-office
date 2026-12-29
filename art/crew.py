@@ -74,7 +74,9 @@ class Crew:
     def look(s,p,i):
         """Who wears look i of a provider: 0 is the approved worker, the rest come from PEOPLE."""
         if (p,i) in s.known: return s.known[p,i]
-        c,d,h,k=s.P[p]; L=SimpleNamespace(who=p,c=c,d=d,hair=h,skin=k,cut='short',extra='',top='hoodie' if p=='open' else 'suit',build=0,tall=0,pants=s.PANTS[0],sign=SIGN[p][i])
+        if i=='mcp': # at work on somebody else's machines: the clothes of the trade, under the provider's own sign
+            L=SimpleNamespace(**vars(s.look(p,0))); L.mcp=True; L.sign={'openai':'mic','google':'lamp','xai':'slim','open':'point','other':'lamp'}.get(p,L.sign); s.known[p,i]=L; return L
+        c,d,h,k=s.P[p]; L=SimpleNamespace(who=p,c=c,d=d,hair=h,skin=k,cut='short',extra='',top='hoodie' if p=='open' else 'suit',build=0,tall=0,pants=s.PANTS[0],sign=SIGN[p][i],mcp=False)
         if i:
             k,h,L.cut,L.extra,top,L.build,L.tall,trousers=PEOPLE[(i-1+FIRST[p])%9]; L.skin=SKIN[k]; L.pants=s.PANTS[trousers]
             L.hair=SILVER[i%4] if p=='xai' else h
@@ -124,7 +126,7 @@ class Crew:
                 if ch=='.': continue
                 X=cx+i+(dx if in_torso else 0)
                 g.px(X,y+j,m[ch] if ch in m else s.cloth(L,ch,X-cx if side else i-(L.build>0 and i>=mid),k,mid if side else mid-.5,side))
-        s.outfit(g,L,cx,y,kind); s.hair(g,L,x,y,w,side,big,1); s.face(g,L,x,y,w,side,big); s.hat(g,L,x,y,w,side,big); return y
+        s.outfit(g,L,cx,y,kind); s.hair(g,L,x,y,w,side,big,1); s.face(g,L,x,y,w,side,big); s.dress(g,L,cx,x,y,w,side,big) if L.mcp else s.hat(g,L,x,y,w,side,big); return y
     def hair(s,g,L,x,y,w,side,big,layer):
         """Hair beyond the short cut: layer 0 goes behind the body, layer 1 over it."""
         h,O,cut=L.hair,s.O,L.cut; dark=mix(h,O,.3); C=(8 if big else 7) if side else (10 if big else 8); r=x+w; m=x+w//2
@@ -176,6 +178,21 @@ class Crew:
             else: g.px(eyes[0]-1,ey+2,k); g.px(eyes[1]+1,ey+2,k)
         if e=='earring' and side: g.px(x+3,y+(7 if big else 6),'#ffd23f')
         if e=='earring' and not side: g.px(x,y+(9 if big else 7),'#ffd23f'); g.px(r-1,y+(9 if big else 7),'#ffd23f')
+    # ---- who works through an MCP server: a builder with a hard hat, a vest and a box of tools
+    VEST,HARD,TOOLS=('#d4f04a','#ffffff'),(CREAM,'#e07a3f'),('#d8433b','#f08a6a','#ffd23f')
+    def dress(s,g,L,cx,x,y,w,side,big):
+        s.work(g,L,cx,y,side,big); p=L.who; hard=s.BERET if p=='anthropic' else (s.HARD[0],L.c)
+        if p in('xai','open','other'): s.hat(g,L,x,y,w,side,big)
+        if p!='other': s.helmet(g,x,y+(2 if p=='google' else 0),w,side,big,*hard)
+        if p in('openai','google'): s.hat(g,L,x,y,w,side,big)
+    def work(s,g,L,cx,y,side,big):
+        v,band=s.VEST
+        for a,b,c,d in(([(3,10,3,5),(6,10,2,1),(6,14,2,1)] if big else [(2,9,3,3)]) if side else [(3,11,4,7),(9,11,4,7)] if big else [(3,9,2,4),(7,9,2,4)]): g.rect(cx+a,y+b,c,d,v)
+        for a,b,c in(([(3,13,5)] if big else [(2,10,3)]) if side else [(3,15,4),(9,15,4)] if big else [(3,11,2),(7,11,2)]): g.rect(cx+a,y+b,c,1,band)
+    def helmet(s,g,x,y,w,side,big,c,ridge):
+        O=s.O; g.rect(x+3,y-4,w-6,1,O); g.rect(x+1,y-3,w-2,1,O); g.rect(x,y-2,w,3,O); g.rect(x+3,y-3,w-6,1,c); g.rect(x+1,y-2,w-2,3,c); g.rect(x+w//2-1,y-4,2,5,ridge); g.rect(x-1,y+1,w+2+side,1,c); g.px(x-2,y+1,O); g.px(x+w+1+side,y+1,O); g.rect(x-1,y+2,w+2+side,1,O)
+    def kit(s,g,x,y):
+        O=s.O; c,l,k=s.TOOLS; g.rect(x+3,y-2,5,1,O); g.px(x+3,y-1,O); g.px(x+7,y-1,O); g.box(x,y,11,7,O,c); g.rect(x+1,y+1,9,1,l); g.rect(x+1,y+3,9,1,O); g.rect(x+4,y+3,3,2,k)
     # ---- the provider's sign on the head
     def hat(s,g,L,x,y,w,side,big): getattr(s,'hat_'+L.who)(g,L,L.sign,x,y,w,side,big)
     def hat_anthropic(s,g,L,v,x,y,w,side,big):
@@ -377,6 +394,10 @@ class Crew:
         elif st in s.SAYS and st!='error': s.bubble(g,cx+17,cy-13,st,f)
         return g
     def draw(s,who,kind,look,st,f,view='tower'):
+        g=s.scene(who,kind,look,st,f,view)
+        if look=='mcp' and kind=='boss': s.kit(g,*((4,27) if view=='office' else (22,41)))
+        return g
+    def scene(s,who,kind,look,st,f,view):
         if view=='office' and kind in('boss','helper'): return s.hostess(st,f) if who=='desk' else s.front(who,kind,look,st,f)
         if who=='desk': return s.clerk(st,f)
         return s.rest(who,look,f) if kind=='rest' else s.meet(who,look,st,f%2) if kind=='meet' else s.side(who,kind,look,st,f)

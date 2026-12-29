@@ -464,6 +464,7 @@
    "crew": [
     {
      "id": "g2",
+     "limit": "context",
      "role": "Browser tester",
      "status": "error",
      "line": "The page did not load. It needs the dev server."
@@ -472,16 +473,18 @@
   },
   {
    "id": "grok:k1",
+   "limit": "usage",
    "provider": "xai",
    "harness": "grok",
-   "project": "pricing-page",
-   "status": "done",
+   "project": "docs-site",
+   "status": "error",
    "name": "Plan table",
    "line": "The plan table is rebuilt and ready to look at.",
    "cannot": "Connect Grok Build to send messages here."
   },
   {
    "id": "opencode:o1",
+   "mcp": "docs",
    "provider": "open",
    "harness": "opencode",
    "account": "openrouter",

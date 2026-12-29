@@ -51,8 +51,8 @@ test('a Claude transcript: status, line, open question, title', () => {
 
 test('a Codex log and an opencode list', () => {
   const ev = type => ({ type: 'event_msg', payload: { type } }), item = p => ({ type: 'response_item', payload: p });
-  assert.deepEqual(rollout([ev('task_started'), item({ type: 'reasoning' })]), { line: '', said: '', phase: 'thinking', busy: true });
-  assert.deepEqual(rollout([ev('task_started'), item({ type: 'message', role: 'assistant', content: [{ text: 'Hi' }] }), ev('task_complete')]), { line: 'Hi', said: 'Hi', phase: 'working', busy: false });
+  assert.deepEqual(rollout([ev('task_started'), item({ type: 'reasoning' })]), { line: '', said: '', error: '', mcp: '', phase: 'thinking', busy: true });
+  assert.deepEqual(rollout([ev('task_started'), item({ type: 'message', role: 'assistant', content: [{ text: 'Hi' }] }), ev('task_complete')]), { line: 'Hi', said: 'Hi', error: '', mcp: '', phase: 'working', busy: false });
   assert.equal(rollout([ev('task_started'), ev('turn_aborted')]).busy, false);
   const now = 10_000_000, row = (id, time, more) => ({ id, time: { created: 1, updated: now, ...time }, title: id, location: { directory: '/w' }, model: { id: 'gemini-3', providerID: 'github-copilot' }, ...more });
   const got = sessions([row('a', { busy: 5, idle: 4 }), row('b', { busy: 4, idle: 5 }, { parentID: 'a', agent: 'general' }), row('old', { updated: 1 })], now);

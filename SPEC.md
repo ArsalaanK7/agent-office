@@ -182,3 +182,11 @@ Seats: `x` runs from the table's left edge to the visible `meet` box; the first 
 - **Skills.** `/name` at the start of a task or message becomes the tool's own way to start that skill.
 - **Waiting agents** always have a message box next to the question. Employees need no reading before they leave, and leave after an error too.
 - **Open.** `POST .../open { in: here }` returns `{ terminal: { folder, args, title } }` for the page to open.
+- **Opening.** `openWith: { <provider>: <harness>|"" }` and `terminal: cli|here` replace `openIn`. `POST .../open { in: app|cli|shell }`. A tool that is not the chat's own opens a new chat in the folder. `harnesses[].cli` names each command line.
+- **Running out.** `agent.limit: usage|context|null`, by fixed words in the tool's own error (`limitOf`). `said` is that error then.
+- **MCP outfits.** `agent.mcp`: the MCP server used in the current turn, or "Agent Office" for a helper started through the delegate tool. Drawn with the rows `<provider>.<kind>.mcp`.
+- **Auto-compact window.** `compactWindow` (0: the tool decides) replaces `compactAt`; also a field of `POST /api/agents`. `GET /api/windows?harness=&model=` -> `{ items }`, only sizes the model can hold.
+- **Rooms.** `splitRooms: false` seats a whole project together. `breakMinutes` 1 to 300, `restMinutes` 0 to 300.
+- **Own buttons.** `shortcuts:[{ kind: app|command, name, what }]`; `POST /api/dev/open { shortcut }` runs `open -a` with the saved name only.
+- **Plans.** Also from Antigravity (`agy usage --json`), Copilot (`account.getQuota` of its headless server) and opencode (`spent`: tokens today, no limits).
+- **Art contract.** `fine` (default 1): how many picture pixels make one art unit, 3 in Line Art for its thin lines; draw props with `stamp()`. `#` in a sheet's file pattern: one file per person. Rows `<provider>.<kind>.mcp` hold the MCP outfit, not counted in `looks`. Props `flag.usage` and `flag.context` stand in the name plate and win over the envelope.

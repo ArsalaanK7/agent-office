@@ -27,6 +27,12 @@ class Space(Crew):
         g.box(sx,sy,sw,sh,on,'#0b2340',1); s.screen(g,sx+1,sy+1,sw-2,sh-2,st,f,c)
         for i in range(3): g.px(sx+sw//2-3+i*3,y-1,on)
     BACK,LIVELY=HULL,False
+    # a repair crew: orange harness, white shell with a lamp, and an arm with a claw that reaches over from the pack
+    VEST,HARD,TOOLS=('#ff8a2a','#ffe0a0'),('#ffffff',GLOW),(SHADE,HULL,GLOW)
+    def helmet(s,g,x,y,w,side,big,c,ridge): super().helmet(g,x,y,w,side,big,c,ridge); a=x+w-3 if side else x+w//2-2; g.box(a,y-3,4,4,O,GLOW); g.px(a+1,y-2,'#ffffff')
+    def kit(s,g,x,y):
+        if y<40: g.rect(x+4,y-8,3,14,O); g.rect(x+5,y-7,1,13,SHADE); g.box(x+3,y-4,5,4,O,'#ff8a2a'); g.rect(x+2,y-10,7,3,O); g.rect(x+3,y-9,5,1,HULL); [g.box(x+q,y-14,3,5,O,HULL) for q in(1,7)]; g.box(x,y+4,11,4,O,HULL)
+        else: super().kit(g,x,y)
     def furnish(s,g,big,st,f,p):
         """The hovering desk from the front. Its screen is glass, so from this side the text runs backwards."""
         c=s.lamp(p); on=DIM if st=='idle' else {'asks':'#ffd23f','error':'#ff7a6b'}.get(kin(st),GLOW)

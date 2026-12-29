@@ -113,7 +113,7 @@ canvas { image-rendering: pixelated; flex: none; }
 .sign.name, .sign.seat, .sign.table { color: var(--ink); padding: 0; gap: 0; }
 .sign.name > *, .sign.seat > *, .sign.table > * { background: var(--panel); }
 .sign.name canvas { box-sizing: content-box; padding: 3px 0 3px 6px; }
-.sign.name span { padding: 1px 7px 3px; font-size: 22px; }
+.sign.name span { padding: 1px 7px 3px; font-size: min(22px, 1.05rem); }
 .sign.name small { padding: 5px 7px 5px 0; color: var(--muted); flex: 0 2 auto; }
 .sign.center { justify-content: center; }
 .sign.seat, .sign.table { flex-direction: column; align-items: center; justify-content: flex-end; }
@@ -134,6 +134,9 @@ canvas { image-rendering: pixelated; flex: none; }
 .worker:focus-visible { outline-offset: 0; }
 /* A new reply: an envelope in the line of the name, 13 by 9 pixels at twice their size. */
 .sign.unread span::before, .who.unread b::before { content: "" / "New reply"; display: inline-block; width: 26px; height: 18px; margin-right: 8px; vertical-align: -2px; background: var(--accent); mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 13 9' shape-rendering='crispEdges'%3E%3Cpath d='M2 0h9v1h-1v1h-1v1h-1v1H5V3H4V2H3V1H2zM0 0h1v1h1v1h1v1h1v1h1v1h3V4h1V3h1V2h1V1h1V0h1v9H0z'/%3E%3C/svg%3E") 0 0 / 100% 100%; }
+/* Out of usage or context: a battery or a pile of paper in the place of the envelope. */
+.sign.out span::before, .worker.out::before { content: ""; display: inline-block; width: 26px; height: 22px; margin-right: 8px; vertical-align: -4px; background: var(--flag) center / contain no-repeat; image-rendering: pixelated; }
+.worker.out::before { position: absolute; z-index: 1; right: 0; bottom: 0; margin: 0; border: 4px solid var(--panel); background-color: var(--panel); box-sizing: content-box; }
 /* The developer room is one big button: its frame lights up. */
 .worker.dev:hover { box-shadow: inset 0 0 0 4px var(--accent); }
 .worker.dev:focus-visible { outline-offset: -3px; }
@@ -146,7 +149,7 @@ canvas { image-rendering: pixelated; flex: none; }
 #popup > * { flex: none; }
 #popup header { display: flex; align-items: flex-start; gap: 14px; }
 #popup header > div { flex: 1; min-width: 0; display: grid; gap: 4px; }
-#popup .chip { justify-self: start; margin: 2px 0; }
+#popup .state { display: flex; align-items: center; gap: 10px; margin: 2px 0; }
 .rename { min-height: 36px; padding: 4px 8px; margin: -6px -8px; background: none; text-align: left; line-height: 1.35; overflow-wrap: anywhere; }
 .rename:not(:disabled):hover { background: var(--panel2); }
 .rename:disabled { opacity: 1; }
@@ -159,6 +162,7 @@ h2 input { margin: -6px 0; }
 .chip.hot { background: var(--accent); color: var(--accentInk); }
 .close { width: 44px; padding: 0; margin: -8px -8px 0 0; background: none; flex: none; display: grid; place-items: center; }
 .close::before { content: ""; width: 20px; height: 20px; background: var(--ink); clip-path: polygon(0 0, 20% 0, 20% 20%, 40% 20%, 40% 40%, 60% 40%, 60% 20%, 80% 20%, 80% 0, 100% 0, 100% 20%, 80% 20%, 80% 40%, 60% 40%, 60% 60%, 80% 60%, 80% 80%, 100% 80%, 100% 100%, 80% 100%, 80% 80%, 60% 80%, 60% 60%, 40% 60%, 40% 80%, 20% 80%, 20% 100%, 0 100%, 0 80%, 20% 80%, 20% 60%, 40% 60%, 40% 40%, 20% 40%, 20% 20%, 0 20%); }
+.close.trash::before { width: 20px; height: 22px; clip-path: polygon(35% 0, 65% 0, 65% 9%, 100% 9%, 100% 22%, 0 22%, 0 9%, 35% 9%, 35% 22%, 9% 22%, 9% 30%, 32% 30%, 32% 86%, 42% 86%, 42% 30%, 58% 30%, 58% 86%, 68% 86%, 68% 30%, 91% 30%, 91% 100%, 9% 100%, 9% 22%, 35% 22%); }
 .framed { min-width: 0; margin: 0; padding: 4px 14px 14px; border: 2px solid var(--muted); display: grid; gap: 12px; }
 .framed legend { padding: 0 8px; margin-left: -8px; font: 400 13px/1.4 var(--head); font-size-adjust: .62; color: var(--ink); }
 #popup .framed > .prose { max-height: 11.5em; overflow: auto; }
@@ -169,7 +173,7 @@ h2 input { margin: -6px 0; }
 .permission { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
 .permission .switch button, .opener button { min-height: 38px; }
 .opener { display: flex; flex-wrap: wrap; gap: 10px; }
-.opener button { flex: 1; font-size: 22px; padding: 4px 10px; }
+.opener button { flex: 1; font-size: min(22px, 1.05rem); padding: 4px 10px; }
 .opener { align-items: center; }
 .opener .hint { flex: none; }
 pre, code { font: 400 15px/1.55 ui-monospace, Menlo, monospace; color: var(--ink); }
@@ -184,7 +188,7 @@ pre { margin: 0; padding: 12px 14px; max-height: 12em; overflow: auto; backgroun
 #popup.sheet { inset: auto 8px 8px; }
 
 /* What agents write */
-.prose { font: 400 17px/1.55 var(--text); display: grid; gap: .7em; grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
+.prose { font: 400 17px/1.55 var(--text); display: grid; grid-auto-rows: max-content; gap: .7em; grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
 .prose p { white-space: pre-line; }
 .prose .head { font-weight: 700; margin-top: .3em; }
 .prose ul, .prose ol { padding-left: 1.5em; display: grid; gap: .3em; list-style: disc; }
@@ -378,15 +382,25 @@ h4 { margin: 8px 0 2px 8px; font: 400 16px/1.4 var(--text); color: var(--muted);
 #plan-rings:empty { display: none; }
 .ring { display: flex; align-items: center; gap: 8px; padding: 2px 8px; background: none; font: 400 15px/1 var(--text); color: var(--muted); }
 .ring i { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; font: 600 13px/1 var(--text); color: var(--ink); background: radial-gradient(circle, var(--panel) 0 13px, transparent 14px), conic-gradient(var(--ring, var(--good)) var(--used), var(--panel2) 0); }
+/* The tool's badge stands for its name where the bar is short of room. */
+@media (max-width: 1800px) { .ring span { display: none; } }
 .ring.low { --ring: var(--bad); color: var(--bad); }
 /* Skills offered while typing "/" */
-.skills { display: grid; max-height: 13em; overflow: auto; background: var(--bg); border: 2px solid var(--muted); font: 400 16px/1.35 var(--text); }
+/* Never squeezed by the page it is in, which would leave a line of nothing. */
+.talk, #popup .body, form .page { grid-auto-rows: max-content; }
+.skills { display: grid; flex: none; max-height: 13em; overflow: auto; background: var(--bg); border: 2px solid var(--muted); font: 400 16px/1.35 var(--text); }
 .skills li { padding: 7px 12px; cursor: pointer; }
 .skills li[aria-selected=true] { background: var(--panel2); box-shadow: inset 4px 0 0 var(--accent); }
 .skills b { font-weight: 600; }
 .skills small { display: block; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #mcp-list li { display: flex; align-items: center; gap: 12px; }
 #mcp-list .quiet { margin-left: auto; }
+.open-with { display: grid; gap: 4px; font: 400 17px/1.4 var(--text); }
+input.minutes { width: 7em; }
+.minutes-row { display: flex; align-items: center; gap: 12px; }
+#dev-own li { display: flex; align-items: center; gap: 8px; }
+#dev-own li > button:first-child { flex: 1; text-align: left; }
+.dev-form { display: grid; gap: 10px; max-width: 560px; }
 #chats-used { display: grid; gap: 4px; }
 #chats-used button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; text-align: left; }
 #chats-used b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -38,7 +38,20 @@ export function createDev(app) {
   const python = el('p', { className: 'text' }), activate = button('Open a terminal with it', () => terminal({ type: `${info.python.activate}\r` }));
   const alonePart = el('section', {}, el('h3', {}, 'Open an app'), alone), pythonPart = el('section', {}, el('h3', {}, 'Python'), python, activate);
   tools.className = 'dev-page';
-  tools.append(status, el('section', {}, el('h3', {}, 'Open this folder in'), withFolder), alonePart, pythonPart, missing);
+  // The user's own buttons: an app that opens the folder, or a command typed into a terminal here.
+  const own2 = el('ul', { id: 'dev-own', className: 'dev-list' }), kind = el('select', { id: 'own-kind' }, el('option', { value: 'command' }, 'Runs a command in the terminal'), el('option', { value: 'app' }, 'Opens the folder in an app')), label = el('input', { id: 'own-name', type: 'text', maxLength: 60, placeholder: 'Start the dev server' }), what = el('input', { id: 'own-what', type: 'text', maxLength: 500, autocomplete: 'off', spellcheck: false });
+  const hintFor = () => { what.placeholder = kind.value === 'app' ? 'Sublime Text' : 'npm run dev'; };
+  kind.onchange = hintFor; hintFor();
+  const saveOwn = async (list, done) => { try { await app.save({ shortcuts: list }); done?.(); say(''); } catch (e) { say(e.message, true); } };
+  const add = el('form', { className: 'dev-form', onsubmit: (e) => { e.preventDefault(); saveOwn([...(app.state.settings.shortcuts ?? []), { kind: kind.value, name: label.value.trim(), what: what.value.trim() }], () => { label.value = what.value = ''; }); } },
+    el('label', { htmlFor: 'own-name' }, 'Name'), label, el('label', { htmlFor: 'own-kind' }, 'What it does'), kind, el('label', { htmlFor: 'own-what' }, 'Command or app name'), what, el('div', { className: 'main-row' }, el('button', { type: 'submit', className: 'go' }, 'Add button')));
+  const ownPart = el('section', {}, el('h3', {}, 'Your own'), own2, el('details', {}, el('summary', {}, 'Add a button'), add));
+  async function useOwn(x) {
+    if (x.kind === 'command') return terminal({ type: `${x.what}\r`, title: x.name });
+    say(`Opening ${x.name}`);
+    try { await app.api.call('POST', '/dev/open', { shortcut: x.name, ...place() }); say(''); } catch (e) { say(e.message, true); }
+  }
+  tools.append(status, el('section', {}, el('h3', {}, 'Open this folder in'), withFolder), alonePart, ownPart, pythonPart, missing);
   async function openApp(a) {
     say(`Opening ${a.name}`);
     try { await app.api.call('POST', '/dev/open', { app: a.id, ...place() }); say(''); } catch (e) { say(e.message, true); }
@@ -100,6 +113,7 @@ export function createDev(app) {
     sync(commits, g.commits, (c) => c.id, () => el('li', {}, el('b'), el('span')), (n, c) => { setText(n.firstChild, c.title); setText(n.lastChild, `${c.id}, ${c.who}, ${when(c.at)}`); });
   }
   function drawTools() {
+    sync(own2, app.state.settings.shortcuts ?? [], (x) => `${x.kind} ${x.name} ${x.what}`, (x) => el('li', {}, button(x.name, () => useOwn(x)), el('code', {}, x.what), button('Remove', () => saveOwn(app.state.settings.shortcuts.filter((y) => y.name !== x.name)), 'quiet')), () => {});
     const list = info?.apps ?? [], here = list.filter((a) => a.installed), gone = list.filter((a) => !a.installed), p = info?.python;
     if (error) say(error, true); else if (!info && folder) say('Looking'); else if (status.textContent === 'Looking') say('');
     apps(withFolder, here.filter((a) => a.folder));

@@ -1,13 +1,14 @@
 import { $, el, setText, sync } from './dom.js';
 import { fit, office, sizesOf, tower } from './layout.js';
 import { asks, describe, isBusy, only, plural, teamsOf, titleOf } from './logic.js';
-import { asIcon, inkOn, ledgeOf, mark, paint, phased, prop } from './theme.js';
+import { asIcon, flag, inkOn, ledgeOf, mark, paint, phased, prop, stamp } from './theme.js';
 
 const SHARED = { desk: 'Front desk', break: 'Break room', meeting: 'Meeting room', dev: 'Developer room' };
 
 // Draws the scene on a canvas at art size, blown up by CSS, and puts the workers on top as buttons.
 export function createWorld(app) {
   const view = $('world'), scene = $('scene'), canvas = $('canvas'), before = $('before'), signs = $('signs'), workers = $('workers'), step = devicePixelRatio >= 2 ? 0.5 : 1;
+  const flags = {}, flagged = (t, kind) => (flags[t.id + kind] ??= `url(${flag(document.createElement('canvas'), t, kind).toDataURL()})`);
   let drawn = '', last = null, phase = '', big = null, planned = '';
 
   // Laying out takes a moment, so it is only done when someone came, went, moved, or the window changed.
@@ -33,10 +34,12 @@ export function createWorld(app) {
   const tileOf = (b) => (b.id === 'desk' ? 'break' : b.provider ? providerOf(b.provider) : SHARED[b.id] ? b.id : 'other');
 
   function draw(m) {
-    const t = app.theme, ctx = canvas.getContext('2d'), { head, tag, wall, floor } = m.o;
-    canvas.width = m.w; canvas.height = m.h;
+    const t = app.theme, ctx = canvas.getContext('2d'), { head, tag, wall, floor } = m.o, fine = t.fine ?? 1, thin = 1 / fine;
+    canvas.width = m.w * fine; canvas.height = m.h * fine;
+    canvas.style.imageRendering = fine > 1 ? 'auto' : '';
     ctx.imageSmoothingEnabled = false;
-    const put = (name, x, y) => { const [a, b, w, h] = t.props[name]; ctx.drawImage(t.propImage, a, b, w, h, x, y, w, h); };
+    ctx.scale(fine, fine);
+    const put = (name, x, y) => { const r = t.props[name]; stamp(ctx, t, r, x, y, r[2], r[3]); };
     const tile = (name, x, y, w, h) => {
       const [, , tw, th] = t.props[name];
       ctx.save(); ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();
@@ -44,7 +47,7 @@ export function createWorld(app) {
       ctx.restore();
     };
     const fill = (c, x, y, w, h) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
-    const frame = (c, b) => { fill(c, b.x, b.y, b.w, 1); fill(c, b.x, b.y + b.h - 1, b.w, 1); fill(c, b.x, b.y, 1, b.h); fill(c, b.x + b.w - 1, b.y, 1, b.h); };
+    const frame = (c, b) => { fill(c, b.x, b.y, b.w, thin); fill(c, b.x, b.y + b.h - thin, b.w, thin); fill(c, b.x, b.y, thin, b.h); fill(c, b.x + b.w - thin, b.y, thin, b.h); };
     const windows = m.props.filter((p) => p.name === 'window');
     const things = () => { for (const p of m.props) if (p.name !== 'window') put(p.name, p.x, p.y); };
     // The light of the hour lies over rooms and furniture. The sky and the windows are painted for the hour already,
@@ -53,13 +56,15 @@ export function createWorld(app) {
 
     if (m.isTower) {
       const [sx, sy, sw, sh] = t.props[phased(t, 'skyTile', phase)], gh = t.props.ground[3], { building: b } = m, ground = m.h - gh, k = Math.ceil(m.w / sw); // k: one sky, so that there is one moon
-      ctx.drawImage(t.propImage, sx, sy, sw, 1, 0, 0, sw * k, ground); // the sky above the tile, from its top row
-      ctx.drawImage(t.propImage, sx, sy, sw, sh, 0, ground - sh * k, sw * k, sh * k);
+      stamp(ctx, t, [sx, sy, sw, 1], 0, 0, sw * k, ground); // the sky above the tile, from its top row
+      ctx.imageSmoothingEnabled = fine > 1; // only the sky is ever enlarged
+      stamp(ctx, t, [sx, sy, sw, sh], 0, ground - sh * k, sw * k, sh * k);
+      ctx.imageSmoothingEnabled = false;
       // Whole pieces of roof in the middle; only the ledge runs on to the edges, so no water tank is cut in half.
       const [rx, ry, rw, rh] = t.props.roof, n = Math.floor(b.w / rw), start = b.x + Math.floor((b.w - n * rw) / 2), ledge = ledgeOf(t);
       if (!n) tile('roof', b.x, b.y - rh, b.w, rh);
       for (let i = 0; i < n; i++) put('roof', start + i * rw, b.y - rh);
-      if (n) for (let i = b.x; i < b.x + b.w; i++) if (i < start || i >= start + n * rw) ctx.drawImage(t.propImage, rx + (i % rw), ry + rh - ledge, 1, ledge, i, b.y - ledge, 1, ledge);
+      if (n) for (let i = b.x; i < b.x + b.w; i++) if (i < start || i >= start + n * rw) stamp(ctx, t, [rx + (i % rw), ry + rh - ledge, 1, ledge], i, b.y - ledge, 1, ledge);
       fill(t.css['--line'], b.x, b.y, b.w, b.h);
       for (const l of m.lifts) put('lift', l.x, l.y);
       for (const r of m.boxes) {
@@ -74,7 +79,7 @@ export function createWorld(app) {
       for (const r of m.boxes) {
         const c = colour(r);
         fill(c.dark, r.x, r.y, r.w, head);
-        fill(c.main, r.x, r.y, r.w, 1);
+        fill(c.main, r.x, r.y, r.w, thin);
         if (!r.first) fill(t.css['--line'], r.x - 1, r.y, 1, r.h);
       }
     } else {
@@ -129,12 +134,16 @@ export function createWorld(app) {
       return;
     }
     const [icon, head, text, small] = n.children, say = words(g), a = app.agent(g.id), who = app.agent(app.review(g.id)?.developerId) ?? a;
+    // Who ran out has it on the name plate, or the manager has it for an employee who is not on screen.
+    const crew = g.kind === 'name' ? teamsOf(app.seats).find((x) => x.id === g.id)?.helpers.map(app.agent).filter((h) => !m.workers.some((w) => w.id === h?.id)) ?? [] : [];
+    const out = (g.kind === 'name' || g.kind === 'seat') && [a?.place !== 'meeting' && a, ...crew].find((x) => x?.limit)?.limit;
+    if (out) n.style.setProperty('--flag', flagged(t, out));
     // The envelope is part of the name plate, so it covers nobody. Someone in a meeting has it on the sign of the table.
-    n.className = `sign ${g.kind}${g.center ? ' center' : ''}${who && app.unread(who) && (g.kind === 'table') === (who.place === 'meeting') ? ' unread' : ''}`;
+    n.className = `sign ${g.kind}${g.center ? ' center' : ''}${out ? ' out' : who && app.unread(who) && (g.kind === 'table') === (who.place === 'meeting') ? ' unread' : ''}`;
     [head, text, small].forEach((k, i) => { setText(k, say[i]); k.hidden = !say[i]; });
     text.title = say[1];
     // A room of one provider already says whose model it is.
-    const mixed = g.kind === 'table' || (g.kind === 'name' && app.seats.rooms.some((r) => !r.provider && r.folders.length > 1 && r.folders.some((f) => f.teams.some((x) => x.id === g.id))));
+    const mixed = g.kind === 'table' || (g.kind === 'name' && app.seats.rooms.some((r) => !r.provider && (r.folders.length > 1 || !r.folders[0].provider) && r.folders.some((f) => f.teams.some((x) => x.id === g.id))));
     const maker = g.kind === 'folder' || g.kind === 'room' ? !g.text && (g.kind === 'folder' ? g.provider : g.name && g.inner) : mixed && who?.provider;
     if (maker) mark(icon, t, maker); else icon.hidden = true;
     n.style.color = g.kind === 'room' || g.kind === 'folder' ? inkOn(colour(g).dark, t) : '';
@@ -160,10 +169,14 @@ export function createWorld(app) {
       label = 'Front desk. Start a new agent';
     } else {
       const a = app.agent(w.id);
-      who = { provider: a.provider, kind: w.kind, look: app.look(a.id), flip: w.flip, status: w.kind === 'rest' ? 'idle' : a.status, icon: asIcon(t, app.state.settings, a.provider) };
-      label = describe(a) + (app.unread(a) ? ', new reply' : '');
+      who = { provider: a.provider, kind: w.kind, look: app.look(a.id), flip: w.flip, status: w.kind === 'rest' ? 'idle' : a.status, icon: asIcon(t, app.state.settings, a.provider), mcp: !!a.mcp };
+      label = describe(a) + (a.mcp ? `, using ${a.mcp} (MCP)` : '') + (app.unread(a) ? ', new reply' : '');
       n.setAttribute('aria-pressed', String(app.selected === a.id));
       n.classList.toggle('calls', asks(a));
+      // Employees and people at a table have no name plate of their own.
+      const out = a.limit && (w.kind === 'helper' || w.kind === 'meet');
+      n.classList.toggle('out', !!out);
+      if (out) n.style.setProperty('--flag', flagged(t, a.limit));
       n.classList.toggle('still', !isBusy(a) && !asks(a));
     }
     if (n.title !== label) { n.title = label; n.setAttribute('aria-label', label); }

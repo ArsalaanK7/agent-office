@@ -1,5 +1,5 @@
 import { $, button, el, fill, modal, setText, sync } from './dom.js';
-import { STATUS, asks, isBusy, plural, roll, runs, titleOf, waits } from './logic.js';
+import { statusOf, asks, isBusy, plural, roll, runs, titleOf, waits } from './logic.js';
 import { asIcon, mark, paint } from './theme.js';
 import { clean, roundsOf } from './review.js';
 
@@ -36,11 +36,11 @@ export function createAgents(app) {
     }
     const main = line.firstChild, [, pic, who, icon] = main.children, [state, says] = who.lastChild.children, t = app.theme, boss = app.agent(a.parentId);
     const resting = a.place === 'break', pose = resting ? 'rest' : boss ? 'helper' : 'boss';
-    paint(pic, t, { provider: a.provider, kind: pose, look: app.look(a.id), status: resting ? 'idle' : a.status, world: app.world, scale: 1, icon: asIcon(t, app.state.settings, a.provider) });
+    paint(pic, t, { provider: a.provider, kind: pose, look: app.look(a.id), status: resting ? 'idle' : a.status, world: app.world, scale: 1, icon: asIcon(t, app.state.settings, a.provider), mcp: !!a.mcp });
     pic.style.width = Math.max(t.workers.boss.w, t.workers.rest.w) + 'px';
     setText(who.firstChild, titleOf(a));
     who.classList.toggle('unread', app.unread(a));
-    setText(state, STATUS[a.status]);
+    setText(state, statusOf(a));
     state.className = waits(a) ? 'hot' : '';
     setText(says, [kind === 'pin' && a.project, boss && a.provider !== boss.provider && a.label, a.ask?.text || clean(a.line)].filter(Boolean).join(', '));
     main.title = `${titleOf(a)}, ${runs(a)}`;
@@ -69,7 +69,7 @@ export function createAgents(app) {
     };
     const provider = filter('by-provider', 'Any provider', known, providers), harness = filter('by-harness', 'Any tool', (a) => a.harness, harnesses);
     const q = $('find').value.trim().toLowerCase();
-    const match = (a) => (!provider || known(a) === provider) && (!harness || a.harness === harness) && (!q || [a.label, a.via, a.project, a.name, a.role, a.line, STATUS[a.status], a.modelLabel, a.git?.branch].some((t) => t?.toLowerCase().includes(q)));
+    const match = (a) => (!provider || known(a) === provider) && (!harness || a.harness === harness) && (!q || [a.label, a.via, a.project, a.name, a.role, a.line, statusOf(a), a.modelLabel, a.git?.branch].some((t) => t?.toLowerCase().includes(q)));
 
     // Who needs you is pinned at the top and still in their own place below, so the list never reshuffles.
     const all = roll(seats).map(app.agent), pinned = picking ? [] : all.filter((a) => waits(a) && match(a));

@@ -3,6 +3,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import * as antigravity from '../adapters/antigravity.js';
+import { summary } from '../adapters/claude.js';
+import { rollout } from '../adapters/codex.js';
+import * as copilot from '../adapters/copilot.js';
+import { spentToday } from '../adapters/opencode.js';
+import { limitOf } from '../lib.js';
 import { createMcp } from '../mcp.js';
 import { makerOf, providerOf } from '../providers.js';
 import { createSettings } from '../settings.js';
@@ -45,5 +51,49 @@ test('settings saved with ticked providers become the one switch', () => {
   const { values } = createSettings(dir);
   assert.deepEqual(values.delegate, { local: false, cheaper: true, elsewhere: true });
   assert.equal(values.breakMinutes, 30);
+  fs.rmSync(dir, { recursive: true });
+});
+
+test('running out is told apart: the plan, a full chat, or another error', () => {
+  for (const [text, want] of [["You've hit your monthly spend limit", 'usage'], ['usage limit reached, resets 4am', 'usage'], ['Error 429: too many requests', 'usage'], ['You are out of credits', 'usage'], ['exceeded your current quota', 'usage'],
+    ['Your input exceeds the context window of this model', 'context'], ['prompt is too long: 210000 tokens', 'context'], ['API Error: Unable to connect', null], ['It stopped unexpectedly.', null], ['', null]]) assert.equal(limitOf(text), want, text);
+  const row = (type, content, more) => ({ type, message: { model: 'm', content, stop_reason: 'stop_sequence' }, ...more }), text = t => [{ type: 'text', text: t }];
+  const out = row('assistant', text("You've hit your limit"), { isApiErrorMessage: true });
+  assert.equal(summary([row('user', text('go')), out]).error, "You've hit your limit");
+  assert.equal(summary([out, row('user', text('go on'))]).error, '', 'a new turn clears it');
+  assert.equal(summary([row('assistant', [{ type: 'tool_use', id: '1', name: 'mcp__docs__search' }])]).mcp, 'docs');
+  assert.equal(summary([row('assistant', [{ type: 'tool_use', id: '1', name: 'mcp__docs__search' }]), row('user', text('next'))]).mcp, '');
+  const ev = (type, more) => ({ type: 'event_msg', payload: { type, ...more } });
+  assert.equal(rollout([ev('task_started'), ev('error', { message: 'usage limit' }), ev('task_complete')]).error, 'usage limit');
+  assert.equal(rollout([ev('error', { message: 'x' }), ev('task_started')]).error, '');
+});
+
+test('plan usage from Antigravity, Copilot and opencode', () => {
+  assert.deepEqual(antigravity.planOf({ groups: [{ name: 'Gemini Models', buckets: [{ window: 'weekly', remaining_fraction: 0.75, reset_time: '2027-01-05T00:00:00Z' }] }] }).limits, [{ label: 'This week', used: 25, resets: Date.parse('2027-01-05T00:00:00Z') }]);
+  assert.equal(antigravity.planOf({}), null);
+  const q = { hasQuota: true, remainingPercentage: 40, resetDate: '2027-01-01T00:00:00Z' };
+  assert.deepEqual(copilot.planOf({ chat: q, premium_interactions: { ...q, hasQuota: false } }).limits.map(l => [l.label, l.used]), [['Chat this month', 60]]);
+  assert.equal(copilot.planOf(null), null);
+  const now = new Date(2026, 5, 5, 12).getTime(), s = (updated, providerID) => ({ id: 'x', time: { created: 1, updated }, model: { id: 'm', providerID }, tokens: { input: 5, output: 2 } });
+  assert.equal(spentToday([s(now, 'opencode'), s(now - 864e5, 'opencode'), s(now, 'ollama')], now), 7);
+});
+
+test('an Antigravity chat: the words without their wrapping, and deleting names the chat last', async () => {
+  const rows = [{ _at: 0, type: 'USER_INPUT', source: 'USER_EXPLICIT', content: '<USER_REQUEST>\nHello\n</USER_REQUEST>\n<META>x</META>', created_at: '2026-01-01T00:00:00Z' }, { _at: 9, type: 'PLANNER_RESPONSE', source: 'MODEL', model: 'gemini-helium-high', content: '**Hi**', input_tokens: 5, output_tokens: 1 }];
+  assert.deepEqual(antigravity.messages(rows).map(m => [m.who, m.text]), [['you', 'Hello'], ['agent', '**Hi**']]);
+  assert.deepEqual([antigravity.about(rows).model, antigravity.about(rows).said, antigravity.about(rows).used.context], ['gemini-helium', '**Hi**', 6]);
+  const dir = temp(), before = process.env.PATH;
+  fs.writeFileSync(path.join(dir, 'agy'), `#!/bin/sh\necho "$@" > "${dir}/args"\n`, { mode: 0o755 });
+  process.env.PATH = `${dir}:${before}`;
+  try { await antigravity.default({ owned: new Map() }).forget('12345678-abcd'); } finally { process.env.PATH = before; }
+  assert.equal(fs.readFileSync(path.join(dir, 'args'), 'utf8').trim(), 'conversations clean --yes 12345678-abcd');
+  fs.rmSync(dir, { recursive: true });
+});
+
+test('minutes are typed, buttons of one\'s own are checked', () => {
+  const dir = temp(), s = createSettings(dir);
+  s.set({ breakMinutes: 7, restMinutes: 300, shortcuts: [{ kind: 'command', name: 'Dev', what: 'npm run dev' }], compactWindow: 400_000 }, []);
+  assert.deepEqual([s.values.breakMinutes, s.values.restMinutes], [7, 300]);
+  for (const bad of [{ breakMinutes: 0 }, { breakMinutes: 301 }, { breakMinutes: 1.5 }, { restMinutes: '5' }, { compactWindow: 5 }, { shortcuts: [{ kind: 'command', name: 'a', what: 'x\ny' }] }, { shortcuts: [{ kind: 'x', name: 'a', what: 'b' }] }, { shortcuts: [{ kind: 'app', name: 'a', what: 'b' }, { kind: 'app', name: 'a', what: 'c' }] }]) assert.throws(() => s.set(bad, []), /\w/, JSON.stringify(bad));
   fs.rmSync(dir, { recursive: true });
 });

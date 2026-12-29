@@ -33,6 +33,9 @@ export const acpAdapter = tool => ctx => {
     return conn;
   }
 
+  // A tool call names its server first: "docs_search", "docs-search" or "mcp__docs__search".
+  const serverOf = (rec, title = '') => title.match(/^mcp__(?!office__)(.+?)__/)?.[1] || Object.keys(ctx.tools(rec)?.more || {}).find(n => title.startsWith(n) && /^[ _.:-]/.test(title.slice(n.length))) || '';
+
   // Handing work on, and the user's own MCP servers. In ACP's shape.
   const servers = rec => {
     const { mcp, more = {} } = ctx.tools(rec) || {}, pairs = o => Object.entries(o).map(([name, value]) => ({ name, value }));
@@ -62,7 +65,7 @@ export const acpAdapter = tool => ctx => {
   // `lead` goes to the agent before the words and is not part of the chat the user sees.
   async function prompt(rec, words, lead = '') {
     ctx.begin(rec);
-    rec.said = '';
+    rec.said = rec.mcp = '';
     note(rec, 'you', words);
     let error = '';
     try {
@@ -109,7 +112,7 @@ export const acpAdapter = tool => ctx => {
       note(to, 'agent', to.said);
       busy('working');
     } else if (u.sessionUpdate === 'agent_thought_chunk') busy('thinking');
-    else if (u.sessionUpdate === 'tool_call') { rec.calls?.set(u.toolCallId, u); note(to, 'tool', clip(u.title || u.kind, 300)); to.log.at(-1).call = u.toolCallId; busy('working'); }
+    else if (u.sessionUpdate === 'tool_call') { rec.calls?.set(u.toolCallId, u); to.mcp = serverOf(rec, u.title) || to.mcp; note(to, 'tool', clip(u.title || u.kind, 300)); to.log.at(-1).call = u.toolCallId; busy('working'); }
     else if (u.sessionUpdate === 'tool_call_update') { // the full title often comes only now
       rec.calls?.set(u.toolCallId, { ...rec.calls.get(u.toolCallId), ...Object.fromEntries(Object.entries(u).filter(([, v]) => v != null)) });
       const row = to.log?.find(l => l.call === u.toolCallId);
@@ -211,7 +214,8 @@ export const acpAdapter = tool => ctx => {
         const helpers = new Map([...rec.children].map(([k, c]) => [`${id}/${k}`, { ...c, parentId: id, account: rec.account, folder: rec.folder }]));
         // The tool's own list, where there is one, knows each helper's model and whether it still works after its manager's turn ended.
         for (const o of others.filter(o => o.parentId === id)) helpers.set(o.id, { ...helpers.get(o.id), ...o, ...(rec.busy && helpers.has(o.id) && { status: helpers.get(o.id).status }) });
-        return [{ ...ctx.view(rec, { steer: rec.steers, close: !!rec.conn }), used: rec.room ? { ...(others.find(o => o.id === id)?.used || tool.used?.(rec.id)), ...rec.room } : others.find(o => o.id === id)?.used || tool.used?.(rec.id), cli: cli(rec.id) },
+        const stored = others.find(o => o.id === id);
+        return [{ ...ctx.view(rec, { steer: rec.steers, close: !!rec.conn }), ...(rec.model === 'auto' && stored?.model && { model: stored.model }), used: rec.room ? { ...(others.find(o => o.id === id)?.used || tool.used?.(rec.id)), ...rec.room } : others.find(o => o.id === id)?.used || tool.used?.(rec.id), cli: cli(rec.id) },
           ...[...helpers].map(([hid, c]) => ({ role: 'Employee', ...c, id: hid, harness: tool.id, name: clip(c.name, 80), line: c.line || '', said: lastWords(c.answer) }))];
       });
       const seen = new Set(out.map(a => a.id)), elsewhere = others.length && tool.goesOn ? await inUse() : '';
@@ -222,6 +226,7 @@ export const acpAdapter = tool => ctx => {
       }
       return out.filter(a => !(a.parentId && a.status === 'done' && Date.now() - a.updatedAt > LEAVE));
     },
+    plan: tool.plan && (() => tool.plan(which(tool.bin), ctx)),
     history: async () => (which(tool.bin) && await tool.history?.(ctx)) || [],
     async start({ folder, task, model, account, name, extra }) {
       const draft = { ...extra, folder, model, children: new Map(), calls: new Map(), whole: true };

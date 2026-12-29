@@ -3,9 +3,11 @@ import path from 'node:path';
 import { isDir, Problem, readJson, stat, writePrivate } from './lib.js';
 import { findOption, HARNESSES, PROVIDERS } from './providers.js';
 
-const EMPTY = { provider: '', folder: '', theme: '', world: '', time: 'auto', openIn: {}, setupDone: false,
+const EMPTY = { provider: '', folder: '', theme: '', world: '', time: 'auto', openWith: {}, terminal: 'cli', shortcuts: [], setupDone: false,
   breakMinutes: 15, restMinutes: 60, permission: {}, delegate: { local: false, cheaper: true, elsewhere: false }, characters: {}, review: { skill: '', rounds: 1 }, modelsOff: [],
-  groupBy: 'provider', told: null, handoff: null, compactAt: 0 }; // told, handoff: null means our own words
+  groupBy: 'provider', splitRooms: true, told: null, handoff: null, compactWindow: 0 }; // told, handoff: null means our own words
+// Auto-compact windows a new agent can be given, in tokens. 0: the tool decides.
+export const WINDOWS = [0, 200_000, 400_000, 600_000, 800_000, 1_000_000];
 const TIMES = ['auto', 'dawn', 'morning', 'afternoon', 'dusk', 'evening', 'night', 'latenight'];
 const themes = () => (readJson(path.join(import.meta.dirname, '../web/themes/index.json')) || []).map(t => t.id);
 const isWay = v => v && ['harness', 'account', 'model'].every(k => typeof v[k] === 'string');
@@ -17,9 +19,12 @@ const FITS = {
   theme: v => v === '' || themes().includes(v),
   world: v => ['', 'office', 'tower'].includes(v),
   time: v => TIMES.includes(v),
-  openIn: v => !!v && typeof v === 'object' && Object.entries(v).every(([k, x]) => Object.hasOwn(HARNESSES, k) && ['cli', 'app', 'here'].includes(x)),
-  breakMinutes: v => [1, 5, 15, 30, 60].includes(v),
-  restMinutes: v => [0, 15, 60, 240, 1440].includes(v),
+  openWith: v => every(v, (p, h) => Object.hasOwn(PROVIDERS, p) && (h === '' || Object.hasOwn(HARNESSES, h))),
+  terminal: v => ['cli', 'here'].includes(v),
+  // The user's own buttons in the developer room: an app by name, or a command typed into a terminal there.
+  shortcuts: v => Array.isArray(v) && v.length <= 40 && v.every(x => isMap(x) && ['app', 'command'].includes(x.kind) && ['name', 'what'].every(k => typeof x[k] === 'string' && x[k].trim() && x[k].length <= 500 && !/[\x00-\x1f\x7f]/.test(x[k]))) && new Set(v.map(x => x.name)).size === v.length,
+  breakMinutes: v => Number.isInteger(v) && v >= 1 && v <= 300,
+  restMinutes: v => Number.isInteger(v) && v >= 0 && v <= 300,
   permission: v => every(v, (k, x) => Object.hasOwn(HARNESSES, k) && ['ask', 'auto'].includes(x)),
   delegate: v => every(v, (k, x) => ['local', 'cheaper', 'elsewhere'].includes(k) && typeof x === 'boolean'),
   characters: v => every(v, (theme, m) => themes().includes(theme) && every(m, (p, x) => Object.hasOwn(PROVIDERS, p) && ['person', 'icon'].includes(x))),
@@ -28,14 +33,15 @@ const FITS = {
   groupBy: v => ['provider', 'folder'].includes(v),
   told: v => v === null || (typeof v === 'string' && v.length <= 4000),
   handoff: v => v === null || (typeof v === 'string' && v.length <= 4000),
-  compactAt: v => [0, 100_000, 200_000, 400_000, 600_000, 800_000].includes(v),
+  splitRooms: v => typeof v === 'boolean',
+  compactWindow: v => WINDOWS.includes(v),
   modelsOff: v => Array.isArray(v) && v.every(x => typeof x === 'string'),
 };
 const WRONG = {
   provider: 'Pick a provider from the list.', folder: 'That folder does not exist. Pick another folder.', theme: 'That theme does not exist. Pick one from the list.',
-  world: 'Pick Office or Tower.', time: 'Pick a time of day from the list.', openIn: 'Pick the command line or the app.', setupDone: 'That setting has a value it cannot have.',
-  breakMinutes: 'Pick a break room delay from the list.', restMinutes: 'Pick a rest time from the list.', permission: 'Pick Ask me or Auto.', delegate: 'Turn that helper setting on or off.', characters: 'Pick Character or Icon.', review: 'Pick 1 to 5 rounds.',
-  groupBy: 'Pick by provider or by folder.', told: 'That text is too long. Use 4,000 characters or fewer.', handoff: 'That text is too long. Use 4,000 characters or fewer.', compactAt: 'Pick a size from the list.', modelsOff: 'Pick models from the list.',
+  world: 'Pick Office or Tower.', time: 'Pick a time of day from the list.', openWith: 'Pick a tool from the list.', terminal: 'Pick where terminals open.', shortcuts: 'Give each button a name of its own, and an app or a command.', splitRooms: 'Turn that on or off.', setupDone: 'That setting has a value it cannot have.',
+  breakMinutes: 'Type a number of minutes from 1 to 300.', restMinutes: 'Type a number of minutes from 0 to 300.', permission: 'Pick Ask me or Auto.', delegate: 'Turn that helper setting on or off.', characters: 'Pick Character or Icon.', review: 'Pick 1 to 5 rounds.',
+  groupBy: 'Pick by provider or by folder.', told: 'That text is too long. Use 4,000 characters or fewer.', handoff: 'That text is too long. Use 4,000 characters or fewer.', compactWindow: 'Pick a size from the list.', modelsOff: 'Pick models from the list.',
 };
 
 // Everything the user chose, in one file in the app's own folder.
@@ -83,7 +89,7 @@ export function createSettings(dir) {
           throw new Problem('No model on this Mac is ready. Install Ollama, download a model, then press Look again.', 409);
         }
         next[k] = k === 'characters' ? Object.fromEntries([...Object.entries(values.characters), ...Object.entries(v).map(([theme, m]) => [theme, { ...values.characters[theme], ...m }])])
-          : ['openIn', 'permission', 'delegate'].includes(k) ? { ...values[k], ...v } : v;
+          : ['openWith', 'permission', 'delegate'].includes(k) ? { ...values[k], ...v } : v;
       }
       Object.assign(values, next);
       save();

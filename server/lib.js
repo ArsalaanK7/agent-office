@@ -27,6 +27,10 @@ export const plain = s => clip(String(s ?? '')
 // The last reply with its Markdown kept, for the pop-up to lay out.
 export const lastWords = s => { s = String(s ?? '').trim(); return s.length > 3000 ? s.slice(0, 2999) + '…' : s; };
 
+// Why an agent could not go on, from its tool's own words: its chat is full, the plan or credits are used up, or something else.
+export const limitOf = s => (/context (window|length|limit)|prompt is too long|maximum context|input is too long|ran out of room/i.test(s) ? 'context'
+  : /(hit|reached|exceeded|over).{0,40}(limit|quota)|(usage|spend|rate).?limit|quota|out of (usage|(\w+ )?credits)|insufficient.{0,12}(credit|balance|fund)|too many requests|\b429\b/i.test(s) ? 'usage' : null);
+
 export const readJson = (file, fallback = null) => {
   try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return fallback; }
 };

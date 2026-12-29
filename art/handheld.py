@@ -5,7 +5,7 @@ from sky import *
 from extras import SMALL, BREAK, extras
 import icons, random
 A,B,C,E='#08200f','#1f4f2a','#9cc653','#dcf0a4'; WALL=32; FLOOR=36
-THINGS=dict(alert=A,alertInk=E,ink=A,white=E,case=C,glass=A,line=C,dim=B,yellow=E,alarm=E,lit=E,tick=A,cross=A,zed=A,smoke=A,smoke2=B,wood=B,woodLight=C,sofa=E,sofaBack=C)
+THINGS=dict(vest=E,vestBand=A,tools=B,alert=A,alertInk=E,ink=A,white=E,case=C,glass=A,line=C,dim=B,yellow=E,alarm=E,lit=E,tick=A,cross=A,zed=A,smoke=A,smoke2=B,wood=B,woodLight=C,sofa=E,sofaBack=C)
 def greens(letters): return [dict(A=A,B=B,C=C,E=E)[k] for k in letters]
 # Colour is scarce, so who wears which green is chosen person by person, to keep any two of the ten apart
 GREEN={'anthropic':(B,[E,C,B]),'openai':(E,greens('CBEBCEBCEB')),'google':(E,greens('CBECCECBEC')),'xai':(greens('EEEEECEECE'),greens('BCBBCABCAA')),'open':(greens('CCCBBBBCBB'),greens('EBAECAEBAE')),'other':(greens('EEEEEEEECE'),greens('CBECBEBBBC')),'desk':(B,[E])}

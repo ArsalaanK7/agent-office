@@ -58,6 +58,7 @@ export function createApp({ office, token, hookToken }) {
       return res.on('close', () => watchers.delete(res));
     }
     if (get && what === 'history') return send(res, 200, await o.history(Object.fromEntries(query)));
+    if (get && what === 'windows') return send(res, 200, await o.windows(Object.fromEntries(query)));
     if (get && what === 'skills') return send(res, 200, o.skills(query.get('folder') || ''));
     if (get && what === 'agents' && verb === 'log') return send(res, 200, await o.log(id, query.get('before') || ''));
     if (get && what === 'agents' && verb === 'changes') return send(res, 200, await o.changes(id));

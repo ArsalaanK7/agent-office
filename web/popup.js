@@ -1,7 +1,7 @@
 import { $, button, el, setText, sync } from './dom.js';
-import { STATUS, contextLines, contextUsed, isBusy, asks, plural, runs, usedText, waits } from './logic.js';
+import { statusOf, contextLines, contextUsed, isBusy, asks, plural, runs, usedText, waits } from './logic.js';
 import { place } from './layout.js';
-import { asIcon, mark, paint } from './theme.js';
+import { asIcon, flag, mark, paint } from './theme.js';
 import { framed, prose } from './talk.js';
 import { clean } from './review.js';
 
@@ -9,20 +9,20 @@ export function createPopup(app) {
   const box = $('popup'), { talk } = app;
   let agent = null, stopping = false;
 
-  const face = el('span', { className: 'face' }, el('span', { className: 'sprite' })), name = talk.nameplate('popup-name'), chip = el('span', { className: 'chip' });
+  const face = el('span', { className: 'face' }, el('span', { className: 'sprite' })), name = talk.nameplate('popup-name'), chip = el('span', { className: 'chip' }), out = el('canvas');
   const icon = el('canvas'), via = el('span'), where = el('p', { className: 'where' }), last = el('div', { className: 'prose', tabIndex: 0 }), says = framed('Last response', last), body = el('div', { className: 'body' });
   const bar = el('meter', { min: 0, max: 100, low: 70, high: 90, optimum: 0, 'aria-hidden': 'true' }), full = el('span'), facts = el('ul');
-  const context = el('details', { className: 'context' }, el('summary', {}, el('span', {}, el('b', {}, 'Context'), bar, full)), facts, button('Change when it sums up', () => app.settings.open('staff'), 'quiet'));
+  const context = el('details', { className: 'context' }, el('summary', {}, el('span', {}, el('b', {}, 'Context'), bar, full)), facts, button('Change the auto-compact window', () => app.settings.open('staff'), 'quiet'));
   const act = talk.view(body, { resized: () => position() }), review = el('div'), mode = talk.permission(), opener = talk.opener();
   const chat = button('Open chat', () => app.chat.open(agent.id), 'strong'), ask = button('Start a review', () => app.reviews.open(agent.id), 'quiet');
   const git = button('', () => app.dev.open({ agent: agent.id, tab: 'git' }));
-  const remove = button('Remove', () => app.panel.remove(agent.id), 'quiet'), stop = button('Stop', () => { stopping = true; update(); sure.lastChild.focus(); });
+  const remove = el('button', { type: 'button', className: 'close trash', title: 'Remove', 'aria-label': 'Remove this agent', onclick: () => app.panel.remove(agent.id) }), stop = button('Stop', () => { stopping = true; update(); sure.lastChild.focus(); });
   const rest = button('Send to break room', () => { box.focus({ preventScroll: true }); talk.run(agent.id, '', () => talk.post(agent.id, 'rest'), 'Sent to the break room.'); }, 'quiet');
-  const more = el('details', { className: 'more-acts' }, el('summary', {}, 'More'), mode.node, el('div', { className: 'quiet-row' }, ask, rest, remove));
+  const more = el('details', { className: 'more-acts' }, el('summary', {}, 'More'), mode.node, el('div', { className: 'quiet-row' }, ask, rest));
   const sure = el('div', { className: 'pair', role: 'group', 'aria-label': 'Stop this agent?' },
     button('Yes, stop it', () => { stopping = false; talk.run(agent.id, '', () => talk.post(agent.id, 'stop'), 'Stopped.'); }, 'bad'), button('Keep it going', () => { stopping = false; update(); stop.focus(); }));
   box.append(
-    el('header', {}, face, el('div', {}, name.node, chip, el('p', { className: 'via' }, icon, via), where), el('button', { type: 'button', className: 'close', 'aria-label': 'Close', onclick: () => app.close() })),
+    el('header', {}, face, el('div', {}, name.node, el('div', { className: 'state' }, chip, out), el('p', { className: 'via' }, icon, via), where), remove, el('button', { type: 'button', className: 'close', 'aria-label': 'Close', onclick: () => app.close() })),
     context, says, review, body,
     el('footer', {}, el('div', { className: 'pair' }, chat, git, stop), sure, opener.node, more),
   );
@@ -30,7 +30,7 @@ export function createPopup(app) {
   function update() {
     if (!agent) return;
     const a = agent = talk.current(agent), t = app.theme, kind = a.parentId ? 'helper' : 'boss', scale = Math.max(1, Math.round(88 / t.workers[kind].h));
-    paint(face, t, { provider: a.provider, kind, look: app.look(a.id), status: a.status, world: app.world, scale, icon: asIcon(t, app.state.settings, a.provider) });
+    paint(face, t, { provider: a.provider, kind, look: app.look(a.id), status: a.status, world: app.world, scale, icon: asIcon(t, app.state.settings, a.provider), mcp: !!a.mcp });
     name.draw(a);
     mark(icon, t, a.provider);
     setText(via, runs(a));
@@ -44,8 +44,9 @@ export function createPopup(app) {
     // Only a manager at its desk with nothing going on, its employees included.
     const free = (x) => !isBusy(x) && !asks(x);
     rest.hidden = !!a.parentId || a.gone || a.place !== 'desk' || !free(a) || app.state.agents.some((k) => k.parentId === a.id && !free(k));
-    setText(chip, a.gone ? 'Gone' : STATUS[a.status] ?? a.status);
+    setText(chip, a.gone ? 'Gone' : statusOf(a));
     chip.classList.toggle('hot', waits(a));
+    flag(out, t, a.limit);
     says.hidden = !a.line;
     const said = clean(a.said || a.line);
     if (last.dataset.text !== said) { prose(last, said); last.scrollTop = 0; }
@@ -60,7 +61,7 @@ export function createPopup(app) {
     remove.hidden = !!a.parentId || a.gone;
     if (!a.can?.stop) stopping = false;
     stop.hidden = !a.can?.stop || stopping;
-    more.hidden = mode.node.hidden && ask.hidden && rest.hidden && remove.hidden;
+    more.hidden = mode.node.hidden && ask.hidden && rest.hidden;
     sure.hidden = !stopping;
     position();
   }

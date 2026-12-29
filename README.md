@@ -24,7 +24,7 @@ To use it on another Mac, copy this folder there. Your settings stay on each Mac
 | Antigravity | Untested | Sign-in and model list are real, the rest is pretend | No. Open the chat |
 | Aider, Goose, Amp and others | Untested | No | No |
 
-"Open in" on an agent offers three places: a terminal inside Agent Office, your terminal app (iTerm, or Terminal if you do not have it), and the tool's own app where there is one. macOS asks once if it may control your terminal app. The Claude and ChatGPT apps open the very chat. The opencode and Antigravity apps cannot be told which chat to open, so they open and you pick it from their list.
+"Open in" on an agent offers its tool's app, its tool's command line, and a plain terminal in its folder. Settings > Tools says whether terminals open in your terminal app (iTerm, or Terminal if you do not have it) or inside Agent Office. Settings > Providers can send a provider's agents to another tool, for example Gemini agents to opencode: that tool cannot show the old chat, so it starts a new one in the same folder. macOS asks once if it may control your terminal app. The Claude and ChatGPT apps open the very chat. The opencode and Antigravity apps cannot be told which chat to open, so they open and you pick it from their list.
 
 ## Developer room
 
@@ -32,7 +32,7 @@ The room in the office, or **Developer room** at the top:
 
 - **Git**: changes, commit and pull request for the folder, in the copy (worktree) of the agent you pick.
 - **Terminal**: real shells in tabs. They keep running while the room is closed and end when Agent Office quits. Shift+Escape leaves the terminal with the keyboard.
-- **Tools**: opens the folder in Finder, VS Code, PyCharm or IntelliJ IDEA, and starts Bruno, MongoDB Compass and Docker, whichever are installed. It also shows the folder's Python.
+- **Tools**: opens the folder in Finder, VS Code, PyCharm or IntelliJ IDEA, and starts Bruno, MongoDB Compass and Docker, whichever are installed. It also shows the folder's Python. **Add a button** makes your own: an app that opens the folder, or a command that runs in the terminal.
 
 ## Skills and MCP servers
 
@@ -64,9 +64,11 @@ For agents in a git folder: branch and number of changed files, the changes them
 
 ## Usage
 
-The rings at the top show each plan's fullest limit. An agent's **Context** bar opens to show the tokens in its chat, how many are left, and when the tool sums the chat up by itself. Settings > Agents sets that point for Claude Code and Codex.
+The rings at the top show each plan's fullest limit. An agent's **Context** bar opens to show the tokens in its chat, how many are left, and when the tool auto-compacts it. The auto-compact window can be set for Claude Code and Codex, in Settings > Agents for all new agents or in the form for one.
 
-The **Usage** tab shows how much of each plan is used and when it resets (Claude Code and Codex), and the tokens each chat in the office has used (Claude Code, Codex, Copilot CLI and opencode). It is read from the tools themselves and calls no model. Grok Build and Antigravity do not say, so nothing is shown for them.
+An agent that has used up its plan, or whose chat is full, says so in its status and its last response.
+
+The **Usage** tab shows how much of each plan is used and when it resets (Claude Code, Codex, Antigravity and Copilot CLI), and the tokens each chat in the office has used (Claude Code, Codex, Copilot CLI and opencode). It is read from the tools themselves and calls no model. opencode reports no limit, so it shows the tokens its free models used today. Grok Build does not say anything.
 
 ## History
 

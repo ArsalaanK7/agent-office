@@ -48,7 +48,7 @@ class Library(Crew):
     def tie(s,p): return TINT['google'][1] if p!='google' else TINT['anthropic'][1]
     def look(s,p,i):
         known=(p,i) in s.known; L=super().look(p,i)
-        if known: return L
+        if known or i=='mcp': return L
         n=SKINS.index(L.skin); L.skin=(SKIN,SKIN,PINE,PINE,OAK,BARK)[n]; L.S=(PINE,PINE,OAK,OAK,BARK,WALNUT)[n]; L.shut=(OAK,OAK,BARK,BARK,WALNUT,INK)[n]
         L.c,L.d=(HOODIE,TINT['open'][1]) if p=='open' and i%3!=1 else (TINT['open'][0],HOODIE) if p=='open' else TINT[p]; L.light=PAPER; L.scarf=TINT[p][1]
         if L.top=='vest': L.c,L.d=L.d,L.c # the vest shows the colour, the sleeves are white
@@ -85,6 +85,15 @@ class Library(Crew):
         g.rect(x+1,y-4,w-2,1,O); g.rect(x,y-3,1,4,O); g.rect(r-1,y-3,1,4,O); g.rect(x+1,y-3,w-2,2,VELLUM); g.rect(x+1,y-1,w-2,1,band); g.rect(x-2,y,w+4,1,O); g.rect(x-2,y+1,w+4,1,VELLUM); g.px(x-3,y+1,O); g.px(r+2,y+1,O); g.rect(x-2,y+2,w+4,1,O)
         if v=='lamp': g.rect(x+2,y-6,2,5,PAPER); g.rect(x+1,y-6,1,3,O); g.rect(x+2,y-7,2,1,O); g.rect(x+4,y-6,1,2,O)
         if v=='stripe': g.rect(x+1,y-2,w-2,1,band); g.rect(x+1,y-1,w-2,1,PAPER)
+    # ---- the bookbinder: a pale apron, a mallet and a screw press
+    def dress(s,g,L,cx,x,y,w,side,big): s.work(g,L,cx,y,side,big); s.hat(g,L,x,y,w,side,big)
+    def work(s,g,L,cx,y,side,big):
+        for a,b,c,d,k in(([(3,9,1,2,BARK),(5,10,3,1,BARK),(3,11,5,5,PAPER),(3,14,5,1,VELLUM),(6,12,1,2,OAK)] if big else [(3,8,3,4,PAPER)]) if side else [(4,11,1,2,BARK),(11,11,1,2,BARK),(4,12,8,6,PAPER),(4,15,8,1,VELLUM),(6,13,1,2,OAK),(9,13,1,2,TINT['anthropic'][1])] if big else [(3,9,1,1,BARK),(8,9,1,1,BARK),(3,10,6,3,PAPER)]): g.rect(cx+a,y+b,c,d,k)
+        if side or not big: a,b=(cx+(13 if big else 10),y+3) if side else (cx-4,y+1); g.box(a-2,b,5,4,INK,PINE); g.rect(a-1,b+4,3,6 if big else 5,INK); g.rect(a,b+4,1,5 if big else 4,OAK)
+    def kit(s,g,x,y):
+        if y>40: return super().kit(g,x,y)
+        g.rect(x+2,y-9,7,1,INK); g.rect(x+4,y-8,3,5,INK); g.rect(x+5,y-8,1,5,BRASS); g.box(x,y-4,11,3,INK,OAK); g.box(x+1,y-1,9,3,INK,TINT['anthropic'][1]); g.rect(x+2,y+1,7,1,PAPER); g.box(x+1,y+2,9,3,INK,GREEN); g.box(x,y+4,11,4,INK,OAK); g.rect(x,y-3,1,8,INK); g.rect(x+10,y-3,1,8,INK)
+    VEST,HARD,TOOLS=None,None,(BARK,OAK,BRASS)
     # ---- furniture
     def chair(s,g,big):
         if big: g.box(0,29,3,19,INK,OAK); g.box(1,41,13,3,INK,OAK); g.box(10,43,3,5,INK,BARK)

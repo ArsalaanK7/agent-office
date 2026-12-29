@@ -183,7 +183,7 @@ function ingest() {
   app.state = { ...latest, agents };
   app.order = [...latest.providers].sort((a, b) => a.label.localeCompare(b.label)).map((p) => p.id);
   byId = new Map(agents.map((a) => [a.id, a]));
-  app.seats = arrange(agents, app.order, latest.settings.groupBy);
+  app.seats = arrange(agents, app.order, latest.settings.groupBy, latest.settings.splitRooms);
   if (app.theme && assignLooks(looks, agents, app.theme.workers.looks || 8)) remember('looks', JSON.stringify(Object.fromEntries(Object.entries(looks).slice(-600))));
   render();
   meet();

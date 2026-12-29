@@ -1,5 +1,5 @@
 import { $, el, setText, sync, when } from './dom.js';
-import { STATUS, isBusy, plural, runs, titleOf, usedText, waits } from './logic.js';
+import { statusOf, isBusy, plural, runs, titleOf, usedText, waits } from './logic.js';
 import { asIcon, mark, paint } from './theme.js';
 import { prose } from './talk.js';
 
@@ -113,13 +113,13 @@ export function createChat(app) {
   function update() {
     if (!agent) return;
     const a = agent = talk.current(agent), t = app.theme, scale = Math.max(1, Math.round(60 / t.workers.boss.h));
-    paint(face, t, { provider: a.provider, kind: a.parentId ? 'helper' : 'boss', look: app.look(a.id), status: a.status, world: app.world, scale, icon: asIcon(t, app.state.settings, a.provider) });
+    paint(face, t, { provider: a.provider, kind: a.parentId ? 'helper' : 'boss', look: app.look(a.id), status: a.status, world: app.world, scale, icon: asIcon(t, app.state.settings, a.provider), mcp: !!a.mcp });
     name.draw(a);
     mark(icon, t, a.provider);
     setText(via, runs(a));
     setText(where, [a.project, a.git && `on ${a.git.branch}`, usedText(a.used)].filter(Boolean).join(', '));
     where.title = a.folder ?? '';
-    setText(chip, a.gone ? 'Gone' : STATUS[a.status] ?? a.status);
+    setText(chip, a.gone ? 'Gone' : statusOf(a));
     chip.classList.toggle('hot', waits(a));
     mode.draw(a);
     opener.draw(a);
@@ -127,7 +127,7 @@ export function createChat(app) {
     app.reviews.card(review, a);
     const busy = isBusy(a);
     $('log-busy').hidden = !busy;
-    setText($('log-busy').lastChild, STATUS[a.status]);
+    setText($('log-busy').lastChild, statusOf(a));
     if (stale !== `${a.id} ${a.updatedAt}` && !a.gone) load();
   }
   function open(id, which) {

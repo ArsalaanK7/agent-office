@@ -19,7 +19,8 @@ class Pocket:
     cell=(32,32); frames=2; looks=LOOKS
     def __init__(s,ink,skins,uniform,c,hairs,anyhair=False): s.o,s.skins,s.uniform,s.c,s.hairs,s.anyhair=ink,skins,uniform,c,hairs,anyhair
     def look(s,p,i):
-        a,shirts=s.uniform[p]; a=a[i%len(a)] if isinstance(a,list) else a; o=s.o; L=SimpleNamespace(who=p,a=a,b=shirts[i%len(shirts)],sign=SIGN[p][i],cut='short',extra='',top='plain',skin=s.skins[{'openai':1 if s.anyhair else 3,'open':4,'other':3}.get(p,1)],hair=o)
+        if i=='mcp': L=s.look(p,0); L.mcp=True; L.sign={'openai':'mic','google':'lamp','xai':'slim','open':'point','other':'lamp'}.get(p,L.sign); return L
+        a,shirts=s.uniform[p]; a=a[i%len(a)] if isinstance(a,list) else a; o=s.o; L=SimpleNamespace(who=p,mcp=False,a=a,b=shirts[i%len(shirts)],sign=SIGN[p][i],cut='short',extra='',top='plain',skin=s.skins[{'openai':1 if s.anyhair else 3,'open':4,'other':3}.get(p,1)],hair=o)
         if i: k,h,L.cut,L.extra,L.top,_,_,_=PEOPLE[(i-1+FIRST[p])%9]; L.skin=s.skins[k]
         fair=s.hairs.get(h) if i else None
         L.shirt=L.b
@@ -40,7 +41,15 @@ class Pocket:
         for j,r in enumerate(body[:rows]):
             for i,ch in enumerate(r):
                 if ch=='t' and (k:=s.cloth(L,i,j-C-1,side,big)): g.px(x+i,y+j,k)
-        s.hair(g,L,X,y,w,C,side,big,1); s.face(g,L,X,y,w,C,side,big,shut); getattr(s,'hat_'+L.who)(g,L,L.sign,X,y,w,C,side,big); return g
+        s.hair(g,L,X,y,w,C,side,big,1); s.face(g,L,X,y,w,C,side,big,shut); hat=lambda: getattr(s,'hat_'+L.who)(g,L,L.sign,X,y,w,C,side,big)
+        if not L.mcp: hat(); return g
+        # who works through an MCP server is a builder: a hard hat, a vest and a box of tools, with the provider's own sign
+        v,band=s.c['vest'],s.c['vestBand']; t=y+C+1; n=(4 if side else 3) if big else 2
+        for q in((1,) if side else (1,6) if big else (1,5)): g.rect(X+q,t,3 if big else 2,min(n,rows-C-1),v); g.rect(X+q,t+1,3 if big else 2,1,band)
+        if L.who in('xai','open','other'): hat()
+        if L.who!='other': j=y+(1 if L.who=='google' else 0); c,k=(L.a,s.c['white']) if L.who=='anthropic' else (s.c['white'],o if L.a==s.c['white'] else L.a); g.rect(X+2,j-3,w-4,1,o); g.rect(X,j-2,w,3,o); g.rect(X+2,j-2,w-4,1,c); g.rect(X+1,j-1,w-2,2,c); g.rect(X+w//2-1,j-2,2,3,k); g.rect(X-1,j+1,w+2,1,c); g.px(X+w+1,j+1,o); g.px(X-2,j+1,o); g.rect(X-1,j+2,w+2,1,o)
+        if L.who in('openai','google'): hat()
+        return g
     def cloth(s,L,i,j,side,big):
         """A second colour on the shirt, always one the person already has."""
         k=L.a if L.shirt!=L.a else L.b
@@ -183,6 +192,10 @@ class Pocket:
         if not s.turned: return s.screen(g,x,y,w,h,st,f,p)
         g.box(x,y,w,h,s.o,s.c['case']); [g.rect(x+3,y+2+i*2,w-6,1,s.o) for i in range((h-4)//2)]; g.rect(x+w-3,y+h-2,1,1,s.c['white' if st!='idle' and f else 'ink'])
     def draw(s,who,kind,look,st,f,view='tower'):
+        g=s.scene(who,kind,look,st,f,view)
+        if look=='mcp' and kind=='boss': x,y=(0,16) if view=='office' else (18,27); g.rect(x+2,y-1,3,1,s.o); g.box(x,y,7,5,s.o,s.c['tools']); g.rect(x+3,y+1,1,2,s.c['white'])
+        return g
+    def scene(s,who,kind,look,st,f,view):
         if kind=='meet': return s.meet(who,look,st,f)
         g=Img(32,32); L=s.look(who,look); o,c=s.o,s.c; big=kind=='boss'; shut=st=='idle'; k=s.uniform[who][1][0] if who in('google','openai','other','xai','desk') else s.look(who,0).a
         if kind=='rest':

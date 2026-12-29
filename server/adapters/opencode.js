@@ -88,7 +88,14 @@ async function remote(folder) {
   catch { return new Set(['ollama', 'lmstudio']); }
 }
 
+// shortcut: a chat from yesterday that goes on today counts whole, ask for tokens per message if that misleads
+export function spentToday(rows, now = Date.now()) {
+  const since = new Date(now).setHours(0, 0, 0, 0);
+  return sessions(rows.filter(s => s.model?.providerID === 'opencode' && s.time.updated >= since), now, Infinity).reduce((n, s) => n + (s.used?.tokens || 0), 0);
+}
+
 export default acpAdapter({
+  plan: async () => ({ plan: 'free models', limits: [], spent: spentToday((await api('/api/session?limit=200&archived=false&order=desc')).data || []) }),
   remote,
   id: 'opencode', bin: 'opencode', args: ['acp'], cli: 'opencode',
   // A reviewer may not edit at all.

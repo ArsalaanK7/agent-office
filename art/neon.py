@@ -32,6 +32,11 @@ class Neon(Crew):
         else:
             g.box(23,31,15,17,O,CASE,1); g.rect(25,32,11,1,c); g.box(24,33,13,9,O,O); s.screen(g,25,34,11,7,st,f,s.lamp(p)); g.box(19,42,19,3,O,EDGE,1); g.rect(20,44,17,1,c); g.rect(21,40,1,2,'#cfc6ea'); g.px(21,39,'#ff4a5e'); g.rect(24,46,13,1,LOW)
     BACK,LIVELY=PINK,False
+    # the cabinet technician: dark overalls edged in lime, a lamp on the cap, a panel with its wires out
+    VEST,HARD,TOOLS=('#1f3a2a',LIME),('#1f3a2a',LIME),(LOW,EDGE,LIME)
+    def helmet(s,g,x,y,w,side,big,c,ridge):
+        super().helmet(g,x,y,w,side,big,'#1f3a2a' if c==s.HARD[0] else c,LIME); a=x+w-3 if side else x+w//2-2; g.box(a,y-3,4,4,O,'#ffffff'); g.rect(x-1,y+1,w+2+side,1,LIME)
+    def kit(s,g,x,y): g.box(x,y-3,11,10,O,EDGE); g.rect(x+2,y-1,7,6,LOW); [g.rect(x+3+i*2,y-1,1,3+i%2*2,k) for i,k in enumerate((PINK,LIME,CYAN))]; g.rect(x+4,y-6,1,4,GOLD); g.rect(x+6,y-5,1,3,CYAN); g.rect(x+5,y-7,3,1,GOLD)
     def furnish(s,g,big,st,f,p):
         """An old cabinet laid flat makes the desk: stick, buttons, a bent tube on the front. The screen has its back to us and glows round the edge."""
         c={'asks':GOLD,'error':'#ff4a5e','idle':EDGE}.get(kin(st),s.lamp(p)); dark=mix(c,O,.62)

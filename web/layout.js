@@ -472,7 +472,7 @@ export function tower(crew, o) {
         c.meeting.put(out, x, base - c.meeting.h, c.w - green);
         if (green) out.props.push({ ...plant, x: x + c.w - green + AIR, y: base - plant.h });
       }
-      else if (c.names) { for (const b of furnish(roomy(c.blocks, c.w, o), c.names, o, 0, c.w, o.floor, 3)) add(out, { ...b, x: x + b.x, y: WALL.includes(b.name) ? base - o.floor : base - b.h }, o); }
+      else if (c.names) { for (const b of furnish(roomy(c.blocks, c.w, o), c.names, o, 0, c.w, o.floor, 3, new Set(c.blocks.map((b) => b.name).filter((k) => ONE.includes(k))))) add(out, { ...b, x: x + b.x, y: WALL.includes(b.name) ? base - o.floor : base - b.h }, o); }
       else {
         let at = x;
         for (const t of c.teams ?? [{ blocks: c.blocks, w: Math.min(c.w, desk.w + 2 * AIR) }]) {

@@ -3,7 +3,7 @@ import path from 'node:path';
 import { Problem, run, stat, which } from './lib.js';
 
 const quote = s => `'${s.replaceAll("'", `'\\''`)}'`;
-export const shellLine = (folder, args) => `cd ${quote(folder)} && ${args.map(quote).join(' ')}`;
+export const shellLine = (folder, args) => [`cd ${quote(folder)}`, args.map(quote).join(' ')].filter(Boolean).join(' && ');
 
 // Everything that varies travels as an argument, never inside the script text, so none of it can run as a script.
 export const SCRIPTS = {
@@ -15,15 +15,15 @@ export const SCRIPTS = {
 };
 const js = (source, args = [], timeout = 15_000) => run('/usr/bin/osascript', ['-l', 'JavaScript', '-e', source, ...args], { timeout }).then(s => s.trimEnd());
 
-export async function openInTerminal(folder, [bin, ...args]) {
-  const line = shellLine(folder, [which(bin) || bin, ...args]);
+export async function openInTerminal(folder, [bin, ...args] = []) {
+  const line = shellLine(folder, bin ? [which(bin) || bin, ...args] : []);
   // A line break or control key would be typed into the terminal as a key press.
   if (/[\x00-\x1f\x7f]/.test(line)) throw new Problem('This folder has a name that cannot be opened safely. Open the chat yourself in a terminal.');
   const app = stat('/Applications/iTerm.app') ? 'iTerm' : 'Terminal';
   try {
     await run('/usr/bin/osascript', [...SCRIPTS[app].flatMap(l => ['-e', l]), line], { timeout: 60_000 });
   } catch {
-    throw new Problem(`${app} did not open. In System Settings, Privacy & Security, Automation, let Agent Office control ${app}. Or run this yourself: ${path.basename(bin)} ${args.join(' ')}`, 502);
+    throw new Problem(`${app} did not open. In System Settings, Privacy & Security, Automation, let Agent Office control ${app}. ${bin ? `Or run this yourself: ${path.basename(bin)} ${args.join(' ')}` : 'Or open it yourself.'}`, 502);
   }
 }
 

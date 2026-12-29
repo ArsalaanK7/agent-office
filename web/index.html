@@ -68,6 +68,7 @@
         <div id="new-note" class="warn" hidden><p></p><button type="button" id="new-fix">Open Settings</button></div>
         <div class="field"><h3>Folder</h3><div id="new-folder"></div></div>
         <div class="field"><label for="new-name">Name <span class="hint">if you like</span></label><input id="new-name" type="text" maxlength="80" placeholder="Else it is named after its task" autocomplete="off" spellcheck="false"></div>
+        <div class="field" id="new-window-field" hidden><label for="new-window">Auto-compact window</label><select id="new-window"></select></div>
         <div class="field"><h3>Permissions</h3><div id="new-mode"></div><p id="new-auto" class="hint"></p></div>
       </div>
       <footer>
@@ -111,7 +112,7 @@
     <div class="scroll">
       <h2>Your plans</h2>
       <div id="plans"></div>
-      <p id="plans-none" class="hint">No plan limits to show. Claude Code and Codex share them once you are signed in.</p>
+      <p id="plans-none" class="hint">No plan limits to show. Tools share them once you are signed in.</p>
       <h2>Chats in the office</h2>
       <p class="hint">Tokens count everything a chat has read and written, so the same text read again counts again.</p>
       <ul id="chats-used"></ul>
@@ -173,20 +174,21 @@
       <div class="rows"></div>
       <section id="not-ready"><h3>Not set up yet</h3><ul></ul></section>
     </div>
-    <div id="tools" role="tabpanel" aria-labelledby="tab-tools"><div class="rows"></div>
+    <div id="tools" role="tabpanel" aria-labelledby="tab-tools">
+      <div class="field"><h3>Terminals open in</h3><div id="term"></div><p id="term-note" role="status"></p></div><div class="rows"></div>
       <div class="field"><h3>MCP servers</h3><p class="hint">Every agent you start here can use these, on top of the ones its own tool already has.</p><ul id="mcp-list"></ul>
         <label for="mcp-text">Add a server</label><textarea id="mcp-text" class="big" rows="5" spellcheck="false" placeholder='{ "mcpServers": { "name": { "command": "npx", "args": ["..."] } } }'></textarea>
         <div class="main-row"><button type="button" id="mcp-add" class="go">Add</button></div><p id="mcp-note" role="status"></p></div></div>
     <div id="staff" role="tabpanel" aria-labelledby="tab-staff">
-      <div class="field"><h3><label for="break">Go to the break room after</label></h3><p class="hint">How long a finished agent stays at its desk with nothing new to do.</p><select id="break"></select><p id="break-note" role="status"></p></div>
-      <div class="field"><h3><label for="rest">Rest in the break room for</label></h3><p class="hint">Finished agents wait there. After this time you find it in History.</p><select id="rest"></select><p id="rest-note" role="status"></p></div>
+      <div class="field"><h3><label for="break">Go to the break room after</label></h3><p class="hint">How long a finished agent stays at its desk with nothing new to do. 1 to 300 minutes.</p><div class="minutes-row"><input id="break" class="minutes" type="text" inputmode="numeric" maxlength="3" autocomplete="off"><span class="hint">minutes</span></div><p id="break-note" role="status"></p></div>
+      <div class="field"><h3><label for="rest">Rest in the break room for</label></h3><p class="hint">Finished agents wait there. After this time you find it in History. Up to 300 minutes, and 0 keeps them there.</p><div class="minutes-row"><input id="rest" class="minutes" type="text" inputmode="numeric" maxlength="3" autocomplete="off"><span class="hint">minutes</span></div><p id="rest-note" role="status"></p></div>
       <div class="field"><h3>Permissions</h3><p class="hint">What new agents start with. You can change it for each one.</p><ul id="modes"></ul><p id="modes-none" class="hint"></p></div>
       <div class="field"><h3>Helpers</h3><p class="hint">Agents you start here can hand suitable work to helpers.</p>
         <label class="check"><input type="checkbox" id="help-cheaper"><span>Use cheaper helpers<small>Smaller models of the same company, in the agent's own tool.</small></span></label>
         <label class="check"><input type="checkbox" id="help-local"><span>Use models on this Mac<small id="help-local-why"></small></span></label>
         <label class="check"><input type="checkbox" id="help-elsewhere"><span>Use my other providers too<small id="help-elsewhere-why"></small></span></label>
         <p id="help-note" role="status"></p></div>
-      <div class="field"><h3><label for="compact">Sum up long chats at</label></h3><p class="hint">When a chat gets this big, its older part is replaced by a summary. For Claude Code and Codex. The other tools decide themselves.</p><select id="compact"></select><p id="compact-note" role="status"></p></div>
+      <div class="field"><h3><label for="compact">Auto-compact window</label></h3><p class="hint">How many tokens a chat may hold before it auto-compacts. For Claude Code and Codex, up to what the model allows. You can pick another one for each new agent.</p><select id="compact"></select><p id="compact-note" role="status"></p></div>
       <div class="field"><h3>What new agents are told</h3>
         <label for="told">How to answer you</label><textarea id="told" class="big" rows="7"></textarea>
         <div class="main-row"><button type="button" id="told-save" class="go">Save</button><button type="button" id="told-reset" class="quiet">Use the original text</button></div><p id="told-note" role="status"></p>
@@ -196,7 +198,7 @@
     </div>
     <div id="look" role="tabpanel" aria-labelledby="tab-look">
       <div class="field"><h3>World</h3><div class="switch" role="group" aria-label="World"><button type="button" data-world="office">Office</button><button type="button" data-world="tower">Tower</button></div></div>
-      <div class="field"><h3>Rooms</h3><p class="hint">One room for each provider, or one for each project with everyone who works on it.</p><div id="group"></div><p id="group-note" role="status"></p></div>
+      <div class="field"><h3>Rooms</h3><p class="hint">One room for each provider, or one for each project with everyone who works on it.</p><div id="group"></div><label class="check"><input type="checkbox" id="split"><span>Split project rooms by provider<small>Off, everyone on a project sits together and is told apart by their looks.</small></span></label><p id="group-note" role="status"></p></div>
       <div class="field"><h3><label for="time">Time of day</label></h3><p class="hint">The light in the office and the sky outside change through the day.</p><select id="time"></select></div>
       <div class="field"><h3>Theme</h3><div class="cards"></div></div>
       <div class="field"><h3>Characters</h3><p id="cast-for" class="hint"></p><div id="cast-all"><b>Everyone</b></div><ul id="cast"></ul><p id="cast-note" role="status"></p></div>

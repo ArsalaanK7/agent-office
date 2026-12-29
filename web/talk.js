@@ -221,25 +221,26 @@ export function createTalk(app) {
     } };
   }
 
-  // ---- the chat in its own program: one click each, the one chosen in Settings first
+  // ---- the chat in its tool's app or command line, and a plain terminal in its folder
   function opener() {
-    const node = el('div', { className: 'opener', role: 'group', 'aria-label': 'Open this chat in' });
+    const node = el('div', { className: 'opener', role: 'group', 'aria-label': 'Open in' });
     let shape = '';
     return { node, draw(a) {
       const boss = app.agent(a.parentId), chat = a.can?.open ? a : boss?.can?.open ? boss : null; // an employee is reached through its manager
-      const h = app.harness(a.harness), tool = h?.app?.installed ? h.app : null, wanted = app.state.settings.openIn?.[h?.id];
-      const now = JSON.stringify([a.id, chat?.id, tool, wanted]);
+      // Settings can send a provider's agents to another tool.
+      const chosen = app.harness(app.state.settings.openWith?.[a.provider]), h = chosen?.installed ? chosen : app.harness(a.harness), here = chat ?? (a.folder && !a.gone ? a : null);
+      const ways = [(chat || h?.id !== a.harness) && [h?.app?.installed && ['app', h.app.label], ['cli', h?.cli ?? a.cli?.label]], here && [['shell', 'Terminal']]].filter(Boolean).flat().filter(Boolean);
+      const now = JSON.stringify([a.id, here?.id, ways]);
       if (now === shape) return;
       shape = now;
-      node.hidden = !chat;
-      if (!chat) return;
-      const go = (where) => run(a.id, '', async () => {
-        const r = await post(chat.id, 'open', { in: where });
+      node.hidden = !here || a.gone;
+      if (node.hidden) return;
+      const go = (where, label) => run(a.id, '', async () => {
+        const r = await post(here.id, 'open', { in: where });
         if (r.terminal) app.dev.terminal(r.terminal);
         return r;
-      }, where === 'app' ? `Opening it in the ${tool.label}.` : 'Opening it in a terminal.');
-      const ways = [['here', 'Terminal here'], ['cli', 'Terminal app'], ...(tool ? [['app', tool.label]] : [])].sort((x, y) => (y[0] === wanted) - (x[0] === wanted));
-      node.replaceChildren(el('span', { className: 'hint' }, 'Open in'), ...ways.map(([where, text]) => button(text, () => go(where))));
+      }, `Opening ${where === 'app' ? `the ${label}` : where === 'cli' ? label : 'a terminal'}.`);
+      node.replaceChildren(el('span', { className: 'hint' }, 'Open in'), ...ways.map(([where, label]) => button(label, () => go(where, label))));
     } };
   }
 

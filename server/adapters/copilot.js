@@ -1,12 +1,13 @@
+import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { acpAdapter } from '../acp.js';
-import { clip, ends, field, head, home, lastWords, list, page, pause, plain, Problem, stat, tail, tally } from '../lib.js';
+import { childEnv, clip, ends, field, head, home, lastWords, list, page, pause, plain, Problem, stat, tail, tally } from '../lib.js';
 
 const root = () => path.join(process.env.COPILOT_HOME || home('.copilot'), 'session-state');
 function about(rows) {
   const said = rows.filter(r => r.type === 'assistant.message').pop();
-  return { line: plain(said?.data?.content), said: lastWords(said?.data?.content), model: rows.map(r => r.data?.newModel || r.data?.model).filter(m => typeof m === 'string').pop() || '' };
+  return { line: plain(said?.data?.content), said: lastWords(said?.data?.content), model: rows.map(r => r.data?.chosenModel || r.data?.newModel || r.data?.model).filter(m => typeof m === 'string').pop() || '' };
 }
 export function count(sum, r) {
   const u = r.type === 'session.usage_record' && r.data?.usage;
@@ -45,6 +46,33 @@ export function events(rows) {
   });
 }
 
+// Copilot's own server, spoken to the way its SDK does. It answers from the account, without a model call.
+const quota = bin => new Promise(ok => {
+  const p = spawn(bin, ['--headless', '--stdio', '--no-auto-update'], { env: childEnv(), stdio: ['pipe', 'pipe', 'ignore'] });
+  let got = Buffer.alloc(0);
+  const done = v => { ok(v); p.kill(); };
+  setTimeout(done, 15_000, null).unref();
+  p.stdin.on('error', () => {});
+  p.on('error', () => ok(null)).on('close', () => ok(null));
+  p.stdout.on('data', d => {
+    got = Buffer.concat([got, d]);
+    for (;;) {
+      const at = got.indexOf('\r\n\r\n'), size = +(got.toString('latin1', 0, Math.max(0, at)).match(/content-length: *(\d+)/i)?.[1] ?? NaN);
+      if (at < 0 || !(got.length >= at + 4 + size)) return;
+      const m = JSON.parse(got.toString('utf8', at + 4, at + 4 + size));
+      got = got.subarray(at + 4 + size);
+      if (m.id === 1) return done(m.result?.quotaSnapshots);
+    }
+  });
+  const ask = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'account.getQuota', params: {} });
+  p.stdin.write(`Content-Length: ${Buffer.byteLength(ask)}\r\n\r\n${ask}`);
+});
+const QUOTAS = { chat: 'Chat this month', premium_interactions: 'Premium requests this month' };
+export function planOf(q) {
+  const limits = Object.entries(QUOTAS).filter(([k]) => q?.[k]?.hasQuota && !q[k].isUnlimitedEntitlement).map(([k, label]) => ({ label, used: 100 - q[k].remainingPercentage, resets: Date.parse(q[k].resetDate) || 0 }));
+  return limits.length ? { plan: '', limits } : null;
+}
+
 export default acpAdapter({
   id: 'copilot', bin: 'copilot', args: ['--acp', '--stdio'], cli: 'Copilot CLI',
   install: 'Copilot CLI is not installed. Get it from github.com/features/copilot/cli, then come back.',
@@ -60,6 +88,7 @@ export default acpAdapter({
   // GitHub's docs: a chat in the app and a chat in the command line are different things, with different ids.
   app: { scheme: 'ghapp', name: 'GitHub Copilot app', cannot: 'The GitHub Copilot app cannot open chats from Copilot CLI.' },
   used,
+  plan: async bin => planOf(await quota(bin)),
   others: async window => (await chats(null, window)).map(({ id, file, ...x }) => ({ id: `copilot:${id}`, ...x, ...tail(file, about), used: used(id), status: Date.now() - x.updatedAt < 15_000 ? 'working' : 'idle' })),
   history: ctx => chats(ctx),
   log: (id, before) => (/^[\w-]+$/.test(id) ? page(path.join(root(), id, 'events.jsonl'), before, events) : null),

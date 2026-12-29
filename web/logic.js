@@ -15,10 +15,13 @@ export function contextLines(u) {
   if (!u?.context) return ['This tool does not say how full the chat is.'];
   return [`${short.format(u.context)} tokens in the chat now`,
     u.window ? `${short.format(Math.max(0, u.window - u.context))} left of ${short.format(u.window)}` : 'Its tool does not say how many fit.',
-    u.compact ? `Sums itself up at about ${short.format(u.compact)}${u.compact > u.context ? `, ${short.format(u.compact - u.context)} from now` : ', soon'}` : u.window ? 'Its tool does not say when it sums itself up.' : ''].filter(Boolean);
+    u.compact ? `Auto-compacts at about ${short.format(u.compact)}${u.compact > u.context ? `, ${short.format(u.compact - u.context)} from now` : ', soon'}` : u.window ? 'Its tool does not say when it auto-compacts.' : ''].filter(Boolean);
 }
 export const count = (n) => short.format(n);
 export const STATUS = { working: 'Working', thinking: 'Thinking', question: 'Has a question', input: 'Waiting for your input', alert: 'Needs your OK', done: 'Done', idle: 'Resting', error: 'Hit an error' };
+
+// What a status is called for this agent: running out has a name of its own.
+export const statusOf = (a) => ({ usage: 'Out of usage', context: 'Context is full' }[a.limit] ?? STATUS[a.status] ?? a.status);
 
 export const asks = (a) => ['question', 'input', 'alert'].includes(a.status);
 export const waits = (a) => asks(a) || a.status === 'error';
@@ -39,7 +42,7 @@ export function markRead(read, agents, open) {
 }
 // What to call someone: the name of the chat, or for an employee its job.
 export const titleOf = (a) => (a.parentId ? a.role : a.name) || a.name || a.label;
-export const describe = (a) => [titleOf(a), a.label, a.project, (STATUS[a.status] ?? a.status).toLowerCase()].join(', ');
+export const describe = (a) => [titleOf(a), a.label, a.project, statusOf(a).toLowerCase()].join(', ');
 // "Gemini 3 Pro, from Gemini via Copilot CLI"
 export const runs = (a) => [a.modelLabel, a.role !== 'Manager' && !a.parentId && a.role, `${a.from ? `from ${a.from} ` : ''}via ${a.via}`].filter(Boolean).join(', ').replace(/^f/, (c) => (a.modelLabel ? c : 'F'));
 export const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
@@ -49,12 +52,13 @@ const hash = (text) => [...String(text)].reduce((h, c) => (Math.imul(h, 31) + c.
 // Turns the list of agents into who sits together, by the places the server gave them. Every person, folder and table keeps
 // its position in the order for as long as it is there, whatever order the data arrives in; newcomers go to the end.
 // rooms = [{ id, provider, name, folders: [{ id, provider, name, teams: [{ id, boss: is the manager at its desk, helpers, hot, load, look }] }] }]
-// A room is a provider with a box per folder or, with groupBy 'folder', a project (provider null) with a box per provider (name '').
+// A room is a provider with a box per folder or, with groupBy 'folder', a project (provider null) with a box per provider (name '')
+// or, with split false, one box for all of them (provider null when they differ).
 // meetings = [{ id, people, hot }], rest = [{ id, name, people }]; hot = who in the team needs the user, load = how many are busy
 export function makeSeating() {
   const since = new Map();
   let next = 0;
-  return (agents, providers, groupBy) => {
+  return (agents, providers, groupBy, split = true) => {
     const byId = new Map(agents.map((a) => [a.id, a])), here = new Set();
     const seat = (key) => { here.add(key); if (!since.has(key)) since.set(key, next++); return since.get(key); };
     const root = (a) => {
@@ -76,7 +80,9 @@ export function makeSeating() {
         const provider = providers.includes(boss.provider) ? boss.provider : 'other';
         const room = groupBy === 'folder' ? into(rooms, `folder:${where}`, { key: `room folder:${where}`, provider: null, name: (where && boss.project) || 'No folder', folders: new Map() })
           : into(rooms, provider, { key: `room ${provider}`, provider, name: '', folders: new Map() });
-        const folder = into(room.folders, `${provider} ${where}`, { key: `folder ${provider} ${where}`, provider, name: room.name ? '' : boss.project, teams: new Map() });
+        const whose = room.name && !split ? 'all' : provider; // everybody of a project together, or a box per provider
+        const folder = into(room.folders, `${whose} ${where}`, { key: `folder ${whose} ${where}`, provider, name: room.name ? '' : boss.project, teams: new Map() });
+        if (folder.provider !== provider) folder.provider = null;
         const team = into(folder.teams, boss.id, { key: `team ${boss.id}`, boss: false, helpers: [], hot: [], load: 0, look: hash(boss.id) });
         if (a === boss) team.boss = true; else team.helpers.push({ id: a.id, n: seat(`helper ${a.id}`) });
         if (waits(a)) team.hot.push(a.id);
@@ -144,10 +150,10 @@ export function modelEntries(state, order, { only, using = [] } = {}) {
     if (!p || (only && only !== id)) continue;
     for (const o of p.options.filter((x) => x.ready)) {
       const base = { provider: p.id, harness: o.harness, account: o.account ?? '', group: p.label, quiet: `via ${o.label}` };
-      const plain = { ...base, model: '', label: `${p.label}, usual model` };
-      // The usual model could be one that is switched off.
-      if (!o.models.length || (!o.models.some((m) => m.off) && using.some((r) => routeId(r) === routeId(plain)))) entries.push(plain);
-      for (const m of o.models.filter((x) => !x.off)) entries.push({ ...base, model: m.id, label: m.label, ...(m.local && { quiet: `On this Mac, via ${o.label}` }) });
+      const plain = { ...base, model: '', label: `${o.label} auto` };
+      // What the tool picks by itself could be a model that is switched off.
+      if (!o.models.length || (!o.models.some((m) => m.off || m.id === 'auto') && using.some((r) => routeId(r) === routeId(plain)))) entries.push(plain);
+      for (const m of o.models.filter((x) => !x.off)) entries.push({ ...base, model: m.id, label: m.id === 'auto' ? `${o.label} auto` : m.label, ...(m.local && { quiet: `On this Mac, via ${o.label}` }) });
     }
   }
   return entries.map((e) => ({ ...e, id: routeId(e) }));
@@ -156,7 +162,7 @@ export function modelEntries(state, order, { only, using = [] } = {}) {
 export function readRoute(state, r) {
   if (!r?.harness) return null;
   const p = state.providers.find((x) => x.id === r.provider), o = optionOf(state, r), m = o?.models.find((x) => x.id === r.model);
-  return { label: m?.label ?? (r.model || `${p?.label ?? r.provider}, usual model`), quiet: `${m?.local ? 'On this Mac, via' : 'via'} ${o?.label ?? r.harness}`, why: o?.ready ? '' : o?.why || 'It is not set up on this Mac any more.' };
+  return { label: m?.label ?? (r.model || `${o?.label ?? r.harness} auto`), quiet: `${m?.local ? 'On this Mac, via' : 'via'} ${o?.label ?? r.harness}`, why: o?.ready ? '' : o?.why || 'It is not set up on this Mac any more.' };
 }
 
 // ---- time of day
