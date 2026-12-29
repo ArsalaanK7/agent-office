@@ -8,16 +8,16 @@ const COLOURS = ['--bg', '--panel', '--panel2', '--ink', '--muted', '--accent', 
 const all = new Map(); // id -> { id, title, ended, term, box, text: typed and not sent yet, size, sent, sending, replaying }
 let now = null, theme = {}, sure = '', reads = remember('terminal-reader') === 'on';
 
+// In the Mac app there is no page around this one: the app puts its colours on this one itself.
+const alone = parent === window, dressed = parent.document.documentElement;
 function dress() {
-  const css = getComputedStyle(parent.document.documentElement), c = (name) => css.getPropertyValue(name).trim();
-  for (const name of COLOURS) document.documentElement.style.setProperty(name, c(name));
+  const css = getComputedStyle(dressed), c = (name) => css.getPropertyValue(name).trim();
+  if (!alone) for (const name of COLOURS) document.documentElement.style.setProperty(name, c(name));
   theme = { background: c('--bg'), foreground: c('--ink'), cursor: c('--accent'), cursorAccent: c('--bg'), selectionBackground: c('--accent'), selectionForeground: c('--accentInk') };
   for (const t of all.values()) t.term.options.theme = theme;
 }
-if (parent !== window) {
-  dress();
-  new MutationObserver(dress).observe(parent.document.documentElement, { attributes: true, attributeFilter: ['style'] });
-}
+dress();
+new MutationObserver(dress).observe(dressed, { attributes: true, attributeFilter: ['style'] });
 
 const say = (words = '') => setText($('note'), words);
 
@@ -141,7 +141,10 @@ addEventListener('hashchange', () => { const t = all.get(location.hash.slice(1))
 addEventListener('focus', () => { if (document.activeElement === document.body) now?.term.focus(); });
 // Escape in the terminal belongs to its program. Next to it, it means what it means everywhere in the office.
 addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && !e.shiftKey && !e.target.closest('#screens')) parent.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  if (e.key !== 'Escape' || e.shiftKey || e.target.closest?.('#screens')) return;
+  if (!alone) return parent.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  e.preventDefault();
+  window.webkit?.messageHandlers.office?.postMessage('back');
 });
 draw();
 listen();
