@@ -45,7 +45,7 @@ private let STATES = [("failed", "Failed"), ("passed", "Passed"), ("running", "R
 struct WebLink: View {
     @Environment(Store.self) var store
     let label: String, url: String
-    var body: some View { if url.hasPrefix("https://"), let u = URL(string: url) { Link(destination: u) { Text(label).font(reading(15)).underline() }.foregroundStyle(Color(store.theme.ink)) } }
+    var body: some View { if url.hasPrefix("https://"), let u = URL(string: url) { Link(destination: u) { Text(label).font(reading(15)).underline().frame(minHeight: 36).contentShape(Rectangle()) }.foregroundStyle(Color(store.theme.ink)) } }
 }
 
 struct PullsTab: View {

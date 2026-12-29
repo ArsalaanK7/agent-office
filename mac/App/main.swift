@@ -2,6 +2,10 @@
 import Cocoa
 import SwiftUI
 
+final class OfficeWindow: NSWindow {
+    var back: () -> Void = {}
+    override func keyDown(with event: NSEvent) { if event.keyCode == 53 { back() } else { super.keyDown(with: event) } }
+}
 @MainActor final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemValidation {
     let server = Process()
     let leash = Pipe() // the server leaves when this closes, so it never outlives the app
@@ -11,17 +15,19 @@ import SwiftUI
     var stopping = false
 
     func applicationDidFinishLaunching(_ note: Notification) {
-        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1360, height: 880), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+        window = OfficeWindow(contentRect: NSRect(x: 0, y: 0, width: 1360, height: 880), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
         window.title = "Agent Office"
         window.minSize = NSSize(width: 760, height: 520)
         window.contentView = NSHostingView(rootView: RootView().environment(store))
         window.backgroundColor = store.theme.bg
         window.delegate = self
+        (window as! OfficeWindow).back = { [store] in store.back() }
         window.isReleasedWhenClosed = false
         window.center()
         window.setFrameAutosaveName("main")
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+        store.bringForward = { [weak self] in self?.window.deminiaturize(nil); self?.window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true) }
         #if DEV
         if Dev.start(self) { return }
         #endif
@@ -69,6 +75,8 @@ import SwiftUI
         stopping = true
         NSApp.terminate(nil)
     }
+
+    func applicationDidBecomeActive(_ note: Notification) { Alerts.one.clear() } // now the window itself shows who needs the user
 
     // MARK: leaving
 
@@ -123,7 +131,17 @@ import SwiftUI
     // MARK: menus
 
     @objc func settings(_ sender: Any?) { store.sheet = store.sheet == nil ? .settings("defaults") : nil }
+    @objc func search(_ sender: Any?) { if store.sheet == nil, window.attachedSheet == nil { store.sheet = .search } } // a question of the window's own counts as a sheet too
+    // The file editor has a find bar of its own. Everywhere else this searches everything.
+    @objc func find(_ sender: NSMenuItem) {
+        sender.tag = NSTextFinder.Action.showFindInterface.rawValue
+        var at = window.firstResponder as? NSView // the text, or the find bar over it
+        while let v = at, !(v is CodeScroll) { at = v.superview }
+        if store.sheet == nil, let editor = at as? CodeScroll { (editor.documentView as? NSTextView)?.performTextFinderAction(sender) } else { search(sender) }
+    }
     @objc func newAgent(_ sender: Any?) { store.newAgent() }
+    // One step back first: what is open closes before the window, and with it the app, does.
+    @objc func close(_ sender: Any?) { if store.sheet != nil || store.dev != nil || store.chat != nil || store.selected != nil { store.back() } else { window.performClose(nil) } }
     @objc func panel(_ sender: Any?) { store.togglePanel() }
     @objc func developerRoom(_ sender: Any?) { if store.dev == nil { store.openDev() } else { store.dev = nil } }
     @objc func nextWaiting(_ sender: Any?) { store.nextWaiting() }
@@ -166,10 +184,10 @@ bar.addItem(menu("File", [item("New Agent", #selector(App.newAgent(_:)), "n"), i
 bar.addItem(menu("Edit", [
     item("Undo", Selector(("undo:")), "z"), item("Redo", Selector(("redo:")), "z", [.command, .shift]), .separator(),
     item("Cut", #selector(NSText.cut(_:)), "x"), item("Copy", #selector(NSText.copy(_:)), "c"), item("Paste", #selector(NSText.paste(_:)), "v"), item("Select All", #selector(NSText.selectAll(_:)), "a"), .separator(),
-    find("Find…", .showFindInterface, "f"), find("Find Next", .nextMatch, "g"), find("Find Previous", .previousMatch, "g", [.command, .shift]),
+    item("Find…", #selector(App.find(_:)), "f"), item("Search Everything…", #selector(App.search(_:)), "f", [.command, .shift]), find("Find Next", .nextMatch, "g"), find("Find Previous", .previousMatch, "g", [.command, .shift]),
 ]))
 bar.addItem(menu("View", [item("Show or Hide Panel", #selector(App.panel(_:)), "0"), item("Next Agent That Needs You", #selector(App.nextWaiting(_:)), "j"), .separator(), item("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control])]))
-let windows = menu("Window", [item("Close", #selector(NSWindow.performClose(_:)), "w"), item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"), item("Zoom", #selector(NSWindow.performZoom(_:)))])
+let windows = menu("Window", [item("Close", #selector(App.close(_:)), "w"), item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"), item("Zoom", #selector(NSWindow.performZoom(_:)))])
 bar.addItem(windows)
 app.mainMenu = bar
 app.windowsMenu = windows.submenu

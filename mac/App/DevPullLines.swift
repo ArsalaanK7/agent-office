@@ -120,7 +120,7 @@ struct LineRow: View {
                 Text(l.now > 0 ? "\(l.now)" : "").frame(width: 42, alignment: .trailing)
             }.foregroundStyle(Color(t.muted)).padding(.trailing, 6).frame(maxHeight: .infinity, alignment: .top).contentShape(Rectangle()).accessibilityHidden(true)
                 .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .global).onChanged(drag).onEnded { _ in notes.dragging = false })
-            Text([.add: "+", .del: "-"][l.kind, default: " "]).foregroundStyle(Color(l.kind == .add ? t.good : l.kind == .del ? t.bad : t.muted)).frame(width: 14)
+            Text([.add: "+", .del: "-"][l.kind, default: " "]).foregroundStyle(Color(l.kind == .add || l.kind == .del ? t.ink : t.muted)).frame(width: 14)
             Text(text.isEmpty ? " " : String(text)).foregroundStyle(Color(t.ink)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
         }
         .font(.system(size: 12, design: .monospaced)).padding(.vertical, 1)

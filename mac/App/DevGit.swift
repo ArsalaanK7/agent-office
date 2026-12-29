@@ -285,7 +285,7 @@ struct ChangesView: View {
         for (i, l) in lines.enumerated() {
             let end = i == lines.count - 1 ? "" : "\n"
             left.append(NSAttributedString(string: "\(number(l.old)) \(number(l.now)) ", attributes: quiet))
-            left.append(NSAttributedString(string: [.add: "+", .del: "-"][l.kind, default: " "] + end, attributes: colour[l.kind].map { Rich.mono(12, $0) } ?? quiet))
+            left.append(NSAttributedString(string: [.add: "+", .del: "-"][l.kind, default: " "] + end, attributes: colour[l.kind] == nil ? quiet : ink)) // the band behind it has the colour
             // One line has to stay one line. shortcut: a line past 4000 letters is cut, raise it when someone needs to read one.
             let text = l.text.utf8.count > 4000 ? l.text.prefix(4000) + " …" : l.text
             right.append(NSAttributedString(string: String(String.UnicodeScalarView(text.unicodeScalars.map { $0 != "\t" && CharacterSet.newlines.contains($0) ? " " : $0 })) + end, attributes: l.kind == .gap ? quiet : ink))

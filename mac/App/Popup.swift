@@ -14,18 +14,22 @@ struct Popup: View {
     @ViewBuilder private func content(_ a: Agent) -> some View {
         let t = store.theme!, said = clean(a.status == "error" || a.said.isEmpty ? a.line : a.said)
         VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .top, spacing: 14) {
-                SpriteView(who: store.who(a))
-                VStack(alignment: .leading, spacing: 6) {
-                    NamePlate(agent: a).id(a.id)
-                    HStack(spacing: 10) { StatusChip(agent: a); if let l = a.limit { PropView(name: "flag.\(l)") } }
-                    HStack(spacing: 8) { MarkView(provider: a.provider); Hint(a.runs) }
-                    Hint([a.project, a.git.map { "on \($0.branch)" } ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")).help(a.folder ?? "")
-                }.frame(maxWidth: .infinity, alignment: .leading)
+            let about = VStack(alignment: .leading, spacing: 6) {
+                NamePlate(agent: a).id(a.id)
+                HStack(spacing: 10) { StatusChip(agent: a); if let l = a.limit { PropView(name: "flag.\(l)") } }
+                HStack(spacing: 8) { MarkView(provider: a.provider); Hint(a.runs) }
+                Hint([a.project, a.git.map { "on \($0.branch)" } ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")).help(a.folder ?? "")
+            }.frame(idealWidth: 220, maxWidth: .infinity, alignment: .leading)
+            let tools = HStack(spacing: 14) {
                 if a.parentId == nil && !a.gone { IconButton(symbol: "trash", label: "Remove this agent") { store.sheet = .remove([a.id]) } }
                 IconButton(symbol: "xmark", label: "Close") { store.selected = nil }
             }
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: 14) { SpriteView(who: store.who(a)); about; tools }
+                VStack(alignment: .leading, spacing: 10) { HStack(alignment: .top) { SpriteView(who: store.who(a)); Spacer(minLength: 0); tools }; about }
+            }
             if a.used?.context ?? 0 > 0 || a.used?.tokens ?? 0 > 0 { ContextBar(agent: a, open: $context) }
+            if a.asks { TalkBox(agent: a) }
             if !said.isEmpty { LastResponse(text: said) }
             if !a.shares.isEmpty {
                 Framed(label: "Same copy") {
@@ -34,12 +38,12 @@ struct Popup: View {
                 }
             }
             ReviewCard(agent: a)
-            TalkBox(agent: a)
+            if !a.asks { TalkBox(agent: a) }
             Color(t.panel2).frame(height: 2)
             if !a.gone {
                 HStack(spacing: 10) {
                     Button("Open chat") { store.openChat(a.id) }.buttonStyle(.pixel(.plain, wide: true))
-                    if let g = a.git, g.changed > 0 { Button("Git, \(plural(g.changed, "change"))") { store.openDev(agent: a.id, tab: "git") }.buttonStyle(.pixel(.plain, wide: true)) }
+                    if let g = a.git, g.changed > 0 { Button(plural(g.changed, "change")) { store.openDev(agent: a.id, tab: "git") }.buttonStyle(.pixel(.plain, wide: true)) }
                     if a.parentId == nil && !a.isBusy && !a.asks && a.git != nil && !store.project(a.folder).test.isEmpty { Button("Run tests") { store.runTests(a) }.buttonStyle(.pixel(.plain, wide: true)) }
                     if a.may.stop && !stopping { Button("Stop") { stopping = true }.buttonStyle(.pixel(.plain, wide: true)) }
                 }
@@ -81,7 +85,7 @@ struct Fold<Content: View>: View {
     init(_ label: String, open: Binding<Bool>, @ViewBuilder content: () -> Content) { self.label = label; _open = open; self.content = content() }
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Button { open.toggle() } label: { HStack(spacing: 8) { Image(systemName: "arrowtriangle.right.fill").font(.system(size: 9)).rotationEffect(.degrees(open ? 90 : 0)); Text(label).font(store.theme.body()) }.frame(minHeight: 30).contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityValue(open ? "Open" : "Closed")
+            Button { open.toggle() } label: { HStack(spacing: 8) { Image(systemName: "arrowtriangle.right.fill").font(.system(size: 9)).rotationEffect(.degrees(open ? 90 : 0)); Text(label).font(store.theme.body()) }.frame(minHeight: 36).contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityValue(open ? "Open" : "Closed")
             if open { content }
         }
     }
@@ -105,7 +109,7 @@ private struct ContextBar: View {
                     Text("Context")
                     if let used { GeometryReader { g in ZStack(alignment: .leading) { Color(t.panel2); Color(used >= 90 ? t.bad : t.good).frame(width: g.size.width * CGFloat(used) / 100) } }.frame(height: 8) } else { Spacer(minLength: 0) }
                     Text(used.map { "\($0)% full" } ?? "not reported")
-                }.font(reading(15)).frame(minHeight: 28).contentShape(Rectangle())
+                }.font(reading(15)).frame(minHeight: 36).contentShape(Rectangle())
             }.buttonStyle(.plain).accessibilityLabel("Context, \(used.map { "\($0)% full" } ?? "not reported")").accessibilityValue(open ? "Open" : "Closed")
             if open {
                 VStack(alignment: .leading, spacing: 4) {

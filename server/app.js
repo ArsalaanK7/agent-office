@@ -58,6 +58,12 @@ export function createApp({ office, token, hookToken }) {
       return res.on('close', () => watchers.delete(res));
     }
     if (get && what === 'history') return send(res, 200, await o.history(Object.fromEntries(query)));
+    if (get && what === 'search') {
+      const closed = new AbortController(); // the next letter typed ends this search
+      res.on('close', () => closed.abort());
+      const found = await o.search(Object.fromEntries(query), closed.signal);
+      return res.destroyed ? undefined : send(res, 200, found);
+    }
     if (get && what === 'windows') return send(res, 200, await o.windows(Object.fromEntries(query)));
     if (get && what === 'skills') return send(res, 200, o.skills(query.get('folder') || ''));
     if (get && what === 'agents' && verb === 'log') return send(res, 200, await o.log(id, query.get('before') || ''));
@@ -81,6 +87,8 @@ export function createApp({ office, token, hookToken }) {
       if (what === 'agents' && ['message', 'apart', 'answer', 'open', 'stop', 'remove', 'commit', 'permission', 'rest'].includes(verb)) return send(res, 200, await o[verb](id, b));
       if (what === 'agents' && verb === 'name') return send(res, 200, o.rename(id, b));
       if (what === 'history' && verb === 'activate') return send(res, 200, await o.activate(id));
+      if (what === 'later' && !id) return send(res, 200, o.later.add(b));
+      if (what === 'later' && ['remove', 'now'].includes(verb)) return send(res, 200, await o.later[verb](id));
       if (what === 'reviews') return send(res, 200, await (id ? o.stopReview(id) : o.review(b)));
       if (what === 'routes' && id) return send(res, 200, o.setRoute(id, b));
       if (what === 'mcp') return send(res, 200, o.changeMcp(b));

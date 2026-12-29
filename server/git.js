@@ -1,8 +1,9 @@
 // Plain git and nothing else. Looking is read-only and set up so that a folder's own settings can never
-// make it run a program. Only `commit` and `push`, on the user's click, behave like git in a terminal.
+// make it run a program. Only `commit` and `push`, on the user's click, behave like git in a terminal, and only
+// `dropWorktree`, on the user's click too, takes something away.
 import fs from 'node:fs';
 import path from 'node:path';
-import { Problem, run, which } from './lib.js';
+import { clip, isDir, Problem, run, which } from './lib.js';
 
 const SAFE = ['--no-pager', '--no-optional-locks', '--literal-pathspecs', '-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null', '-c', 'core.pager=cat', '-c', 'diff.external=', '-c', 'core.quotePath=false', '-c', 'log.showSignature=false'];
 const ENV = { GIT_NO_LAZY_FETCH: '1', GIT_TERMINAL_PROMPT: '0', GIT_PAGER: 'cat', LC_ALL: 'C' };
@@ -52,6 +53,8 @@ export function summary(folder, age = 5000) {
     try {
       const at = await where(folder);
       if (at) { const s = await status(at.root); value = { ...at, branch: s.branch, changed: s.files.length, ahead: s.ahead, behind: s.behind }; }
+      // Its worktree was taken away: who rests there still belongs to the project.
+      else if (old?.value && !isDir(folder)) value = { ...old.value, changed: 0, ahead: 0, behind: 0 };
     } catch { /* not readable: shown as no git */ }
     cache.set(folder, { at: Date.now(), value });
     return value;
@@ -168,3 +171,86 @@ export async function commit(folder, { files, message, branch }) {
 
 export const push = (folder, branch) => git(folder, ['push', '--set-upstream', 'origin', `refs/heads/${branch}:refs/heads/${branch}`], HANDS)
   .catch(failed('The push did not go through.'));
+
+// ---- worktrees: the copies of a repository, and taking one away
+const inside = (file, folder) => file === folder || file.startsWith(folder + path.sep);
+// The true path, in the letter case it has on disk. A folder that is gone keeps the one it was given.
+const real = folder => { try { return fs.realpathSync.native(folder); } catch { return folder; } };
+
+// Why a copy cannot be taken away, or ''. The window shows it, and it is asked again right before.
+function whyKept(w) {
+  if (w.main) return 'This is the repository’s own copy, so it always stays.';
+  if (w.locked) return `It is locked${w.lock ? `: ${w.lock}` : ''}. Unlock it first, with git worktree unlock.`;
+  const busy = w.who.find(p => p.busy);
+  if (busy) return `${busy.name} is at work here or waits for your answer. Let it finish or stop it first.`;
+  if (w.holds) return 'Another worktree is inside this folder. Remove that one first.';
+  if (!w.gone && w.changed === null) return 'Git could not read this folder, so it is left alone. Run git status there in a terminal to see why.';
+  if (w.modules) return 'It has submodules, and git would erase their commits together with the worktree. Push those first, then run git worktree remove --force in a terminal.';
+  // Nothing would point to these commits any more, and git deletes such commits after a while.
+  if (w.lost) return `It is not on a branch, and some of its commits are on no branch, tag or remote, so they would be lost. Make a branch for them first: git branch new-name ${w.head.slice(0, 10)}`;
+  return '';
+}
+
+// `people()`: everyone in the office, [{ id, parentId, name, where, busy }]. Asked last, so that it is true at that moment.
+async function copies(folder, people) {
+  const at = await where(folder);
+  if (!at) throw new Problem('This folder is not a git repository.', 409);
+  const all = (await look(at.root, ['worktree', 'list', '--porcelain', '-z'])).split('\0\0').filter(Boolean).map((text, i) => {
+    const row = Object.fromEntries(text.split('\0').map(l => [l.split(' ')[0], l.slice(l.indexOf(' ') + 1 || l.length)]));
+    return { path: row.worktree, head: row.HEAD || '', branch: (row.branch || '').replace(/^refs\/heads\//, ''), main: !i, locked: row.locked !== undefined, lock: row.locked || '' };
+  });
+  // From the main copy: it is there also after the others have gone.
+  const root = all[0].path, base = await defaultBranch(root) || '';
+  const refs = async (...names) => (await look(root, ['for-each-ref', '--count=2', '--format=%(refname)', ...names])).split('\n').filter(Boolean);
+  const tops = base ? await refs(`refs/heads/${base}`, `refs/remotes/origin/${base}`) : [], remote = (await refs('refs/remotes')).length > 0;
+  async function about(w) {
+    const gone = !isDir(w.path), born = /[1-9a-f]/.test(w.head), s = gone ? null : await status(w.path).catch(() => null);
+    // How many of its commits none of these hold. null: git cannot tell.
+    const beyond = (...held) => (born ? look(root, ['rev-list', '--count', w.head, '--not', ...held]).then(Number, () => null) : 0);
+    const [ahead, unpushed, lost, time, own] = await Promise.all([
+      tops.length ? beyond(...tops) : null, remote ? beyond('--remotes') : null, w.branch ? 0 : beyond('--branches', '--tags', '--remotes'),
+      born ? look(root, ['log', '-1', '--format=%ct', w.head]).catch(() => 0) : 0,
+      gone ? '' : look(w.path, ['rev-parse', '--absolute-git-dir']).catch(() => ''),
+    ]);
+    // Whoever rests in a folder that is gone is not in the copy around it.
+    const here = people().filter(p => inside(real(p.where), w.path) && (p.busy || gone || isDir(p.where))), nearer = all.filter(x => x !== w && inside(x.path, w.path));
+    const x = {
+      ...w, gone, ahead, unpushed, lost: lost !== 0, at: time * 1000,
+      // A folder that has lost its own link to git answers for the repository around it.
+      changed: s && s.branch === (w.branch || '(detached)') ? s.files.length : null,
+      holds: !gone && nearer.some(n => isDir(n.path)), modules: !!own && isDir(path.join(own.trimEnd(), 'modules')),
+      who: here.filter(p => !nearer.some(n => inside(real(p.where), n.path)) && (p.busy || !here.some(m => m.id === p.parentId))).map(({ id, name, busy }) => ({ id, name, busy })),
+    };
+    x.why = whyKept(x);
+    x.finished = !x.why && !gone && x.changed === 0 && ahead === 0 && !x.who.length;
+    return x;
+  }
+  return { root, base, all, about };
+}
+
+export async function worktrees(folder, people) {
+  const { base, all, about } = await copies(folder, people), rows = [];
+  for (let i = 0; i < all.length; i += 6) rows.push(...await Promise.all(all.slice(i, i + 6).map(about)));
+  return { base, items: rows.map(({ lost, holds, modules, head, ...w }) => ({ ...w, head: head.slice(0, 10) })).sort((a, b) => b.main - a.main || b.at - a.at) };
+}
+
+// The folder goes to the Trash with everything in it, then git forgets the copy. `forget`: the folder is gone already.
+// `sure`: the user has said yes to losing changes. `branch`: take its branch away too.
+export async function dropWorktree(folder, { path: target, forget: only, sure, branch }, { people, trash }) {
+  const { root, base, all, about } = await copies(folder, people), w = all.find(x => x.path === target);
+  if (!w) throw new Problem('That worktree is not on the list any more. Look again.', 404);
+  const x = await about(w);
+  if (x.why) throw new Problem(x.why, 409);
+  if (x.gone !== (only === true)) throw new Problem(`Its folder is ${x.gone ? 'gone' : 'there again'}, so nothing was done. Look again.`, 409);
+  if (x.changed && sure !== true) throw new Problem(`${x.changed === 1 ? '1 file' : `${x.changed} files`} in it changed and ${x.changed === 1 ? 'is' : 'are'} not committed. The Trash will have the only copy of those changes.`, 412);
+  if (!x.gone) await trash([x.path]);
+  const change = args => git(root, [...SAFE, ...args]), first = e => clip(String(e.err || e.message).split('\n')[0].replace(/^(error|fatal): /, ''), 300);
+  await change(['worktree', 'remove', x.path]).catch(e => { throw new Problem(`${x.gone ? '' : 'The folder is in the Trash, but '}git did not take it off its list: ${first(e)} Look again.`, 409); });
+  let note = '';
+  if (branch === true && x.branch) {
+    if (x.branch === base || x.ahead !== 0) note = `The branch ${x.branch} stayed: ${x.branch === base ? 'it is the default branch' : `it has commits that are not in ${base || 'the default branch'}`}.`;
+    // -d, never -D: git looks once more whether anything would be lost.
+    else await change(['branch', '-d', '--', x.branch]).catch(e => { note = `The branch ${x.branch} stayed. Git said: ${first(e)}`; });
+  }
+  return { ok: true, note };
+}

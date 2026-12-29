@@ -17,6 +17,7 @@ import WebKit
 
     // Opens a shell, or the program in the order's `args`. `type` is typed into it.
     func open(_ store: Store, _ place: Place, _ order: TerminalOrder = TerminalOrder()) async {
+        if let id = order.show { return await front(id, store) }
         guard let api = store.api, !opening else { return }
         opening = true; note = ""
         defer { opening = false }

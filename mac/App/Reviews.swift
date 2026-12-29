@@ -57,7 +57,7 @@ struct ReviewSheet: View {
     @State private var status = ""
     @State private var bad = false
     @State private var sending = false
-    private let plain = PickItem(id: "", label: "Built-in review", quiet: "Real problems with file and line")
+    private let plain = PickItem(id: "", label: "Built-in review", quiet: "Its text is under Settings, Agents")
 
     private func item(_ a: Agent) -> PickItem { PickItem(id: a.id, label: a.title, quiet: a.label + (a.git.map { ", on \($0.branch)" } ?? ""), group: a.project) }
     private func entry(_ s: Skill) -> PickItem { PickItem(id: s.id, label: s.name, quiet: s.description, group: isReview(s) ? "Review skills" : "Other skills") }

@@ -11,6 +11,10 @@ struct FolderInfo: Decodable {
     struct Tool: Decodable, Identifiable { let id: String; @L var name: String; @L var folder: Bool; @L var installed: Bool }
     @L var folder: String; var git: Git?; var python: Python?; var apps: [Tool]?
 }
+extension Store {
+    func team(_ folder: String) -> [Agent] { agents.filter { $0.parentId == nil && $0.folder == folder } }
+    func first(_ folder: String) -> String? { let t = team(folder); return (t.first { $0.git != nil } ?? t.first)?.id }
+}
 extension Place { var json: [String: String] { agent.map { ["agent": $0] } ?? ["folder": folder] } }
 
 // What the room knows about the place it shows. It outlives the room, so that one comes back to where one was.
@@ -33,6 +37,7 @@ extension Place { var json: [String: String] { agent.map { ["agent": $0] } ?? ["
 }
 
 struct DevRoom: View {
+    static let tabs = [(id: "git", label: "Git"), ("worktrees", "Worktrees"), ("files", "Files"), ("prs", "Pull requests"), ("checks", "Checks"), ("terminal", "Terminal"), ("servers", "Servers"), ("cluster", "Cluster"), ("summary", "Summary"), ("tools", "Tools")]
     @Environment(Store.self) var store
     private struct Now: Equatable { var place: Place; var order: UUID? }
     private let desk = Desk.one, terminals = Terminals.one
@@ -45,20 +50,17 @@ struct DevRoom: View {
                     if !here.isEmpty { pick("Whose copy", here.map { ($0.id, $0.title + ($0.git.map { ", on \($0.branch)" } ?? "")) } + [("", "The folder itself")], place.agent ?? "") { store.dev?.agent = $0.isEmpty ? nil : $0 } }
                 }
                 ViewThatFits(in: .horizontal) { HStack(spacing: 18) { title; Spacer(minLength: 0); picks }; VStack(alignment: .leading, spacing: 10) { title; picks } }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.vertical, 12)
-                let tabs = [("git", "Git"), ("files", "Files"), ("prs", "Pull requests"), ("checks", "Checks"), ("terminal", "Terminal"), ("servers", "Servers"), ("cluster", "Cluster"), ("tools", "Tools")]
-                // In two rows where one would break the words.
-                ViewThatFits(in: .horizontal) {
-                    Tabs(tabs: tabs, value: place.tab) { store.dev?.tab = $0 }.frame(minWidth: 780)
-                    VStack(spacing: 0) { Tabs(tabs: Array(tabs.prefix(4)), value: place.tab) { store.dev?.tab = $0 }; Tabs(tabs: Array(tabs.suffix(4)), value: place.tab) { store.dev?.tab = $0 } }
-                }
+                ViewThatFits(in: .horizontal) { tabs(10, place); tabs(5, place); tabs(4, place) }
                 Group {
                     switch place.tab {
                     case "terminal": TerminalTab(place: place)
+                    case "worktrees": TreesTab(place: place)
                     case "files": FilesTab(place: place)
                     case "prs": PullsTab(place: place)
                     case "checks": ChecksTab(place: place)
                     case "servers": ServersTab(place: place)
                     case "cluster": ClusterTab(place: place)
+                    case "summary": SummaryTab()
                     case "tools": ToolsTab(place: place)
                     default: if let a, a.git != nil { ChangesView(agent: a).id(a.id) } else { FolderGit(place: place) }
                     }
@@ -73,20 +75,25 @@ struct DevRoom: View {
             .onChange(of: here.map(\.id)) { _, _ in settle(place) }
             .onChange(of: place) { old, now in settle(now, new: old.folder != now.folder && now != desk.last); desk.last = store.dev }
             .onChange(of: Now(place: place, order: store.terminalOrder?.id), initial: true) { old, now in
+                // An order says which terminal to show, also when the room finds its place right after it.
                 if let order = store.terminalOrder {
                     store.terminalOrder = nil
                     Task { await terminals.open(store, place, order) }
-                } else if now.place.tab == "terminal", !now.place.folder.isEmpty, old == now || old.place != now.place { Task { await terminals.any(store, now.place) } }
+                } else if now.place.tab == "terminal", !now.place.folder.isEmpty, old == now || (old.place != now.place && old.order == nil) { Task { await terminals.any(store, now.place) } }
             }
             .task(id: place) { if place.tab == "tools" || (place.tab == "git" && a?.git == nil) { let api = store.api; await Task { await desk.look(api, place) }.value } }
         }
+    }
+    // So many to a row that every word stays whole.
+    private func tabs(_ n: Int, _ place: Place) -> some View {
+        VStack(spacing: 0) { ForEach(Array(stride(from: 0, to: Self.tabs.count, by: n)), id: \.self) { i in Tabs(tabs: Array(Self.tabs[i..<min(i + n, Self.tabs.count)]), value: place.tab) { store.dev?.tab = $0 } } }
     }
     private func pick(_ label: String, _ options: [(id: String, label: String)], _ value: String, _ act: @escaping (String) -> Void) -> some View {
         HStack(spacing: 10) { Text(label).font(reading(15)).fixedSize().accessibilityHidden(true); Drop(label: label, options: options, value: value, pick: act).frame(minWidth: 130, maxWidth: 260) }
     }
     // ---- which folder, and whose copy of it: agents often work in a worktree of their own
-    private func team(_ folder: String) -> [Agent] { store.agents.filter { $0.parentId == nil && $0.folder == folder } }
-    private func first(_ folder: String) -> String? { let t = team(folder); return (t.first { $0.git != nil } ?? t.first)?.id }
+    private func team(_ folder: String) -> [Agent] { store.team(folder) }
+    private func first(_ folder: String) -> String? { store.first(folder) }
     private func folders(_ place: Place) -> [String] {
         var out: [String] = []
         for f in store.agents.compactMap({ $0.parentId == nil ? $0.folder : nil }) + (store.state?.folders ?? []) + [place.folder] where !f.isEmpty && !out.contains(f) { out.append(f) }

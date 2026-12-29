@@ -12,7 +12,8 @@ export async function ask(root, args, input) {
     let said = '';
     try { const j = JSON.parse(e.out); said = [j.message, ...(j.errors || []).map(x => (typeof x === 'string' ? x : x.message))].filter(Boolean).join('. '); } catch { /* no JSON in it */ }
     if (/auth login|not logged in|HTTP 401/i.test(`${e.err}`)) throw new Problem('gh is not signed in. Run gh auth login in a terminal.', 409);
-    throw new Problem(`GitHub said no. ${clip(said || e.err || e.message, 400)}`, 502);
+    if (e.killed || /error connecting to|dial tcp|no such host|network is unreachable|i\/o timeout/i.test(e.err)) throw new Problem('GitHub cannot be reached. Check your internet connection, then try again.', 503);
+    throw Object.assign(new Problem(`GitHub said no. ${clip(said || e.err || e.message, 400)}`, 502), { out: e.out });
   }
 }
 export async function onGitHub(root) {

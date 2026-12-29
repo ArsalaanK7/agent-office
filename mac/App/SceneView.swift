@@ -238,12 +238,12 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
             kept.insert(w.id); here.append(x)
         }
         for (id, f) in figures where !kept.contains(id) { f.layer.removeFromSuperlayer(); figures[id] = nil }
-        if let p = m.props.first(where: { $0.name == "developer" }), let sprite = Person.sprite(store.settings.developer ?? Developer(), height: CGFloat(p.h) * s, backing: backing) {
+        if let p = m.props.first(where: { $0.name == "developer" }), let sprite = Person.sprite(store.settings.developer ?? Developer(), t, scale: s, backing: backing) {
             let box = CGRect(x: CGFloat(p.x) * s, y: CGFloat(p.y) * s, width: CGFloat(p.w) * s, height: CGFloat(p.h) * s)
             people.addSublayer(developer)
             developer.bounds = CGRect(origin: .zero, size: sprite.size)
-            developer.position = CGPoint(x: box.midX, y: box.maxY - sprite.size.height / 2) // feet on the floor line
-            developer.show(sprite, sharp: true)
+            developer.position = CGPoint(x: ((box.midX - sprite.size.width / 2) * backing).rounded() / backing + sprite.size.width / 2, y: box.maxY - sprite.size.height / 2) // on whole pixels, feet on the floor line
+            developer.show(sprite, sharp: sharp)
             let x = spot("developer") // after the room, so it is the one that is hit
             (x.look, x.label, x.help, x.rect, x.act) = (.button, "Developer", "Developer room. Git, terminal and tools", box.offsetBy(dx: left, dy: 0), { [store] in store.openDev() })
             here.append(x)

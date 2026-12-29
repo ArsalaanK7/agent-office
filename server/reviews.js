@@ -3,17 +3,16 @@ import { randomBytes } from 'node:crypto';
 import { toReview } from './git.js';
 import { Problem, readJson, writePrivate } from './lib.js';
 import { running } from './place.js';
-import { BUILT_IN, ENDING, step, verdict } from './review.js';
+import { AGAIN, BUILT_IN, ENDING, step, verdict } from './review.js';
 import { skills, withSkill } from './skills.js';
 
-export function createReviews({ file, agent, find, send, start, turnOver, repoOf, remember, changed, lock, canLock }) {
+export function createReviews({ file, agent, find, send, start, turnOver, repoOf, remember, changed, lock, canLock, prompt = () => BUILT_IN, again = () => AGAIN }) {
   let list = readJson(file, []);
   if (!Array.isArray(list)) list = [];
   const save = () => writePrivate(file, JSON.stringify(list));
   // A loop never goes on by itself after a restart.
   list = list.map(r => step(r, { type: 'restart' }).review);
 
-  const AGAIN = `The developer made changes. Review them again, the same way, as they are now. Change nothing. ${ENDING}`;
   const findings = text => `A reviewer looked at your changes and found these problems. Fix the ones that are real, then say what you changed.\n\n${verdict(text) ? text.trim().split('\n').slice(0, -1).join('\n').trim() : text}`;
 
   async function apply(r, event) {
@@ -24,7 +23,7 @@ export function createReviews({ file, agent, find, send, start, turnOver, repoOf
     changed();
     if (next) {
       review.since = Date.now();
-      try { await send(next.to === 'developer' ? review.developerId : review.reviewerId, next.to === 'developer' ? findings(next.findings) : `${AGAIN}\n\n${await toReview(agent(review.developerId).where)}`, 'done'); } catch (e) {
+      try { await send(next.to === 'developer' ? review.developerId : review.reviewerId, next.to === 'developer' ? findings(next.findings) : `${again()} Change nothing. ${ENDING}\n\n${await toReview(agent(review.developerId).where)}`, 'done'); } catch (e) {
         return apply(review, { type: 'error', who: next.to, text: e.message });
       }
     }
@@ -65,7 +64,7 @@ export function createReviews({ file, agent, find, send, start, turnOver, repoOf
       if (busy.includes(developerId) || busy.includes(reviewerId)) throw new Problem('One of them is already in a review. Stop that one first.', 409);
       const found = skill ? skills(dev.where).find(s => s.id === skill) : null;
       if (skill && !found) throw new Problem('That skill is no longer there. Pick another one.');
-      const words = `${found ? 'Review the changes at the end of this message.' : BUILT_IN} Change nothing. ${ENDING}\n\n${await toReview(dev.where)}`;
+      const words = `${found ? 'Review the changes at the end of this message.' : prompt()} Change nothing. ${ENDING}\n\n${await toReview(dev.where)}`;
       const task = harness => (found ? withSkill(found, harness, words) : words);
       const since = Date.now();
       let held = { done() {} }, readOnly;

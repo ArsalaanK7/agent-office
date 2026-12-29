@@ -2,10 +2,11 @@
 import SwiftUI
 
 struct Panel: View {
+    static let tabs = [(id: "desk", label: "Front desk"), ("agents", "Agents"), ("history", "History"), ("usage", "Usage")]
     @Environment(Store.self) var store
     var body: some View {
         VStack(spacing: 0) {
-            Tabs(tabs: [("desk", "Front desk"), ("agents", "Agents"), ("history", "History"), ("usage", "Usage")], value: store.tab) { store.show($0) }
+            Tabs(tabs: Self.tabs, value: store.tab) { store.show($0) }
             switch store.tab {
             case "agents": AgentsPage()
             case "history": HistoryPage()
@@ -23,107 +24,169 @@ struct Tabs: View {
         let t = store.theme!
         HStack(spacing: 0) {
             ForEach(tabs, id: \.id) { x in
-                Button { pick(x.id) } label: { Text(x.label).font(t.head(13)).multilineTextAlignment(.center).frame(maxWidth: .infinity, minHeight: 46).background(Color(x.id == value ? t.panel : t.bg)).overlay(alignment: .bottom) { if x.id == value { Color(t.accent).frame(height: 4) } }.contentShape(Rectangle()) }
+                Button { pick(x.id) } label: { Text(x.label).font(t.head(13)).lineLimit(1).fixedSize().padding(.horizontal, 6).frame(maxWidth: .infinity, minHeight: 46).background(Color(x.id == value ? t.panel : t.bg)).overlay(alignment: .bottom) { if x.id == value { Color(t.accent).frame(height: 4) } }.contentShape(Rectangle()) }
                     .buttonStyle(.plain).accessibilityAddTraits(x.id == value ? .isSelected : [])
             }
         }.background(Color(t.bg)).accessibilityElement(children: .contain).accessibilityAddTraits(.isTabBar)
     }
 }
 
+// What was picked in the form. It outlives the page, so that a look at another tab forgets nothing.
+@MainActor @Observable private final class DeskForm {
+    static let one = DeskForm()
+    var name = ""; var route: Route?; var folder = FolderPick.unset; var mode: String?; var window = 0
+    var start = "now" // or "at" a time, or the plan's limit that has to reset first
+    var at = Date(); var every = ""
+    @ObservationIgnored var started: String?; @ObservationIgnored var sized: Route? // the defaults that were filled in, and the model `window` belongs to
+}
 // ---- the form that starts an agent. What was typed stays there until an agent has started with it.
 private struct FrontDesk: View {
     @Environment(Store.self) var store
     private struct Started: Decodable { let id: String }
     private struct Windows: Decodable { let items: [Int] }
     @State private var task = ""
-    @State private var name = ""
-    @State private var route: Route?
-    @State private var folder = FolderPick.unset
-    @State private var mode: String?
-    @State private var window = 0
+    @Bindable private var form = DeskForm.one
     @State private var windows: [Int] = []
-    @State private var started: String?
     @State private var status = (text: "", bad: false)
     @State private var sending = false
     @FocusState private var focus: Bool
 
     var body: some View {
-        let h = store.harness(route?.harness), able = h?.auto?.available ?? true, now = able ? mode ?? store.settings.permission[route?.harness ?? ""] ?? "auto" : "ask", note = problem()
+        let h = store.harness(form.route?.harness), able = h?.auto?.available ?? true, now = able ? form.mode ?? store.settings.permission[form.route?.harness ?? ""] ?? "auto" : "ask", note = problem()
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
+                    Scheduled()
                     Heading("What should a new agent do?")
                     WriteBox(label: "Task", placeholder: "Describe the task. The more it knows, the better it works.", text: $task, lines: 8...18, folder: folderPath, focused: $focus, send: send)
-                    ModelPicker(route: route) { route = $0.route }.field("Model")
+                    ModelPicker(route: form.route) { form.route = $0.route }.field("Model")
                     if !note.isEmpty { VStack(alignment: .leading, spacing: 8) { Outcome(note, bad: true); Button("Open Settings") { store.sheet = .settings("providers") }.buttonStyle(.pixel) } }
-                    FolderPicker(value: folder) { folder = $0; status = ("", false) }.field("Folder")
-                    LineField(label: "Name", placeholder: "Else it is named after its task", text: $name).field("Name", hint: "If you like")
+                    FolderPicker(value: form.folder) { form.folder = $0; status = ("", false) }.field("Folder")
+                    startField.field("Start")
+                    LineField(label: "Name", placeholder: "Else it is named after its task", text: $form.name).field("Name", hint: "If you like")
                     if !windows.isEmpty {
                         let usual = store.settings.compactWindow
-                        Drop(label: "Auto-compact window", options: [("0", usual > 0 ? "As in Settings, \(count(Double(usual)))" : "Let the tool decide")] + windows.map { (String($0), "\(count(Double($0))) tokens") }, value: String(window)) { window = Int($0) ?? 0 }.field("Auto-compact window")
+                        Drop(label: "Auto-compact window", options: [("0", usual > 0 ? "As in Settings, \(count(Double(usual)))" : "Let the tool decide")] + windows.map { (String($0), "\(count(Double($0))) tokens") }, value: String(form.window)) { form.window = Int($0) ?? 0 }.field("Auto-compact window")
                     }
-                    VStack(alignment: .leading, spacing: 8) { Choices(label: "Permissions", options: permissionOptions(h), value: now) { mode = $0 }; if now == "auto" || !able { Hint(h?.auto?.note ?? "") } }.field("Permissions")
+                    VStack(alignment: .leading, spacing: 8) { Choices(label: "Permissions", options: permissionOptions(h), value: now) { form.mode = $0 }; if now == "auto" || !able { Hint(h?.auto?.note ?? "") } }.field("Permissions")
                 }.padding(18)
             }
             VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 14) { Button("Start agent", action: send).buttonStyle(.go).disabled(sending); Hint("Command+Return") }
+                if let due { due > Date().timeIntervalSince1970 * 1000 ? Outcome("Starts \(comes(due))\(repeats.isEmpty ? "" : ", then every \(["weekdays": "weekday"][repeats] ?? repeats)").") : Outcome("That time has passed. Pick a later one.", bad: true) }
+                HStack(spacing: 14) { Button(due == nil ? "Start agent" : "Schedule", action: send).buttonStyle(.go).disabled(sending); Hint("Command+Return") }
                 Outcome(status.text, bad: status.bad)
             }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 18).padding(.vertical, 14).overlay(alignment: .top) { Color(store.theme.panel2).frame(height: 2) }
         }
-        .onAppear { task = store.prefs["task", ""]; defaults(); given(); focus = true }
-        .onChange(of: task) { _, now in store.prefs["task", ""] = now; status = ("", false) }
+        .onAppear { task = store.prefs["task", ""]; defaults(); given(); soon() }.onChange(of: store.formCalls) { _, _ in soon() }
+        .onChange(of: task) { _, now in store.prefs["task", ""] = now; if !now.isEmpty { status = ("", false) } }
+        .onChange(of: limits.map(\.id)) { _, now in if form.start != "at" && !now.contains(form.start) { form.start = "now" } } // it has reset, or another tool was picked
         .onChange(of: store.state?.settings) { _, _ in defaults() }.onChange(of: store.state?.providers) { _, _ in defaults() }
         .onChange(of: store.formGiven?.task) { _, _ in given() }.onChange(of: store.formGiven?.route) { _, _ in given() }
-        .task(id: route) { windows = []; window = 0; if let r = route, let w = try? await store.api?.get(Windows.self, "/windows" + API.query(["harness": r.harness, "model": r.model])), !Task.isCancelled { windows = w.items } }
+        .task(id: form.route) { windows = []; if form.sized != form.route { form.window = 0; form.sized = form.route }; if let r = form.route, let w = try? await store.api?.get(Windows.self, "/windows" + API.query(["harness": r.harness, "model": r.model])), !Task.isCancelled { windows = w.items } }
     }
-    private var folderPath: String? { if case .path(let p) = folder { p } else { nil } }
+    // After the click or key that asked for it, which would take the cursor away again.
+    private func soon() { Task { try? await Task.sleep(for: .milliseconds(80)); focus = true } }
+    // What the picked model's own tool says about its plan, as far as it resets some time from now.
+    private var limits: [Limit] { store.state?.plans.first { $0.id == form.route?.harness }?.limits.filter { $0.resets + 60_000 > Date().timeIntervalSince1970 * 1000 } ?? [] }
+    private var due: Double? { form.start == "at" ? form.at.timeIntervalSince1970 * 1000 : limits.first { $0.id == form.start }.map { $0.resets + 60_000 } } // nil: now
+    private var repeats: String { form.start == "at" ? form.every : "" }
+    private var startField: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Drop(label: "Start", options: [("now", "Now")] + limits.map { ($0.id, "When \(store.harness(form.route?.harness)?.label ?? "") resets (\($0.label))\($0.id == form.start ? "" : ", \(comes($0.resets))")") } + [("at", "At a time")], value: form.start) { v in
+                if v == "at" && form.at < Date() { form.at = Calendar.current.nextDate(after: Date(), matching: DateComponents(minute: 0), matchingPolicy: .nextTime) ?? form.at }
+                form.start = v; status = ("", false)
+            }
+            if form.start == "at" {
+                DatePicker("Date and time", selection: $form.at, displayedComponents: [.date, .hourAndMinute]).datePickerStyle(.compact).labelsHidden().controlSize(.large)
+                HStack { Text("Repeat").font(reading(16)); Drop(label: "Repeat", options: EVERY, value: form.every) { form.every = $0 } }
+            }
+            if due != nil { Hint("If this Mac sleeps or Agent Office is closed then, it starts once, as soon as both are back.") }
+        }
+    }
+    private var folderPath: String? { if case .path(let p) = form.folder { p } else { nil } }
     // The defaults fill in what the user has not picked, and follow Settings until then.
     private func defaults() {
         guard let s = store.state else { return }
         let p = store.provider(s.settings.provider), key = "\(s.settings.provider) \(p?.route?.id ?? "") \(p?.isReady ?? false) \(s.settings.folder)"
-        guard key != started else { return }
-        started = key
-        route = p?.isReady == true ? store.route(of: p?.id) : nil
-        if let r = route, !modelEntries(s, store.order, using: [r]).contains(where: { $0.id == r.id }) { route = nil }
-        folder = s.settings.folder == "none" ? .none : !s.settings.folder.isEmpty ? .path(s.settings.folder) : s.folders.first.map { .path($0) } ?? .none
+        guard key != form.started else { return }
+        form.started = key
+        form.route = p?.isReady == true ? store.route(of: p?.id) : nil
+        if let r = form.route, !modelEntries(s, store.order, using: [r]).contains(where: { $0.id == r.id }) { form.route = nil }
+        form.folder = s.settings.folder == "none" ? .none : !s.settings.folder.isEmpty ? .path(s.settings.folder) : s.folders.first.map { .path($0) } ?? .none
     }
     // From a resting agent that cannot take the work itself.
     private func given() {
         guard let g = store.formGiven else { return }
         store.formGiven = nil
         if !g.task.isEmpty { task = [task.trimmingCharacters(in: .whitespacesAndNewlines), g.task].reduce(into: [String]()) { if !$1.isEmpty && !$0.contains($1) { $0.append($1) } }.joined(separator: "\n\n") }
-        folder = g.folder.map { .path($0) } ?? .none
-        if let r = g.route, let s = store.state, modelEntries(s, store.order, using: [r]).contains(where: { $0.id == r.id }) { route = r }
-        focus = true
+        form.folder = g.folder.map { .path($0) } ?? .none
+        if let r = g.route, let s = store.state, modelEntries(s, store.order, using: [r]).contains(where: { $0.id == r.id }) { form.route = r }
+        soon()
     }
     private func problem() -> String {
         guard let s = store.state else { return "" }
         if !s.providers.contains(where: \.isReady) { return "Nothing on this Mac can start agents yet. Open Settings to see what is missing." }
-        if let r = route { let why = readRoute(s, r)?.why ?? ""; return why.isEmpty ? "" : "This model is not ready. \(why)" }
+        if let r = form.route { let why = readRoute(s, r)?.why ?? ""; return why.isEmpty ? "" : "This model is not ready. \(why)" }
         if let mine = store.provider(s.settings.provider), !mine.isReady { return "\(mine.label) is your default, but it is not ready. \(mine.options.first { !$0.why.isEmpty }?.why ?? "")" }
         return ""
     }
     private func send() {
-        let text = task.trimmingCharacters(in: .whitespacesAndNewlines), called = name.trimmingCharacters(in: .whitespaces)
+        let text = task.trimmingCharacters(in: .whitespacesAndNewlines), called = form.name.trimmingCharacters(in: .whitespaces)
         guard !sending, let api = store.api else { return }
         guard !text.isEmpty else { status = ("Say what it should do first.", true); focus = true; return }
-        guard let r = route else { status = ("Choose a model first.", true); return }
+        guard let r = form.route else { status = ("Choose a model first.", true); return }
         let h = store.harness(r.harness), able = h?.auto?.available ?? true
-        var body: [String: Any] = ["provider": r.provider, "harness": r.harness, "account": r.account, "task": text, "permission": able ? mode ?? store.settings.permission[r.harness] ?? "auto" : "ask"]
+        var body: [String: Any] = ["provider": r.provider, "harness": r.harness, "account": r.account, "task": text, "permission": able ? form.mode ?? store.settings.permission[r.harness] ?? "auto" : "ask"]
         body["folder"] = folderPath ?? NSNull()
         if !r.model.isEmpty { body["model"] = r.model }
         if !called.isEmpty { body["name"] = String(called.prefix(80)) }
-        if window > 0 { body["compactWindow"] = window }
-        sending = true; status = ("Starting", false)
+        if form.window > 0 { body["compactWindow"] = form.window }
+        let due = due
+        if let due { body["at"] = due.rounded(); body["every"] = repeats }
+        sending = true; status = (due == nil ? "Starting" : "Scheduling", false)
         Task {
             do {
-                let s = try await api.post(Started.self, "/agents", body)
-                if task.trimmingCharacters(in: .whitespacesAndNewlines) == text { task = ""; name = "" }
-                mode = nil; status = ("Started. It walks in now.", false)
-                store.goWhenHere(s.id)
+                let s = try await api.post(Started.self, due == nil ? "/agents" : "/later", body)
+                if task.trimmingCharacters(in: .whitespacesAndNewlines) == text { task = ""; form.name = "" }
+                form.mode = nil; form.start = "now"; form.every = ""
+                if let due { status = ("Scheduled. It starts \(comes(due)).", false) } else { status = ("Started. It walks in now.", false); store.goWhenHere(s.id) }
             } catch { status = (error.localizedDescription, true) }
             sending = false
         }
+    }
+}
+
+// What starts later, in one line on top of the form. It opens by itself when something did not start.
+private struct Scheduled: View {
+    @Environment(Store.self) var store
+    private struct Begun: Decodable { @L var id: String }
+    @State private var open = false
+    var body: some View {
+        let all = store.state?.later ?? [], failed = all.filter { !$0.error.isEmpty }.count, next = all.first { $0.error.isEmpty || !$0.every.isEmpty }
+        if !all.isEmpty {
+            Fold(["Scheduled: \(all.count)", failed > 0 ? "\(failed) did not start" : next.map { "next \(comes($0.at))" } ?? ""].filter { !$0.isEmpty }.joined(separator: ", "), open: $open) {
+                ForEach(all) { row($0) }
+                Outcome(store, "later")
+            }.onChange(of: failed, initial: true) { _, now in if now > 0 { open = true } }
+            Color(store.theme.panel2).frame(height: 2)
+        }
+    }
+    private func row(_ x: Later) -> some View {
+        let title = x.name.isEmpty ? x.task : x.name, over = x.every.isEmpty && !x.error.isEmpty, time = over ? when(x.at) : comes(x.at)
+        return VStack(alignment: .leading, spacing: 6) {
+            Text(title).lineLimit(1).help(x.task)
+            Hint([over ? "Was to start \(time.prefix(1).lowercased())\(time.dropFirst())" : "\(time.prefix(1).uppercased())\(time.dropFirst())", x.every.isEmpty ? "" : EVERY.first { $0.id == x.every }?.label.lowercased() ?? "", x.folder.map(lastPart) ?? "no folder"].filter { !$0.isEmpty }.joined(separator: ", "))
+            Outcome(x.error.isEmpty || over ? x.error : "Last time: \(x.error)", bad: true)
+            HStack(spacing: 12) {
+                Button(x.starting ? "Starting" : "Start now") { act(x, "now") }.buttonStyle(.pixel(.plain, small: true)).accessibilityLabel("Start \(title) now")
+                Button("Remove") { act(x, "remove") }.buttonStyle(.quiet).accessibilityLabel("Remove \(title)")
+            }.disabled(x.starting)
+        }.padding(.leading, 17)
+    }
+    private func act(_ x: Later, _ what: String) {
+        guard let api = store.api else { return }
+        store.notes["later"] = nil
+        Task { do { let r = try await api.post(Begun.self, "/later/\(API.part(x.id))/\(what)", [:]); if !r.id.isEmpty { store.goWhenHere(r.id) } } catch { store.notes["later"] = (error.localizedDescription, true) } }
     }
 }
 
@@ -161,8 +224,8 @@ private struct AgentsPage: View {
                     if tools.count > 1 { Drop(label: "Runs in", options: [("", "Any tool")] + tools.map { ($0.id, $0.label) }, value: byHarness) { byHarness = $0 } }
                 }
             }
-            HStack { Text(all.isEmpty ? "Nobody is here yet." : shown == 0 ? "No agents match. Clear the search or the filters." : picking ? "Pick who to remove." : shown == all.count ? plural(shown, "agent") : "\(shown) of \(plural(all.count, "agent"))"); Spacer(); if !bosses.isEmpty { Button(picking ? "Cancel" : "Select") { picking.toggle(); picked = [] }.buttonStyle(.quiet) } }
-            if !picking && store.anyoneToReview { Button("Start a review") { store.sheet = .review(nil) }.buttonStyle(.pixel(.plain, wide: true)) }
+            HStack { Text(all.isEmpty ? "Nobody is here yet." : shown == 0 ? "No agents match. Clear the search or the filters." : picking ? "Pick who to remove." : shown == all.count ? plural(shown, "agent") : "\(shown) of \(plural(all.count, "agent"))"); Spacer(); if !bosses.isEmpty { if !picking && store.anyoneToReview { Button("Start a review") { store.sheet = .review(nil) }.buttonStyle(.quiet) }; Button(picking ? "Cancel" : "Remove several") { picking.toggle(); picked = [] }.buttonStyle(.quiet) } }
+            Outcome(store, "removed")
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 18) {
                     if !picking {
@@ -178,7 +241,6 @@ private struct AgentsPage: View {
                             }
                         }
                     }
-                    Outcome(store, "removed")
                 }.padding(.vertical, 4)
             }
             if picking { Button(picked.isEmpty ? "Remove" : "Remove \(plural(picked.count, "agent"))") { store.sheet = .remove(Array(picked)); picking = false }.buttonStyle(.pixel(.go, wide: true)).disabled(picked.isEmpty) }
@@ -262,7 +324,7 @@ private struct HistoryPage: View {
                 Drop(label: "Folder", options: [("", "Any folder")] + folders.sorted { $0.value.localizedCompare($1.value) == .orderedAscending }.map { ($0.key, $0.value) }, value: folder) { folder = $0 }
             }
             if !note.text.isEmpty { Outcome(note.text, bad: note.bad) }
-            else if items == nil { Hint("Reading your chats") }
+            if items == nil { if note.text.isEmpty { Hint("Reading your chats") } }
             else if known.isEmpty { Hint(find.isEmpty && provider.isEmpty && folder.isEmpty ? "No chats yet. Everything you do with an agent shows up here." : "No chats match. Clear the search or the filters.") }
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
@@ -326,7 +388,7 @@ private struct UsagePage: View {
                             Text([l.label, "\(Int(l.used.rounded()))% used", l.used >= 90 ? "nearly gone" : "", resets(l.resets)].filter { !$0.isEmpty }.joined(separator: ", ")).font(reading(15))
                             GeometryReader { g in ZStack(alignment: .leading) { Color(t.panel2); Color(l.used >= 90 ? t.bad : t.good).frame(width: g.size.width * min(1, l.used / 100)) } }.frame(height: 10).accessibilityHidden(true)
                         }
-                        Hint("\(p.limits.isEmpty ? spentText(p) + " " : "")Read \(when(p.at).lowercased())")
+                        Hint("\(p.limits.isEmpty ? spentText(p) + " " : "")Read \({ $0.prefix(1).lowercased() + $0.dropFirst() }(when(p.at)))")
                     }.padding(.bottom, 10)
                 }
                 Heading("Chats in the office", 17)

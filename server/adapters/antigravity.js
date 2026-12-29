@@ -30,6 +30,7 @@ export function planOf(data) {
 export default acpAdapter({
   plan: async bin => planOf(JSON.parse(await run(bin, ['usage', '--json'], { timeout: 30_000 })).command?.data),
   log: (id, before) => (/^[\w-]+$/.test(id) && stat(log(id)) ? page(log(id), before, messages) : null),
+  parse: messages,
   id: 'antigravity', bin: 'agy', args: ['acp'], askMode: 'default', cli: 'Antigravity CLI',
   install: 'Antigravity is not installed. Get its CLI from antigravity.google, then come back.',
   login: 'Antigravity is not signed in. Run agy in a terminal and sign in once.',
@@ -52,7 +53,7 @@ export default acpAdapter({
     for (const id of list(root())) {
       if (++n % 100 === 0) await pause();
       const x = ctx.index.get(log(id), (file, s) => ({ folder: field(head(file), 'cwd'), name: title(file), updatedAt: s.mtimeMs }));
-      if (x) out.push({ id, ...x });
+      if (x) out.push({ id, file: log(id), ...x });
     }
     return out;
   },

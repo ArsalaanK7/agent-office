@@ -70,8 +70,8 @@ const DEV = ['rack', 'board', 'shelf', 'plant'];
 // What a shared room always has, however small it is.
 const MUST = { break: ['snackbar', 'plant'], dev: ['bench', 'developer', 'plant'], desk: ['plant'], meeting: ['plant'] };
 const musts = (id, o) => (MUST[id] ?? ['plant']).map((name) => ({ name, w: o.size[name][0], h: o.size[name][1] }));
-// The person in the developer room is as tall as a worker with its desk, and 28 to 46 wide (web/developer.json).
-const withDeveloper = (o) => ({ ...o, size: { ...o.size, developer: [Math.ceil((o.box.boss.h * 28) / 46), o.box.boss.h] } });
+// The person in the developer room stands four fifths as tall as a worker with its desk, which holds every set of web/developer.json.
+const withDeveloper = (o) => ({ ...o, size: { ...o.size, developer: [Math.ceil((o.box.boss.h * 3) / 5), Math.ceil((o.box.boss.h * 4) / 5)] } });
 const seats = (ids, kind, box) => ids.map((id) => ({ id, kind, ...box }));
 
 // Stands lines of workers and furniture in a room, spread over its height. A tall room gets extra lines of furniture.

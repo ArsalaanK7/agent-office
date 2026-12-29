@@ -1,92 +1,148 @@
-// The developer: a person made of parts from web/developer.json, coloured by the user. web/world.js draws it by the same rules.
+// The developer: a person made of the parts in web/developer.json, coloured by the user and drawn the way each theme draws
+// its own people. web/person.js follows the same rules.
 import AppKit
 import SwiftUI
 
 @MainActor enum Person {
     struct Art: Decodable {
-        struct Part: Decodable { let rows: [[String]] }
-        let size: [Int]; let frames: Int; let fps: Double; let order: [String]; let parts: [String: [String: Part]]; var shift: [String: [Int]]?
+        struct Style: Decodable { let set: String, ink: String; let ground: String?, palette: [String]?, skins: [String]?, shade: [String: String]? }
+        struct Drawings: Decodable { let size: [Int]; let fine: Int?; let shift: [Int]; let parts: [String: [String: [String]]] }
+        let order: [String], still: [String]; let themes: [String: Style]; let sets: [String: Drawings]
     }
     static let art: Art? = (try? Data(contentsOf: Bundle.main.resourceURL!.appendingPathComponent("web/developer.json"))).flatMap { try? JSONDecoder().decode(Art.self, from: $0) }
-    private static var kept: [Developer: [CGImage]] = [:]
+    private static var kept: [String: [CGImage]] = [:]
 
     // `second` is used by the pattern, or by a detail the art draws in it.
-    static func usesSecond(_ layer: String, _ c: Developer.Cloth) -> Bool { c.pattern != "plain" || art?.parts[layer]?[c.kind]?.rows.contains { $0.contains { $0.contains("d") || $0.contains("e") } } == true }
+    static func usesSecond(_ layer: String, _ c: Developer.Cloth) -> Bool { c.pattern != "plain" || art?.sets["crew"]?.parts[layer]?[c.kind]?.contains { $0.contains("d") } == true }
 
-    static func frames(_ d: Developer) -> [CGImage] {
-        if let f = kept[d] { return f }
-        guard let art else { return [] }
-        let made = (0..<art.frames).compactMap { draw(art, d, $0) }
+    private static func style(_ theme: String) -> (Art, Art.Style, Art.Drawings)? {
+        guard let art, let t = art.themes[theme] ?? art.themes["original"], let s = art.sets[t.set] else { return nil }
+        return (art, t, s)
+    }
+    // How large the person is in art units, the pixels the agents are made of.
+    static func size(_ theme: String) -> CGSize { style(theme).map { CGSize(width: Double($0.2.size[0]) / Double($0.2.fine ?? 1), height: Double($0.2.size[1]) / Double($0.2.fine ?? 1)) } ?? .zero }
+    // `pixels`: screen pixels to an art unit, for a theme of drawings. The others have one pixel to a unit.
+    static func frames(_ d: Developer, _ theme: String, pixels: CGFloat) -> [CGImage] {
+        guard let (art, t, s) = style(theme) else { return [] }
+        let key = "\(theme) \(t.ground == nil ? 1 : pixels) \(d)"
+        if let f = kept[key] { return f }
+        let made = s.shift.compactMap { t.ground == nil ? paint(art, t, s, d, $0) : trace(art, t, s, d, $0, pixels / CGFloat(s.fine ?? 1)) }
         if kept.count > 40 { kept = [:] } // a colour picker goes through many
-        kept[d] = made
+        kept[key] = made
         return made
     }
-    // For the scene: whole screen pixels to a cell, so that it stays sharp, which makes it a little smaller than `height`.
-    static func sprite(_ d: Developer, height: CGFloat, backing: CGFloat) -> Sprite? {
-        let images = frames(d)
-        guard let art, !images.isEmpty else { return nil }
-        let k = height * backing / CGFloat(art.size[1]), cell = (floor(k) / k > 0.85 ? floor(k) : k) / backing, size = CGSize(width: CGFloat(art.size[0]) * cell, height: CGFloat(art.size[1]) * cell)
-        return Sprite(frames: images, fps: art.fps, size: size, rect: CGRect(origin: .zero, size: size), flip: false, key: "developer \(d) \(cell)")
+    static func sprite(_ d: Developer, _ theme: Theme, scale: CGFloat, backing: CGFloat) -> Sprite? {
+        let images = frames(d, theme.id, pixels: scale * backing), units = size(theme.id), size = CGSize(width: units.width * scale, height: units.height * scale)
+        return images.isEmpty ? nil : Sprite(frames: images, fps: theme.file.workers.fps, size: size, rect: CGRect(origin: .zero, size: size), flip: false, key: "developer \(theme.id) \(d) \(scale * backing)")
     }
 
-    private typealias RGB = (Int, Int, Int)
-    private static func rgb(_ hex: String) -> RGB { let n = Int(hex.dropFirst(), radix: 16) ?? 0; return (n >> 16 & 255, n >> 8 & 255, n & 255) }
-    private static func shade(_ c: RGB) -> RGB { func f(_ v: Int) -> Int { Int((Double(v) * 0.76).rounded()) }; return (f(c.0), f(c.1), f(c.2)) }
-    private static func light(_ c: RGB) -> RGB { func f(_ v: Int) -> Int { Int((Double(v) + Double(255 - v) * 0.22).rounded()) }; return (f(c.0), f(c.1), f(c.2)) }
-    private static func patterned(_ pattern: String, _ x: Int, _ y: Int) -> Bool {
+    // ---- colours
+    private typealias RGB = [Int]
+    private static func rgb(_ hex: String) -> RGB { let n = Int(hex.dropFirst(), radix: 16) ?? 0; return [n >> 16 & 255, n >> 8 & 255, n & 255] }
+    private static func hex(_ c: RGB) -> String { String(format: "#%02x%02x%02x", c[0], c[1], c[2]) }
+    private static func luma(_ c: RGB) -> Double { Double(3 * c[0] + 4 * c[1] + 2 * c[2]) / 9 }
+    private static func gap(_ a: RGB, _ b: [Double]) -> Double { (zip([3, 4, 2], zip(a, b)).reduce(0) { $0 + $1.0 * pow(Double($1.1.0) - $1.1.1, 2) } / 9).squareRoot() }
+    private static func gap(_ a: RGB, _ b: RGB) -> Double { gap(a, b.map(Double.init)) }
+    private static func times(_ c: RGB, _ k: Double...) -> RGB { c.indices.map { min(255, Int((Double(c[$0]) * k[k.count > 1 ? $0 : 0]).rounded())) } }
+    private static func pale(_ c: RGB, _ t: Double) -> RGB { c.map { Int((Double($0) + Double(255 - $0) * t).rounded()) } }
+    private static func near(_ c: RGB, _ list: [String]) -> RGB { // the hue counts more than the light
+        list.map(rgb).min { a, b in far(a, c) < far(b, c) } ?? c
+    }
+    private static func far(_ p: RGB, _ c: RGB) -> Double { let up = (luma(p) - luma(c)) / 2; return gap(p, c.map { Double($0) + up }) }
+
+    // What the letters of a layer are painted with, and what those of the cloth turn into where the pattern falls:
+    // o outline, k eye, s skin, t its shadow, u its light, a the colour of the part, b its shade, c its light, d the second colour, e hair where it meets the skin.
+    private static func colours(_ t: Art.Style, _ d: Developer, _ layer: String) -> (main: [Character: RGB], other: [Character: RGB]) {
+        let ink = rgb(t.ink), ground = t.ground.map(rgb), hairy = ["hairBack", "hair", "beard"].contains(layer) // a theme with a ground draws lines
+        func tone(_ c: RGB) -> RGB {
+            if let ground { return luma(c) < 50 ? ground : c.min()! > 200 ? ink : hairy ? c : times(c, max(1, 160 / luma(c))) }
+            return luma(c) <= luma(ink) ? ink : t.palette.map { near(c, $0) } ?? c
+        }
+        func shade(_ c: RGB) -> RGB { t.shade?[hex(c)].map(rgb) ?? (luma(c) < 60 ? pale(c, 0.2) : times(c, 0.7)) }
+        let skin = t.skins.map { near(rgb(d.skin), $0) } ?? rgb(d.skin)
+        let eye = ground.map { gap(ink, skin) >= gap($0, skin) ? ink : $0 } ?? (gap(ink, skin) >= 50 ? ink : tone(pale(skin, 0.7)))
+        func role(_ c: RGB) -> [Character: RGB] {
+            let a = tone(c), b = tone(shade(a))
+            if let ground { return ["a": a, "b": a == ink ? ground : ink, "c": a] }
+            return ["a": a, "b": b != a ? b : tone(times(a, 0.5)), "c": tone(pale(a, 0.3))]
+        }
+        var m: [Character: RGB] = ["o": ink, "k": eye, "s": skin, "t": ground != nil ? skin : tone(t.shade != nil ? shade(skin) : times(skin, 0.83, 0.76, 0.74)), "u": ground != nil ? skin : tone(pale(skin, 0.3))]
+        func add(_ c: [Character: RGB]) { m.merge(c) { $1 } }
+        switch layer {
+        case "glasses":
+            let c = rgb(d.glasses.color)
+            if ground != nil { m["a"] = gap(c, skin) >= 60 ? c : eye; break }
+            let a = [c, shade(c), pale(c, 0.35), pale(c, 0.6), times(c, 0.5)].map(tone).first { gap($0, skin) >= 60 && gap($0, eye) >= 36 } ?? eye
+            add(["a": a, "c": tone(pale(a, 0.3))])
+        case "top", "bottom":
+            func apart(_ c: [Character: RGB], _ other: RGB?) -> [Character: RGB] { t.palette != nil && c["a"] == other ? role(c["b"]!) : c } // few colours: two of the user's may come out as one
+            let cloth = layer == "top" ? d.top : d.bottom, own = role(rgb(cloth.color)), main = layer == "bottom" ? apart(own, tone(rgb(d.top.color))) : own, second = apart(role(rgb(cloth.second)), main["a"])
+            add(main)
+            m["d"] = second["a"]
+            return (m, second)
+        case "shoes": add(role(rgb(d.shoes)))
+        default:
+            add(role(rgb(d.hair.color)))
+            let a = m["a"]!
+            m["e"] = ground != nil || gap(a, skin) >= 36 ? a : t.shade != nil || luma(a) >= 60 ? m["b"] : tone(times(skin, 1.6))
+        }
+        return (m, [:])
+    }
+    private static func falls(_ pattern: String, _ x: Int, _ y: Int) -> Bool {
         switch pattern {
-        case "stripes": y % 4 == 0
+        case "stripes": y % 2 == 0
         case "checks": (x / 2 + y / 2) % 2 == 0
-        case "dots": y % 3 == 0 && x % 4 == (y % 6 == 3 ? 2 : 0)
+        case "dots": y % 2 == 0 && (x + y) % 4 == 0
         default: false
         }
     }
-    private static func draw(_ art: Art, _ d: Developer, _ frame: Int) -> CGImage? {
-        let w = art.size[0], h = art.size[1], skin = rgb(d.skin)
+
+    // ---- drawing
+    private static func layers(_ art: Art, _ s: Art.Drawings, _ d: Developer, _ down: Int) -> [(layer: String, pattern: String, part: [String], down: Int)] {
+        art.order.compactMap { layer in
+            let cloth = layer == "top" ? d.top : layer == "bottom" ? d.bottom : nil, pattern = cloth?.pattern ?? "plain"
+            let kind = switch layer { case "hair", "hairBack": d.hair.kind; case "beard": d.beard; case "glasses": d.glasses.kind; default: cloth?.kind ?? "all" }
+            guard let kinds = s.parts[layer], let part = kinds["\(kind) \(pattern)"] ?? kinds[kind] else { return nil }
+            return (layer, pattern, part, art.still.contains(layer) ? 0 : down)
+        }
+    }
+    private static func paint(_ art: Art, _ t: Art.Style, _ s: Art.Drawings, _ d: Developer, _ shift: Int) -> CGImage? {
+        let w = s.size[0], h = s.size[1]
         var pixels = [UInt8](repeating: 0, count: w * h * 4)
-        for layer in art.order {
-            let cloth: Developer.Cloth? = layer == "top" ? d.top : layer == "bottom" ? d.bottom : nil
-            let kind: String = switch layer { case "hair", "hairBack": d.hair.kind; case "beard": d.beard; case "glasses": d.glasses.kind; case "top", "bottom": cloth!.kind; default: "all" }
-            guard let frames = art.parts[layer]?[kind]?.rows, !frames.isEmpty else { continue }
-            let moves = art.shift?[layer] ?? [], down = moves.indices.contains(frame) ? moves[frame] : 0
-            let main = rgb(["hair", "hairBack", "beard"].contains(layer) ? d.hair.color : layer == "glasses" ? d.glasses.color : cloth?.color ?? (layer == "shoes" ? d.shoes : d.skin)), second = cloth.map { rgb($0.second) } ?? main
-            for (y, row) in frames[min(frame, frames.count - 1)].enumerated() where y + down < h {
-                for (x, ch) in row.utf8.prefix(w).enumerated() {
-                    let base = cloth.map { patterned($0.pattern, x, y) } == true ? second : main
-                    let c: RGB? = switch Character(UnicodeScalar(ch)) {
-                    case "a": base
-                    case "b": shade(base)
-                    case "c": light(base)
-                    case "d": second
-                    case "e": shade(second)
-                    case "s": skin
-                    case "t": shade(skin)
-                    case "u": light(skin)
-                    case "o", "k": (27, 22, 38)
-                    case "w": (255, 253, 244)
-                    case "m": (163, 74, 62)
-                    default: nil
-                    }
-                    guard let c else { continue }
+        for (layer, pattern, part, down) in layers(art, s, d, shift) {
+            let (main, other) = colours(t, d, layer)
+            for (y, row) in part.enumerated() where y + down < h {
+                for (x, ch) in row.enumerated() {
+                    guard ch != ".", let c = (falls(pattern, x, y) ? other[ch] : nil) ?? main[ch] else { continue }
                     let i = ((y + down) * w + x) * 4
-                    (pixels[i], pixels[i + 1], pixels[i + 2], pixels[i + 3]) = (UInt8(c.0), UInt8(c.1), UInt8(c.2), 255)
+                    for k in 0..<3 { pixels[i + k] = UInt8(c[k]) }
+                    pixels[i + 3] = 255
                 }
             }
         }
         guard let data = CGDataProvider(data: Data(pixels) as CFData) else { return nil }
         return CGImage(width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue), provider: data, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
     }
+    // Line Art: the parts are drawings with letters in place of colours.
+    private static func trace(_ art: Art, _ t: Art.Style, _ s: Art.Drawings, _ d: Developer, _ shift: Int, _ scale: CGFloat) -> CGImage? {
+        let w = s.size[0], h = s.size[1], body = layers(art, s, d, shift).map { layer, _, part, down in
+            "<g transform=\"translate(.5 \(Double(down) + 0.5))\">\(colours(t, d, layer).main.reduce(part[0]) { $0.replacingOccurrences(of: "{\($1.key)}", with: hex($1.value)) })</g>"
+        }.joined()
+        let svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"\(w)\" height=\"\(h)\" viewBox=\"0 0 \(w) \(h)\" fill=\"none\" stroke=\"\(t.ink)\" stroke-width=\"1.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\(body)</svg>"
+        return NSImage(data: Data(svg.utf8)).flatMap { Theme.trace($0, CGRect(x: 0, y: 0, width: w, height: h), scale) }
+    }
 }
 
-// The developer at `cell` points to a cell, moving unless the Mac asks for less motion.
+// The developer as the theme in use draws them, as large as fits with whole points to an art unit; moving unless the Mac asks for less motion.
 struct PersonView: View {
-    let look: Developer; var cell: CGFloat = 6
+    let look: Developer; let theme: Theme; let space: CGSize
     @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.displayScale) private var backing
     var body: some View {
-        let images = Person.frames(look), fps = Person.art?.fps ?? 2
+        let size = Person.size(theme.id), cell = floor(min(space.width / max(1, size.width), space.height / max(1, size.height))), images = Person.frames(look, theme.id, pixels: cell * backing), fps = theme.file.workers.fps
         TimelineView(.periodic(from: .now, by: 1 / fps)) { t in
-            if !images.isEmpty { Image(decorative: images[still ? 0 : Int(t.date.timeIntervalSinceReferenceDate * fps) % images.count], scale: 1).resizable().interpolation(.none).frame(width: 28 * cell, height: 46 * cell) }
-        }
+            if !images.isEmpty { Image(decorative: images[still ? 0 : Int(t.date.timeIntervalSinceReferenceDate * fps) % images.count], scale: 1).resizable().interpolation(.none).frame(width: size.width * cell, height: size.height * cell) }
+        }.frame(width: space.width, height: space.height)
     }
 }
 
@@ -122,7 +178,7 @@ struct DeveloperEditor: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top, spacing: 20) {
                 VStack(spacing: 10) {
-                    PersonView(look: d).frame(width: 190, height: 290).background(Color(store.theme.panel2)).accessibilityElement().accessibilityLabel("Preview of your developer")
+                    PersonView(look: d, theme: store.theme, space: CGSize(width: 190, height: 290)).background(Color(store.theme.panel2)).accessibilityElement().accessibilityLabel("Preview of your developer")
                     Button("Surprise me") { draft = SURPRISES.filter { $0 != d }.randomElement() }.buttonStyle(.pixel)
                     Button("Start over") { draft = Developer() }.buttonStyle(.quiet)
                 }
@@ -144,10 +200,11 @@ struct DeveloperEditor: View {
     private func set(_ change: (inout Developer) -> Void) { var d = now; change(&d); draft = d }
     private func choices(_ d: Developer) -> some View {
         VStack(alignment: .leading, spacing: 18) {
+            group("Skin tone") { colours("Skin tone", SKIN, d.skin) { c in set { $0.skin = c } } }
             cloth("Top", "top", d.top, \.top, [("hoodie", "Hoodie"), ("shirt", "Button-up"), ("sweater", "Sweater")])
             cloth("Bottom", "bottom", d.bottom, \.bottom, [("jeans", "Jeans"), ("slacks", "Slacks"), ("skirt", "Skirt")])
             group("Hair") {
-                Drop(label: "Hair", options: [("waves", "Short waves (2c)"), ("curls", "Short curls (3a)"), ("crop", "Crop"), ("buzz", "Buzz cut"), ("bob", "Bob"), ("long", "Long"), ("bun", "Bun"), ("none", "None")], value: d.hair.kind) { k in set { $0.hair.kind = k } }.frame(maxWidth: 260)
+                Drop(label: "Hair", options: [("waves", "Short waves"), ("curls", "Short curls"), ("crop", "Crop"), ("buzz", "Buzz cut"), ("bob", "Bob"), ("long", "Long"), ("bun", "Bun"), ("none", "None")], value: d.hair.kind) { k in set { $0.hair.kind = k } }.frame(maxWidth: 260)
                 colours("Hair colour", HAIR, d.hair.color) { c in set { $0.hair.color = c } }
             }
             group("Facial hair") { pick("Facial hair", [("none", "None"), ("goatee", "Short goatee"), ("full", "Full short beard")], d.beard) { k in set { $0.beard = k } } }
@@ -155,7 +212,6 @@ struct DeveloperEditor: View {
                 pick("Glasses", [("none", "None"), ("round", "Round"), ("square", "Square"), ("browline", "Browline")], d.glasses.kind) { k in set { $0.glasses.kind = k } }
                 if d.glasses.kind != "none" { colours("Glasses colour", CLOTHES, d.glasses.color) { c in set { $0.glasses.color = c } } }
             }
-            group("Skin") { colours("Skin", SKIN, d.skin) { c in set { $0.skin = c } } }
             group("Shoes") { colours("Shoe colour", CLOTHES, d.shoes) { c in set { $0.shoes = c } } }
         }
     }

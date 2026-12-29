@@ -20,9 +20,9 @@ export function createHistory(adapters, index) {
   };
 }
 
+export const after = (a, b) => b.updatedAt - a.updatedAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 // Newest first, 50 at a time. `before` is where the last page ended.
 export function pageOf(rows, before, size = 50) {
-  const after = (a, b) => b.updatedAt - a.updatedAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
   const sorted = [...rows].sort(after);
   const [updatedAt, ...id] = String(before || '').split(' ');
   const from = before ? sorted.findIndex(r => after(r, { updatedAt: +updatedAt, id: id.join(' ') }) > 0) : 0;

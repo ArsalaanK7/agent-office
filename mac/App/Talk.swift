@@ -12,6 +12,15 @@ extension Store {
         Self.skillLists[key] = (Date(), items)
         return items
     }
+    // Someone with nothing to do goes back to the desk the moment the task is sent, not when the engine says so.
+    func giveTask(_ id: String, _ text: String) {
+        guard sent[id]?.kind != .sending else { return }
+        expect(id)
+        Task { if !(await run(id, text, "message", ["text": text, "when": "now"], done: "Started.")) { expect(id, false) } }
+    }
+    func answer(_ id: String, _ ask: Ask, _ o: Ask.Option? = nil, text: String = "") {
+        Task { if await run(id, o?.label ?? text, "answer", o.map { ["askId": ask.id, "optionId": $0.id] } ?? ["askId": ask.id, "text": text], done: "Answer sent.") { answered.insert(ask.id) } }
+    }
 }
 
 // A text box that grows with its text. Offers skills while it starts with "/", the way the tools' own command lines do.
@@ -86,6 +95,7 @@ struct TalkBox: View {
     var chat = false
     @FocusState private var focus: Bool
     @State private var askSince = Date.distantPast
+    @State private var tall: CGFloat = 0 // how high all of what it wants to do is
     private var text: String { store.draft(agent.id).trimmingCharacters(in: .whitespacesAndNewlines) }
     private var ask: Ask? { agent.asks ? agent.ask.flatMap { store.answered.contains($0.id) ? nil : $0 } : nil }
 
@@ -114,9 +124,11 @@ struct TalkBox: View {
         }.disabled(busy)
             // A new question can appear just as the user clicks: clicks that were meant for the old one are ignored.
             .onChange(of: agent.ask?.id) { _, now in if now != nil { askSince = Date() } }
-            .onAppear { if !(agent.asks && !(agent.ask?.options.isEmpty ?? true)) { focus = true } } // a question never puts a button under the Return key
-            .onChange(of: agent.id) { _, _ in focus = true }
+            .onAppear { if !(agent.asks && !(agent.ask?.options.isEmpty ?? true)) { soon { true } } } // a question never puts a button under the Return key
+            .onChange(of: agent.id) { _, _ in soon { true } }
+            .onChange(of: act.kind) { _, now in if now != .answer { soon { let w = NSApp.keyWindow ?? NSApp.mainWindow ?? NSApp.windows.first; return w?.firstResponder === w } } }
     }
+    private func soon(_ when: @escaping () -> Bool) { Task { try? await Task.sleep(for: .milliseconds(80)); if when() { focus = true } } }
 
     private func row<C: View>(@ViewBuilder _ c: () -> C) -> some View { HStack(spacing: 10, content: c) }
     private func box(_ label: String, _ placeholder: String, big: Bool, _ send: @escaping () -> Void) -> some View {
@@ -127,17 +139,18 @@ struct TalkBox: View {
         return Framed(label: ["permission": "Asks for permission", "input": "Waits for your input"][ask.kind] ?? "Has a question") {
             Text(ask.text).font(reading(17)).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
             if !ask.detail.isEmpty {
-                ScrollView { Text(ask.detail).font(.system(size: 14, design: .monospaced)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(12) }
+                ScrollView { Text(ask.detail).font(.system(size: 14, design: .monospaced)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(12).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tall = $0 } }
                     .frame(maxHeight: 200).fixedSize(horizontal: false, vertical: ask.detail.count < 400).background(Color(store.theme.bg)).accessibilityLabel(ask.kind == "permission" ? "What it wants to do" : "Details")
+                if tall > 201 { Hint("There is more. Scroll to read all of it.") }
             }
             if can { ForEach(ask.options) { o in option(ask, o) } }
             if typed || (can && !act.buttons.isEmpty) {
                 let send = { typed ? answer(ask) : message(act.buttons[0]) }
-                Text(!typed ? "Or say something else" : ask.options.isEmpty ? "Your answer" : "Or type your own").font(store.theme.body())
+                Text(!typed ? "Or say something else" : ask.options.isEmpty ? "Your answer" : ask.kind == "permission" ? "Or say what to do instead" : "Or type your own").font(store.theme.body())
                 box("Your answer", "Type here", big: false, send)
                 row {
                     if typed { Button("Send answer") { answer(ask) }.buttonStyle(.pixel(ask.options.isEmpty ? .go : .plain, wide: true)) }
-                    ForEach(Array(act.buttons.enumerated()), id: \.offset) { _, b in Button(b.text) { message(b) }.buttonStyle(.pixel(.plain, wide: true)) }
+                    if !typed { ForEach(Array(act.buttons.enumerated()), id: \.offset) { _, b in Button(b.text) { message(b) }.buttonStyle(.pixel(.plain, wide: true)) } } // these would not answer the question
                 }
             }
         }
@@ -161,6 +174,8 @@ struct TalkBox: View {
         VStack(alignment: .leading, spacing: 4) {
             if !s.text.isEmpty && !(chat && s.kind == .sent) { Text("You: \(s.text)").font(reading(15)).lineLimit(6) }
             Outcome(s.note, bad: s.kind == .failed)
+            let next = store.waiting.filter { $0 != agent.id }.count
+            if s.kind == .sent && next > 0 { Button("Next, \(next) \(next == 1 ? "needs" : "need") you") { store.nextWaiting() }.buttonStyle(.pixel(.plain, small: true)).help("Command+J") }
         }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 14).padding(.vertical, 10).background(Color(store.theme.bg))
     }
 
@@ -170,14 +185,7 @@ struct TalkBox: View {
         let words = switch b.how { case .about: "About \(who): \(t)"; case .pass: "Pass this on to \(who) and tell me what it answers: \(t)"; case .plain: t }
         Task { await store.run(id, t, "message", ["text": words, "when": b.when], to: b.to) }
     }
-    // Someone with nothing to do goes back to the desk the moment the task is sent, not when the engine says so.
-    private func giveTask() {
-        let t = text, id = agent.id
-        guard !t.isEmpty else { focus = true; return }
-        guard store.sent[id]?.kind != .sending else { return }
-        store.expect(id)
-        Task { if !(await store.run(id, t, "message", ["text": t, "when": "now"], done: "Started.")) { store.expect(id, false) } }
-    }
+    private func giveTask() { if text.isEmpty { focus = true } else { store.giveTask(agent.id, text) } }
     private func newInstead() {
         let a = agent
         store.newAgent(task: text, folder: a.folder, route: Route(provider: a.provider, harness: a.harness, account: a.account, model: a.model))
@@ -186,9 +194,7 @@ struct TalkBox: View {
     }
     private func answer(_ ask: Ask, _ o: Ask.Option? = nil) {
         guard Date().timeIntervalSince(askSince) > 0.6 else { return }
-        let t = o?.label ?? text, id = agent.id
-        guard !t.isEmpty else { focus = true; return }
-        Task { if await store.run(id, t, "answer", o.map { ["askId": ask.id, "optionId": $0.id] } ?? ["askId": ask.id, "text": t], done: "Answer sent.") { store.answered.insert(ask.id) } }
+        if o == nil && text.isEmpty { focus = true } else { store.answer(agent.id, ask, o, text: text) }
     }
 }
 func connectNote(_ h: Harness, _ on: Bool) -> String {
@@ -211,10 +217,11 @@ struct NamePlate: View {
             TextField("", text: $name).faded("Empty for the chat's own title", name.isEmpty).textFieldStyle(.plain).font(reading(17)).padding(.horizontal, 8).frame(minHeight: 36).modifier(Boxed(focused: true)).focused($focus).accessibilityLabel("Name")
                 .onSubmit { done(true) }.onExitCommand { done(false) }.onChange(of: focus) { _, now in if !now { done(true) } }.onAppear { focus = true }
         } else {
-            Button { start() } label: {
-                HStack(alignment: .firstTextBaseline, spacing: 8) { Text(agent.title).font(store.theme.head(17)).lineSpacing(6).multilineTextAlignment(.leading).lineLimit(lines); if agent.may.rename { Image(systemName: "pencil").font(.system(size: 13, weight: .bold)).foregroundStyle(Color(store.theme.muted)).accessibilityHidden(true) } }.contentShape(Rectangle())
-            }.buttonStyle(.plain).disabled(!agent.may.rename).help(agent.may.rename ? "Rename" : "").accessibilityAddTraits(.isHeader)
-                .onChange(of: store.editingName, initial: true) { _, now in if now { store.editingName = false; start() } }
+            let title = Text(agent.title).font(store.theme.head(17)).lineSpacing(6).multilineTextAlignment(.leading).lineLimit(lines)
+            if !agent.may.rename { title.accessibilityAddTraits(.isHeader) } else { Button { start() } label: {
+                HStack(alignment: .firstTextBaseline, spacing: 8) { title; Image(systemName: "pencil").font(.system(size: 13, weight: .bold)).foregroundStyle(Color(store.theme.muted)).accessibilityHidden(true) }.contentShape(Rectangle())
+            }.buttonStyle(.plain).help("Rename").accessibilityAddTraits(.isHeader)
+                .onChange(of: store.editingName, initial: true) { _, now in if now { store.editingName = false; start() } } }
         }
     }
     private func start() { guard agent.may.rename else { return }; name = agent.name; editing = true }
@@ -251,17 +258,17 @@ struct Opener: View {
         let boss = store.agent(agent.parentId), chat = agent.may.open ? agent : boss?.may.open == true ? boss : nil // an employee is reached through its manager
         let chosen = store.harness(store.settings.openWith[agent.provider]), h = chosen?.installed == true ? chosen : store.harness(agent.harness)
         if !agent.gone, let here = chat ?? (agent.folder != nil ? agent : nil) {
-            HStack(spacing: 8) {
-                Hint("Open in").fixedSize()
+            let buttons = Group {
                 if chat != nil || h?.id != agent.harness {
                     if let app = h?.app, app.installed { go(here, "app", app.label, "Opening the \(app.label).") }
                     if let cli = h?.cli, !cli.isEmpty { go(here, "cli", cli, "Opening \(cli).") }
                 }
                 go(here, "shell", "Terminal", "Opening a terminal.")
-            }.accessibilityElement(children: .contain).accessibilityLabel("Open in")
+            }
+            ViewThatFits(in: .horizontal) { HStack(spacing: 8) { Hint("Open in").fixedSize(); buttons }; VStack(alignment: .leading, spacing: 8) { Hint("Open in"); buttons } }.accessibilityElement(children: .contain).accessibilityLabel("Open in")
         }
     }
     private func go(_ here: Agent, _ where_: String, _ label: String, _ done: String) -> some View {
-        Button(label) { Task { await store.run(agent.id, "", "open", ["in": where_], to: here.id, done: done) } }.buttonStyle(.pixel(.plain, small: true, wide: true))
+        Button(label) { Task { await store.run(agent.id, "", "open", ["in": where_], to: here.id, done: done) } }.buttonStyle(.pixel(.plain, small: true))
     }
 }

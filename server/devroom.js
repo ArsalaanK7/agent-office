@@ -9,10 +9,12 @@ import * as git from './git.js';
 import { clip, isDir, Problem, readJson, writePrivate } from './lib.js';
 import { listening, stopPort } from './ports.js';
 import * as pulls from './prs.js';
+import { summary } from './summary.js';
 import { askFor, commandIn, createTests, detect } from './tests.js';
 
 // `start(way, words, name)` starts an agent that may only read; `message(id, text)` asks one that is here already.
-export function createDevRoom({ at, project, start, message, turnOver, shells, changed, file }) {
+// `people()`: who is in the office and where; `trash(files)`: puts them in the Trash.
+export function createDevRoom({ at, project, start, message, turnOver, shells, changed, file, people, trash }) {
   const tests = createTests({ changed }), fills = new Map(); // folder -> { id, status, command, since }
   // Questions about pull requests and what came back, kept so that an answer can be read after its agent has left.
   let answers = readJson(file, []);
@@ -35,6 +37,8 @@ export function createDevRoom({ at, project, start, message, turnOver, shells, c
 
   const get = {
     ports: async () => ({ items: await listening({ shells: shells() }) }),
+    summary: async (p, q) => summary(q.days),
+    worktrees: async p => git.worktrees(p.root, people),
     files: async (p) => editor.files(p.root),
     file: async (p, q) => editor.read(p.root, q.path),
     sides: async (p, q) => editor.sides(p.root, q.path),
@@ -54,6 +58,7 @@ export function createDevRoom({ at, project, start, message, turnOver, shells, c
   };
   const act = {
     stopport: async (p, b) => stopPort(b, { shells: shells() }),
+    dropworktree: async (p, b) => git.dropWorktree(p.root, b, { people, trash }),
     save: async (p, b) => editor.write(p.root, b),
     review: async (p, b) => pulls.review(repo(p), b.n, b),
     reply: async (p, b) => pulls.reply(repo(p), b.n, b),
@@ -76,10 +81,10 @@ export function createDevRoom({ at, project, start, message, turnOver, shells, c
       return { id };
     },
   };
-  // Without a place there is nothing to look at, except for the ports, which belong to the whole Mac.
+  // Without a place there is nothing to look at, except for the ports, which belong to the whole Mac, and the summary, which is about the user.
   const run = (table, what, b, second) => {
     if (!Object.hasOwn(table, what)) throw new Problem('There is nothing here. Reload the page.', 404);
-    return ['ports', 'stopport'].includes(what) ? table[what](null, second) : place(b).then(p => table[what](p, second));
+    return ['ports', 'stopport', 'summary'].includes(what) ? table[what](null, second) : place(b).then(p => table[what](p, second));
   };
   return {
     get: async (what, q) => run(get, what, q, q),

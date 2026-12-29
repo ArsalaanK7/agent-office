@@ -409,11 +409,13 @@ export default ctx => {
           if (!f.endsWith('.jsonl')) continue;
           if (++n % 100 === 0) await pause(); // thousands of chats must not freeze the page
           const x = ctx.index.get(path.join(root, d, f), about);
-          if (x && !x.folder.startsWith(ctx.aside)) out.push({ id: f.slice(0, -6), ...x });
+          if (x && !x.folder.startsWith(ctx.aside)) out.push({ id: f.slice(0, -6), file: path.join(root, d, f), ...x });
         }
       }
       return out;
     },
+
+    parse: chat,
 
     pending: (id, rec) => (rec || strangers.get(id))?.pending,
 

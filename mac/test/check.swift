@@ -35,11 +35,24 @@ func differs(_ a: Any, _ b: Any, _ at: String) -> String? {
     return a is NSNull && b is NSNull ? nil : "\(at): \(a) and \(b)"
 }
 
+// What is worth an alert: before, now, the setting, in a review, and the answer.
+func news() throws -> Int {
+    func a(_ status: String, _ more: String = "\"owned\":true") throws -> Agent { try JSONDecoder().decode(Agent.self, from: Data("{\"id\":\"1\",\"status\":\"\(status)\",\(more)}".utf8)) }
+    let ask = { (id: String, mine: Bool) in "\"owned\":\(mine),\"ask\":{\"id\":\"\(id)\"}" }, busy = try a("working"), first = try a("alert", ask("1", true))
+    let cases: [(Agent?, Agent, String, Bool, Bool)] = [
+        (busy, first, "asks", false, true), (nil, first, "all", false, true), (first, first, "all", false, false), (first, try a("question", ask("2", true)), "asks", false, true), (busy, first, "off", false, false),
+        (busy, try a("alert", ask("1", false)), "all", false, false), (busy, try a("alert", ask("1", false) + ",\"can\":{\"answer\":true}"), "all", false, true),
+        (busy, try a("done"), "all", false, true), (busy, try a("done"), "asks", false, false), (busy, try a("done"), "all", true, false), (nil, try a("done"), "all", false, false), (try a("done"), try a("idle"), "all", false, false),
+        (busy, try a("error"), "asks", false, true), (busy, try a("done", "\"owned\":false"), "all", false, false), (busy, try a("done", "\"owned\":true,\"parentId\":\"2\""), "all", false, false),
+    ]
+    return cases.enumerated().filter { n, c in isNews(c.0, c.1, c.2, inReview: c.3) != c.4 ? { print("alert case \(n) is wrong"); return true }() : false }.count
+}
+
 @main @MainActor enum Check {
     static func main() throws {
         let data = try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1])), web = URL(fileURLWithPath: CommandLine.arguments[2])
         let input = try JSONDecoder().decode(Input.self, from: data), all = (try JSONSerialization.jsonObject(with: data) as! [String: Any])["cases"] as! [[String: Any]]
-        var themes: [String: ThemeFile] = [:], wrong = 0, layouts = 0, spent = 0.0, slowest = (0.0, 0.0, "")
+        var themes: [String: ThemeFile] = [:], wrong = try news(), layouts = 0, spent = 0.0, slowest = (0.0, 0.0, "")
         for (n, c) in input.cases.enumerated() {
             if themes[c.theme] == nil { themes[c.theme] = try JSONDecoder().decode(ThemeFile.self, from: Data(contentsOf: web.appendingPathComponent("themes/\(c.theme)/theme.json"))) }
             let t = themes[c.theme]!, isTower = c.world == "tower", seating = Seating(), right = all[n]["out"] as! [[String: Any]]

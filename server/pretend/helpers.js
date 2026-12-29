@@ -19,7 +19,7 @@ export const cleanEnv = extra => ({ ...Object.fromEntries(Object.entries(process
 export function pretendMac(dir) {
   const bin = path.join(dir, 'Trash'), did = [];
   return {
-    did, bin, folder: '',
+    did, bin, folder: '', amphetamine: { installed: () => false },
     appsFor: async schemes => Object.fromEntries(schemes.map(s => [s, `/Applications/${s === 'codex' ? 'ChatGPT' : s === 'claude' ? 'Claude' : s}.app`])),
     openInTerminal: async (folder, args) => { did.push(['cli', folder, args.join(' ')]); },
     openLink: async link => { did.push(['app', link]); },

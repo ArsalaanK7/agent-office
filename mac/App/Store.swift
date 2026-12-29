@@ -3,10 +3,10 @@ import AppKit
 import Observation
 import SwiftUI
 
-enum Sheet: Equatable { case settings(String), setup, review(String?), rounds(String), remove([String]), hand(Hand) }
+enum Sheet: Equatable { case search, settings(String), setup, review(String?), rounds(String), remove([String]), hand(Hand) }
 struct Place: Equatable { var folder = ""; var agent: String?; var tab = "git" } // agent: whose copy, nil for the folder itself
 struct Sent: Equatable { enum Kind { case sending, sent, failed }; var text: String, note: String, kind: Kind }
-struct TerminalOrder: Equatable { var id = UUID(); var folder: String?; var agent: String?; var args: [String]?; var title: String?; var type: String? }
+struct TerminalOrder: Equatable { var id = UUID(); var folder: String?; var agent: String?; var args: [String]?; var title: String?; var type: String?; var show: String? } // show: one that is open already
 
 @MainActor @Observable final class Store {
     private(set) var state: OfficeState?
@@ -29,6 +29,10 @@ struct TerminalOrder: Equatable { var id = UUID(); var folder: String?; var agen
     var sent: [String: Sent] = [:]
     var drafts: [String: String] = [:]
     var formGiven: (task: String, folder: String?, route: Route?)? // for the front desk's form, from an agent that cannot take the work
+    var formCalls = 0
+    var narrow = false // too narrow for the panel beside a pop-up, a chat or the developer room
+    private var covered: Bool { selected != nil || chat != nil || dev != nil }
+    var panelShows: Bool { panelOpen && !(narrow && covered) }
     var readNotice = ""
     var readShares = ""       // the warning about a shared copy that was read
     @ObservationIgnored let prefs = Prefs()
@@ -36,6 +40,7 @@ struct TerminalOrder: Equatable { var id = UUID(); var folder: String?; var agen
     // Set by the scene: where a worker stands, from the top left of the world, and bringing one into view.
     @ObservationIgnored var frameOf: (String) -> CGRect? = { _ in nil }
     @ObservationIgnored var reveal: (String) -> Void = { _ in }
+    @ObservationIgnored var bringForward: () -> Void = {} // the window, from behind other apps or the Dock
     var sceneMoved = 0          // counts up when the scene scrolled or was laid out, so the pop-up follows
 
     @ObservationIgnored private let seating = Seating()
@@ -102,7 +107,7 @@ struct TerminalOrder: Equatable { var id = UUID(); var folder: String?; var agen
         }
     }
     func take(_ s: OfficeState) {
-        let first = latest == nil, before = seen
+        let first = latest == nil, before = seen, was = latest?.agents
         latest = s
         notice = ""
         seen = (s.settings.theme, s.settings.world, s.settings.time)
@@ -112,6 +117,7 @@ struct TerminalOrder: Equatable { var id = UUID(); var folder: String?; var agen
         if !seen.theme.isEmpty && seen.theme != before.theme && seen.theme != theme.id { wear(seen.theme) }
         if !seen.time.isEmpty && seen.time != before.time { time = seen.time; prefs["time", ""] = time }
         if first && !s.settings.setupDone { sheet = .setup }
+        if let was { Alerts.one.hear(self, was, s.agents) }
     }
     func ingest() {
         guard var s = latest else { return }
@@ -185,9 +191,9 @@ struct TerminalOrder: Equatable { var id = UUID(); var folder: String?; var agen
         dev = place
     }
     func openTerminal(_ order: TerminalOrder) { openDev(folder: order.folder, agent: order.agent, tab: "terminal"); terminalOrder = order }
-    func show(_ tab: String) { self.tab = tab; panelOpen = true; prefs["tab", ""] = tab; prefs["panel", true] = true }
-    func togglePanel() { panelOpen.toggle(); prefs["panel", true] = panelOpen }
-    func newAgent(task: String = "", folder: String? = nil, route: Route? = nil) { sheet = nil; if route != nil || !task.isEmpty { formGiven = (task, folder, route) }; show("desk") }
+    func show(_ tab: String) { if narrow { (selected, chat, dev) = (nil, nil, nil) }; self.tab = tab; panelOpen = true; prefs["tab", ""] = tab; prefs["panel", true] = true }
+    func togglePanel() { if narrow && covered { return show(tab) }; panelOpen.toggle(); prefs["panel", true] = panelOpen }
+    func newAgent(task: String = "", folder: String? = nil, route: Route? = nil) { sheet = nil; formCalls += 1; if route != nil || !task.isEmpty { formGiven = (task, folder, route) }; show("desk") }
     func nextWaiting() { let ids = waiting; guard !ids.isEmpty else { return }; go(ids[((ids.firstIndex(of: selected ?? chat ?? "") ?? -1) + 1) % ids.count]) }
     // Escape takes one step back.
     func back() { if sheet != nil { sheet = nil } else if dev != nil { dev = nil } else if chat != nil { chat = nil } else if selected != nil { selected = nil } else { big = nil } }

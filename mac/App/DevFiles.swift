@@ -123,7 +123,19 @@ func matches(_ query: String, _ paths: [(path: String, low: String)]) -> [String
 @MainActor @Observable final class Shelf {
     private static var kept: [String: Shelf] = [:]
     static func of(_ place: Place) -> Shelf { let k = place.agent ?? place.folder; let s = kept[k] ?? Shelf(place); kept[k] = s; return s }
-    static var unsaved: [OpenFile] { kept.values.flatMap(\.files).filter(\.dirty) }
+    static var all: [OpenFile] { kept.values.flatMap(\.files).sorted { ($0.path, $0.place.folder) < ($1.path, $1.place.folder) } }
+    static var unsaved: [OpenFile] { all.filter(\.dirty) }
+    // Opens the room at a file that is open somewhere. Where the room would not stay at the file's own place (see `settle` there), the file comes along.
+    static func show(_ f: OpenFile, _ at: NSRange?, _ store: Store) {
+        guard var place = kept.values.first(where: { s in s.files.contains { $0 === f } })?.place else { return }
+        if !store.team(place.folder).contains(where: { $0.id == place.agent }), place.agent != nil || store.dev?.folder != place.folder { place.agent = store.first(place.folder) }
+        let s = of(place)
+        if s.files.contains(where: { $0 === f }) { s.current = f.id } else { s.bring(f) }
+        place.tab = "files"
+        (store.chat, store.selected, store.dev) = (nil, nil, place)
+        // Once it is in the window: before that there is nothing to scroll.
+        if let at { Task { try? await Task.sleep(for: .milliseconds(100)); if NSMaxRange(at) <= f.box.view.textStorage!.length { f.box.view.setSelectedRange(at); f.box.view.scrollRangeToVisible(at) } } }
+    }
     @ObservationIgnored private let place: Place
     private init(_ place: Place) { self.place = place }
     // Unsaved files on other shelves: of another folder, or of an agent that is no longer here.
@@ -247,7 +259,7 @@ struct FilesTab: View {
                 Text(r.name).font(.system(size: 13, design: .monospaced)).lineLimit(1).truncationMode(.head).frame(maxWidth: .infinity, alignment: .leading)
                 if let state { Text(state).font(reading(12)).foregroundStyle(Color(readable(state == "Conflict" || state == "Deleted" ? t.bad : state == "Changed" ? t.accent : t.good, on: t))).fixedSize() }
                 if dot { Text("•").foregroundStyle(Color(readable(t.accent, on: t))).accessibilityLabel("Holds changes") }
-            }.padding(.leading, 10 + CGFloat(r.depth) * 14).padding(.trailing, 10).frame(minHeight: 26).background(Color(s.file?.path == r.path && s.file?.guest == false && !r.folder ? t.panel2 : .clear)).contentShape(Rectangle())
+            }.padding(.leading, 10 + CGFloat(r.depth) * 14).padding(.trailing, 10).frame(minHeight: 30).background(Color(s.file?.path == r.path && s.file?.guest == false && !r.folder ? t.panel2 : .clear)).contentShape(Rectangle())
         }.buttonStyle(.plain).help(r.path).accessibilityValue(r.folder ? open ? "Open" : "Closed" : "")
     }
 

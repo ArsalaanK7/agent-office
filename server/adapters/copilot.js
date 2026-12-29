@@ -95,5 +95,6 @@ export default acpAdapter({
   plan: async bin => planOf(await quota(bin)),
   others: async window => (await chats(null, window)).map(({ id, file, ...x }) => ({ id: `copilot:${id}`, ...x, ...tail(file, about), used: used(id), status: Date.now() - x.updatedAt < 15_000 ? 'working' : 'idle', turn: lastTurn(file, copilotTurn) })),
   history: ctx => chats(ctx),
+  parse: events,
   log: (id, before) => (/^[\w-]+$/.test(id) ? page(path.join(root(), id, 'events.jsonl'), before, events) : null),
 });

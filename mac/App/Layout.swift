@@ -118,8 +118,8 @@ enum Geometry {
     static func musts(_ id: String, _ o: Options) -> [Block] {
         (["break": ["snackbar", "plant"], "dev": ["bench", "developer", "plant"]][id] ?? ["plant"]).map { Block(name: $0, w: o.size[$0]?.w ?? 0, h: o.size[$0]?.h ?? 0) }
     }
-    // The person in the developer room is as tall as a worker with its desk, and 28 to 46 wide (web/developer.json).
-    static func withDeveloper(_ o: Options) -> Options { var o = o; o.size["developer"] = Size(w: (o.boss.h * 28 + 45) / 46, h: o.boss.h); return o }
+    // The person in the developer room stands four fifths as tall as a worker with its desk, which holds every set of web/developer.json.
+    static func withDeveloper(_ o: Options) -> Options { var o = o; o.size["developer"] = Size(w: (o.boss.h * 3 + 4) / 5, h: (o.boss.h * 4 + 4) / 5); return o }
     static func seats(_ ids: [String], _ kind: Kind, _ box: Size) -> [Block] { ids.map { Block(id: $0, kind: kind, w: box.w, h: box.h) } }
     static func plus(_ t: Team, _ o: Options) -> [Block] { t.more > 0 ? [Block(id: t.id, kind: .plus, n: t.more, w: o.plus.w, h: o.plus.h)] : [] }
 

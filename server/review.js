@@ -4,6 +4,7 @@ import { running } from './place.js';
 
 export const ENDING = 'End your reply with exactly one line, on its own: "REVIEW: CLEAN" if nothing needs fixing, or "REVIEW: CHANGES" if something does.';
 export const BUILT_IN = 'Review the changes at the end of this message. Read the files around them where you need to. List the real problems with file and line, most serious first.';
+export const AGAIN = 'The developer made changes. Review them again, the same way, as they are now.';
 export const verdict = text => String(text).trim().split('\n').pop().replace(/[*_`]/g, '').trim().match(/^REVIEW: (CLEAN|CHANGES)$/)?.[1] || '';
 
 export function step(review, event) {

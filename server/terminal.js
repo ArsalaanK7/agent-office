@@ -27,6 +27,15 @@ async function helper(dir) {
   }
 }
 
+// The words a program wrote, without colours, window titles and corrected typing. Where it moved the cursor, a gap.
+export function wordsOf(s) {
+  const out = [];
+  for (const c of s.replace(/\x1b(?:[\]P_^][^\x07\x1b]*(?:\x07|\x1b\\)?|\[[0-?]*[ -/]*([@-~])|[ -/]*[0-~])/g, (_, move) => (move === 'C' ? ' ' : 'Hf'.includes(move) ? '\n' : '')).replace(/\r+\n?/g, '\n')) {
+    if (c === '\b') { if (out.length && out.at(-1) !== '\n') out.pop(); } else if (c >= ' ' || c === '\n' || c === '\t') out.push(c);
+  }
+  return out.join('');
+}
+
 export function createTerminals({ dir }) {
   const all = new Map(), watchers = new Set();
   let size = '80 24', closed = false;
@@ -91,7 +100,7 @@ export function createTerminals({ dir }) {
   };
 
   return {
-    open, list, shells: () => [...all.values()].filter(t => !t.ended).map(t => ({ pid: t.proc.pid, title: t.title })),
+    open, list, seen: () => [...all.values()].map(({ id, title, folder, seen }) => ({ id, title, folder, seen })), shells: () => [...all.values()].filter(t => !t.ended).map(t => ({ pid: t.proc.pid, title: t.title })),
     watch(res) {
       tell('list', list(), [res]);
       for (const t of all.values()) if (t.seen) tell('seen', { id: t.id, text: t.seen }, [res]);

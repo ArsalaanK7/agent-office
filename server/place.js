@@ -1,7 +1,7 @@
 // Who sits where (SPEC section 4), in one pure function. The page only draws what this says.
 import { LEAVE, MINUTE } from './lib.js';
 
-const atWork = a => ['working', 'thinking', 'question', 'input', 'alert'].includes(a.status);
+export const atWork = a => ['working', 'thinking', 'question', 'input', 'alert'].includes(a.status);
 const finished = a => a.status === 'done' || a.status === 'idle';
 // A manager that uses an MCP server is shown with a helper in the hard hat beside it, and keeps its own clothes. The helper
 // is only a picture of that work: it takes no messages, has its manager's chat, and leaves with the turn.

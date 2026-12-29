@@ -26,12 +26,13 @@ private struct UsualModel: View {
 }
 
 struct SettingsSheet: View {
+    static let tabs = [(id: "defaults", label: "Defaults"), ("providers", "Providers"), ("tools", "Tools"), ("staff", "Agents"), ("look", "Look"), ("developer", "Developer")]
     @Environment(Store.self) var store
     @State var page: String
     var body: some View {
         VStack(spacing: 0) {
             SheetHead(title: "Settings")
-            Tabs(tabs: [("defaults", "Defaults"), ("providers", "Providers"), ("tools", "Tools"), ("staff", "Agents"), ("look", "Look"), ("developer", "Developer")], value: page) { page = $0 }
+            Tabs(tabs: Self.tabs, value: page) { page = $0 }
             ScrollView {
                 VStack(alignment: .leading, spacing: 26) {
                     switch page {
@@ -39,7 +40,7 @@ struct SettingsSheet: View {
                     case "tools": ToolsPage()
                     case "staff": StaffPage()
                     case "look": LookPage()
-                    case "developer": DeveloperEditor().field("Your developer", hint: "The person in the developer room.")
+                    case "developer": DeveloperEditor().field("Your developer", hint: "The person in the developer room. Each theme draws them in its own colours.")
                     default: DefaultsPage()
                     }
                 }.padding(22).frame(maxWidth: .infinity, alignment: .leading)
@@ -124,12 +125,21 @@ private struct ProvidersPage: View {
 private struct ToolsPage: View {
     @Environment(Store.self) var store
     @State private var server = ""
+    @State private var asking = "" // the server that is about to go
     @FocusState private var focus: Bool
     var body: some View {
         VStack(alignment: .leading, spacing: 8) { Choices(label: "Terminals open in", options: [Choice(id: "cli", label: "Your terminal app"), Choice(id: "here", label: "Agent Office")], value: store.settings.terminal) { store.save("term", ["terminal": $0]) }; Outcome(store, "term") }.field("Terminals open in")
         ForEach((store.state?.harnesses ?? []).sorted { $0.installed && !$1.installed }) { h in tool(h); Color(store.theme.panel2).frame(height: 2) }
         VStack(alignment: .leading, spacing: 10) {
-            ForEach(store.state?.mcp ?? []) { s in HStack { Text(s.name); Hint(s.what); Spacer(); Button("Remove") { Task { await store.change("mcp", done: "Removed.") { try await $0.call("POST", "/mcp", ["remove": s.name]) } } }.buttonStyle(.quiet).accessibilityLabel("Remove \(s.name)") } }
+            ForEach(store.state?.mcp ?? []) { s in HStack { Text(s.name); Hint(s.what); Spacer(); if asking != s.name { Button("Remove") { asking = s.name }.buttonStyle(.quiet).accessibilityLabel("Remove \(s.name)") } }
+                if asking == s.name {
+                    Hint("Its settings go with it, and any key in them. There is no way back.")
+                    HStack(spacing: 10) {
+                        Button("Yes, remove it") { asking = ""; Task { await store.change("mcp", done: "Removed.") { try await $0.call("POST", "/mcp", ["remove": s.name]) } } }.buttonStyle(.pixel(.bad, small: true))
+                        Button("Keep it") { asking = "" }.buttonStyle(.pixel(.plain, small: true))
+                    }
+                }
+            }
             Text("Add a server").font(store.theme.body())
             WriteBox(label: "Add a server", placeholder: #"{ "mcpServers": { "name": { "command": "npx", "args": ["..."] } } }"#, text: $server, lines: 4...12, skills: false, focused: $focus, send: add)
             Button("Add", action: add).buttonStyle(.go); Outcome(store, "mcp")
@@ -161,6 +171,12 @@ private struct StaffPage: View {
     var body: some View {
         let s = store.settings, able = (store.state?.harnesses ?? []).filter { $0.installed && $0.canStart }, d = s.delegate ?? Delegate(), offer = store.state?.delegation?.offer ?? []
         let local = (store.state?.providers ?? []).contains { $0.options.contains { $0.ready && $0.models.contains(where: \.local) } }
+        VStack(alignment: .leading, spacing: 8) {
+            Choices(label: "Alerts", options: [Choice(id: "all", label: "Needs me or is done"), Choice(id: "asks", label: "Needs me"), Choice(id: "off", label: "Never")], value: s.alerts) { store.save("alerts", ["alerts": $0]) }
+            Check(label: "Make alerts look like Mac notifications", on: s.macAlerts, disabled: s.alerts == "off") { store.save("alerts", ["macAlerts": $0]) }
+            if s.alerts != "off" { AlertPreview() }
+            Outcome(store, "alerts")
+        }.field("Show an alert when an agent", hint: "A small card in the corner of the screen while Agent Office is not in front. You can answer right there, or click it to open the agent.")
         Minutes(id: "break", key: "breakMinutes", least: 1, now: s.breakMinutes).field("Go to the break room after", hint: "How long a finished agent stays at its desk with nothing new to do. 1 to 300 minutes.")
         Minutes(id: "rest", key: "restMinutes", least: 0, now: s.restMinutes).field("Rest in the break room for", hint: "Finished agents wait there. After this time you find it in History. Up to 300 minutes, and 0 keeps them there.")
         VStack(alignment: .leading, spacing: 14) {
@@ -174,6 +190,7 @@ private struct StaffPage: View {
                 }
             }
         }.field("Permissions", hint: "What new agents start with. You can change it for each one.")
+        awake(store.state?.awake ?? Awake(), s.awake.isEmpty ? "off" : s.awake).field("Keep this Mac awake", hint: "Only while agents work, so that they can go on while you are away.")
         VStack(alignment: .leading, spacing: 4) {
             Check(label: "Use cheaper helpers", hint: "Smaller models of the same company, in the agent's own tool.", on: d.cheaper) { help("cheaper", $0) }
             Check(label: "Use models on this Mac", hint: local ? "They cost nothing, and nothing leaves this Mac." : "No model found on this Mac. Install Ollama from ollama.com and download a model with it. It shows up here by itself.", on: d.local && local, disabled: !local) { help("local", $0) }
@@ -189,6 +206,21 @@ private struct StaffPage: View {
             Told(id: "handoff", label: "How to hand on work", own: s.handoff, usual: store.state?.delegation?.handoff ?? "")
             if let note = store.state?.delegation?.note, !note.isEmpty { Framed(label: "Added by itself") { Text(note).font(reading(15)).textSelection(.enabled) } }
         }.field("What new agents are told")
+        VStack(alignment: .leading, spacing: 18) {
+            Told(id: "reviewer", label: "First round, without a skill", own: s.reviewer, usual: store.state?.delegation?.reviewer ?? "", done: "Saved. New reviews use it.")
+            Told(id: "reviewAgain", label: "Later rounds, after the fixes", own: s.reviewAgain, usual: store.state?.delegation?.reviewAgain ?? "", done: "Saved. The next round uses it.")
+        }.field("What reviewers are asked", hint: "The changes, \u{201C}change nothing\u{201D} and how to end the reply are always added. To use a review skill for the first round, pick it under How when you start a review.")
+    }
+    private func awake(_ a: Awake, _ now: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Choices(label: "Keep this Mac awake", options: [Choice(id: "off", label: "No"), Choice(id: "mac", label: "With macOS"), Choice(id: "amphetamine", label: "With Amphetamine", off: a.amphetamine ? "" : "Amphetamine is not installed.")], value: now) { store.save("awake", ["awake": $0]) }
+            if now == "mac" { Hint("This Mac does not go to sleep by itself while an agent works, nor for a minute after. Its screen may turn off. Closing the lid still puts a MacBook to sleep.") }
+            if now == "amphetamine" { Hint("Agent Office starts a session in Amphetamine when an agent works and ends it a minute after. A session you started yourself is left alone. macOS asks once if Agent Office may control Amphetamine: allow it. Closing the lid still puts a MacBook to sleep, unless you allow a closed lid in Amphetamine's own settings.") }
+            if !a.amphetamine && now != "amphetamine" { Hint("Amphetamine is not installed. Get it from the App Store to use it here.") }
+            Outcome(a.why, bad: true)
+            if a.on { Hint("Awake now, \(a.by == "amphetamine" ? "with Amphetamine" : "with macOS itself").") }
+            Outcome(store, "awake")
+        }
     }
     private func help(_ key: String, _ on: Bool) { store.save("help", ["delegate": [key: on]]) }
 }
@@ -211,7 +243,7 @@ private struct Minutes: View {
 }
 private struct Told: View {
     @Environment(Store.self) var store
-    let id: String, label: String; let own: String?; let usual: String
+    let id: String, label: String; let own: String?; let usual: String; var done = "Saved. New agents are told this."
     @State private var text = ""
     @FocusState private var focus: Bool
     var body: some View {
@@ -221,8 +253,9 @@ private struct Told: View {
             HStack(spacing: 14) { Button("Save", action: save).buttonStyle(.go).disabled(text == own ?? usual); if own != nil { Button("Use the original text") { text = usual; store.save(id, [id: NSNull()], done: "Back to the original text.") }.buttonStyle(.quiet) } }
             Outcome(store, id)
         }.onChange(of: own ?? usual, initial: true) { was, now in if text.isEmpty || text == was { text = now } } // what is being typed stays, whatever arrives from the engine
+            .onDisappear { if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && text != own ?? usual { save() } }
     }
-    private func save() { store.save(id, [id: text], done: "Saved. New agents are told this.") }
+    private func save() { store.save(id, [id: text], done: done) }
 }
 
 private struct LookPage: View {

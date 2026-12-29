@@ -16,6 +16,7 @@ func count(_ n: Double) -> String {
 private let clock: DateFormatter = { let f = DateFormatter(); f.setLocalizedDateFormatFromTemplate("jmm"); return f }()
 private let day: DateFormatter = { let f = DateFormatter(); f.setLocalizedDateFormatFromTemplate("EEEdMMM"); return f }()
 private let full: DateFormatter = { let f = DateFormatter(); f.setLocalizedDateFormatFromTemplate("dMMMy"); return f }()
+private let ahead: DateFormatter = { let f = DateFormatter(); f.setLocalizedDateFormatFromTemplate("EEEdMMMjmm"); return f }()
 private let soon: DateFormatter = { let f = DateFormatter(); f.setLocalizedDateFormatFromTemplate("EEEjmm"); return f }()
 func when(_ ms: Double, now: Date = Date()) -> String {
     let t = Date(timeIntervalSince1970: ms / 1000), c = Calendar.current, days = c.dateComponents([.day], from: c.startOfDay(for: t), to: c.startOfDay(for: now)).day ?? 0
@@ -23,6 +24,12 @@ func when(_ ms: Double, now: Date = Date()) -> String {
     if days == 0 { return clock.string(from: t) }
     if days == 1 { return "Yesterday, \(clock.string(from: t))" }
     return (days < 200 ? day : full).string(from: t)
+}
+let EVERY: [(id: String, label: String)] = [("", "Never"), ("day", "Every day"), ("weekdays", "Weekdays"), ("week", "Every week")]
+// A time still to come: "tomorrow, 09:00".
+func comes(_ ms: Double) -> String {
+    let t = Date(timeIntervalSince1970: ms / 1000), c = Calendar.current
+    return c.isDateInToday(t) ? "today, \(clock.string(from: t))" : c.isDateInTomorrow(t) ? "tomorrow, \(clock.string(from: t))" : ahead.string(from: t)
 }
 func resets(_ ms: Double, now: Date = Date()) -> String {
     let t = Date(timeIntervalSince1970: ms / 1000), left = t.timeIntervalSince(now)
@@ -66,6 +73,15 @@ func contextLines(_ u: Used?) -> [String] {
 // What a review says without the fixed last line that the engine reads.
 func clean(_ text: String) -> String {
     text.replacingOccurrences(of: #"(?m)\n*^\s*REVIEW: (CLEAN|CHANGES)\s*$"#, with: "", options: .regularExpression).trimmingCharacters(in: .whitespacesAndNewlines)
+}
+
+// Whether the user should hear about an agent now: it waits for them and did not before, or it has finished. `wants`: the setting.
+// Chats in other windows only count when they can be answered from here; whoever types there sees them end.
+func isNews(_ was: Agent?, _ now: Agent, _ wants: String, inReview: Bool = false) -> Bool {
+    if wants == "off" { return false }
+    if now.asks { return (now.owned || now.may.answer) && !(was?.asks == true && was?.ask?.id == now.ask?.id) }
+    guard now.owned, now.parentId == nil, let was, was.isBusy || was.asks else { return false }
+    return now.status == "error" || (wants == "all" && !now.isBusy && !inReview) // a review goes on by itself after each turn
 }
 
 // ---- what the user can do. Nothing that would fail gets a button; `why` says what is missing.

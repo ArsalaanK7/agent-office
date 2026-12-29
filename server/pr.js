@@ -37,11 +37,12 @@ export function fillIn(body, commits) {
 
 export const gh = (folder, args, input) => run(which('gh'), args, { cwd: folder, input, timeout: 60_000, env: { GH_PROMPT_DISABLED: '1', NO_COLOR: '1' } });
 
+export const NO_GH = 'The GitHub command line, gh, is not installed. Get it from cli.github.com, then come back.';
 // What stands between this repository and GitHub, or ''.
 export async function reach(root) {
   const remote = (await git.look(root, ['remote', 'get-url', 'origin']).catch(() => '')).trim();
   if (!remote) return 'This repository has no remote called origin. Add one with git remote add, then try again.';
-  if (!which('gh')) return 'The GitHub command line, gh, is not installed. Get it from cli.github.com, then come back.';
+  if (!which('gh')) return NO_GH;
   return /(^|@|\/\/)[^/:]*github[^/:]*[:/]/i.test(remote) ? '' : 'The origin remote is not on GitHub, so open the pull request on your host’s website.';
 }
 

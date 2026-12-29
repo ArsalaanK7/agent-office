@@ -2,7 +2,7 @@
 
 One window for every AI agent on this Mac. Each agent is a worker at a desk; its helpers sit with it. Click one to message it, answer it or open its chat. Start new ones from the Front Desk or the New agent button, which open the same form.
 
-It runs only on your computer. It needs Node 24 and nothing else. The app itself never asks a model anything: a model runs only when you start an agent, send it something, answer it, ask for a review or a pull request text, or when an agent hands work to a helper.
+It runs only on your computer. It needs Node 24 and nothing else. The app itself never asks a model anything: a model runs only when you start or schedule an agent, send it something, answer it, ask for a review or a pull request text, or when an agent hands work to a helper.
 
 ## Start it
 
@@ -33,12 +33,14 @@ To use it on another Mac, copy this folder there. Your settings stay on each Mac
 The room in the office, or **Developer room** at the top:
 
 - **Git**: changes, commit and pull request for the folder, in the copy (worktree) of the agent you pick. In one column or side by side.
+- **Worktrees**: every copy of the repository, its branch, who works there, and what is only there: changed files, commits not in the default branch, commits not pushed. **Remove** moves the folder to the Trash and has git forget it; the branch stays unless you tick it. Agent Office refuses while an agent is at work there, when it is locked, or when commits would be lost, and asks twice when files have changed. **Remove all finished** takes those with nothing left in them. A pull request that was squashed still counts as "not in main".
 - **Files**: a simple editor with a file tree, search, colours and a comparison with the last commit. It never saves over a file that an agent changed in the meantime without asking you.
 - **Pull requests**: the open ones on GitHub, those that wait for your review first. Pick lines to comment on them or to ask an agent about them, or ask about the whole pull request; you choose which model answers. Comments stay on this Mac until you press **Send review**.
 - **Checks**: the project's test command, and the builds of GitHub Actions and Jenkins for the branch, with the log of a failed one.
 - **Terminal**: real shells in tabs. They keep running while the room is closed and end when Agent Office quits. Shift+Escape leaves the terminal with the keyboard. **Send to an agent** hands what you selected, or the last lines, to the agent or model you pick.
 - **Servers**: which program listens on which port, whose project it belongs to and where it was started, with a button to stop it.
 - **Cluster**: what runs for the project in a Kubernetes namespace (through `kubectl`) or an Azure Container Apps environment (through `az`), with logs. It only looks; nothing here changes a cluster.
+- **Summary**: what you did on GitHub today, yesterday or in the last 7 days, in all your repositories: pull requests opened, merged, closed and reviewed, and pushes with their commits. It is made when you press **Make summary**, through your own `gh`, by fixed rules and without a model. **Copy** it, or press **Send to an agent** and then **Send** to have one do something with it; only that uses a model.
 - **Tools**: opens the folder in Finder, VS Code, PyCharm or IntelliJ IDEA, and starts Bruno, MongoDB Compass and Docker, whichever are installed. It also shows the folder's Python. **Add a button** makes your own: an app that opens the folder, or a command that runs in the terminal.
 
 All of this is read by fixed rules from git, `gh`, macOS and your own command line tools, and uses no model. A model runs only when you press a button that asks an agent.
@@ -50,6 +52,12 @@ The browser version has Git, Terminal and Tools. The other pages are in the Mac 
 **Tests.** Agent Office suggests a command from the project's own files (a Makefile, `package.json`, `pyproject.toml` and so on). If it finds none, **Ask an agent to fill it in** has the cheapest small model you have look for it, or another one you pick. The command is saved per project and only ever runs when you press **Run tests**.
 
 **Jenkins.** Paste the address of the job in Checks. A job with branches in it finds the branch by itself. If Jenkins wants a sign-in, put it in the file `.netrc` in your home folder (`machine ci.example.com login NAME password TOKEN`); Agent Office never sees it.
+
+## Search
+
+**Command+F**, or the magnifying glass at the top, looks through the app's own screens, the agents in the office, the files and terminals you have open, and what you and the agents said in every chat. Pick a result with the mouse or the arrow keys and Return. A chat that is not in the office is brought back first. In the file editor Command+F finds in that file; **Command+Shift+F** searches everything from there too.
+
+It compares letters and nothing else: no model is asked, and the same words find the same things in the same order. Several words must all be in one message. It shows at most 30 chats found by name and 30 by what was said, newest first, and says when there may be more. Chats of opencode and Grok Build that were not started or continued here since Agent Office opened are found by name only. Search is in the Mac app only.
 
 ## Two agents in one folder
 
@@ -71,6 +79,27 @@ Agents you start here use **Auto**. To have one ask before it changes files or r
 
 No mode skips every check. In opencode, agents started here use these rules instead of your own.
 
+## Alerts
+
+While Agent Office is not in front, a small card in the corner of the screen tells you when an agent needs you or is done. Allow or deny, pick an answer or type a reply right there, or click the card to open the agent. A card that needs you stays until you answer or close it; good news leaves by itself after 12 seconds.
+
+Settings > Agents says when you want one (needs me or is done, needs me, never) and can make them look like Mac notifications. They are Agent Office's own cards, so Focus and Do Not Disturb do not hold them back. For chats started in another window you only get one when you can answer it here. Alerts are in the Mac app only.
+
+## Start later
+
+Under **Start** in the New agent form (Mac app), pick **At a time**, or **When Claude Code resets** if your plan has run out. That starts one minute after the limit resets and is offered for every tool that says when. A task with a time can repeat every day, on weekdays or every week. Everything is checked when you schedule it and again when it starts.
+
+Scheduled tasks are listed above the form, with **Start now** and **Remove**. If this Mac slept or Agent Office was closed at the time, the task starts once, as soon as both are back. One that could not start says why. A single one then waits for you, a repeating one goes on at its next time. Scheduling itself uses no model; the agent you scheduled does.
+
+## Keep this Mac awake
+
+Settings > Agents can keep this Mac from going to sleep by itself while an agent works, and for a minute after:
+
+- **With macOS** uses the Mac's own `caffeinate`. Closing the lid still puts a MacBook to sleep.
+- **With Amphetamine** starts a session in the Amphetamine app (App Store) when none is on, and ends that one only. If you replace it by hand with one just like it, it cannot tell the two apart. macOS asks once if Agent Office may control Amphetamine. Until you allow it, macOS itself keeps the Mac awake. A closed lid is allowed only if you set that up in Amphetamine.
+
+It does not wake a Mac that sleeps, so a task scheduled for the night needs one that is awake.
+
 ## Helpers and models on this Mac
 
 Settings > Agents has three switches. **Use cheaper helpers** tells new agents to give small work to cheaper helpers. **Use models on this Mac** adds local ones: install [Ollama](https://ollama.com), download a model, and use opencode, which finds it by itself. **Use my other providers too** tells agents about every other model you have; they decide whether to use one, and whoever they pick sees the task and your code. Untick single models under Settings > Providers. The helper shows as its employee, at most three at once, with the same Ask or Auto, and it hands nothing further on. Small and local models get no helpers.
@@ -81,7 +110,7 @@ What agents are told, about answering you briefly and about handing on work, is 
 
 For agents in a git folder: branch and number of changed files, the changes themselves, commit, and a pull request through your own `gh` (run `gh auth login` once). The description comes from the repository's template; "Ask the agent to fill this in" is the only part that uses a model. Looking never runs anything a folder names. Commit and push are ordinary git, so your hooks and signing apply.
 
-**Reviews** are started by you: pick who reviews, how (built in or one of your skills) and 1 to 5 rounds. The loop stops at a clean review, the last round, Stop, an error, or when you send either agent a message.
+**Reviews** are started by you: pick who reviews, how (built in or one of your skills) and 1 to 5 rounds. What the reviewer is asked in the first round and in later ones can be changed in Settings > Agents (Mac app); a skill such as a code review skill replaces the first text for that review, and the last choice is remembered. The loop stops at a clean review, the last round, Stop, an error, or when you send either agent a message.
 
 ## Usage
 

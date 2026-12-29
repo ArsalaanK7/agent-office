@@ -105,13 +105,15 @@ struct OfficeSettings: Decodable, Equatable {
     @L var openWith: [String: String] = [:]; @L var terminal = ""; @L var shortcuts: [Shortcut] = []
     @L var breakMinutes = 15; @L var restMinutes = 60; @L var permission: [String: String] = [:]; var delegate: Delegate?
     @L var characters: [String: [String: String]] = [:]; var review: ReviewChoice?; @L var modelsOff: [String] = []
-    @L var groupBy = ""; var splitRooms: Bool?; var told: String?; var handoff: String?; @L var compactWindow = 0
-    @L var projects: [String: Project] = [:]; var errand: Route?
+    @L var groupBy = ""; var splitRooms: Bool?; var told: String?; var handoff: String?; var reviewer: String?; var reviewAgain: String?; @L var compactWindow = 0; @L var awake = ""
+    @L var projects: [String: Project] = [:]; var errand: Route?; @L var alerts = ""; @L var macAlerts = false
     var developer: Developer?
 }
 struct Offer: Decodable, Equatable, Identifiable { let id: String; @L var label: String; @L var models: [String] }
-struct Delegation: Decodable, Equatable { @L var told = ""; @L var handoff = ""; @L var note = ""; @L var offer: [Offer] = [] }
+struct Delegation: Decodable, Equatable { @L var told = ""; @L var handoff = ""; @L var reviewer = ""; @L var reviewAgain = ""; @L var note = ""; @L var offer: [Offer] = [] }
 struct McpServer: Decodable, Equatable, Identifiable { let name: String; @L var what: String; var id: String { name } }
+struct Later: Decodable, Equatable, Identifiable { let id: String; @L var task: String; @L var name: String; var folder: String?; @L var at: Double; @L var every: String; @L var error: String; @L var starting: Bool } // a task that starts by the clock
+struct Awake: Decodable, Equatable { @L var on = false; @L var by = ""; @L var why = ""; @L var amphetamine = false } // amphetamine: whether it is installed
 struct Skill: Decodable, Equatable, Identifiable { let id: String; @L var name: String; @L var description: String; @L var harnesses: [String] }
 
 struct OfficeState: Decodable, Equatable {
@@ -121,5 +123,5 @@ struct OfficeState: Decodable, Equatable {
     @L var plans: [Plan]; @L var reviews: [Review]; @L var folders: [String]; @L var recentModels: [Route]
     var settings: OfficeSettings
     var delegation: Delegation?; var cheapest: Route? // the model small jobs go to unless settings.errand says another
-    @L var mcp: [McpServer]; @L var notice: String
+    @L var mcp: [McpServer]; @L var notice: String; @L var later: [Later]; var awake: Awake?
 }

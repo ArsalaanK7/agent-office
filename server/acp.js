@@ -11,7 +11,7 @@ const modelPicker = s => (s?.configOptions || []).find(o => o.category === 'mode
 export const modelsOf = s => (modelPicker(s)?.options || []).flatMap(o => o.options || [o]).map(o => ({ id: o.value, label: o.name }))
   .concat((modelPicker(s) ? [] : s?.models?.availableModels || []).map(m => ({ id: m.modelId, label: m.name })));
 
-// tool: { id, bin, args, env(rec)?, cli, install, login, resume(id), askMode?, logins?(bin), model?(m), remote?(folder), others?(window), history?(ctx), log?(session, before), goesOn?, forget?(bin, id, ctx), forgot?, app? }
+// tool: { id, bin, args, env(rec)?, cli, install, login, resume(id), askMode?, logins?(bin), model?(m), remote?(folder), others?(window), history?(ctx), log?(session, before), parse?(rows), goesOn?, forget?(bin, id, ctx), forgot?, app? }
 export const acpAdapter = tool => ctx => {
   const mine = () => [...ctx.owned.values()].filter(r => r.harness === tool.id);
   const cli = id => ({ label: tool.cli, command: [tool.bin, ...tool.resume(id)].join(' '), args: [tool.bin, ...tool.resume(id)] });
@@ -234,6 +234,7 @@ export const acpAdapter = tool => ctx => {
     },
     plan: tool.plan && (() => tool.plan(which(tool.bin), ctx)),
     history: async () => (which(tool.bin) && await tool.history?.(ctx)) || [],
+    parse: tool.parse,
     async start({ folder, task, model, account, name, extra }) {
       const draft = { ...extra, folder, model, children: new Map(), calls: new Map(), whole: true };
       const conn = await connect(draft);

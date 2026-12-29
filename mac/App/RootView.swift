@@ -13,13 +13,14 @@ struct RootView: View {
                     Notice()
                     World()
                 }
-                if store.panelOpen { Color(t.line).frame(width: 3); Panel().frame(width: 420).frame(maxHeight: .infinity).background(Color(t.panel)) }
+                if store.panelShows { Color(t.line).frame(width: 3); Panel().frame(width: 420).frame(maxHeight: .infinity).background(Color(t.panel)) }
             }
         }
         .foregroundStyle(Color(t.ink)).font(t.body()).background(Color(t.bg)).tint(Color(t.accent))
         .sheet(isPresented: Binding(get: { store.sheet != nil }, set: { if !$0 { store.sheet = nil } })) { SheetView().environment(store) }
         .onChange(of: store.waiting.count, initial: true) { _, n in NSApp.dockTile.badgeLabel = n > 0 ? String(n) : nil }
         .onExitCommand { store.back() }
+        .onGeometryChange(for: Bool.self) { $0.size.width < 900 } action: { store.narrow = $0 }
     }
 }
 
@@ -29,6 +30,7 @@ private struct SheetView: View {
         let t = store.theme!
         Group {
             switch store.sheet {
+            case .search: SearchSheet()
             case .settings(let page): SettingsSheet(page: page)
             case .setup: SetupSheet()
             case .review(let agent): ReviewSheet(agent: agent)
@@ -44,7 +46,7 @@ private struct SheetView: View {
 struct SheetHead: View {
     @Environment(Store.self) var store
     let title: String
-    var body: some View { HStack(alignment: .top) { Heading(title, 17); Spacer(); IconButton(symbol: "xmark", label: "Close") { store.sheet = nil } }.padding(EdgeInsets(top: 16, leading: 20, bottom: 8, trailing: 12)) }
+    var body: some View { HStack(alignment: .top) { Heading(title, 17).padding(.top, 11); Spacer(); IconButton(symbol: "xmark", label: "Close") { store.sheet = nil } }.padding(EdgeInsets(top: 16, leading: 20, bottom: 8, trailing: 12)) }
 }
 
 // Whether something covers the world completely.
@@ -91,17 +93,27 @@ private struct TopBar: View {
     @State private var themes = false
     var body: some View {
         let t = store.theme!, n = store.waiting.count
-        HStack(spacing: 10) {
-            Choices(label: "World", options: [Choice(id: "office", label: "Office"), Choice(id: "tower", label: "Tower")], value: store.world) { store.setWorld($0) }
+        // Words where they fit, then pictures, then only the plan that is closest to running out.
+        ViewThatFits(in: .horizontal) { bar(t, n, words: true, rings: 99); bar(t, n, words: false, rings: 99); bar(t, n, words: false, rings: 1) }
+            .lineLimit(1).padding(.horizontal, 14).padding(.vertical, 9).frame(maxWidth: .infinity).background(Color(t.panel)).overlay(alignment: .bottom) { Color(t.line).frame(height: 3) }
+    }
+    private func bar(_ t: Theme, _ n: Int, words: Bool, rings: Int) -> some View {
+        let plans = store.state?.plans ?? [], shown = rings >= plans.count ? plans : Array(plans.sorted { ($0.limits.map(\.used).max() ?? 0) > ($1.limits.map(\.used).max() ?? 0) }.prefix(rings))
+        return HStack(spacing: 10) {
+            Choices(label: "World", options: [Choice(id: "office", label: "Office"), Choice(id: "tower", label: "Tower")], value: store.world) { store.setWorld($0) }.fixedSize()
             Button(n > 0 ? "\(n) \(n == 1 ? "needs" : "need") you" : "All good") { store.nextWaiting() }.buttonStyle(.bare).foregroundStyle(Color(n > 0 ? t.accent : t.muted)).overlay { if n > 0 { Rectangle().stroke(Color(t.accent), lineWidth: 2) } }.disabled(n == 0).help(n > 0 ? "Go to the next one (Command+J)" : "")
-            HStack(spacing: 14) { ForEach(store.state?.plans ?? []) { PlanRing(plan: $0) } }.padding(.horizontal, 6).accessibilityElement(children: .contain).accessibilityLabel("Plan usage")
+            HStack(spacing: 14) { ForEach(shown) { PlanRing(plan: $0) } }.padding(.horizontal, 6).accessibilityElement(children: .contain).accessibilityLabel("Plan usage")
             Spacer(minLength: 4)
-            Button("Developer room") { store.dev == nil ? store.openDev() : (store.dev = nil) }.buttonStyle(.pixel).accessibilityAddTraits(store.dev != nil ? .isSelected : [])
-            Button("New agent") { store.newAgent() }.buttonStyle(.go).help("New agent (Command+N)")
-            Button("Theme") { themes = true }.buttonStyle(.pixel).popover(isPresented: $themes, arrowEdge: .bottom) { ThemeCards().padding(12).frame(width: 340).background(Color(store.theme.panel)).environment(store) }
-            Button(store.panelOpen ? "Hide panel" : "Show panel") { store.togglePanel() }.buttonStyle(.pixel)
+            button("Developer room", "hammer.fill", words, .pixel, key: "Command+Shift+D") { store.dev == nil ? store.openDev() : (store.dev = nil) }.accessibilityAddTraits(store.dev != nil ? .isSelected : [])
+            button("New agent", "plus", words, .go, key: "Command+N") { store.newAgent() }
+            button("Theme", "paintpalette.fill", words, .pixel) { themes = true }.popover(isPresented: $themes, arrowEdge: .bottom) { ThemeCards().padding(12).frame(width: 340).background(Color(store.theme.panel)).environment(store) }
+            button(store.panelShows ? "Hide panel" : "Show panel", "sidebar.right", words, .pixel, key: "Command+0") { store.togglePanel() }
+            IconButton(symbol: "magnifyingglass", label: "Search") { store.sheet = .search }.help("Search everything (Command+F)")
             IconButton(symbol: "gearshape.fill", label: "Settings") { store.sheet = .settings("defaults") }.help("Settings (Command+comma)")
-        }.lineLimit(1).padding(.horizontal, 14).padding(.vertical, 9).background(Color(t.panel)).overlay(alignment: .bottom) { Color(t.line).frame(height: 3) }
+        }
+    }
+    private func button(_ label: String, _ symbol: String, _ words: Bool, _ look: Pixel, key: String = "", _ act: @escaping () -> Void) -> some View {
+        Button(action: act) { if words { Text(label) } else { Image(systemName: symbol).font(.system(size: 16, weight: .semibold)) } }.buttonStyle(look).help(key.isEmpty ? label : "\(label) (\(key))").accessibilityLabel(label)
     }
 }
 // One ring for each plan: its agents' mark, then the limit closest to running out, in its agents' colour. A click shows the rest.
@@ -128,8 +140,9 @@ private struct Notice: View {
     @Environment(Store.self) var store
     var body: some View {
         let t = store.theme!, news = store.state?.notice ?? ""
-        if !store.notice.isEmpty { bar { Text(store.notice).foregroundStyle(Color(store.state == nil ? t.ink : t.bad)) } }
+        if !store.notice.isEmpty { bar { Text(store.notice).foregroundStyle(Color(t.ink)) } }
         else if !news.isEmpty && news != store.readNotice { bar { Text(news).textSelection(.enabled); Button("OK") { store.readNotice = news }.buttonStyle(.pixel) } }
+        else if let r = store.notes["removed"], !r.text.isEmpty, !(store.panelShows && store.tab == "agents") { bar { Text(r.text); Button("OK") { store.notes["removed"] = nil }.buttonStyle(.pixel) } }
         else if let a = store.crowded {
             bar {
                 Text("\(([a] + a.shares.compactMap { store.agent($0) }).map(\.title).formatted(.list(type: .and))) are working in the same copy of \(a.project), so they can overwrite each other.")

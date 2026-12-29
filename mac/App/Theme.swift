@@ -153,18 +153,20 @@ struct Who: Equatable { var provider: String; var kind = "boss"; var look = 0; v
         }
         guard let drawing = NSImage(contentsOf: url) else { return [] }
         let f = drawing.size.width / across
-        return boxes.compactMap { b in
-            guard let c = CGContext(data: nil, width: Int((b.width * pixels).rounded()), height: Int((b.height * pixels).rounded()), bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
-            NSGraphicsContext.saveGraphicsState()
-            defer { NSGraphicsContext.restoreGraphicsState() }
-            NSGraphicsContext.current = NSGraphicsContext(cgContext: c, flipped: false)
-            c.scaleBy(x: pixels / f, y: pixels / f)
-            // AppKit counts from the bottom, the sheet from the top.
-            c.translateBy(x: -b.minX * f, y: -(drawing.size.height - b.maxY * f))
-            c.clip(to: CGRect(x: b.minX * f, y: drawing.size.height - b.maxY * f, width: b.width * f, height: b.height * f))
-            drawing.draw(in: CGRect(origin: .zero, size: drawing.size))
-            return c.makeImage()
-        }
+        return boxes.compactMap { Self.trace(drawing, CGRect(x: $0.minX * f, y: $0.minY * f, width: $0.width * f, height: $0.height * f), pixels / f) }
+    }
+    // One part of a drawing, `scale` pixels to its unit.
+    static func trace(_ drawing: NSImage, _ part: CGRect, _ scale: CGFloat) -> CGImage? {
+        guard let c = CGContext(data: nil, width: Int((part.width * scale).rounded()), height: Int((part.height * scale).rounded()), bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: c, flipped: false)
+        c.scaleBy(x: scale, y: scale)
+        // AppKit counts from the bottom, the sheet from the top.
+        c.translateBy(x: -part.minX, y: -(drawing.size.height - part.maxY))
+        c.clip(to: CGRect(x: part.minX, y: drawing.size.height - part.maxY, width: part.width, height: part.height))
+        drawing.draw(in: CGRect(origin: .zero, size: drawing.size))
+        return c.makeImage()
     }
     // Called now and then with nobody new on screen: poses that are not shown now are cut again when they are needed.
     func trim() { if sprites.values.joined().reduce(0, { $0 + $1.bytesPerRow * $1.height }) > 24_000_000 { sprites.removeAll() } }

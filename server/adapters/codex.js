@@ -267,7 +267,8 @@ export default ctx => {
       const raw = id.split('/').pop(), t = threads().find(t => t.id === raw) || every().find(t => t.id === raw);
       return t ? page(t.log, before, chat) : { items: [], before: null };
     },
-    history: async () => every().filter(t => !t.folder.startsWith(ctx.aside)).map(({ log, ...t }) => ({ ...t, name: clip(t.name || '', 80), model: t.model || '' })),
+    parse: chat,
+    history: async () => every().filter(t => !t.folder.startsWith(ctx.aside)).map(({ log, ...t }) => ({ ...t, file: log, name: clip(t.name || '', 80), model: t.model || '' })),
     folders: () => [...new Map(threads().map(t => [t.cwd, { path: t.cwd, at: t.updatedAt }]).reverse()).values()].filter(f => isDir(f.path)),
   };
 };

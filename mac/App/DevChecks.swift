@@ -157,7 +157,7 @@ private struct Checks: View {
                 Outcome(store, "errand")
                 about
                 HStack(spacing: 10) {
-                    Button("Run tests") { act("test") }.buttonStyle(.go).disabled(busy || running || line.isEmpty || (typed == nil && unsaved))
+                    Button("Run tests") { act("test") }.buttonStyle(.go).disabled(busy || running || line.isEmpty || (typed == nil && !offered.isEmpty))
                     if unsaved { Button("Save") { Task { _ = await save() } }.buttonStyle(.pixel) }
                     if running { Button("Stop") { act("stoptest") }.buttonStyle(.pixel(.bad)).disabled(busy) }
                 }
@@ -182,7 +182,7 @@ private struct Checks: View {
         }
         if f?.status == "missing" { Hint("\(name) did not come back with a command. You can type it in.") }
         if typed == nil && !offered.isEmpty { Hint("\(name) found this command. It is not used before you save it.") }
-        else if typed == nil, tests?.command.isEmpty == true, let found = tests?.found { Hint("Found in \(found.from). Save it to use it.") }
+        else if typed == nil, tests?.command.isEmpty == true, let found = tests?.found { Hint("Found in \(found.from). Running it saves it too.") }
     }
     private func status(_ run: Tests.Run, now: Date) -> some View {
         let took = span((run.endedAt > 0 ? run.endedAt : now.timeIntervalSince1970 * 1000) - run.startedAt)

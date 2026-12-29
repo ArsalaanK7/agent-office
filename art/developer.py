@@ -1,391 +1,224 @@
-"""The developer room's worker: parts on a 28x46 grid as colour-role letters, coloured by the app.
+"""The developer room's person: the agents' own heads, hair and proportions, in the user's colours.
+Three sets of parts: `crew` for the themes made with crew.py, `pocket` for the small people of pocket.py, `line` for Line Art.
 Writes web/developer.json and art/preview/developer.png (drawn here by the same rules the app follows)."""
-import json, os
-from px import Img, hx, hexs
-W,H,FRAMES=28,46,4
-ORDER=['hairBack','legs','bottom','shoes','body','top','head','beard','hair','glasses','hands']
-SHIFT={k:[0,0,1,1] for k in('hairBack','body','top','head','beard','hair','glasses','hands')}
-class Part(dict):
-    """One layer: (x,y) -> role letter."""
-    def span(s,y,x0,x1,ch='a'):
-        for x in range(x0,x1+1): s[x,y]=ch
-    def rows(s,y,*spans,ch='a'):
-        """One (x0,x1) per row from y down."""
-        for j,(a,b) in enumerate(spans): s.span(y+j,a,b,ch)
-    def sym(s,y,*lefts,ch='a'):
-        """Rows mirrored about the middle: each number is the left end."""
-        for j,a in enumerate(lefts): s.span(y+j,a,W-1-a,ch)
-    def art(s,x,y,*rows):
-        for j,r in enumerate(rows):
-            for i,c in enumerate(r):
-                if c!='.': s[x+i,y+j]=c
-    def paint(s,cells,ch,only=None):
-        """Recolours cells that are already filled."""
-        for p in cells:
-            if p in s and (only is None or s[p] in only): s[p]=ch
-    def line(s,ch='o',skip=()):
-        """A 1 px line around the shape, except where `skip` (the head) is underneath."""
-        for x,y in list(s):
-            for p in((x+1,y),(x-1,y),(x,y+1),(x,y-1)):
-                if p not in s and p not in skip and 0<=p[0]<W and 0<=p[1]<H: s.setdefault(('line',p),ch)
-        for k in [k for k in s if k[0]=='line']: s[k[1]]=s.pop(k)
-        return s
-    def edge(s,dx,dy,n=1):
-        """Filled cells whose neighbour towards (dx,dy) is empty."""
-        return [(x,y) for x,y in s if (x+dx*n,y+dy*n) not in s]
-    def strings(s): return [''.join(s.get((x,y),'.') for x in range(W)) for y in range(H)]
-def mirror(cells): return list(cells)+[(W-1-x,y) for x,y in cells]
+import json, pathlib
+from types import SimpleNamespace
+from px import Img, hx, hexs, mix
+from crew import BF, Crew
+from pocket import FRONT, Pocket
+from lineart import BG, F, INK, LineArt, Pen
+import handheld, library, lineart, neon, original, retro, space
+MAKERS=[m.THEME for m in(original,retro,handheld,space,library,neon,lineart)]
+HAIRS=['waves','curls','crop','buzz','bob','long','bun','none']; PATTERNS=['plain','stripes','checks','dots']
+ORDER=['hairBack','bottom','shoes','top','head','beard','hair','glasses']
+# Roles: o outline, k eye, s skin, t its shadow, u its light, a the colour of the part, b its shade, c its light, d the second
+# colour, e hair where it meets the skin. The agents' own code draws with one odd colour for each, which is read back as its letter.
+O,H,S,T,E,FRAME='#000000','#804020','#20a0c0','#2060c0','#c000c0','#4a4560'
+LETTER={hx(O):'o',hx(H):'a',mix(H,O,.3):'b',mix(H,'#ffffff',.3):'c',hx(S):'s',hx(T):'t',mix(S,'#ffffff',.5):'u',hx(E):'k',hx(FRAME):'a'}
+# ---- clothes. The rows of a top start at the chin, those of a bottom at the hip.
+CREW=dict(hoodie=["..oa........ao..","..oabbbbbbbbao..","..oaaabbbbaaao..",".oaaadaaaadaaao.",".oabadaaaadabao.",".oabaabbbbaabao.",".osbabaaaababso.","..oobbbbbbbboo.."],
+shirt=["................","...occsssscco...","..oaaccssccaao..",".oaaaacdbcaaaao.",".oabaaaabaaabao.",".odbaaadbaaabdo.",".osbaaaabaaabso.","..oobbbdbbbboo.."],
+sweater=["................","...obbssssbbo...","..oaaabbbbaaao..",".oaaaaaaaaaaaao.",".oabaaaaaaaabao.",".obbaaaaaaaabbo.",".osbbababababso.","..oobababababoo.."],
+jeans=["...oaaadbaaao...","...oaabooaabo...","...oaabooaabo...","...oaabooaabo...","...occcooccco...","...occcooccco..."],
+slacks=["....obbddbbo....",*["....oabooabo...."]*5],
+skirt=["....oabaabao....","...oabaaabaao...","..oabaaabaaaao..","..obbbbbbbbbbo..","..ooostoostooo..","....ostoosto...."],
+shoes=["...oaaaooaaao...","..obbbboobbbbo..","..oooooooooooo.."])
+POCKET=dict(hoodie=[".oa......ao.","..oabbbbao..",".oaadaadaao.",".oaadaadaao.",".osaaaaaaso."],shirt=["............","..oddssddo..",".oaaabdaaao.",".odaabaaado.",".osaabdaaso."],sweater=["............","..oabbbbao..",".oaaaaaaaao.",".obaaaaaabo.",".osbbbbbbso."],
+jeans=["..oaadbaao..","..oaaooaao..","..oaaooaao..","..obboobbo.."],slacks=["..obbddbbo..",*["..oabooabo.."]*3],skirt=["..oabaabao..",".oabaaaabao.",".oossoossoo.","..ossoosso.."],shoes=[".oaaaooaaao.",".oooo..oooo."])
+class Round(Img):
+    def disc(s,x,y,r,c,trim=0): super().disc(x,y,r,c,1) # no hat covers the tips here
+def rows(g): return [''.join(LETTER[c] if c[3] else '.' for c in r) for r in g.b]
+def pixels(w,h,cx,cy,body,art,big,cut):
+    """The parts of a person on a grid of w by h, whose picture starts at cx,cy and whose head is the top of `body`.
+    cut(g, hair, layer): the agents' hair, layer 0 behind the body and layer 1 over it."""
+    x=cx+(2 if big else 1); n=12 if big else 10; ey=cy+6; eyes=[x+3,x+8] if big else [x+2,x+7]; m=x+n//2; r=x+n
+    bald=Img(w,h); bald.spr(cx,cy,body[:11],{'o':O,'h':S,'s':S,'S':T,'e':E}); head=rows(bald)
+    def on(draw):
+        """Only what `draw` changes on the bare head, with hair that touches skin marked."""
+        g=bald.crop(0,0,w,h); draw(g); p=[''.join('.' if c==b else LETTER[c] for c,b in zip(*q)) for q in zip(g.b,bald.b)]
+        skin=lambda i,j: 0<=j<h and 0<=i<w and p[j][i]=='.' and head[j][i] in 'st'
+        return [''.join('e' if c=='a' and any(skin(i+a,j+b) for a,b in((1,0),(-1,0),(0,1),(0,-1))) else c for i,c in enumerate(q)) for j,q in enumerate(p)]
+    def front(kind):
+        def draw(g):
+            g.spr(cx,cy,[''.join(c if c=='h' else '.' for c in q) for q in body[:11]],{'h':H}); dark,lit=mix(H,O,.3),mix(H,'#ffffff',.3)
+            if kind=='buzz':
+                g.dye(x+2,cy+3,n-4,3,H,S)
+                for j in range(1,5): [g.dye(i,cy+j,1,1,H,dark) for i in range(x,r) if (i+j)%2]
+            elif kind=='waves':
+                g.dye(x,cy,n,5,O,H); g.rect(x+1,cy+4,n-5,1,H); big and g.rect(x+1,cy+5,2,1,H)
+                for q,j in((2,-1),(3,0),(3,1),(2,2),(1,3),(1,4),(7,-1),(8,0),(8,1),(7,2),(6,3),(6,4)) if big else((2,0),(3,1),(2,2),(2,3),(6,0),(7,1),(6,2),(6,3)): g.dye(x+q,cy+j,1,1,H,dark)
+                for q,j in((1,1),(2,0),(6,1),(7,0)) if big else(): g.dye(x+q,cy+j,1,1,H,lit)
+            else: kind=='curls' and g.dye(x,cy,n,6,O,H); cut(g,kind,1); kind=='bun' and g.rect(m-2,cy,4,1,dark) # the band shows where the bun begins on hair as dark as the outline
+        return on(draw)
+    def back(kind):
+        g=(Round if big else Img)(w,h)
+        if kind=='waves':
+            k=3 if big else 2; spots=((x+1,cy+2),(x+4,cy),(x+8,cy),(r-1,cy+2),(x,cy+5),(r-1,cy+5)) if big else ((x+1,cy+2),(x+3,cy),(x+6,cy),(r-1,cy+2),(x,cy+5),(r-1,cy+5))
+            for q,c in((k,O),(k-1,H)): [g.disc(a,b,q,c,1) for a,b in spots]
+        elif kind!='buzz': cut(g,kind,0)
+        return rows(g)
+    def rims(kind):
+        def draw(g):
+            bar=kind=='browline'; pale=mix(H,'#ffffff',.3) if bar else FRAME; glass=mix(S,'#ffffff',.5) if big else S; wide=2 if big else 1; low=2 if big or bar else 1
+            for q,d in zip(eyes,(-1,1)): # d: away from the nose. The small ones have no room for an eye and a frame
+                [g.px(q+i*d,ey+j,glass) for i in range(wide) for j in range(low) if i or not(big or bar)]
+                for j in range(low): g.px(q-d,ey+j,pale); g.px(q+wide*d,ey+j,pale)
+                for i in range(-1,wide+1): end=i in(-1,wide); end and kind=='round' or g.px(q+i*d,ey-1,FRAME); end and kind!='square' or g.px(q+i*d,ey+low,pale)
+            g.rect(eyes[0]+2,ey-bar,eyes[1]-eyes[0]-3,1,FRAME)
+        return [q.replace('e','a') for q in on(draw)]
+    def beard(kind):
+        def draw(g):
+            b=cy+8
+            if kind=='goatee': b-=not big; g.rect(m-2,b,4,3,H); g.rect(m-1,b+1,2,1,T)
+            elif big: g.dye(x,b+1,n,2,S,H); g.dye(x,b,n,3,T,H); g.dye(x,b,2,2,S,H); g.dye(r-2,b,2,2,S,H); g.rect(m-1,b+1,2,1,T)
+            else: g.dye(x,b,n,2,S,H); g.dye(x,b-1,2,1,S,H); g.dye(r-2,b-1,2,1,S,H); g.rect(m-1,b,2,1,T)
+        return on(draw)
+    def put(y,what): p=['.'*w]*h; p[y:y+len(what)]=[('.'*cx+q).ljust(w,'.') for q in what]; return p
+    hip=cy+10+len(art['shirt']); behind={k:back(k) for k in HAIRS}
+    return dict(hairBack={k:p for k,p in behind.items() if any(set(q)-{'.'} for q in p)},bottom={k:put(hip,art[k]) for k in('jeans','slacks','skirt')},shoes=dict(all=put(h-len(art['shoes']),art['shoes'])),
+        top={k:put(cy+10,art[k]) for k in('hoodie','shirt','sweater')},head=dict(all=head),beard={k:beard(k) for k in('goatee','full')},hair={k:front(k) for k in HAIRS},glasses={k:rims(k) for k in('round','square','browline')})
+CUT=dict(curls='curly',crop='short',none='bald')
+def like(kind): return SimpleNamespace(hair=H,skin=S,S=T,cut=CUT.get(kind,kind),who='you',a=H)
+def crew_hair(g,kind,layer): c=Crew(); c.O=O; c.hair(g,like(kind),5,6,12,False,True,layer)
+def pocket_hair(g,kind,layer): Pocket(O,[],{},{},{}).hair(g,like(kind),4,5,10,10,False,True,layer)
 
-# ---- the person: head, neck, legs, hands
-def head_shape():
-    p=Part(); p.sym(5,11,9,8,ch='s'); p.sym(8,*[7]*10,ch='s'); p.sym(18,8,9,ch='s'); p.sym(20,11,ch='s')
-    return p
-SKULL=set(head_shape())
-def head(blink=False):
-    p=head_shape()
-    p.paint([(x,y) for x,y in p.edge(1,0) if y>8],'t')            # light from the top left
-    p.paint([(20,y) for y in range(10,18)]+[(x,20) for x in range(11,17)]+[(17,19),(18,19),(19,18)],'t')
-    p.paint([(9,8),(10,8),(11,8),(9,9),(10,9),(8,10),(8,11)],'u')
-    p.line()
-    for x in(5,22): p.art(x,13,'o','o','o')
-    p.art(5,12,'.o'); p.art(21,12,'o.')
-    p.art(6,13,'s','t','s'); p.art(21,13,'t','t','t'); p.art(5,16,'.o'); p.art(21,16,'o.')
-    for x in(10,16):
-        p.art(x+(x>14),14 if blink else 13,*(['k'] if blink else ['k','k']))
-    p.paint([(13,15),(14,15)],'t')
-    p.art(13,17,'mm')
-    return p
-def body():
-    p=Part()
-    for y in range(19,27): p.span(y,11,16,'s')
-    p.span(19,11,16,'t'); p.span(20,11,16,'t'); p.span(21,11,16,'t')
-    p.line(skip=SKULL)
-    return p
-def legs():
-    p=Part()
-    for x in(10,15):
-        for y in range(32,43): p.span(y,x,x+2,'s'); p[x+2,y]='t'
-    p.paint([(11,39),(16,39)],'u')
-    return p.line()
-def hands():
-    p=Part()
-    for x in(6,19):
-        p.rows(31,(x,x+2),(x,x+2),(x+(x>14),x+1+(x>14)),ch='s')
-    p.paint([(8,31),(8,32),(21,31),(21,32),(7,33),(21,33)],'t')
-    return p.line()
-def shoes():
-    p=Part()
-    p.rows(42,(10,12),(9,12),(9,12)); p.rows(42,(15,17),(15,18),(15,18))
-    p.paint([(10,42),(9,43),(10,43),(15,42),(15,43),(16,43)],'c')
-    p.span(44,9,12,'b'); p.span(44,15,18,'b')
-    return p.line()
+# ---- Line Art: the same roles as colours in curly brackets, in drawings of 78 by 108 thirds of a unit
+A,B,D,K,G='#a0a0a1','#b0b0b1','#d0d0d1','#c0c0c1','#505051'; LINES={A:'a',B:'b',D:'d',K:'k',G:'s'}
+class Bare(LineArt):
+    """Only the hair of a person: what is behind the body, then the rest."""
+    def clothes(s,g,L,side): g.cut()
+    def hat(s,g,L,side): pass
+class Tape(Pen):
+    """Keeps what is drawn, to draw it again as a file with letters for colours or in the colours of someone."""
+    def path(s,pts,fill=None,line=INK,close=True,soft=False,w=1): s.parts[-1].append(([(x+s.o[0],y+s.o[1]) for x,y in pts],fill,line,close,soft,w))
+def tape(draw,part=0): g=Tape(1,1); g.o=(39,36); draw(g); return g.parts[part]
+def play(g,strokes,c={},down=0): [g.path([(x,y+down) for x,y in pts],c.get(fill,fill),c.get(ink,ink),*how) for pts,fill,ink,*how in strokes]
+def svg(strokes):
+    g=Pen(78,108); play(g,strokes); t=''.join(g.parts[0])
+    for c,k in LINES.items(): t=t.replace(c,'{'+k+'}')
+    return t
+def line():
+    def hair(kind,layer):
+        def draw(g):
+            if kind=='waves' and not layer: g.path([(-15,9),(-25,6),(-21,-2),(-27,-9),(-19,-14),(-19,-25),(-8,-23),(-1,-30),(7,-23),(18,-25),(19,-14),(27,-9),(21,-2),(25,6),(15,9)],A,soft=True)
+            elif kind=='waves': g.path([(-19,2),(-20,-14),(-9,-22),(9,-22),(20,-14),(19,2),(14,-2),(13,-9),(7,-5),(1,-12),(-6,-4),(-11,-10),(-14,0)],A,soft=True); g.go(-4,-20,-1,-16,-5,-12,c=B,soft=True); g.go(8,-20,11,-15,8,-11,c=B,soft=True)
+            elif kind=='buzz': layer and g.path([(-18,-4),(-18,-13),(-9,-19),(9,-19),(18,-13),(18,-4),(13,-12),(0,-14),(-13,-12)],A,soft=True)
+            elif kind=='none': layer and g.go(-9,-11,-5,-14,w=2)
+            else: Bare().person(g,SimpleNamespace(who='you',a=A,hair=A,cut=CUT.get(kind,kind),beard=False,glasses=False),39,36,False,False)
+        agents=kind not in('waves','buzz','none'); return tape(draw,1)[1:2] if agents and layer else tape(draw)
+    def head(g): g.disc(0,1,17,G,tall=1.08); [g.path([(q-1,1),(q+1,1),(q+1,5),(q-1,5)],K,K) for q in(-7,7)]; g.go(-3,11,0,12,3,11,c=K)
+    def beard(kind): return lambda g: (g.path([(-15,7),(-6,10),(6,10),(15,7),(11,21),(-11,21)],A,soft=True),g.go(-3,14,3,14,c=B)) if kind=='full' else (g.path([(-7,14),(-5,9),(5,9),(7,14),(5,20),(-5,20)],A,soft=True),g.path([(-3,13),(3,13),(2,15),(-2,15)],G))
+    def rims(kind):
+        def draw(g):
+            for q in(-7,7):
+                if kind=='round': g.disc(q,3,5.5,None,A)
+                else: g.path([(q-5,-2),(q+5,-2),(q+5,8),(q-5,8)] if kind=='square' else [(q-5,-1),(q+5,-1),(q+3,8),(q-3,8)],None,A)
+                if kind=='browline': g.go(q-6,-3,q+6,-3,c=A,w=3)
+            g.go(-2,2,2,2,c=A,w=1 if kind!='browline' else 2)
+        return draw
+    def pattern(g,kind,spots):
+        for x,y,w in spots:
+            if kind=='stripes': g.go(x,y+3,x+w,y+3,c=D,w=3)
+            else: [g.rect(x+i*6,y,6,6,D) if kind=='checks' and (i+y//6)%2 else kind=='dots' and (i+y//6)%2 and g.rect(x+i*6+2,y+2,2,2,D) for i in range(w//6)]
+    def top(kind,pat):
+        def draw(g):
+            [g.disc(q,45,4.5,G) for q in(-23,23)]
+            if kind=='hoodie': g.path([(-17,10),(-21,22),(-12,30),(12,30),(21,22),(17,10)],A,soft=True)
+            else: g.path([(-7,16),(-7,25),(7,25),(7,16)],G)
+            g.path([(-8,23),(-22,26),(-28,34),(-28,43),(-18,43),(-18,48),(18,48),(18,43),(28,43),(28,34),(22,26),(8,23),*([] if kind=='hoodie' else [(0,31 if kind=='shirt' else 27)])],A)
+            pattern(g,pat,((-18,27,36),(-24,33,48),(-18,39,36)))
+            [g.go(q,34,q,43,c=B) for q in(-18,18)]
+            if kind=='hoodie': g.path([(-17,18),(-13,28),(0,33),(13,28),(17,18)],None,B,False,True); [g.go(q,30,q,37,c=D,w=2) for q in(-6,6)]; g.go(-10,48,-7,41,7,41,10,48,c=B)
+            if kind=='shirt': [g.path([(q*8,21),(0,31),(q*7,35),(q*13,25)],A,B) for q in(-1,1)]; g.go(0,31,0,48,c=B); [g.rect(3,y,2,2,D) for y in(37,43)]; [g.rect(q,39,9,3,D) for q in(-28,19)]
+            if kind=='sweater': g.go(-9,23,0,30,9,23,c=B,w=2,soft=True); g.go(-18,43,18,43,c=B); [g.go(q,43,q,48,c=B) for q in range(-12,18,6)]; [g.go(q,39,q+10,39,c=B) for q in(-28,18)]
+        return draw
+    def bottom(kind,pat):
+        def draw(g):
+            if kind=='skirt':
+                [g.path([(q,55),(q+7,55),(q+7,68),(q,68)],G) for q in(-11,4)]; g.path([(-15,46),(15,46),(22,59),(-22,59)],A); pattern(g,pat,((-15,48,30),(-18,54,36))); [g.go(q,50,q*1.6,59,c=B) for q in(-8,0,8)]; return
+            a,b=(16,1) if kind=='jeans' else (13,3)
+            for q in(-1,1): g.path([(q*a,46),(q*b,46),(q*b,67),(q*a,67)],A)
+            for q in(-a,b): pattern(g,pat,((q+(a-b-12)//2,48,12),(q+(a-b-12)//2,54,12),(q+(a-b-12)//2,60,12)))
+            if kind=='jeans': [g.go(q*a,62,q*b,62,c=B,w=2) for q in(-1,1)]; g.rect(-1,50,2,2,D)
+            else: [g.go(q*8,52,q*8,66,c=B) for q in(-1,1)]; g.go(-a,50,a,50,c=D,w=2)
+        return draw
+    def shoes(g): [g.path([(q*2,64),(q*13,64),(q*18,71),(q*2,71)],A) for q in(-1,1)]
+    dress=lambda f,kinds: {k+(p!='plain')*f' {p}':tape(f(k,p)) for k in kinds for p in PATTERNS}
+    return dict(hairBack={k:t for k in HAIRS if (t:=hair(k,0))},bottom=dress(bottom,('jeans','slacks','skirt')),shoes=dict(all=tape(shoes)),top=dress(top,('hoodie','shirt','sweater')),head=dict(all=tape(head)),
+        beard={k:tape(beard(k)) for k in('goatee','full')},hair={k:t for k in HAIRS if (t:=hair(k,1))},glasses={k:tape(rims(k)) for k in('round','square','browline')})
 
-# ---- tops
-def torso(hem=31):
-    """Shoulders, body and both sleeves, with the lines that part the arms from the body."""
-    p=Part(); p.sym(22,10,8,7)
-    for y in range(25,hem+1): p.span(y,10,17)
-    for y in range(25,31): p.span(y,6,8); p.span(y,19,21)
-    p.paint([(8,23),(7,24),(6,25),(6,26),(6,27),(6,28),(8,24),(9,23),(10,22),(11,22)],'c')
-    p.paint([(10,y) for y in range(26,hem)],'c')
-    p.paint([(x,y) for x in(17,21) for y in range(24,32)]+[(19,24),(20,23)],'b')
-    p.line()
-    for y in range(25,31): p[9,y]=p[18,y]='o'
-    return p
-def hoodie():
-    p=torso()
-    for y,a in((19,8),(20,7),(21,6),(22,6)):                          # the hood, lying behind the neck
-        p.span(y,a,W-1-a,'a'); p[a-1,y]=p[W-a,y]='o'
-        p.span(y,a+2,W-3-a,'b')
-    p.span(18,8,19,'o'); p[7,19]=p[20,19]='o'; p.art(8,19,'c'); p.art(7,20,'c'); p.art(6,21,'c','c')
-    p[6,23]=p[21,23]='o'
-    for y,x in((21,9),(22,10),(23,11),(24,12)): p[x,y]=p[W-1-x,y]='c'   # its rim meets at the chest
-    p[13,24]=p[14,24]='c'
-    for y in(25,26): p[12,y]=p[15,y]='d'                                # strings
-    p[12,27]=p[15,27]='e'
-    p.span(28,12,15,'o'); p.span(29,12,15,'c')                          # kangaroo pocket
-    for x,y in((11,29),(10,30),(16,29),(17,30)): p[x,y]='o'
-    p.span(31,10,17,'b')
-    for x in(6,19): p.span(30,x,x+2,'b')
-    return p
-def shirt():
-    p=torso()
-    p.art(10,21,'cc....cc','cccssccc','.ccttcc.','..c..c..')
-    for x,y in((9,21),(18,21),(10,23),(17,23),(11,24),(16,24),(13,24),(14,24),(12,23),(15,23),(13,21),(14,21)): p[x,y]='o' if x not in(13,14) else 's'
-    p[13,23]=p[14,23]='t'; p[13,24]=p[14,24]='o'
-    for y in range(25,32): p[13,y]='c'; p[14,y]='b'
-    for y in(26,28,30): p[14,y]='d'
-    p.span(27,15,16,'b')                                             # chest pocket
-    for x in(6,19): p.span(29,x,x+2,'d'); p.span(30,x,x+2,'e')
-    return p
-def sweater():
-    p=torso()
-    p.span(21,10,17,'a'); p.span(21,12,15,'t')
-    for x in range(10,18): p[x,22]='c' if x%2==0 else 'b'             # the knit collar
-    p[12,22]=p[15,22]='c'; p[13,22]=p[14,22]='c'
-    p.span(23,12,15,'b'); p[10,23]=p[11,23]=p[16,23]=p[17,23]='a'
-    p[9,22]=p[18,22]='o'
-    p.span(28,10,17,'b')
-    for x in range(10,18):
-        for y in(29,30,31): p[x,y]='c' if x%2==0 else 'b'
-    for x in(6,19):
-        p.span(28,x,x+2,'b')
-        for y in(29,30): p[x,y]='c'; p[x+1,y]='b'; p[x+2,y]='c'
-    return p
-# ---- bottoms
-def jeans():
-    p=Part()
-    for y in range(30,36): p.span(y,10,17)
-    for y in range(36,42): p.span(y,9,12); p.span(y,15,18)
-    p.span(36,10,13); p.span(36,14,17); p[9,36]=p[18,36]='a'
-    p.paint([(17,y) for y in range(33,39)]+[(18,y) for y in range(36,39)]+[(12,y) for y in range(37,39)],'b')
-    p.line()
-    p[13,33]='d'; p[14,33]='e'                                           # waist button
-    for x,y in((10,34),(11,35),(17,34),(16,35)): p[x,y]='c'              # pocket stitching
-    p[13,34]=p[13,35]='b'                                                # fly
-    for y in range(34,39): p[10,y]='c'
-    for x in(9,15):
-        p.span(39,x,x+3,'b'); p.span(40,x,x+3,'c'); p.span(41,x,x+3,'c') # turned up: the pale side of the denim
-        p[x+3,40]=p[x+3,41]='a'
-    return p
-def slacks():
-    p=Part()
-    for y in range(30,36): p.span(y,10,17)
-    for y in range(36,44): p.span(y,10,12); p.span(y,15,17)
-    p.span(36,10,13); p.span(36,14,17)
-    p.paint([(17,y) for y in range(33,44)]+[(12,y) for y in range(37,44)],'b')
-    p.line()
-    p.span(33,10,17,'b'); p[13,33]=p[14,33]='d'; p[10,34]=p[10,35]=p[10,36]='c'   # belt and buckle
-    p[13,34]=p[13,35]='b'
-    for y in range(34,42): p[11,y]='c'; p[16,y]='c'                     # the crease
-    return p
-def skirt():
-    p=Part(); p.sym(30,10,10,10,10,9,9,8,8,7,7)
-    p.paint([(x,y) for x,y in p.edge(1,0)],'b'); p.paint(p.edge(-1,0),'c')
-    p.line()
-    p.span(33,10,17,'b'); p[10,33]='c'
-    for y in range(35,40):
-        d=(y-35)//2
-        p[11-d,y]='b'; p[12-d,y]='c'; p[16+d,y]='b'; p[17+d,y]='c' if y<37 else 'a'
-        p[13,y]='a' if y<36 else 'b'; p[14,y]='a' if y<36 else 'c'
-    p.paint([(x,39) for x in range(7,21)],'b',only='a')
-    return p
-
-# ---- hair
-def hair_line(p): return p.line(skip=SKULL)
-def waves():
-    """2c: loose S waves swept from a parting; a soft, wavy edge."""
-    p=Part()
-    p.rows(2,(11,15),(9,19),(7,20),(7,21),(6,22),(6,21),(5,21))
-    p.span(3,17,18)
-    p.rows(9,(5,11),(6,9),(6,8),(5,7),(5,7),(6,7))
-    for y,a,b in((9,19,22),(10,20,22),(11,20,21),(12,20,21),(13,20,22),(14,20,22)): p.span(y,a,b)
-    p.span(8,5,22); p.span(9,13,15)
-    hair_line(p)
-    bend=[0,1,2,2,1,0,-1,-1]                             # one S, repeated: light lock, shade beside it
-    for x0,y0 in((11,2),(16,2),(6,4),(20,6)):
-        for j in range(13):
-            x,y=x0+bend[j%8]-(j//5 if x0<14 else 0),y0+j
-            if 9<=x<=18 and y>9: continue
-            p.paint([(x,y)],'c',only='abc'); p.paint([(x+1,y),(x+2,y)],'b',only='abc')
-    return p
-def curls():
-    """3a: round ringlets, each one shaded on its own, so the edge is bumpy."""
-    p=Part()
-    ring=['.cca.','cabaa','cbbca','aacab','.abb.']          # light arc around the dark eye of the curl
-    at=[(9,0),(14,0),(5,2),(18,2),(12,3),(3,6),(20,6),(8,5),(15,5),(4,10),(19,10)]
-    for x,y in at:
-        for j,r in enumerate(ring):
-            for i,c in enumerate(r):
-                if c!='.': p[x+i,y+j]=c
-    for x in range(8,20):
-        for y in(6,7,8): p.setdefault((x,y),'a')
-    for x,y in [k for k in p]:
-        if (9<=x<=18 and y>=10) or (7<=x<=20 and y>=13): del p[x,y]
-    for x,y,c in((9,9,'b'),(10,10,'a'),(10,9,'c'),(13,9,'b'),(16,9,'b'),(17,10,'b')): p[x,y]=c
-    return hair_line(p)
-def crop():
-    p=Part()
-    p.rows(4,(10,18),(8,20),(7,20),(7,20),(7,20))
-    p.rows(9,(7,8),(7,7)); p.rows(9,(19,20),(20,20)); p.span(9,10,11); p.span(9,13,15); p.span(9,17,18)
-    hair_line(p)
-    p.paint([(x,y) for x,y in((10,5),(11,5),(12,5),(9,6),(10,6),(8,7),(13,4),(14,5),(15,6))],'c')
-    p.paint([(x,y) for x,y in((19,6),(20,7),(20,8),(19,8),(20,9),(12,8),(16,8),(17,7),(18,8))],'b')
-    return p
-def buzz():
-    p=Part(); p.sym(5,11,9,8,7)
-    p.rows(9,(7,8),(7,7),(7,7)); p.rows(9,(19,20),(20,20),(20,20))
-    for x,y in list(p):
-        if (x+y)%2 and y>5: p[x,y]='b'
-    for x,y in((11,6),(10,6),(9,7),(12,5),(13,5)): p[x,y]='c'
-    return hair_line(p)
-def bob():
-    p=Part(); p.sym(3,10,8,7,6,5,5)
-    p.span(9,10,12,'a')
-    for y in range(9,20): p.span(y,4 if y>11 else 5,8); p.span(y,19,23 if y>11 else 22)
-    p.span(9,9,13); p.span(9,16,18); p.span(10,9,9); p.span(10,18,18)
-    for y in(20,): p.span(y,5,9); p.span(y,18,22)
-    for x in(8,19):
-        for y in(17,18,19): p[x+(1 if x<14 else -1),y]='a'
-    hair_line(p)
-    for x,y in((10,4),(11,4),(9,5),(10,5),(8,6),(7,7),(6,9),(6,10),(5,12),(5,13),(5,14),(5,15),(6,11),(12,4),(20,8),(21,10)): p.paint([(x,y)],'c')
-    for x,y in [(7,y) for y in range(12,19)]+[(21,y) for y in range(11,19)]+[(22,y) for y in range(14,20)]+[(12,8),(13,9),(16,9),(15,8),(14,7),(6,19),(7,20),(8,20),(19,20),(20,19),(9,19),(18,19)]: p.paint([(x,y)],'b')
-    return p
-def long():
-    p=Part(); p.sym(3,10,8,7,6,6,5)
-    for y in range(9,28):
-        a=5 if y<16 else 4 if y<25 else 5
-        p.span(y,a,8 if y<20 else 9); p.span(y,19 if y<20 else 18,W-1-a)
-    p.span(9,9,11); p.span(10,9,9); p.span(9,17,18); p.span(10,18,18)
-    for y in(28,): p.span(y,6,8); p.span(y,19,21)
-    hair_line(p)
-    for x,y in((10,4),(11,4),(9,5),(10,5),(8,6),(7,7),(7,8),(12,4),(13,5),(20,8),(21,10)): p.paint([(x,y)],'c')
-    p.paint([(5,y) for y in range(11,17)]+[(6,y) for y in range(20,26)]+[(21,y) for y in range(21,25)],'c')
-    p.paint([(7,y) for y in range(12,22)]+[(8,y) for y in range(22,28)]+[(21,y) for y in range(11,20)]+[(20,y) for y in range(20,28)]+[(22,y) for y in range(17,23)]+[(14,3),(14,4),(14,5),(14,6),(14,7),(14,8),(13,7)],'b')
-    return p
-def long_back():
-    p=Part()
-    for y in range(10,30): p.sym(y,5 if y<27 else y-22,ch='b')
-    return p.line()
-def bob_back():
-    p=Part(); p.sym(12,*[6]*8,7,ch='b'); return p.line()
-def bun():
-    p=Part()
-    p.rows(0,(12,15),(11,16),(11,16),(11,16),(12,15))
-    cap=Part(); cap.sym(5,10,8,7,7)
-    cap.rows(9,(7,8),(7,7),(7,7)); cap.rows(9,(19,20),(20,20),(20,20))
-    p.update(cap); hair_line(p)
-    p.span(4,12,15,'o')                                                  # where the bun is tied
-    p.paint([(12,1),(13,0),(13,1),(12,2),(10,6),(9,7),(11,6),(8,8)],'c')
-    p.paint([(15,1),(16,2),(16,3),(15,3),(14,2),(19,7),(20,8),(13,6),(14,5),(15,6),(18,8),(9,8)],'b')
-    return p
-
-# ---- beards
-def goatee():
-    p=Part()
-    p.art(11,16,'baaaab')
-    p.art(12,18,'.aa.','abba','.bb.')
-    p[13,21]=p[14,21]='o'
-    return p
-def full():
-    p=Part()
-    for y in(12,13,14): p.span(y,7,7); p.span(y,20,20)
-    p.rows(15,(7,8),(7,9),(7,11),(8,11),(9,18),(11,16))
-    p.rows(15,(19,20),(18,20),(16,20),(16,19))
-    p.span(16,10,17); p.span(17,10,11); p.span(17,16,17); p.span(18,12,15)
-    p.line(skip=SKULL)
-    p.paint([(8,16),(9,17),(9,18),(10,18),(12,16),(13,16),(11,19),(12,19),(7,15),(7,13)],'c')
-    p.paint([(20,y) for y in range(12,18)]+[(19,18),(18,19),(17,19),(16,20),(15,20),(14,20),(19,17),(14,18),(15,18)],'b')
-    return p
-
-# ---- glasses
-def both(left,y,x):
-    p=Part()
-    for j,r in enumerate(left):
-        for i,c in enumerate(r):
-            if c!='.': p[x+i,y+j]=c; p[W-1-x-i,y+j]=c
-    return p
-def glint(p):
-    """A touch of light on the glass, so the frame and the eye behind it stay apart."""
-    p[9,13]=p[16,13]='u'; return p
-def round_():
-    p=both(['.aaa.','a...a','a...a','a...a','.aaa.'],y=11,x=8)
-    p.art(13,13,'aa'); p[7,13]=p[20,13]='a'
-    return glint(p)
-def square():
-    p=both(['aaaaaa','a....a','a....a','a....a','aaaaaa'],y=11,x=7)
-    p.art(13,12,'aa'); p[6,12]=p[21,12]='a'
-    return glint(p)
-def browline():
-    """A heavy brow bar, kicked up at the outer ends, over thin paler rims."""
-    p=both(['aaa..','aaaaa','c...c','c...c','.ccc.'],y=11,x=8)
-    p.art(13,12,'aa'); p[7,11]=p[20,11]='a'
-    return glint(p)
-
-def one(p): return {'rows':[p.strings()]}
-def parts():
-    h=[head(f==2).strings() for f in range(FRAMES)]
-    return {
-     'hairBack':{'bob':one(bob_back()),'long':one(long_back())},
-     'legs':{'all':one(legs())},
-     'bottom':{'jeans':one(jeans()),'slacks':one(slacks()),'skirt':one(skirt())},
-     'shoes':{'all':one(shoes())},
-     'body':{'all':one(body())},
-     'top':{'hoodie':one(hoodie()),'shirt':one(shirt()),'sweater':one(sweater())},
-     'head':{'all':{'rows':h}},
-     'beard':{'goatee':one(goatee()),'full':one(full())},
-     'hair':{'waves':one(waves()),'curls':one(curls()),'crop':one(crop()),'buzz':one(buzz()),'bob':one(bob()),'long':one(long()),'bun':one(bun())},
-     'glasses':{'round':one(round_()),'square':one(square()),'browline':one(browline())},
-     'hands':{'all':one(hands())}}
-
-# ---- the format, followed to the letter, for the preview
-def shade(c): return tuple(round(v*.76) for v in c[:3])+(255,)
-def light(c): return tuple(round(v+(255-v)*.22) for v in c[:3])+(255,)
-def patterned(kind,x,y):
-    if kind=='stripes': return y%4==0
-    if kind=='checks': return (x//2+y//2)%2==0
-    if kind=='dots': return y%3==0 and x%4==(2 if y%6==3 else 0)
-    return False
-DEFAULT=dict(skin='#c68642',hair=dict(kind='waves',color='#2b1b14'),beard='none',glasses=dict(kind='none',color='#1b1626'),
-    top=dict(kind='hoodie',color='#5a8cf0',second='#f6f2e4',pattern='plain'),bottom=dict(kind='jeans',color='#3d5a80',second='#d9b25c',pattern='plain'),shoes='#f6f2e4')
-def compose(data,ch,frame=0,bg=None):
-    g=Img(W,H,bg); skin=hx(ch['skin'])
-    for layer in data['order']:
-        kind={'hair':ch['hair']['kind'],'hairBack':ch['hair']['kind'],'beard':ch['beard'],'glasses':ch['glasses']['kind'],'top':ch['top']['kind'],'bottom':ch['bottom']['kind']}.get(layer,'all')
-        part=data['parts'][layer].get(kind)
+# ---- the colours, by the same rules as mac/App/Person.swift and web/world.js
+C,L,Z,Q=handheld.A,handheld.B,handheld.C,handheld.E
+THEME={m['id']:dict(set='crew',ink=getattr(m['crew'],'O',None)) for m in MAKERS}
+THEME['retro']=dict(set='pocket',ink=retro.INK); THEME['handheld']=dict(set='pocket',ink=C,palette=[C,L,Z,Q],skins=[L,Z,Q],shade={C:L,L:Z,Z:L,Q:Z}); THEME['lineart']=dict(set='line',ink=INK,ground=BG)
+THEME['library'].update(palette=[hexs(c) for c in library.PALETTE],skins=[library.SKIN,library.PINE,library.OAK,library.BARK])
+WHITE=hx('#ffffff'); HAIRY=('hairBack','hair','beard')
+def luma(c): return (3*c[0]+4*c[1]+2*c[2])/9
+def gap(a,b): return (sum(k*(p-q)**2 for k,p,q in zip((3,4,2),a,b))/9)**.5
+def times(c,*k): return tuple(min(255,round(v*f)) for v,f in zip(c,k))+(255,)
+def near(c,pal): return min(map(hx,pal),key=lambda p: gap(p,[v+(luma(p)-luma(c))/2 for v in c])) # the hue counts more than the light
+def colours(t,ch,layer):
+    """What the letters of a layer are painted with, and what those of the cloth turn into where the pattern falls."""
+    ink=hx(t['ink']); line='ground' in t; ground=hx(t.get('ground'))
+    def tone(c):
+        if line: return ground if luma(c)<50 else ink if min(c[:3])>200 else c if layer in HAIRY else times(c,*[max(1,160/luma(c))]*3)
+        return ink if luma(c)<=luma(ink) else near(c,t['palette']) if 'palette' in t else c
+    def shade(c): k=t.get('shade',{}).get(hexs(c)); return hx(k) if k else mix(c,WHITE,.2) if luma(c)<60 else times(c,.7,.7,.7)
+    skin=hx(ch['skin']); skin=near(skin,t['skins']) if 'skins' in t else skin; pale=mix(skin,WHITE,.7)
+    eye=max(ink,ground,key=lambda c: gap(c,skin)) if line else ink if gap(ink,skin)>=50 else tone(pale)
+    def role(c):
+        a=tone(c); b=tone(shade(a))
+        return dict(a=a,b=ground if a==ink else ink,c=a) if line else dict(a=a,b=b if b!=a else tone(times(a,.5,.5,.5)),c=tone(mix(a,WHITE,.3)))
+    m=dict(o=ink,k=eye,s=skin,t=skin if line else tone(shade(skin) if 'shade' in t else times(skin,.83,.76,.74)),u=skin if line else tone(mix(skin,WHITE,.3)))
+    if layer=='glasses':
+        c=hx(ch['glasses']['color']); fits=lambda c: gap(c,skin)>=60 and gap(c,eye)>=36; tries=[c,shade(c),mix(c,WHITE,.35),mix(c,WHITE,.6),times(c,.5,.5,.5)]
+        if line: return {**m,'a':c if gap(c,skin)>=60 else eye},{}
+        a=next(filter(fits,map(tone,tries)),eye); return {**m,'a':a,'c':tone(mix(a,WHITE,.3))},{}
+    if layer in('top','bottom'):
+        apart=lambda c,other: role(c['b']) if 'palette' in t and c['a']==other else c # few colours: two of the user's may come out as one
+        main=role(hx(ch[layer]['color'])); main=apart(main,tone(hx(ch['top']['color']))) if layer=='bottom' else main; second=apart(role(hx(ch[layer]['second'])),main['a']); m|=main
+        return {**m,'d':second['a']},second
+    if layer=='shoes': return {**m,**role(hx(ch['shoes']))},{}
+    m|=role(hx(ch['hair']['color'])); a=m['a']
+    m['e']=a if line or gap(a,skin)>=36 else m['b'] if 'shade' in t or luma(a)>=60 else tone(times(skin,1.6,1.6,1.6))
+    return m,{}
+PATTERN=dict(stripes=lambda x,y: y%2==0,checks=lambda x,y: (x//2+y//2)%2==0,dots=lambda x,y: y%2==0 and (x+y)%4==0)
+def compose(data,theme,ch,frame=0):
+    t=data['themes'][theme]; s=data['sets'][t['set']]; line=t['set']=='line'; g=(Pen if line else Img)(*s['size'])
+    kinds=dict(hairBack=ch['hair']['kind'],hair=ch['hair']['kind'],beard=ch['beard'],glasses=ch['glasses']['kind'],top=ch['top']['kind'],bottom=ch['bottom']['kind'])
+    for l in data['order']:
+        kind=kinds.get(l,'all'); cloth=l in('top','bottom'); pattern=ch[l]['pattern'] if cloth else 'plain'; parts=s['parts'][l]; part=parts.get(f'{kind} {pattern}') or parts.get(kind); down=0 if l in data['still'] else s['shift'][frame]
         if not part: continue
-        rows=part['rows'][frame%len(part['rows'])]; dy=data['shift'].get(layer,[0]*FRAMES)[frame]
-        cloth=ch.get(layer) if layer in('top','bottom') else None
-        base={'hair':ch['hair']['color'],'hairBack':ch['hair']['color'],'beard':ch['hair']['color'],'glasses':ch['glasses']['color'],'shoes':ch['shoes']}.get(layer) or (cloth['color'] if cloth else '#ff00ff')
-        a=hx(base); d=hx(cloth['second'] if cloth else '#ffffff')
-        fixed=dict(o=hx('#1b1626'),d=d,e=shade(d),s=skin,t=shade(skin),u=light(skin),w=hx('#fffdf4'),k=hx('#1b1626'),m=hx('#a34a3e'))
-        for y,r in enumerate(rows):
+        m,other=colours(t,ch,l)
+        if line: play(g,part,{c:hexs(m[k]) for c,k in LINES.items() if k in m},down); continue
+        for y,r in enumerate(part):
             for x,c in enumerate(r):
-                if c=='.': continue
-                if c in 'abc':
-                    m=d if cloth and patterned(cloth['pattern'],x,y) else a
-                    g.px(x,y+dy,{'a':m,'b':shade(m),'c':light(m)}[c])
-                else: g.px(x,y+dy,fixed[c])
+                if c!='.': g.px(x,y+down,other.get(c,m[c]) if pattern!='plain' and PATTERN[pattern](x,y) else m[c])
     return g
-def look(**kw):
-    ch=json.loads(json.dumps(DEFAULT))
-    for k,v in kw.items():
-        if isinstance(ch[k],dict): ch[k].update(v if isinstance(v,dict) else {'kind':v})
-        else: ch[k]=v
-    return ch
-def sheet(data,grid,path,k,bg='#66748b'):
-    g=Img(max(map(len,grid))*30+2,len(grid)*48+2,bg)
-    for j,row in enumerate(grid):
-        for i,c in enumerate(row):
-            ch,f=c if isinstance(c,tuple) else (c,0)
-            g.blit(compose(data,ch,f),2+i*30,2+j*48)
-    g.save(path,k)
-SKINS=['#f8d8ba','#c68642','#6b4030']
-HAIRS=['waves','curls','crop','buzz','bob','long','bun']
-def contact():
-    g=[]
-    for skin,col in zip(SKINS,('#b8602c','#2b1b14','#141018')):
-        g.append([look(skin=skin,hair=dict(kind=h,color=col)) for h in HAIRS]+[look(skin=skin,hair='none')])
-    g.append([look(top=t,bottom=b) for t in('hoodie','shirt','sweater') for b in('jeans','slacks','skirt')])
-    for t,b,c in(('#2a2735','#1f2430','#3a3442'),('#f4f1e6','#e9e3d0','#ffd23f')):
-        g.append([look(top=dict(kind=x,color=t,second=c),bottom=dict(kind=y,color=b,second=c),shoes=t) for x in('hoodie','shirt','sweater') for y in('jeans','slacks','skirt')])
-    for beard in('none','goatee','full'):
-        g.append([look(skin=s,beard=beard,hair=dict(kind='crop',color=h),glasses=dict(kind=k,color=gc)) for s,h,gc in(('#f2c39b','#5a3524','#1b1626'),('#8a5942','#2b1b14','#d8433b'),) for k in('none','round','square','browline')])
-    g.append([look(top=dict(kind=t,pattern=p,color='#b2486a'),bottom=dict(kind=b,pattern=p,color='#3f6f6a',second='#f6f2e4')) for p,t,b in(('plain','shirt','skirt'),('stripes','hoodie','jeans'),('checks','shirt','skirt'),('dots','sweater','slacks'),('stripes','sweater','skirt'),('checks','hoodie','slacks'),('dots','shirt','jeans'))])
-    g.append([(look(hair='long',beard='goatee',glasses='round',top='sweater',bottom='skirt'),f) for f in range(FRAMES)])
-    return g
-def check(data):
-    known=set('.oabcdestuwkm')
-    for l,kinds in data['parts'].items():
-        for k,v in kinds.items():
-            assert len(v['rows']) in(1,4),(l,k)
-            for fr in v['rows']:
-                assert len(fr)==H and all(len(r)==W and set(r)<=known for r in fr),(l,k)
-    want=dict(hair=HAIRS,hairBack=['bob','long'],beard=['goatee','full'],glasses=['round','square','browline'],top=['hoodie','shirt','sweater'],bottom=['jeans','slacks','skirt'])
-    for l in ORDER: assert set(data['parts'][l])==set(want.get(l,['all'])),l
+
+# ---- the preview: people of every theme with the developer beside them, all skins, and clothes
+SKINS=['#f7d7c4','#f0c2a0','#e0ac69','#c68642','#a86f3d','#8d5524','#6b3f1f','#4a2c17']
+USUAL=dict(skin='#c68642',hair=dict(kind='waves',color='#2b1b14'),beard='none',glasses=dict(kind='none',color='#1b1626'),top=dict(kind='hoodie',color='#2f7d73',second='#f6f2e4',pattern='plain'),bottom=dict(kind='jeans',color='#3d5a8c',second='#e0a43a',pattern='plain'),shoes='#f6f2e4')
+def look(**kw): return {k:{**v,**(kw.get(k,{}) if isinstance(kw.get(k,{}),dict) else {'kind':kw[k]})} if isinstance(v,dict) else kw.get(k,v) for k,v in USUAL.items()}
+def looks():
+    hair=('#2b1b14','#1b1626','#c1622d','#5a3822','#d9b56a','#2b1b14','#8a4b2a','#1b1626'); cloth=lambda k,c,p='plain',d='#f6f2e4': dict(kind=k,color=c,second=d,pattern=p)
+    yield [look(hair=dict(kind=k,color=c),skin=SKINS[i]) for k,c,i in zip(HAIRS,hair,(3,5,0,1,0,3,2,4))]
+    yield [look(skin=k,hair=dict(kind='crop',color='#1b1626'),bottom='skirt') for k in SKINS]+[look(skin=k,hair=dict(kind='buzz',color='#1b1626' if i%2 else '#5a3822'),beard=('none','full','goatee')[i%3],glasses=('round','square','browline')[i%3]) for i,k in enumerate(SKINS)]
+    yield [look(hair='crop',top=cloth(t,c,p),bottom=cloth(b,'#3d5a8c',q,'#e0a43a')) for t,c in(('hoodie','#a8463c'),('shirt','#e0a43a'),('sweater','#7a4b7d')) for b,p,q in(('jeans','plain','plain'),('slacks','stripes','plain'),('skirt','checks','dots'),('jeans','dots','stripes'))]+[look(hair='crop',top=cloth(t,c,d='#3d5a8c'),bottom=cloth(b,c),shoes=c) for t,b,c in(('hoodie','slacks','#2e2b38'),('shirt','skirt','#2e2b38'),('shirt','slacks','#f6f2e4'),('sweater','jeans','#f6f2e4'))]
+def sheet(data,path):
+    out=Img(1350,7*381,'#808080')
+    for n,m in enumerate(MAKERS):
+        f=getattr(m['crew'],'fine',1); g=Img(1350*f//3,378*f//3); g.tile(m['props']()['room.dev'],0,0,g.w,g.h); cw,ch=m['crew'].cell; x=0
+        for p,kind,i in(('anthropic','boss',0),('openai','boss',4),('other','boss',3),('open','rest',1)): g.blit(m['crew'].draw(p,kind,i,*(('idle',0,'tower') if kind=='rest' else ('working',0,'office'))),x,50*f-ch); x+=cw+f
+        w,h=data['sets'][data['themes'][m['id']]['set']]['size']
+        for j,row in enumerate(looks()):
+            for i,c in enumerate(row): g.blit(compose(data,m['id'],c),(0 if j else x)+i*(w+2*f)+f,(50+j*38)*f-h)
+        for y,r in enumerate(g.b):
+            for k in range(3//f): out.b[n*381+y*3//f+k]=[c for c in r for _ in range(3//f)][:out.w]+[hx('#808080')]*(out.w-len(r)*3//f)
+    out.save(path)
 if __name__=='__main__':
-    root=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..')
-    data=dict(size=[W,H],frames=FRAMES,fps=2,order=ORDER,shift=SHIFT,parts=parts())
-    check(data)
-    with open(os.path.join(root,'web','developer.json'),'w') as f: json.dump(data,f,separators=(',',':'))
-    sheet(data,contact(),os.path.join(root,'art','preview','developer.png'),4)
+    root=pathlib.Path(__file__).resolve().parent.parent
+    sets=dict(crew=dict(size=[22,33],shift=[0,0,1,1],parts=pixels(22,33,3,6,BF,CREW,True,crew_hair)),pocket=dict(size=[18,26],shift=[0,1],parts=pixels(18,26,3,5,FRONT,POCKET,False,pocket_hair)),line=dict(size=[78,108],fine=F,shift=[0,2],parts=line()))
+    data=dict(order=ORDER,still=['bottom','shoes'],themes={k:{a:b for a,b in t.items() if b} for k,t in THEME.items()},sets=sets); sheet(data,root/'art'/'preview'/'developer.png')
+    sets['line']={**sets['line'],'parts':{l:{k:[svg(p)] for k,p in kinds.items()} for l,kinds in sets['line']['parts'].items()}}
+    (root/'web'/'developer.json').write_text(json.dumps(data,separators=(',',':'))+'\n')
