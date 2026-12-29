@@ -6,7 +6,9 @@ It runs only on your computer. It needs Node 24 and nothing else. The app itself
 
 ## Start it
 
-Double-click `start.command`, or run `node server/index.js`. Your browser opens by itself. Close the terminal window to stop it. Agents you started here stop with it, and a message brings them back.
+Build the Mac app with `mac/build.sh` (Apple's command line tools and Node 24) and open `dist/Agent Office.app`. It needs macOS 14 or later. The window is native Swift (`mac/App`); the engine (`server`) runs inside it.
+
+Without the app, run `node server/index.js`: the same office opens in your browser. Close the terminal window to stop it. Agents you started here stop with it, and a message brings them back.
 
 To use it on another Mac, copy this folder there. Your settings stay on each Mac, in `~/.agent-office`.
 

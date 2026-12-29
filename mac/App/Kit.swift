@@ -12,7 +12,7 @@ func reading(_ size: CGFloat = 16, _ weight: Font.Weight = .regular) -> Font { .
 
 // ---- text
 struct Hint: View { @Environment(Store.self) var store; let text: String; init(_ t: String) { text = t }; var body: some View { if !text.isEmpty { Text(text).font(reading(15)).foregroundStyle(Color(store.theme.muted)).fixedSize(horizontal: false, vertical: true).textSelection(.enabled) } } }
-struct Heading: View { @Environment(Store.self) var store; let text: String; var size: CGFloat = 14; init(_ t: String, _ size: CGFloat = 14) { text = t; self.size = size }; var body: some View { Text(text).font(store.theme.head(size)).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader) } }
+struct Heading: View { @Environment(Store.self) var store; let text: String; var size: CGFloat = 14; init(_ t: String, _ size: CGFloat = 14) { text = t; self.size = size }; var body: some View { Text(text).font(store.theme.head(size)).lineSpacing(5).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader) } }
 // How something went, under the control it belongs to. Read out by VoiceOver when it changes.
 struct Outcome: View {
     @Environment(Store.self) var store
@@ -107,6 +107,9 @@ struct Framed<Content: View>: View {
 }
 
 // ---- typing
+// What belongs in an empty box. The system's own prompt cannot be given a colour that reads well.
+private struct Faded: ViewModifier { @Environment(Store.self) var store; let text: String, on: Bool; func body(content: Content) -> some View { content.overlay(alignment: .leading) { if on { Text(text).foregroundStyle(Color(store.theme.muted)).lineLimit(1).allowsHitTesting(false).accessibilityHidden(true) } } } }
+extension View { func faded(_ text: String, _ on: Bool) -> some View { modifier(Faded(text: text, on: on)) } }
 struct Boxed: ViewModifier {
     @Environment(Store.self) var store
     var focused: Bool
@@ -116,7 +119,7 @@ struct LineField: View {
     @Environment(Store.self) var store
     let label: String; var placeholder = ""; @Binding var text: String; var submit: () -> Void = {}
     @FocusState private var focus: Bool
-    var body: some View { TextField("", text: $text, prompt: Text(placeholder).foregroundStyle(Color(store.theme.muted))).textFieldStyle(.plain).font(reading(16)).padding(.horizontal, 10).frame(minHeight: 38).focused($focus).onSubmit(submit).modifier(Boxed(focused: focus)).accessibilityLabel(label) }
+    var body: some View { TextField("", text: $text).faded(placeholder, text.isEmpty).textFieldStyle(.plain).font(reading(16)).padding(.horizontal, 10).frame(minHeight: 38).focused($focus).onSubmit(submit).modifier(Boxed(focused: focus)).accessibilityLabel(label) }
 }
 // A drop-down of the system, in the theme's colours.
 struct Drop: View {
@@ -157,7 +160,7 @@ struct PickList<Foot: View>: View {
     var body: some View {
         let shown = shown, theme = store.theme!
         VStack(alignment: .leading, spacing: 8) {
-            TextField("", text: $words, prompt: Text(search).foregroundStyle(Color(store.theme.muted))).textFieldStyle(.plain).font(reading(16)).padding(.horizontal, 10).frame(minHeight: 36).focused($focus).modifier(Boxed(focused: focus))
+            TextField("", text: $words).faded(search, words.isEmpty).textFieldStyle(.plain).font(reading(16)).padding(.horizontal, 10).frame(minHeight: 36).focused($focus).modifier(Boxed(focused: focus))
                 .onSubmit { if shown.indices.contains(at) { pick(shown[at]) } }
                 .onKeyPress(.downArrow) { at = min(at + 1, shown.count - 1); return .handled }.onKeyPress(.upArrow) { at = max(at - 1, 0); return .handled }
             ScrollViewReader { reader in
@@ -212,7 +215,7 @@ private final class SpriteNSView: NSView {
 final class SpriteLayer: CALayer {
     private let picture = CALayer()
     private var shown = ""
-    override init() { super.init(); isGeometryFlipped = true; addSublayer(picture) }
+    override init() { super.init(); addSublayer(picture) } // under a flipped view layers already count from the top
     override init(layer: Any) { super.init(layer: layer) }
     required init?(coder: NSCoder) { nil }
     func show(_ s: Sprite, sharp: Bool) {
@@ -230,6 +233,7 @@ final class SpriteLayer: CALayer {
         guard s.frames.count > 1, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
         let act = CAKeyframeAnimation(keyPath: "contents")
         act.values = s.frames; act.calculationMode = .discrete; act.duration = Double(s.frames.count) / s.fps; act.repeatCount = .infinity; act.isRemovedOnCompletion = false
+        act.timeOffset = CACurrentMediaTime().truncatingRemainder(dividingBy: act.duration) // everyone in step, also when a picture is swapped
         picture.add(act, forKey: "act")
     }
 }

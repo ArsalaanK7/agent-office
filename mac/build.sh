@@ -23,7 +23,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <key>CFBundleShortVersionString</key><string>$version</string>
 <key>CFBundleVersion</key><string>$version</string>
 <key>CFBundleIconFile</key><string>icon</string>
-<key>LSMinimumSystemVersion</key><string>13.5</string>
+<key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
@@ -36,10 +36,10 @@ cat > "$app/Contents/Info.plist" <<PLIST
 </dict></plist>
 PLIST
 
-swiftc -O -gnone -target arm64-apple-macos13.5 -file-prefix-map "$PWD=." mac/main.swift -o "$app/Contents/MacOS/Agent Office"
+swiftc -swift-version 5 -O -wmo -gnone -target arm64-apple-macos14.0 -file-prefix-map "$PWD=." mac/App/*.swift -o "$app/Contents/MacOS/Agent Office"
 strip -x "$app/Contents/MacOS/Agent Office"
 cp "$node" "$app/Contents/MacOS/node"
-clang -O2 -target arm64-apple-macos13.5 mac/pty.c -o "$app/Contents/MacOS/pty" # the terminal's helper
+clang -O2 -target arm64-apple-macos14.0 mac/pty.c -o "$app/Contents/MacOS/pty" # the terminal's helper
 strip -x "$app/Contents/MacOS/pty"
 cp package.json "$app/Contents/Resources/"
 rsync -a --exclude test --exclude pretend server "$app/Contents/Resources/"

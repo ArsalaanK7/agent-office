@@ -190,3 +190,11 @@ Seats: `x` runs from the table's left edge to the visible `meet` box; the first 
 - **Own buttons.** `shortcuts:[{ kind: app|command, name, what }]`; `POST /api/dev/open { shortcut }` runs `open -a` with the saved name only.
 - **Plans.** Also from Antigravity (`agy usage --json`), Copilot (`account.getQuota` of its headless server) and opencode (`spent`: tokens today, no limits).
 - **Art contract.** `fine` (default 1): how many picture pixels make one art unit, 3 in Line Art for its thin lines; draw props with `stamp()`. `#` in a sheet's file pattern: one file per person. Rows `<provider>.<kind>.mcp` hold the MCP outfit, not counted in `looks`. Props `flag.usage` and `flag.context` stand in the name plate and win over the envelope.
+
+## 12. The native window
+The Mac app is Swift (`mac/App/*.swift`, no packages, compiled by `swiftc`), so that no web page has to stay in memory. It talks to the engine over the same API as the page in `web/`, which still works in a browser.
+- `Store` holds the engine's state and what the window adds (who is selected, drafts, unread replies, looks). Views read it and call it. `Prefs` keeps what only this window remembers in `~/.agent-office/window.json`.
+- `Theme` reads the same theme folders. Sheets are cut to the frames on screen and let go again; never keep a whole sheet or a view-sized bitmap.
+- The rules in `Logic.swift`, `Seats.swift` and `Layout.swift` are ports of `web/logic.js` and `web/layout.js`. Change both, and run `mac/test`.
+- The terminal is the one web view, made when a terminal is opened and dropped afterwards.
+- `mac/dev.sh <folder>` makes a quick build that can show made-up agents and save a picture of its window (`Dev.swift`).

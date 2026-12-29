@@ -86,7 +86,8 @@ struct Who: Equatable { var provider: String; var kind = "boss"; var look = 0; v
     private static func family(_ css: String) -> String { css.split(separator: ",").first.map { $0.trimmingCharacters(in: CharacterSet(charactersIn: " '\"")) } ?? "" }
     private func font(_ css: String, _ size: CGFloat) -> NSFont { NSFont(name: Fonts.name(Self.family(css)), size: size) ?? .monospacedSystemFont(ofSize: css.hasPrefix("ui-") ? size : size * 0.82, weight: .regular) }
     var rem: CGFloat { (file.fonts.bodySize * 1.09).rounded() }
-    func headFont(_ size: CGFloat) -> NSFont { font(file.fonts.head, size) }
+    // Heading fonts differ a lot in size; this makes them all as large as Press Start 2P (font-size-adjust in web/style.css).
+    func headFont(_ size: CGFloat) -> NSFont { let f = font(file.fonts.head, size); return font(file.fonts.head, f.xHeight > 0 ? size * 0.62 * size / f.xHeight : size) }
     func bodyFont(_ size: CGFloat? = nil) -> NSFont { font(file.fonts.body, size ?? rem) }
     var families: [String] { [file.fonts.head, file.fonts.body].map(Self.family).filter { !$0.hasPrefix("ui-") && $0 != "monospace" } }
 
@@ -106,7 +107,7 @@ struct Who: Equatable { var provider: String; var kind = "boss"; var look = 0; v
     func prop(_ name: String) -> CGImage? {
         if let p = pictures[name] { return p }
         guard let r = file.props[name], let sheet = propSheet else { return nil }
-        let p = Self.cut(sheet, CGRect(x: r[0] * fine, y: r[1] * fine, width: r[2] * fine, height: r[3] * fine))
+        let p = autoreleasepool { Self.cut(sheet, CGRect(x: r[0] * fine, y: r[1] * fine, width: r[2] * fine, height: r[3] * fine)) }
         pictures[name] = p
         return p
     }
@@ -136,10 +137,10 @@ struct Who: Equatable { var provider: String; var kind = "boss"; var look = 0; v
         let line = who.icon ? row : single ? 0 : rows[..<row].filter { $0.hasPrefix(owner + ".") }.count
         // An icon is the whole cell, a person only the part of it that shows.
         let part = who.icon ? CGRect(x: 0, y: 0, width: cell[0], height: cell[1]) : CGRect(x: body.x, y: body.y, width: body.w, height: body.h)
-        let key = "\(name) \(line) \(state) \(part) \(name.hasSuffix(".svg") ? "\(scale * backing)" : "")"
+        let key = "\(id) \(name) \(line) \(state) \(part) \(name.hasSuffix(".svg") ? "\(scale * backing)" : "")"
         if sprites[key] == nil {
             let boxes = (0..<n).map { CGRect(x: CGFloat(state * n + $0) * cell[0] + part.minX, y: CGFloat(line) * cell[1] + part.minY, width: part.width, height: part.height) }
-            sprites[key] = cells(name, boxes, across: cell[0] * CGFloat(n * states.count), pixels: scale * backing)
+            sprites[key] = autoreleasepool { cells(name, boxes, across: cell[0] * CGFloat(n * states.count), pixels: scale * backing) } // a sheet is large: let go of it before the next one
         }
         return Sprite(frames: sprites[key]!, fps: who.icon ? file.icons.fps : w.fps, size: size, rect: rect, flip: who.flip && !who.icon, key: key)
     }
@@ -166,7 +167,7 @@ struct Who: Equatable { var provider: String; var kind = "boss"; var look = 0; v
         }
     }
     // Called now and then with nobody new on screen: poses that are not shown now are cut again when they are needed.
-    func trim() { if sprites.count > 240 { sprites.removeAll() } }
+    func trim() { if sprites.values.joined().reduce(0, { $0 + $1.bytesPerRow * $1.height }) > 24_000_000 { sprites.removeAll() } }
 }
 
 // The pixel fonts come from Google Fonts, as they always did, once: then they are kept in the app's own folder.

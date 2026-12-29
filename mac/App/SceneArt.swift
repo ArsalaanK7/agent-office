@@ -1,0 +1,103 @@
+// The rooms and furniture as one small picture at art size: `draw` in web/world.js.
+import AppKit
+
+let SHARED = ["desk": "Front desk", "break": "Break room", "meeting": "Meeting room", "dev": "Developer room"]
+
+@MainActor struct SceneArt {
+    let theme: Theme, m: Geometry.Picture, isTower: Bool, phase: String
+
+    // A project's room and the shared rooms belong to no provider, so they are neutral.
+    static func colour(_ t: Theme, _ provider: String?, _ id: String) -> (main: NSColor, dark: NSColor) { t.provider(provider.map { known(t, $0) } ?? id) ?? (t.muted, t.panel) }
+    private static func known(_ t: Theme, _ id: String) -> String { t.file.provider[id] != nil || SHARED[id] != nil ? id : "other" }
+    private func colour(_ b: Geometry.Box) -> (main: NSColor, dark: NSColor) { Self.colour(theme, b.provider, b.id) }
+    private func tileOf(_ b: Geometry.Box) -> String { b.id == "desk" ? "break" : b.provider.map { Self.known(theme, $0) } ?? (SHARED[b.id] != nil ? b.id : "other") }
+
+    func draw() -> CGImage? {
+        let t = theme, fine = Int(t.fine), high = m.h, head = m.o.head, tag = m.o.tag, wall = m.o.wall, thin = 1 / t.fine
+        guard let c = CGContext(data: nil, width: m.w * fine, height: high * fine, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
+        c.interpolationQuality = .none
+        c.scaleBy(x: t.fine, y: t.fine)
+        // Everything below counts from the top left; Core Graphics counts from the bottom.
+        func at(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> CGRect { CGRect(x: x, y: CGFloat(high) - y - h, width: w, height: h) }
+        func box(_ x: Int, _ y: Int, _ w: Int, _ h: Int) -> CGRect { at(CGFloat(x), CGFloat(y), CGFloat(w), CGFloat(h)) }
+        func size(_ name: String) -> (w: Int, h: Int) { let s = t.propSize(name) ?? .zero; return (Int(s.width), Int(s.height)) }
+        func put(_ name: String, _ x: Int, _ y: Int) { if let p = t.prop(name) { let s = size(name); c.draw(p, in: box(x, y, s.w, s.h)) } }
+        func tile(_ name: String, _ x: Int, _ y: Int, _ w: Int, _ h: Int) {
+            guard let p = t.prop(name), w > 0, h > 0 else { return }
+            let s = size(name)
+            c.saveGState(); c.clip(to: box(x, y, w, h))
+            for j in stride(from: y, to: y + h, by: s.h) { for i in stride(from: x, to: x + w, by: s.w) { c.draw(p, in: box(i, j, s.w, s.h)) } }
+            c.restoreGState()
+        }
+        func fill(_ colour: NSColor, _ r: CGRect) { c.setFillColor(colour.cgColor); c.fill(r) }
+        func frame(_ colour: NSColor, _ b: Geometry.Box) {
+            let (x, y, w, h) = (CGFloat(b.x), CGFloat(b.y), CGFloat(b.w), CGFloat(b.h))
+            for r in [at(x, y, w, thin), at(x, y + h - thin, w, thin), at(x, y, thin, h), at(x + w - thin, y, thin, h)] { fill(colour, r) }
+        }
+        func things() { for p in m.props where p.name != "window" { put(p.name, p.x, p.y) } }
+        // The light of the hour lies over rooms and furniture. The sky and the windows are painted for the hour already, and signs
+        // and workers are drawn after it, so what the user reads never changes.
+        func light(_ r: CGRect) { if let l = t.file.phases?[phase]?.light, l.count == 4, l[3] > 0 { fill(NSColor(srgbRed: l[0] / 255, green: l[1] / 255, blue: l[2] / 255, alpha: l[3]), r) } }
+
+        if isTower {
+            let b = m.building, gh = size("ground").h, ground = high - gh
+            let name = t.phased("skyTile", phase)
+            if let sky = t.prop(name) {
+                let s = size(name), k = up(m.w, s.w) // k: one sky, so that there is one moon
+                if let row = sky.cropping(to: CGRect(x: 0, y: 0, width: sky.width, height: fine)) { c.draw(row, in: box(0, 0, s.w * k, ground)) } // the sky above the tile, from its top row
+                c.interpolationQuality = fine > 1 ? .high : .none // only the sky is ever enlarged
+                c.draw(sky, in: box(0, ground - s.h * k, s.w * k, s.h * k))
+                c.interpolationQuality = .none
+            }
+            // Whole pieces of roof in the middle; only the ledge runs on to the edges, so no water tank is cut in half.
+            let r = size("roof"), n = b.w / max(1, r.w), start = b.x + (b.w - n * r.w) / 2, end = start + n * r.w
+            if n == 0 { tile("roof", b.x, b.y - r.h, b.w, r.h) } else if let roof = t.prop("roof") {
+                for i in 0..<n { put("roof", start + i * r.w, b.y - r.h) }
+                let ledge = Self.ledge(roof) / fine
+                for (from, to) in [(b.x, start), (end, b.x + b.w)] where to > from {
+                    guard let strip = roof.cropping(to: CGRect(x: 0, y: (r.h - max(1, ledge)) * fine, width: roof.width, height: max(1, ledge) * fine)) else { continue }
+                    c.saveGState(); c.clip(to: box(from, b.y - max(1, ledge), to - from, max(1, ledge)))
+                    for i in stride(from: from / r.w * r.w, to: to, by: r.w) { c.draw(strip, in: box(i, b.y - max(1, ledge), r.w, max(1, ledge))) }
+                    c.restoreGState()
+                }
+            }
+            fill(t.line, box(b.x, b.y, b.w, b.h))
+            for l in m.lifts { put("lift", l.x, l.y) }
+            for r in m.boxes {
+                fill(colour(r).dark, box(r.x, r.floor - tag, r.w, r.y + r.h - r.floor + tag))
+                tile("level." + tileOf(r), r.x, r.y + r.h - m.o.floor, r.w, m.o.floor)
+            }
+            things()
+            tile("ground", 0, ground, m.w, gh)
+            light(box(b.x, b.y, b.w, b.h))
+            light(box(0, ground, m.w, gh))
+            for r in m.boxes {
+                let l = colour(r)
+                fill(l.dark, box(r.x, r.y, r.w, head))
+                fill(l.main, at(CGFloat(r.x), CGFloat(r.y), CGFloat(r.w), thin))
+                if !r.first { fill(t.line, box(r.x - 1, r.y, 1, r.h)) }
+            }
+        } else {
+            tile("floorTile", 0, wall, m.w, high - wall)
+            if wall > 0 { tile("wallTile", 0, 0, m.w, wall) }
+            for b in m.boxes { if b.kind == .room { fill(colour(b).dark, box(b.x, b.y, b.w, b.h)) } else { tile("room." + tileOf(b), b.x, b.y, b.w, b.h) } }
+            things()
+            light(box(0, 0, m.w, high))
+            for b in m.boxes where b.kind != .folder || !b.alone {
+                let l = colour(b)
+                fill(l.dark, box(b.x, b.y, b.w, b.kind == .folder ? tag + 1 : head))
+                frame(l.main, b)
+            }
+        }
+        for p in m.props where p.name == "window" { put(t.phased("window", phase), p.x, p.y) }
+        return c.makeImage()
+    }
+    private func up(_ a: Int, _ b: Int) -> Int { Geometry.up(a, max(1, b)) }
+    // How many rows at the bottom of the roof are solid from side to side.
+    private static func ledge(_ roof: CGImage) -> Int {
+        guard let data = roof.dataProvider?.data, let p = CFDataGetBytePtr(data) else { return 1 }
+        var n = 0
+        while n < roof.height, (0..<roof.width).allSatisfy({ p[(roof.height - 1 - n) * roof.bytesPerRow + $0 * 4 + 3] != 0 }) { n += 1 }
+        return n
+    }
+}

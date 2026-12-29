@@ -1,3 +1,432 @@
+// The office itself: web/world.js on layers. One small picture of the rooms blown up by the graphics chip, and a layer for each
+// worker and sign, so that nothing as large as the window is ever kept in memory.
+import AppKit
 import SwiftUI
-// Stand-in: the office itself, see web/world.js and web/layout.js.
-struct SceneView: View { @Environment(Store.self) var store; var body: some View { Color(store.theme.bg).overlay(Text("Scene")) } }
+
+struct SceneView: NSViewRepresentable {
+    @Environment(Store.self) var store
+    func makeNSView(context: Context) -> SceneScroll { SceneScroll(store) }
+    func updateNSView(_ v: SceneScroll, context: Context) {}
+}
+
+final class SceneScroll: NSScrollView {
+    let canvas: SceneCanvas
+    init(_ store: Store) {
+        canvas = SceneCanvas(store)
+        super.init(frame: .zero)
+        (hasVerticalScroller, autohidesScrollers, borderType, drawsBackground) = (true, true, .noBorder, true)
+        documentView = canvas
+        contentView.postsBoundsChangedNotifications = true
+        NotificationCenter.default.addObserver(forName: NSView.boundsDidChangeNotification, object: contentView, queue: nil) { [weak canvas] _ in MainActor.assumeIsolated { canvas?.moved() } }
+    }
+    required init?(coder: NSCoder) { nil }
+    override var scrollerStyle: NSScroller.Style { get { .overlay } set {} } // it lies over the scene and takes no room
+    override func tile() { super.tile(); canvas.resized() }
+}
+
+// One layer for a piece of a sign.
+private final class PieceLayer: CALayer {
+    private var shown = ""
+    override init() { super.init() }
+    override init(layer: Any) { super.init(layer: layer) }
+    required init?(coder: NSCoder) { nil }
+    func show(_ p: Piece, _ backing: CGFloat, sharp: Bool) {
+        frame = CGRect(x: (p.rect.minX * backing).rounded() / backing, y: (p.rect.minY * backing).rounded() / backing, width: (p.rect.width * backing).rounded() / backing, height: (p.rect.height * backing).rounded() / backing)
+        backgroundColor = p.back?.cgColor
+        if let prop = p.prop {
+            shown = ""
+            if contents as! CGImage? !== prop { contents = prop }
+            magnificationFilter = sharp ? .nearest : .linear
+            minificationFilter = .trilinear
+        } else if let draw = p.draw {
+            guard shown != "\(p.key) \(backing)" else { return }
+            shown = "\(p.key) \(backing)"
+            let size = CGSize(width: max(1, (p.rect.width * backing).rounded()), height: max(1, (p.rect.height * backing).rounded()))
+            guard let c = CGContext(data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return }
+            c.scaleBy(x: backing, y: backing)
+            c.setShouldSmoothFonts(false)
+            draw(c, CGSize(width: size.width / backing, height: size.height / backing))
+            contents = c.makeImage()
+        } else { contents = nil; shown = "" }
+    }
+}
+extension CALayer {
+    // As many layers as there are pieces, each showing one.
+    fileprivate func show(_ pieces: [Piece], _ backing: CGFloat, sharp: Bool) {
+        while (sublayers?.count ?? 0) > pieces.count { sublayers?.last?.removeFromSuperlayer() }
+        for (i, p) in pieces.enumerated() {
+            if i >= sublayers?.count ?? 0 { addSublayer(PieceLayer()) }
+            (sublayers![i] as! PieceLayer).show(p, backing, sharp: sharp)
+        }
+    }
+}
+// A worker at its desk, on a sofa or at a table, with what belongs to it.
+private final class Figure {
+    let layer = CALayer(), body = SpriteLayer(), over = CALayer()
+    var sprite: Sprite?, bright: Sprite?
+    init() { layer.addSublayer(body); layer.addSublayer(over) }
+    func show(lit: Bool, sharp: Bool) {
+        guard let s = sprite else { return }
+        if !lit { bright = nil } else if bright?.key != s.key + " lit" { bright = Sprite(frames: s.frames.map(Self.lit), fps: s.fps, size: s.size, rect: s.rect, flip: s.flip, key: s.key + " lit") }
+        body.show(bright ?? s, sharp: sharp)
+    }
+    // 1.15 times as bright, for whoever the mouse is on.
+    private static func lit(_ image: CGImage) -> CGImage {
+        guard let c = CGContext(data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return image }
+        let r = CGRect(x: 0, y: 0, width: image.width, height: image.height)
+        c.interpolationQuality = .none
+        c.draw(image, in: r)
+        c.setBlendMode(.plusLighter); c.setAlpha(0.15)
+        c.draw(image, in: r)
+        return c.makeImage() ?? image
+    }
+}
+
+final class SceneCanvas: NSView, NSViewToolTipOwner {
+    private struct Plan: Equatable { var theme: String, tower: Bool, size: CGSize, step: Double, big: String?, crew: Seats; func sameplace(_ o: Plan) -> Bool { theme == o.theme && tower == o.tower && size == o.size && step == o.step && big == o.big } }
+    private struct Art: Equatable { var theme: String, phase: String, s: Double, w: Int, h: Int, wall: Int, boxes: [Geometry.Box], props: [Geometry.Thing] }
+    private final class Job: @unchecked Sendable { var picture: Geometry.Picture?; let done = DispatchSemaphore(value: 0) }
+
+    let store: Store
+    private let stage = CALayer(), ground = CALayer(), before = CALayer(), signs = CALayer(), people = CALayer(), tables = CALayer(), glow = CALayer(), ring = CALayer()
+    private let jobs = OperationQueue()
+    private var planned: Plan?, shown: Plan?, last: Geometry.Picture?, art: Art?
+    private var figures: [String: Figure] = [:], signLayers: [String: CALayer] = [:], rooms: [String: CGRect] = [:]
+    private var spots: [String: Spot] = [:], order: [Spot] = [], rects: [CGRect] = []
+    private var hovered: Spot?, pressed: Spot?, byKey = false
+    private(set) var focused: String?
+    private var selected: String?, wanted: String?
+    private var clock: Timer?, watching = false, paused = false
+
+    init(_ store: Store) {
+        self.store = store
+        super.init(frame: .zero)
+        wantsLayer = true
+        layerContentsRedrawPolicy = .never
+        focusRingType = .none
+        jobs.maxConcurrentOperationCount = 1; jobs.qualityOfService = .userInitiated
+        for l in [ground, before, signs, people, tables, glow, ring] { stage.addSublayer(l) }
+        ground.contentsGravity = .resize; before.contentsGravity = .resize
+        ring.borderWidth = 3
+        setAccessibilityRole(.group); setAccessibilityLabel("Agents at work")
+        store.frameOf = { [weak self] id in self?.node(id).flatMap { r in self?.enclosingScrollView.map { r.offsetBy(dx: 0, dy: -$0.contentView.bounds.minY) } } }
+        store.reveal = { [weak self] id in self?.reveal(id) }
+    }
+    required init?(coder: NSCoder) { nil }
+    override var isFlipped: Bool { true }
+    override var wantsUpdateLayer: Bool { true }
+    override func makeBackingLayer() -> CALayer { let l = CALayer(); l.addSublayer(stage); return l }
+
+    // ---- when to look again
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        NotificationCenter.default.removeObserver(self, name: NSWindow.didChangeOcclusionStateNotification, object: nil)
+        clock?.invalidate(); clock = nil
+        guard let window else { return }
+        NotificationCenter.default.addObserver(self, selector: #selector(seen), name: NSWindow.didChangeOcclusionStateNotification, object: window)
+        clock = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.tick() } }
+        clock?.tolerance = 20
+        watch()
+        seen()
+    }
+    override func viewDidChangeBackingProperties() { super.viewDidChangeBackingProperties(); if window != nil { render() } }
+    func resized() { if window != nil, let size = enclosingScrollView?.contentView.bounds.size, size != planned?.size { render() } }
+    func moved() { hover(); DispatchQueue.main.async { self.store.sceneMoved += 1 } }
+    private func tick() { let hour = Calendar.current.component(.hour, from: Date()); if hour != store.hour { store.hour = hour } }
+    @objc private func seen() { tick(); pause() }
+    // Draws again whenever something that was read while drawing has changed.
+    private func watch() {
+        guard !watching else { return }
+        watching = true
+        withObservationTracking { render() } onChange: { [weak self] in DispatchQueue.main.async { self?.watching = false; if self?.window != nil { self?.watch() } } }
+    }
+    // Nothing moves while nobody can see it.
+    private func pause() {
+        let stop = window?.occlusionState.contains(.visible) != true || isHidden
+        guard stop != paused else { return }
+        paused = stop
+        if stop { let t = stage.convertTime(CACurrentMediaTime(), from: nil); stage.speed = 0; stage.timeOffset = t } else {
+            let t = stage.timeOffset
+            (stage.speed, stage.timeOffset, stage.beginTime) = (1, 0, 0)
+            stage.beginTime = stage.convertTime(CACurrentMediaTime(), from: nil) - t
+        }
+    }
+
+    // ---- laying out. It takes a moment, so it is only done when someone came, went, moved, or the window changed.
+    private func render() {
+        let covered = store.chat != nil || store.dev != nil
+        if covered != isHidden { isHidden = covered; pause() }
+        guard store.state != nil, let theme = store.theme, let scroll = enclosingScrollView else { return }
+        let seats = store.seats, one = store.big.flatMap { only(seats, $0) }, size = scroll.contentView.bounds.size
+        if store.big != nil && one == nil { DispatchQueue.main.async { if let big = self.store.big, only(self.store.seats, big) == nil { self.store.big = nil } } }
+        guard size.width > 40, size.height > 40 else { return }
+        scroll.backgroundColor = theme.bg
+        let crew = one ?? seats, tower = store.world == "tower"
+        var quiet = crew // who is busy changes all the time and moves nobody
+        for r in quiet.rooms.indices { for f in quiet.rooms[r].folders.indices { for t in quiet.rooms[r].folders[f].teams.indices { quiet.rooms[r].folders[f].teams[t].load = 0 } } }
+        let plan = Plan(theme: theme.id, tower: tower, size: size, step: window?.backingScaleFactor ?? 2 >= 2 ? 0.5 : 1, big: one == nil ? nil : store.big, crew: quiet)
+        if plan != planned {
+            planned = plan
+            let job = Job(), setup = Geometry.setup(theme.file, tower: tower, size.width, size.height), scale = Double(theme.file.scale), before = shown?.sameplace(plan) == true ? last : nil
+            jobs.cancelAllOperations()
+            jobs.addOperation {
+                job.picture = Geometry.fit(tower ? Geometry.tower : Geometry.office, crew, scale, step: plan.step, all: plan.big != nil, last: before, setup)
+                job.done.signal()
+                DispatchQueue.main.async { if job.picture != nil { self.arrived(job, plan); self.watching = false; self.watch() } }
+            }
+            // Mostly it is there at once. If not, the last picture stays until it is.
+            if job.done.wait(timeout: .now() + 0.04) == .success { arrived(job, plan) }
+        }
+        show()
+    }
+    private func arrived(_ job: Job, _ plan: Plan) {
+        guard let m = job.picture, let scroll = enclosingScrollView, plan.theme == store.theme.id else { return }
+        job.picture = nil
+        let clip = scroll.contentView, was = shown, high = frame.height, bottom = high - clip.bounds.maxY
+        (last, shown) = (m, plan)
+        let wide = CGFloat(m.w) * m.s, tall = CGFloat(m.h) * m.s
+        setFrameSize(CGSize(width: plan.size.width, height: max(tall, plan.size.height)))
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        stage.frame = CGRect(x: ((plan.size.width - wide) / 2).rounded(.down), y: 0, width: wide, height: tall)
+        CATransaction.commit()
+        // In the tower new floors go on top, so hold the view by its distance from the ground.
+        var y = clip.bounds.minY
+        if plan.big != was?.big || plan.tower != was?.tower { y = plan.tower ? .infinity : 0 } else if plan.tower { y = frame.height - max(0, bottom) - clip.bounds.height }
+        y = max(0, min(y, frame.height - clip.bounds.height))
+        if y != clip.bounds.minY { clip.scroll(to: CGPoint(x: 0, y: y)); scroll.reflectScrolledClipView(clip) }
+        show()
+        if plan.big != was?.big, window?.firstResponder === self, let back = order.first(where: { $0.key.hasPrefix("grow ") }) { focus(back.key) }
+        if let id = wanted { wanted = nil; reveal(id, again: false) }
+        store.theme.trim()
+        moved()
+    }
+
+    // ---- drawing
+    func spot(_ key: String) -> Spot { if let s = spots[key] { return s }; let s = Spot(key, self); spots[key] = s; return s }
+    private func show() {
+        // Until its own layout is there, a new theme or world waits.
+        guard let m = last, let plan = shown, let t = store.theme, plan.theme == t.id, plan.tower == (store.world == "tower") else { return }
+        let backing = window?.backingScaleFactor ?? 2, sharp = t.fine == 1, s = CGFloat(m.s), left = stage.frame.minX
+        CATransaction.begin(); CATransaction.setDisableActions(true); defer { CATransaction.commit() }
+        paint(m, t)
+
+        let maker = SceneSigns(store: store, m: m, big: plan.big, seats: store.seats)
+        var here: [Spot] = [], twins: [String: Int] = [:], kept = Set<String>()
+        rooms = [:]
+        for g in m.signs {
+            let name = "\(g.kind.rawValue) \(g.id)", n = (twins[name] ?? 0) + 1, key = "\(name) \(n)" // a room over several floors has a sign on each
+            twins[name] = n; kept.insert(key)
+            let l = signLayers[key] ?? { let l = CALayer(); signs.addSublayer(l); signLayers[key] = l; return l }()
+            let (pieces, buttons) = maker.sign(g, self)
+            l.show(pieces, backing, sharp: sharp)
+            if g.kind == .room && n == 1 { rooms[g.id] = CGRect(x: CGFloat(g.x) * s + left, y: CGFloat(g.y) * s, width: CGFloat(g.w) * s, height: CGFloat(g.h) * s) }
+            for b in buttons { b.rect.origin.x += left; here.append(b) }
+        }
+        for (key, l) in signLayers where !kept.contains(key) { l.removeFromSuperlayer(); signLayers[key] = nil }
+
+        for b in m.boxes where b.id == "dev" {
+            let x = spot("dev")
+            (x.look, x.label, x.help) = (.room, "Developer room. Git, terminal and tools", "Developer room. Git, terminal and tools")
+            x.rect = CGRect(x: CGFloat(b.x) * s + left, y: CGFloat(b.y) * s, width: CGFloat(b.w) * s, height: CGFloat(b.h) * s)
+            x.act = { [store] in store.openDev() }
+            here.append(x)
+        }
+        kept = []
+        for w in m.workers {
+            guard let x = worker(w, m, t, s, backing) else { continue }
+            kept.insert(w.id); here.append(x)
+        }
+        for (id, f) in figures where !kept.contains(id) { f.layer.removeFromSuperlayer(); figures[id] = nil }
+        // The tables come last: they stand in front of the people.
+        tables.show(m.tables.map { Piece(CGRect(x: CGFloat($0.x) * s, y: CGFloat($0.y) * s, width: CGFloat($0.w) * s, height: CGFloat($0.h) * s), prop: t.prop("table")) }, backing, sharp: sharp)
+
+        order = here
+        let keys = Set(here.map(\.key))
+        spots = spots.filter { keys.contains($0.key) }
+        if let f = focused, !keys.contains(f) { focused = nil }
+        if rects != here.map(\.rect) {
+            rects = here.map(\.rect)
+            removeAllToolTips()
+            for r in rects { addToolTip(r, owner: self, userData: nil) }
+            window?.invalidateCursorRects(for: self)
+            NSAccessibility.post(element: self, notification: .layoutChanged)
+        }
+        if selected != store.selected {
+            let was = selected
+            selected = store.selected
+            if let id = selected, let r = node(id) { DispatchQueue.main.async { self.scrollToVisible(r) } }
+            // Closed with the keyboard: go on from the worker it belonged to.
+            if selected == nil, let was, spots["worker \(was)"] != nil { focused = "worker \(was)"; if NSApp.currentEvent?.type == .keyDown && !isHidden { byKey = true; window?.makeFirstResponder(self) } }
+        }
+        mark()
+        hover()
+    }
+    private func paint(_ m: Geometry.Picture, _ t: Theme) {
+        let now = Art(theme: t.id, phase: store.phase, s: m.s, w: m.w, h: m.h, wall: m.o.wall, boxes: m.boxes, props: m.props)
+        for l in [ground, before] { l.frame = stage.bounds; l.magnificationFilter = t.fine > 1 ? .linear : .nearest; l.minificationFilter = l.magnificationFilter }
+        guard now != art else { return }
+        // When only the hour changed, the old picture fades out over the new one.
+        if let art, art.phase != now.phase, art.theme == now.theme, art.s == now.s, art.w == now.w, art.h == now.h, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            before.contents = ground.contents
+            before.opacity = 0
+            let fade = CABasicAnimation(keyPath: "opacity")
+            (fade.fromValue, fade.toValue, fade.duration, fade.timingFunction) = (1, 0, 4, CAMediaTimingFunction(name: .easeInEaseOut))
+            CATransaction.begin() // of its own: the workers' animations never end
+            CATransaction.setCompletionBlock { [weak before] in if before?.animation(forKey: "fade") == nil { before?.contents = nil } }
+            before.add(fade, forKey: "fade")
+            CATransaction.commit()
+        } else { before.contents = nil }
+        art = now
+        ground.contents = SceneArt(theme: t, m: m, isTower: shown!.tower, phase: store.phase).draw()
+    }
+    private func worker(_ w: Geometry.Person, _ m: Geometry.Picture, _ t: Theme, _ s: CGFloat, _ backing: CGFloat) -> Spot? {
+        let desk = w.kind == .desk, box = CGRect(x: CGFloat(w.x) * s, y: CGFloat(w.y) * s, width: CGFloat(w.w) * s, height: CGFloat(w.h) * s)
+        var who = Who(provider: "desk", world: store.world), label = "Front desk. Start a new agent", over: [Piece] = [], on = false, act = { [store] in store.newAgent() }
+        if !desk {
+            guard let a = store.agent(w.id) else { return nil }
+            who = store.who(a, kind: w.kind.rawValue, status: w.kind == .rest ? "idle" : a.status)
+            who.flip = w.flip
+            label = a.described + (store.isUnread(a) ? ", new reply" : "")
+            on = store.selected == a.id
+            act = { [store] in store.toggle(a.id) }
+            // Employees and people at a table have no name plate of their own.
+            if let limit = a.limit, w.kind == .helper || w.kind == .meet {
+                let r = CGRect(x: box.width - 34, y: box.height - 30, width: 34, height: 30)
+                over.append(Piece(r, back: t.panel))
+                if let f = SceneSigns(store: store, m: m, big: nil, seats: Seats()).flag(limit, r.insetBy(dx: 4, dy: 4)) { over.append(f) }
+            }
+            // Seen from the other side of the table a character is mirrored, but what its bubble says must not be.
+            if w.kind == .meet, w.flip, !who.icon, let at = t.pose("meet").say, let p = t.prop("say.\(who.status)"), let size = t.propSize("say.\(who.status)") {
+                over.insert(Piece(CGRect(x: box.width - (at.x + at.w) * s, y: (at.y - t.pose("meet").y) * s, width: size.width * s, height: size.height * s), prop: p), at: 0)
+            }
+            if on { over.append(Piece(CGRect(x: 0, y: box.height, width: box.width, height: 5), back: t.accent)) }
+        } else if let p = t.prop("front"), let size = t.propSize("front") { // the receptionist sits behind the counter
+            over.append(Piece(CGRect(x: 0, y: box.height - size.height * s, width: size.width * s, height: size.height * s), prop: p))
+        }
+        let f = figures[w.id] ?? { let f = Figure(); figures[w.id] = f; return f }()
+        people.addSublayer(f.layer) // in this order, also when it is there already
+        let sprite = t.sprite(who, scale: s, backing: backing), x = spot("worker \(w.id)")
+        f.layer.frame = box
+        f.sprite = sprite
+        f.body.bounds = CGRect(origin: .zero, size: sprite.size)
+        f.body.position = CGPoint(x: (desk ? 4 * s : 0) + sprite.size.width / 2, y: box.height - (desk ? 3 * s : 0) - sprite.size.height / 2)
+        f.show(lit: hovered === x, sharp: t.fine == 1)
+        f.over.show(over, backing, sharp: t.fine == 1)
+        (x.look, x.label, x.help, x.on, x.act) = (.worker, label, label, on, act)
+        // On a sofa the name above belongs to it too, so there is as much to click as at a desk.
+        let above = w.kind == .rest ? CGFloat(m.o.tag2) * s : 0
+        x.rect = CGRect(x: box.minX + stage.frame.minX, y: box.minY - above, width: box.width, height: box.height + above)
+        return x
+    }
+
+    // ---- finding people. Someone who is not on screen because the room is too full is found at the manager's desk, or at the sign of the room.
+    private func node(_ id: String) -> CGRect? {
+        if let x = spots["worker \(id)"] { return x.rect }
+        guard let a = store.agent(id) else { return nil }
+        if let boss = a.parentId, let x = spots["worker \(boss)"] { return x.rect }
+        return last.flatMap { rooms[SceneSigns(store: store, m: $0, big: nil, seats: store.seats).roomOf(a)] }
+    }
+    private func reveal(_ id: String, again: Bool = true) {
+        if again && spots["worker \(id)"] == nil { wanted = id } // on its way in
+        guard let r = node(id), let scroll = enclosingScrollView else { return }
+        let clip = scroll.contentView
+        clip.scroll(to: CGPoint(x: 0, y: max(0, min(r.midY - clip.bounds.height / 2, frame.height - clip.bounds.height))))
+        scroll.reflectScrolledClipView(clip)
+    }
+    // One room alone with everyone in it, and back again.
+    func maximise(_ id: String) { store.big = store.big == nil ? id : nil }
+
+    // ---- the mouse
+    private func hit(_ p: CGPoint) -> Spot? { order.last { $0.rect.contains(p) } }
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        trackingAreas.forEach(removeTrackingArea)
+        addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self))
+    }
+    override func mouseMoved(with event: NSEvent) { hover(event.locationInWindow) }
+    override func mouseEntered(with event: NSEvent) { hover(event.locationInWindow) }
+    override func mouseExited(with event: NSEvent) { hover(nil) }
+    // The scene moved under a mouse that stood still.
+    private func hover() { hover(window?.isKeyWindow == true ? window?.mouseLocationOutsideOfEventStream : nil) }
+    private func hover(_ mouse: CGPoint?) {
+        var now: Spot?
+        if let mouse, !isHidden, let content = window?.contentView, content.hitTest(content.superview?.convert(mouse, from: nil) ?? mouse) === self { now = hit(convert(mouse, from: nil)) } // not through the pop-up over it
+        guard now !== hovered || now?.look == .button || now?.look == .room else { return }
+        let was = hovered
+        hovered = now
+        CATransaction.begin(); CATransaction.setDisableActions(true); defer { CATransaction.commit() }
+        let t = store.theme!
+        for x in [was, now] {
+            guard let x else { continue }
+            if x.look == .worker { figures[String(x.key.dropFirst(7))]?.show(lit: x === now, sharp: t.fine == 1) }
+            if x.look == .table { for case let l as PieceLayer in signLayers["\(x.key) 1"]?.sublayers ?? [] where l.backgroundColor != nil { l.backgroundColor = (x === now ? t.panel2 : t.panel).cgColor } }
+        }
+        glow.isHidden = now == nil || now?.look == .worker || now?.look == .table
+        if let now, !glow.isHidden {
+            glow.frame = now.rect.offsetBy(dx: -stage.frame.minX, dy: 0)
+            glow.backgroundColor = now.look == .room ? nil : CGColor(gray: 1, alpha: 0.16)
+            (glow.borderColor, glow.borderWidth) = (t.accent.cgColor, now.look == .room ? 4 : 0)
+        }
+    }
+    override func resetCursorRects() { for x in order { addCursorRect(x.rect, cursor: .pointingHand) } }
+    override func mouseDown(with event: NSEvent) { pressed = hit(convert(event.locationInWindow, from: nil)); byKey = false; if let pressed { focused = pressed.key }; mark() }
+    override func mouseUp(with event: NSEvent) {
+        let x = hit(convert(event.locationInWindow, from: nil))
+        if let x, x === pressed { x.act() }
+        pressed = nil
+    }
+    func view(_ view: NSView, stringForToolTip tag: NSView.ToolTipTag, point: NSPoint, userData data: UnsafeMutableRawPointer?) -> String { hit(point)?.help ?? "" }
+
+    // ---- the keyboard: Tab goes from one to the next and then out, the arrows to whatever is nearest that way.
+    override var acceptsFirstResponder: Bool { !order.isEmpty && !isHidden }
+    override var canBecomeKeyView: Bool { acceptsFirstResponder }
+    override func becomeFirstResponder() -> Bool {
+        if let e = NSApp.currentEvent, e.type == .keyDown {
+            byKey = true
+            if e.keyCode == 48 { focused = (e.modifierFlags.contains(.shift) ? order.last : order.first)?.key }
+            focus(focused ?? order.first?.key)
+        }
+        return true
+    }
+    override func resignFirstResponder() -> Bool { byKey = false; mark(); return true }
+    func focus(_ key: String?) {
+        focused = key; byKey = true
+        mark()
+        guard let key, let x = spots[key] else { return }
+        scrollToVisible(x.rect.insetBy(dx: 0, dy: -12))
+        NSAccessibility.post(element: x, notification: .focusedUIElementChanged)
+    }
+    private func mark() {
+        CATransaction.begin(); CATransaction.setDisableActions(true); defer { CATransaction.commit() }
+        let x = focused.flatMap { spots[$0] }
+        ring.isHidden = x == nil || !byKey
+        guard let x, !ring.isHidden else { return }
+        ring.borderColor = store.theme.accent.cgColor
+        ring.frame = x.rect.offsetBy(dx: -stage.frame.minX, dy: 0).insetBy(dx: x.look == .room || x.look == .button ? 0 : -3, dy: x.look == .room || x.look == .button ? 0 : -3)
+    }
+    override func keyDown(with event: NSEvent) {
+        let at = order.firstIndex { $0.key == focused }
+        switch event.keyCode {
+        case 48: // Tab
+            let back = event.modifierFlags.contains(.shift), next = at.map { $0 + (back ? -1 : 1) } ?? (back ? order.count - 1 : 0)
+            if order.indices.contains(next) { focus(order[next].key) } else if back { window?.selectKeyView(preceding: self) } else { window?.selectKeyView(following: self) }
+        case 123, 124, 125, 126:
+            guard let at else { focus(order.first?.key); return }
+            let from = CGPoint(x: order[at].rect.midX, y: order[at].rect.midY)
+            func far(_ x: Spot) -> CGFloat? { // how far it is that way, and how much to the side counts twice
+                let dx = x.rect.midX - from.x, dy = x.rect.midY - from.y, (along, aside) = event.keyCode == 123 ? (-dx, dy) : event.keyCode == 124 ? (dx, dy) : event.keyCode == 125 ? (dy, dx) : (-dy, dx)
+                return along > 1 ? along + 2 * abs(aside) : nil
+            }
+            if let x = order.compactMap({ x in far(x).map { (x, $0) } }).min(by: { $0.1 < $1.1 })?.0 { focus(x.key) }
+        case 36, 49, 76: if let at { order[at].act() } // Return and Space
+        case 53: store.back()
+        default: super.keyDown(with: event)
+        }
+    }
+
+    // ---- VoiceOver
+    override func isAccessibilityElement() -> Bool { true }
+    override func accessibilityChildren() -> [Any]? { order }
+    override var accessibilityFocusedUIElement: Any? { focused.flatMap { spots[$0] } ?? self }
+    override func accessibilityHitTest(_ point: NSPoint) -> Any? { window.flatMap { hit(convert($0.convertPoint(fromScreen: point), from: nil)) } ?? self }
+}

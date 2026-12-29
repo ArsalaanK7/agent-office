@@ -207,11 +207,11 @@ struct NamePlate: View {
     @FocusState private var focus: Bool
     var body: some View {
         if editing {
-            TextField("", text: $name, prompt: Text("Empty for the chat's own title").foregroundStyle(Color(store.theme.muted))).textFieldStyle(.plain).font(reading(17)).padding(.horizontal, 8).frame(minHeight: 36).modifier(Boxed(focused: true)).focused($focus).accessibilityLabel("Name")
+            TextField("", text: $name).faded("Empty for the chat's own title", name.isEmpty).textFieldStyle(.plain).font(reading(17)).padding(.horizontal, 8).frame(minHeight: 36).modifier(Boxed(focused: true)).focused($focus).accessibilityLabel("Name")
                 .onSubmit { done(true) }.onExitCommand { done(false) }.onChange(of: focus) { _, now in if !now { done(true) } }.onAppear { focus = true }
         } else {
             Button { start() } label: {
-                HStack(alignment: .firstTextBaseline, spacing: 8) { Text(agent.title).font(store.theme.head(17)).multilineTextAlignment(.leading).lineLimit(3); if agent.may.rename { Image(systemName: "pencil").font(.system(size: 13, weight: .bold)).foregroundStyle(Color(store.theme.muted)).accessibilityHidden(true) } }.contentShape(Rectangle())
+                HStack(alignment: .firstTextBaseline, spacing: 8) { Text(agent.title).font(store.theme.head(17)).lineSpacing(6).multilineTextAlignment(.leading).lineLimit(3); if agent.may.rename { Image(systemName: "pencil").font(.system(size: 13, weight: .bold)).foregroundStyle(Color(store.theme.muted)).accessibilityHidden(true) } }.contentShape(Rectangle())
             }.buttonStyle(.plain).disabled(!agent.may.rename).help(agent.may.rename ? "Rename" : "").accessibilityAddTraits(.isHeader)
                 .onChange(of: store.editingName, initial: true) { _, now in if now { store.editingName = false; start() } }
         }
