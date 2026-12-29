@@ -94,7 +94,7 @@ def props():
     for i,y in enumerate((0,8)): g.rect(0,y+7,16,1,'#e2ba78'); g.rect(4+8*i,y,1,7,'#e2ba78')
     for p in PHASES: d['skyTile.'+p]=sky(p); d['window.'+p]=on_wall(28,lambda g: window(g,p),WALL)
     g=d['ground']=Img(32,10,'#8cd478'); g.rect(0,0,32,1,INK); g.rect(0,1,32,1,'#c0ec9c'); [(g.px(x,y,'#4ca858'),g.px(x+1,y-1,'#4ca858'),g.px(x+2,y,'#4ca858')) for x,y in((3,5),(13,8),(20,4),(27,7))]
-    g=d['lift']=Img(20,FLOOR,PAPER); g.rect(0,0,1,FLOOR,INK); g.rect(19,0,1,FLOOR,INK); g.box(3,13,14,27,INK,'#b8d8f0'); g.rect(9,14,2,25,INK); g.rect(5,16,1,20,W); g.rect(12,16,1,20,W); g.box(5,3,10,8,INK,INK); g.spr(7,5,["..y...",".yyy..","yyyyy."],{'y':YEL}); g.rect(0,FLOOR-1,20,1,INK)
+    d['lift']=elevator(20,FLOOR,INK,PAPER,SAND,'#8cc8e4','#b8d8f0',INK,YEL)
     g=d['roof']=Img(80,28) # a tiled edge, a chimney, a little garden and a flag
     g.rect(0,18,80,10,INK); g.rect(0,19,80,8,RED)
     for i in range(0,80,8): g.rect(i+3,19,1,4,INK); g.rect(i+7,23,1,4,INK)

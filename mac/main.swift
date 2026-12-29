@@ -33,7 +33,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigation
     func startServer() {
         let inside = Bundle.main.bundleURL.appendingPathComponent("Contents")
         server.executableURL = inside.appendingPathComponent("MacOS/node")
-        server.arguments = [inside.appendingPathComponent("Resources/server/index.js").path, "--in-app"]
+        // A small young generation keeps Node from growing its heap for the steady churn of polling.
+        server.arguments = ["--max-semi-space-size=1", inside.appendingPathComponent("Resources/server/index.js").path, "--in-app"]
         server.currentDirectoryURL = FileManager.default.homeDirectoryForCurrentUser
         server.standardInput = leash
         let out = Pipe()

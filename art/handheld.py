@@ -39,9 +39,7 @@ def roof(c):
     g=Img(80,19); g.rect(0,16,80,3,c['case']); g.rect(0,18,80,1,c['black'])
     g.rect(8,5,14,9,c['wood']); g.rect(9,4,12,1,c['wood']); g.rect(12,2,6,2,c['wood']); g.rect(8,8,14,1,c['black']); g.rect(9,14,2,2,c['wood']); g.rect(19,14,2,2,c['wood'])
     g.rect(42,11,12,5,c['case']); g.rect(44,13,8,1,c['black']); g.rect(68,3,1,13,c['case']); g.rect(66,7,5,1,c['case']); g.rect(67,1,3,3,c['red']); return g
-def lift(c,back):
-    g=Img(18,FLOOR,back); g.rect(2,12,14,FLOOR-12,c['case']); g.rect(3,13,5,FLOOR-13,c['door']); g.rect(10,13,5,FLOOR-13,c['door']); g.rect(8,13,2,FLOOR-13,c['black'])
-    g.spr(6,3,["..yy..",".yyyy.","yyyyyy"],{'y':c['yellow']}); return g
+def lift(c,back): return elevator(18,FLOOR,c['black'],back,c['case'],c['door'],c['yellow'],c['case'],c['yellow'])
 def dither(g,y0,y1,c,step):
     """Every step-th dot in a checker, the only half-tone there is."""
     r=max(1,step//4)

@@ -258,6 +258,30 @@ export function ends(file, bytes = 64 << 10) {
   return [first, buf.toString('utf8')];
 }
 
+// Feeds `add` every row holding `needle`, each once: only what was written since the last call is read.
+const tallies = new Map();
+export function tally(file, needle, add) {
+  const s = stat(file);
+  if (!s) return null;
+  let t = tallies.get(file);
+  if (!t || s.size < t.at) tallies.set(file, t = { at: 0, sum: {} });
+  if (s.size === t.at) return t.sum;
+  const fd = fs.openSync(file, 'r');
+  try {
+    for (let bytes = 1 << 20; t.at < s.size;) {
+      const buf = Buffer.alloc(Math.min(bytes, s.size - t.at));
+      fs.readSync(fd, buf, 0, buf.length, t.at);
+      const end = buf.lastIndexOf(10) + 1;
+      if (!end) { if (t.at + buf.length >= s.size) break; bytes *= 2; continue; } // a row still being written waits
+      for (const l of buf.toString('utf8', 0, end).split('\n')) {
+        if (l.includes(needle)) try { add(t.sum, JSON.parse(l)); } catch { /* not a row */ }
+      }
+      t.at += end;
+    }
+  } finally { fs.closeSync(fd); }
+  return t.sum;
+}
+
 // A JSON string value found by name in raw text, without parsing whole rows.
 export function field(text, name, last = false) {
   const all = text.matchAll(new RegExp(`"${name}":\\s*("(?:[^"\\\\]|\\\\.)*")`, 'g'));

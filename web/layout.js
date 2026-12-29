@@ -140,11 +140,17 @@ function tile(items, w, h, cost, last) {
     return { cost: p.cost + q.cost, k: t.k, down: t.down, at, n, p, q };
   };
   let tree = solve(0, items.length, nx, ny);
-  if (last) { const old = again(last, 0, items.length, nx, ny); if (old.cost < tree.cost + 0.08 * w * h) tree = old; }
+  if (last) { const old = again(last, 0, items.length, nx, ny); if (old.cost < tree.cost + 0.3 * w * h) tree = old; }
+  // The item with `corner` ends up bottom left: a cut that holds it swaps its halves if need be. Sizes, so costs, stay the same.
+  const corner = items.findIndex((it) => it.corner);
   const rects = [], put = (t, i, j, a0, b0, a1, b1) => {
-    if (j - i === 1) rects.push({ x: line(a0, nx, w), y: line(b0, ny, h), w: line(a1, nx, w) - GAP - line(a0, nx, w), h: line(b1, ny, h) - GAP - line(b0, ny, h) });
-    else if (t.down) { put(t.p, i, t.k, a0, b0, a1, b0 + t.at); put(t.q, t.k, j, a0, b0 + t.at, a1, b1); }
-    else { put(t.p, i, t.k, a0, b0, a0 + t.at, b1); put(t.q, t.k, j, a0 + t.at, b0, a1, b1); }
+    if (j - i === 1) rects[i] = { x: line(a0, nx, w), y: line(b0, ny, h), w: line(a1, nx, w) - GAP - line(a0, nx, w), h: line(b1, ny, h) - GAP - line(b0, ny, h) };
+    else {
+      const has = corner >= i && corner < j, swap = has && (corner < t.k) === t.down, from = t.down ? b0 : a0, to = t.down ? b1 : a1, mid = swap ? to - t.at : from + t.at;
+      const [pa, pz] = swap ? [mid, to] : [from, mid], [qa, qz] = swap ? [from, mid] : [mid, to];
+      if (t.down) { put(t.p, i, t.k, a0, pa, a1, pz); put(t.q, t.k, j, a0, qa, a1, qz); }
+      else { put(t.p, i, t.k, pa, b0, pz, b1); put(t.q, t.k, j, qa, b0, qz, b1); }
+    }
   };
   put(tree, 0, items.length, 0, 0, nx, ny);
   return { cost: tree.cost, tree, rects };
@@ -293,13 +299,19 @@ function sharedBox(id, blocks, names, more, o, weight) {
   const layout = (w, h) => { const per = Math.max(1, Math.floor((w - 2 * PAD - AIR) / ((blocks[0]?.w ?? 1) + AIR))), lines = blocks.length ? chunks(blocks, per) : [[]]; return { lines, over: Math.max(w1 - w, lines.length * tall + o.head + PAD - h) }; };
   const used = Math.max(w1 * (o.head + PAD + tall), sum(blocks, (b) => (b.w + AIR) * b.h) + w1 * o.head);
   return {
-    id, need: used * 1.1, cost: (w, h) => shape(w, h, used, layout(w, h).over, weight),
+    id, corner: id === 'desk', need: used * 1.1, cost: (w, h) => shape(w, h, used, layout(w, h).over, weight),
     put(out, b) {
       const { lines, over } = layout(b.w, b.h);
       out.boxes.push({ id, kind: 'shared', ...b });
       out.signs.push({ id, kind: 'room', more, x: b.x, y: b.y, w: b.w, h: o.head });
       if (over > 0) return false;
-      lineUp(out, { x: b.x + PAD, y: b.y + o.head, w: b.w - 2 * PAD, h: b.h - o.head - PAD }, lines.map((l) => ({ blocks: roomy(l, b.w - 2 * PAD, o), h: tall })), names, o, 0, 0.6);
+      const room = { x: b.x + PAD, y: b.y + o.head, w: b.w - 2 * PAD, h: b.h - o.head - PAD };
+      if (id === 'desk') { // the desk stays in the corner; furniture goes beside and above it
+        const [desk] = blocks, floor = room.y + room.h, aside = desk.w + AIR;
+        add(out, { ...desk, x: room.x, y: floor - desk.h }, o);
+        for (const p of furnish([], names, o, 0, room.w - aside, room.h)) add(out, { ...p, x: room.x + aside + p.x, y: floor - p.h }, o);
+        lineUp(out, { ...room, h: room.h - desk.h }, [], names, o, 0, 0.6);
+      } else lineUp(out, room, lines.map((l) => ({ blocks: roomy(l, room.w, o), h: tall })), names, o, 0, 0.6);
       return true;
     },
   };
@@ -309,14 +321,30 @@ const roomy = (line, w, o) => { const own = Math.max(line[0]?.w ?? 0, Math.min(o
 const sofas = (rest, o) => seats(rest.flatMap((f) => f.people), 'rest', { w: Math.max(o.box.rest.w, Math.min(o.minRoom, o.box.rest.w + 14)), h: o.tag2 + o.box.rest.h });
 const moreOf = (rest) => sum(rest, (f) => f.more ?? 0);
 
+// A room that just emptied stays as bare floor, so that the others do not move. It goes when the picture is cut anew
+// anyway: a new room, another scale or window.
+function held(items, o) {
+  const was = o.last?.top?.names.split('|'), now = new Map(items.map((i) => [i.id, i]));
+  if (o.all || !was || items.some((i) => !was.includes(i.id))) return items;
+  return was.map((id) => now.get(id) ?? emptyBox(id, o));
+}
+function emptyBox(id, o) {
+  const box = sharedBox(id, [], ['plant', 'shelf'], 0, o, 0.35);
+  return { ...box, empty: true, put(out, b) { const ok = box.put(out, b); out.signs.at(-1).button = false; return ok; } };
+}
+
 export function office(crew, o) {
-  const items = [
+  const out = arrange(crew, o);
+  return out.ok || !o.last ? out : arrange(crew, { ...o, last: null });
+}
+function arrange(crew, o) {
+  const own = [
     ...crew.rooms.map((r) => providerBox(r, o)),
     ...(crew.meetings.length ? [meetingBox(crew.meetings, crew.tables, o)] : []),
     ...(o.all ? [] : [sharedBox('desk', seats(['desk'], 'desk', o.box.desk), ['plant', 'shelf'], 0, o, 0.8)]),
     ...(o.all && !crew.rest.length ? [] : [sharedBox('break', sofas(crew.rest, o), [...new Set([...o.breakProps, 'shelf'])], moreOf(crew.rest), o, 0.35)]),
   ];
-  const w = o.w - 2 * EDGE, h = o.h - o.wall - 2 * EDGE, need = sum(items, (i) => i.need), names = items.map((i) => i.id).join('|');
+  const items = held(own, o), w = o.w - 2 * EDGE, h = o.h - o.wall - 2 * EDGE, need = sum(items, (i) => i.need), names = items.map((i) => i.id).join('|');
   const out = { w: o.w, h: o.h, ok: false, need: need / (w * h), boxes: [], workers: [], tables: [], signs: [], props: o.wall ? wallProps(o) : [], cuts: {} };
   if (h < 1 || need > 1.05 * w * h) return out;
   const { cost, tree, rects } = tile(items, w, h, (it, a, b) => it.cost(a, b), o.last?.top?.names === names ? o.last.top.tree : null);
@@ -475,7 +503,7 @@ export function fit(world, crew, base, setup, { step = 1, all = false, last = nu
     if (!wide(o) || (last && s > last.s && !lay(s, crew, { h: Math.floor(o.h * 0.9) }).ok)) continue;
     const now = lay(s, crew);
     if (!now.ok) continue;
-    const top = best?.top ?? s, points = (now.cost ?? 0) + 1 - s / top - (s === last?.s ? 0.15 : 0);
+    const top = best?.top ?? s, points = (now.cost ?? 0) + 1 - s / top - (s === last?.s ? 0.35 : 0);
     if (points < score) { best = now; score = points; }
     best.top = top;
     if (now.cost === undefined) break; // the tower looks the same at every scale

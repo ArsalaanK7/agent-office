@@ -46,7 +46,7 @@ after(async () => {
   model?.close();
   if (dir) fs.rmSync(dir, { recursive: true, force: true });
 });
-const begin = task => office.post('/agents', { provider: 'anthropic', harness: 'claude', account: '', model: 'haiku', folder: work, task }).then(r => r.id);
+const begin = task => office.post('/agents', { provider: 'anthropic', harness: 'claude', account: '', model: 'haiku', folder: work, task, permission: 'ask' }).then(r => r.id);
 
 test('an agent started here: permission, steer, question, queue, send later, resume, stop', { skip }, async () => {
   const id = await begin('SLOW TASK');

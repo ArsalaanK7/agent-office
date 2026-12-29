@@ -23,7 +23,7 @@ import opencode from './adapters/opencode.js';
 import other from './adapters/other.js';
 
 export const officeDir = () => process.env.AGENT_OFFICE_HOME || home('.agent-office');
-const HELPERS = 3, HELPER_TIME = 30 * MINUTE;
+const HELPERS = 3, HELPER_TIME = 30 * MINUTE, PLAN_AGE = 5 * MINUTE;
 // Tools this app can make read-only while one of their chats reviews.
 const LOCKS = ['claude', 'codex', 'opencode'];
 const RULES = 'Agent Office lets reading, editing inside the folder and a few harmless commands through. Everything else still asks.';
@@ -38,7 +38,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
   dir = fs.realpathSync(dir);
   const file = name => path.join(dir, name);
   const owned = new Map(); // agents this app started or took over, by full id
-  const infos = {}, broken = {};
+  const infos = {}, broken = {}, plans = {};
   const settings = createSettings(dir);
   let agents = [], folders = [], apps = {}, closed = false;
   let hidden = readJson(file('hidden.json'), []);
@@ -55,7 +55,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
   const ctx = {
     dir, owned, save, trash: files => mac.trash(files), index, tools,
     // How long a finished chat stays in the office.
-    window: () => (settings.values.restMinutes ? settings.values.restMinutes * MINUTE : Infinity),
+    window: () => (settings.values.restMinutes ? (settings.values.breakMinutes + settings.values.restMinutes) * MINUTE : Infinity),
     privateJson(name, value) { const f = file(`mcp/${name}.json`); writePrivate(f, JSON.stringify(value)); return f; },
     // An empty folder, for the moments a tool must start somewhere but should find nothing. Chats in it are never shown.
     aside: file('empty'),
@@ -134,6 +134,16 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
       try { for (const f of a.folders?.() || []) seen.set(f.path, Math.max(seen.get(f.path) || 0, f.at)); } catch { /* no folders from this one */ }
     }
     folders = [...seen].sort((a, b) => b[1] - a[1]).map(([p]) => p).filter(f => isDir(f) && !f.startsWith(dir)).slice(0, 20);
+    readPlans(again);
+  }
+
+  // How much of each plan is used, where the tool can say. Read on the side: it can take a few seconds.
+  function readPlans(again) {
+    for (const a of Object.values(adapters)) {
+      if (!a.plan || !infos[a.id]?.canStart || (!again && Date.now() - plans[a.id]?.at < PLAN_AGE)) continue;
+      const p = plans[a.id] = { ...plans[a.id], at: Date.now() };
+      a.plan().then(got => { if (got) Object.assign(p, got, { read: Date.now() }); if (!closed) onChange(); }, e => { if (process.env.AGENT_OFFICE_DEBUG) console.error(a.id, e); });
+    }
   }
 
   // Every tool is read on its own, so a slow or broken one never holds up the rest.
@@ -212,13 +222,14 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
   // The note a middle-sized agent would get now, shown in Settings.
   const notePreview = () => noteOf(settings.values.delegate, offerOf(providers(), settings.values.delegate, ''));
   function state() {
-    const seated = seat(shaped(), { restMinutes: settings.values.restMinutes, reviews: reviews.list });
+    const seated = seat(shaped(), { breakMinutes: settings.values.breakMinutes, restMinutes: settings.values.restMinutes, reviews: reviews.list });
     return {
       agents: seated.map(({ cliArgs, program, where, ...a }) => a),
       harnesses: Object.keys(HARNESSES).filter(id => infos[id] && id !== 'other').map(id => {
         const { installed, version, canStart, connected, needsConnect, why } = infos[id];
         return { id, label: HARNESSES[id], installed, version, canStart, connected, needsConnect, why: broken[id] || why, app: appOf(id), auto: AUTO[id], readOnly: LOCKS.includes(id) };
       }),
+      plans: Object.entries(plans).filter(([id, p]) => p.limits && infos[id]?.canStart).map(([id, { plan, limits, read }]) => ({ id, label: HARNESSES[id], plan, limits, at: read })),
       settings: settings.values,
       recentModels: settings.recentModels,
       folders: allFolders(),
@@ -265,7 +276,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
     if (model && !option.models.some(m => m.id === model)) throw new Problem('That model is not available there. Pick another model.');
     task = words ? words(option.harness) : text(task, 'Type what the agent should do.');
     const given = cleanName(name);
-    permission ||= settings.values.permission[option.harness] || 'ask';
+    permission ||= settings.values.permission[option.harness] || 'auto';
     if (!MODES.includes(permission)) throw new Problem('Pick Ask me or Auto.');
     const own = folder === null && file(`folders/${randomBytes(6).toString('hex')}`);
     if (own) fs.mkdirSync(own, { recursive: true, mode: 0o700 });
@@ -515,7 +526,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
       hidden = hidden.filter(x => x !== was);
       saveHidden();
     }
-    const soon = Date.now() - MINUTE;
+    const rested = Date.now() - settings.values.breakMinutes * MINUTE;
     let rec = owned.get(id);
     if (!rec) {
       await look(adapter);
@@ -527,7 +538,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
       rec = ctx.own({ id: raw }, { harness: row.harness, account: row.account || '', model: row.model || '', folder: row.folder, name: row.name || 'New chat', startedAt: row.updatedAt, permission: 'ask' });
       try { rec.line = plain((await adapter.log?.(raw))?.items.filter(i => i.who === 'agent').at(-1)?.text || was?.back?.line || ''); } catch { /* no last words */ }
     }
-    Object.assign(rec, { updatedAt: soon, finishedAt: soon });
+    Object.assign(rec, { updatedAt: rested, finishedAt: rested });
     save();
     await look(adapter);
     arrange();

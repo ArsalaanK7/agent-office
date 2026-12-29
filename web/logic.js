@@ -1,4 +1,14 @@
 // What the state means, without any DOM: words, who sits where, and what the user can do to an agent.
+const short = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
+// "1.2M tokens, context 45% full" from whatever a tool can tell about one chat.
+export function usedText(u) {
+  if (!u?.tokens) return '';
+  return [`${short.format(u.tokens)} tokens`,
+    u.context && (u.window ? `context ${Math.min(100, Math.round((u.context / u.window) * 100))}% full` : `${short.format(u.context)} in context`),
+    u.requests && `${u.requests} premium ${u.requests === 1 ? 'request' : 'requests'}`,
+    u.cost && `$${u.cost.toFixed(2)}`].filter(Boolean).join(', ');
+}
+
 export const STATUS = { working: 'Working', thinking: 'Thinking', question: 'Has a question', input: 'Waiting for your input', alert: 'Needs your OK', done: 'Done', idle: 'Resting', error: 'Hit an error' };
 
 export const asks = (a) => ['question', 'input', 'alert'].includes(a.status);

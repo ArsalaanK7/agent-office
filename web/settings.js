@@ -75,12 +75,17 @@ export function createSettings(app) {
   }
 
   // ---- agents: how long they rest, what they may do, who helps them
+  const BREAK = { 1: '1 minute', 5: '5 minutes', 15: '15 minutes', 30: '30 minutes', 60: '1 hour' };
+  $('break').onchange = () => change('break', () => app.save({ breakMinutes: +$('break').value }));
   const REST = { 15: '15 minutes', 60: '1 hour', 240: '4 hours', 1440: '1 day', 0: 'Always' };
   $('rest').onchange = () => change('rest', () => app.save({ restMinutes: +$('rest').value }));
   const saveHelp = (part) => change('help', () => app.save({ delegate: { ...app.state.settings.delegate, ...part } }));
   for (const [id, key] of [['help-cheaper', 'cheaper'], ['help-local', 'local']]) $(id).onchange = () => saveHelp({ [key]: $(id).checked });
   function drawStaff() {
     const { settings, harnesses, providers, delegation } = app.state, local = providers.some((p) => p.options.some((o) => o.ready && o.models.some((m) => m.local)));
+    fill($('break'), Object.entries(BREAK));
+    if (document.activeElement !== $('break')) $('break').value = String(settings.breakMinutes ?? 15);
+    note($('break-note'), 'break');
     fill($('rest'), Object.entries(REST).map(([k, v]) => [k, v]).sort((a, b) => (+a[0] || 1e9) - (+b[0] || 1e9)));
     if (document.activeElement !== $('rest')) $('rest').value = String(settings.restMinutes ?? 60);
     note($('rest-note'), 'rest');
@@ -94,7 +99,7 @@ export function createSettings(app) {
     }, (n, h) => {
       badge(n.firstChild, app.theme, h.id, 2);
       setText(n.children[1].firstChild, h.label); setText(n.children[1].lastChild, h.auto?.note ?? '');
-      n.draw(settings.permission?.[h.id] ?? 'ask', permissionOptions(h));
+      n.draw(settings.permission?.[h.id] ?? 'auto', permissionOptions(h));
       note(n.lastChild, 'mode ' + h.id);
     });
     $('help-cheaper').checked = !!settings.delegate?.cheaper;

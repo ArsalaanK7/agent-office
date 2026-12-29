@@ -1,5 +1,5 @@
 import { $, el, setText, sync, tabs, when } from './dom.js';
-import { STATUS, isBusy, plural, titleOf, waits } from './logic.js';
+import { STATUS, isBusy, plural, titleOf, usedText, waits } from './logic.js';
 import { asIcon, badge, paint } from './theme.js';
 import { prose } from './talk.js';
 import { createChanges } from './changes.js';
@@ -121,7 +121,7 @@ export function createChat(app) {
     name.draw(a);
     badge(icon, t, a.harness);
     setText(via, `${a.modelLabel || a.label}, via ${a.via}`);
-    setText(where, [a.project, a.git && `on ${a.git.branch}`].filter(Boolean).join(', '));
+    setText(where, [a.project, a.git && `on ${a.git.branch}`, usedText(a.used)].filter(Boolean).join(', '));
     where.title = a.folder ?? '';
     setText(chip, a.gone ? 'Gone' : STATUS[a.status] ?? a.status);
     chip.classList.toggle('hot', waits(a));

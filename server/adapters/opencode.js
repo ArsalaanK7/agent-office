@@ -26,6 +26,7 @@ export const sessions = (rows, now = Date.now(), window = RECENT) => rows.filter
     id: s.parentID ? `opencode:${s.parentID}/${s.id}` : `opencode:${s.id}`, parentId: s.parentID ? `opencode:${s.parentID}` : null,
     name: clip(s.title || 'New chat', 80), role: s.parentID ? s.agent || 'Employee' : 'Manager', folder: s.location?.directory,
     account: s.model?.providerID || '', model: s.model ? `${s.model.providerID}/${s.model.id}` : '',
+    ...(s.tokens && { used: { tokens: [s.tokens.input, s.tokens.output, s.tokens.reasoning, s.tokens.cache?.read, s.tokens.cache?.write].reduce((a, n) => a + (n || 0), 0), cost: s.cost || undefined } }),
     status: busy ? 'working' : s.parentID ? 'done' : 'idle', startedAt: s.time.created, updatedAt: s.time.updated,
   };
 });

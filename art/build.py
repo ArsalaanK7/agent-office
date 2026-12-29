@@ -22,6 +22,13 @@ def sheet(crew,view):
             if kind=='rest' and st!='idle': continue
             for f in range(n): a.paste(crew.draw(who,kind,look,st,f,view),(i*n+f)*w,r*h)
     return a
+def split(a,d,name):
+    """One sheet per provider, so the page only decodes the characters that are on screen."""
+    h=a.h//len(a.rows)
+    for p in PROVIDERS+['desk']:
+        mine=[r for r,row in enumerate(a.rows) if parts(row)[0]==p]; o=Img(a.w,h*len(mine))
+        for j,r in enumerate(mine): o.paste(a.crop(0,r*h,a.w,h),0,j*h)
+        o.save(d/f'{name}-{p}.png')
 def pack(props):
     """Rows of props, tallest first, 2 px apart."""
     width=max(480,max(p.w for p in props.values())); x=y=row=0; at={}
@@ -42,10 +49,10 @@ def seats(table,w,gap=6):
 def build(t):
     crew=t['crew']; d=t['dir']
     tower=sheet(crew,'tower'); office=sheet(crew,'office')
-    props,at=pack({**t['props'](),**crew.says()}); tower.save(d/'workers.png'); props.save(d/'props.png'); office.save(d/'workers-office.png')
+    props,at=pack({**t['props'](),**crew.says()}); split(tower,d,'workers'); props.save(d/'props.png'); split(office,d,'workers-office')
     cw=t['icon']['n']+3; icons.sheet(**t['icon']).save(d/'icons.png')
     j={k:t[k] for k in('id','name','scale','css','fonts','provider','phases')}
-    j['workers']=dict(cell=list(crew.cell),frames=crew.frames,fps=t['fps'],looks=LOOKS,officeImage='workers-office.png',towerImage='workers.png',rows=ROWS,officeRows=OFFICE,states=STATES,**{k:box([office,tower],crew,k) for k in KINDS}); j['workers']['meet']['say']=dict(zip('xywh',(*crew.SAY,*at['say.done'][2:])))
+    j['workers']=dict(cell=list(crew.cell),frames=crew.frames,fps=t['fps'],looks=LOOKS,officeImage='workers-office-*.png',towerImage='workers-*.png',rows=ROWS,officeRows=OFFICE,states=STATES,**{k:box([office,tower],crew,k) for k in KINDS}); j['workers']['meet']['say']=dict(zip('xywh',(*crew.SAY,*at['say.done'][2:])))
     j['icons']=dict(image='icons.png',cell=[cw,cw],frames=icons.FRAMES,fps=icons.FPS,rows=PROVIDERS,states=STATES); j['meeting']=dict(seats=seats(at['table'][2],j['workers']['meet']['w']))
     j['props']=at; j['office']={**t['office'],'breakProps':t['breakProps']}; j['tower']={**t['tower'],'breakProps':t['breakProps']}
     (d/'theme.json').write_text(json.dumps(j,separators=(',',':'))+'\n'); return office,tower,props
@@ -59,7 +66,7 @@ def check(t,office,tower,props):
         if not good: errs.append(f"{t['id']}: {msg}")
     size=lambda f: struct.unpack('>II',(d/f).read_bytes()[16:24])
     cw,ch=w['cell']; n=w['frames']; views=[office,tower]
-    for f,rows in((w['officeImage'],w['officeRows']),(w['towerImage'],w['rows'])): ok(size(f)==(cw*n*N,ch*len(rows)),f'{f} has the wrong size')
+    for f,rows in((w['officeImage'],w['officeRows']),(w['towerImage'],w['rows'])): [ok(size(f.replace('*',p))==(cw*n*N,ch*sum(parts(r)[0]==p for r in rows)),f'{f} for {p} has the wrong size') for p in PROVIDERS+['desk']]
     ok(w['rows']==ROWS and w['officeRows']==OFFICE and w['states']==STATES and w['looks']>=8,'rows, looks or states differ from the spec')
     for a in views:
         for row in a.rows:

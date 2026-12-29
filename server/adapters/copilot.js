@@ -1,13 +1,22 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { acpAdapter } from '../acp.js';
-import { clip, ends, field, head, home, list, page, pause, plain, Problem, stat, tail } from '../lib.js';
+import { clip, ends, field, head, home, list, page, pause, plain, Problem, stat, tail, tally } from '../lib.js';
 
 const root = () => path.join(process.env.COPILOT_HOME || home('.copilot'), 'session-state');
 function about(rows) {
   const said = rows.filter(r => r.type === 'assistant.message').pop();
   return { line: plain(said?.data?.content), model: rows.map(r => r.data?.newModel || r.data?.model).filter(m => typeof m === 'string').pop() || '' };
 }
+export function count(sum, r) {
+  const u = r.type === 'session.usage_record' && r.data?.usage;
+  if (u) {
+    sum.context = (u.inputTokens || 0) + (u.outputTokens || 0); // input already holds what was cached
+    sum.tokens = (sum.tokens || 0) + sum.context;
+    sum.window = u.maxPromptTokens || sum.window;
+  } else if (r.type === 'session.usage_checkpoint') sum.requests = r.data?.totalPremiumRequests;
+}
+const used = id => (/^[\w-]+$/.test(id) ? tally(path.join(root(), id, 'events.jsonl'), '"session.usage_', count) : null);
 // Only the folder and events.jsonl are documented, so this reads the few fields it needs and shrugs off the rest.
 function facts(file, s) {
   const [first] = ends(file), folder = field(first, 'cwd');
@@ -50,7 +59,8 @@ export default acpAdapter({
   forgot: 'Its chat is in the Trash.',
   // GitHub's docs: a chat in the app and a chat in the command line are different things, with different ids.
   app: { scheme: 'ghapp', name: 'GitHub Copilot app', cannot: 'The GitHub Copilot app cannot open chats from Copilot CLI.' },
-  others: async window => (await chats(null, window)).map(({ id, file, ...x }) => ({ id: `copilot:${id}`, ...x, ...tail(file, about), status: Date.now() - x.updatedAt < 15_000 ? 'working' : 'idle' })),
+  used,
+  others: async window => (await chats(null, window)).map(({ id, file, ...x }) => ({ id: `copilot:${id}`, ...x, ...tail(file, about), used: used(id), status: Date.now() - x.updatedAt < 15_000 ? 'working' : 'idle' })),
   history: ctx => chats(ctx),
   log: (id, before) => (/^[\w-]+$/.test(id) ? page(path.join(root(), id, 'events.jsonl'), before, events) : null),
 });

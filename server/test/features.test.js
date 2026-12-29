@@ -29,11 +29,12 @@ test('who sits where: every rule', () => {
   const review = status => [{ id: 'r1', developerId: 'm', reviewerId: 'v', status }];
   const cases = [
     ['a working manager has a desk', [a('m')], {}, { m: 'desk' }],
-    ['just finished stays a minute', [a('m', 'done', 0.5)], {}, { m: 'desk' }],
-    ['then the break room', [a('m', 'done', 1)], {}, { m: 'break' }],
-    ['until the rest time', [a('m', 'idle', 60)], {}, { m: 'break' }],
-    ['then it leaves', [a('m', 'idle', 61)], {}, {}],
-    ['15 minutes', [a('m', 'idle', 16)], { restMinutes: 15 }, {}],
+    ['finished stays at its desk for a while', [a('m', 'done', 14)], {}, { m: 'desk' }],
+    ['then the break room', [a('m', 'done', 15)], {}, { m: 'break' }],
+    ['the wait can be changed', [a('m', 'done', 1)], { breakMinutes: 1 }, { m: 'break' }],
+    ['until the rest time', [a('m', 'idle', 75)], {}, { m: 'break' }],
+    ['then it leaves', [a('m', 'idle', 76)], {}, {}],
+    ['15 minutes of rest', [a('m', 'idle', 31)], { restMinutes: 15 }, {}],
     ['always', [a('m', 'idle', 60 * 24 * 30)], { restMinutes: 0 }, { m: 'break' }],
     ['one that asks never leaves', [a('m', 'question', 999), a('n', 'alert', 999), a('i', 'input', 999)], {}, { m: 'desk', n: 'desk', i: 'desk' }],
     ['an error stays at its desk, then leaves', [a('m', 'error', 5), a('n', 'error', 90)], {}, { m: 'desk' }],
@@ -44,7 +45,7 @@ test('who sits where: every rule', () => {
     ['a manager with busy crew has not finished', [a('m', 'idle', 90), kid('k', 'working', 0)], {}, { m: 'desk', k: 'desk' }],
     ['employees go with their manager', [a('m', 'idle', 90), kid('k', 'done', 0)], {}, {}],
     ...['reviewing', 'fixing', 'paused'].map(s => [`review ${s}`, [a('m', 'done', 5), a('v')], { reviews: review(s) }, { m: 'meeting:r1', v: 'meeting:r1' }]),
-    ...['clean', 'stopped', 'finished'].map(s => [`review ${s}`, [a('m', 'done', 5), a('v')], { reviews: review(s) }, { m: 'break', v: 'desk' }]),
+    ...['clean', 'stopped', 'finished'].map(s => [`review ${s}`, [a('m', 'done', 20), a('v')], { reviews: review(s) }, { m: 'break', v: 'desk' }]),
   ];
   for (const [what, agents, opts, want] of cases) {
     const got = Object.fromEntries(seat(agents, { now, ...opts }).map(x => [x.id, x.table ? `${x.place}:${x.table}` : x.place]));

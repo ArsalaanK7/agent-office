@@ -158,11 +158,15 @@ export default ctx => {
     if (Date.now() - at > ctx.window()) return null;
     const s = tail(t.log, rollout) || {}, busy = s.busy ?? Date.now() - at < MINUTE;
     const live = busy && Date.now() - at < 15 * MINUTE; // shortcut: a turn silent for 15 minutes is taken as dead, ask the running Codex when it can be reached safely
-    return { harness: 'codex', name: clip(t.name || 'New chat', 80), folder: t.cwd, model: t.model || '', line: s.line || '', status: live ? s.phase || 'working' : 'idle', startedAt: t.startedAt, updatedAt: at };
+    return { harness: 'codex', name: clip(t.name || 'New chat', 80), folder: t.cwd, model: t.model || '', line: s.line || '', used: s.used, status: live ? s.phase || 'working' : 'idle', startedAt: t.startedAt, updatedAt: at };
   };
 
   return {
     id: 'codex',
+    async plan() {
+      const conn = await connect({}, ctx.empty());
+      try { return planOf((await conn.request('account/rateLimits/read', undefined, 15_000)).rateLimits); } finally { conn.close(); }
+    },
     async info() {
       const bin = which('codex');
       if (!bin) return { installed: false, why: 'Codex is not installed. Get it from openai.com/codex, then come back.' };
@@ -174,7 +178,8 @@ export default ctx => {
       const rows = threads(), byId = new Map(rows.map(t => [t.id, t]));
       const top = t => { let p = t; for (let i = 0; p.parent && byId.has(p.parent) && i < 9; i++) p = byId.get(p.parent); return p; };
       for (const rec of mine()) rec.away = !rec.conn && !rec.busy && held(rec.id); // another window has it now
-      const out = mine().filter(rec => !rec.away).map(rec => ({ ...ctx.view(rec, { steer: true, close: !!rec.conn }), cli: cli(rec.id) }));
+      const used = id => { const log = byId.get(id)?.log; return log ? tail(log, rollout)?.used : null; };
+      const out = mine().filter(rec => !rec.away).map(rec => ({ ...ctx.view(rec, { steer: true, close: !!rec.conn }), used: used(rec.id), cli: cli(rec.id) }));
       const seenIds = new Set(out.map(a => a.id));
       for (const t of rows.filter(t => !t.parent)) {
         const a = !seenIds.has(`codex:${t.id}`) && !t.cwd.startsWith(ctx.aside) && agentOf(t);
@@ -231,12 +236,23 @@ const rights = rec => (rec.readOnly || rec.locked ? { approvalPolicy: 'untrusted
   : rec.permission === 'auto' ? { approvalPolicy: 'on-request', approvalsReviewer: 'auto_review', sandbox: 'workspace-write' }
     : { approvalPolicy: 'untrusted', approvalsReviewer: 'user', sandbox: 'workspace-write' });
 
+const SPANS = { 300: '5 hours', 10080: 'This week', 43200: 'This month' };
+export function planOf(r) {
+  const limits = [r?.primary, r?.secondary].filter(w => Number.isFinite(w?.usedPercent)).map(w => ({
+    label: SPANS[w.windowDurationMins] || `${Math.round(w.windowDurationMins / 60)} hours`, used: w.usedPercent, resets: (w.resetsAt || 0) * 1000,
+  }));
+  return limits.length ? { plan: r.planType || '', limits } : null;
+}
+
 const words = c => (c || []).map(b => b.text || '').join('');
 export function rollout(rows) {
   const s = { line: '', phase: 'thinking' };
   for (const { type, payload: p } of rows) {
     if (type === 'event_msg' && p?.type === 'task_started') s.busy = true;
     if (type === 'event_msg' && /^(task_complete|turn_aborted)$/.test(p?.type)) s.busy = false;
+    if (type === 'event_msg' && p?.type === 'token_count' && p.info?.total_token_usage) {
+      s.used = { tokens: p.info.total_token_usage.total_tokens, context: p.info.last_token_usage?.total_tokens, window: p.info.model_context_window || undefined };
+    }
     if (type !== 'response_item') continue;
     if (p.type === 'message' && p.role === 'assistant') { s.line = plain(words(p.content)) || s.line; s.phase = 'working'; }
     else if (/_call$/.test(p.type)) s.phase = 'working';

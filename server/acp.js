@@ -208,7 +208,7 @@ export const acpAdapter = tool => ctx => {
         const helpers = new Map([...rec.children].map(([k, c]) => [`${id}/${k}`, { ...c, parentId: id, account: rec.account, folder: rec.folder }]));
         // The tool's own list, where there is one, knows each helper's model and whether it still works after its manager's turn ended.
         for (const o of others.filter(o => o.parentId === id)) helpers.set(o.id, { ...helpers.get(o.id), ...o, ...(rec.busy && helpers.has(o.id) && { status: helpers.get(o.id).status }) });
-        return [{ ...ctx.view(rec, { steer: rec.steers, close: !!rec.conn }), cli: cli(rec.id) },
+        return [{ ...ctx.view(rec, { steer: rec.steers, close: !!rec.conn }), used: others.find(o => o.id === id)?.used || tool.used?.(rec.id), cli: cli(rec.id) },
           ...[...helpers].map(([hid, c]) => ({ role: 'Employee', ...c, id: hid, harness: tool.id, name: clip(c.name, 80), line: c.line || '' }))];
       });
       const seen = new Set(out.map(a => a.id)), elsewhere = others.length && tool.goesOn ? await inUse() : '';

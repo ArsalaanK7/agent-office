@@ -149,6 +149,6 @@ test('an agent that is here reviews read-only, and gets its mode back however th
   const modes = () => fs.readFileSync(calls, 'utf8').split('\n').filter(l => l.startsWith('claude mode ')).map(l => l.slice(12));
   const two = await office.post('/reviews', { developerId: dev.id, reviewerId: c.id });
   await office.post(`/reviews/${two.id}/stop`);
-  await until('the mode to come back', () => modes().join() === 'plan,manual');
-  assert.equal((await office.agent(c.id)).permission, 'ask');
+  await until('the mode to come back', () => modes().join() === 'plan,auto');
+  assert.equal((await office.agent(c.id)).permission, 'auto');
 });

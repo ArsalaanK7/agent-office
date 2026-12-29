@@ -52,9 +52,9 @@
   <div id="changes" role="tabpanel" aria-labelledby="tab-changes" tabindex="-1"></div>
 </section>
 
-<aside id="panel" aria-label="Front desk, agents and history">
+<aside id="panel" aria-label="Front desk, agents, history and usage">
   <div role="tablist" aria-label="Panel">
-    <button type="button" role="tab" id="tab-desk" aria-controls="desk">Front desk</button><button type="button" role="tab" id="tab-agents" aria-controls="agents">Agents</button><button type="button" role="tab" id="tab-history" aria-controls="history">History</button>
+    <button type="button" role="tab" id="tab-desk" aria-controls="desk">Front desk</button><button type="button" role="tab" id="tab-agents" aria-controls="agents">Agents</button><button type="button" role="tab" id="tab-history" aria-controls="history">History</button><button type="button" role="tab" id="tab-usage" aria-controls="usage">Usage</button>
   </div>
 
   <div id="desk" role="tabpanel" aria-labelledby="tab-desk">
@@ -102,6 +102,18 @@
     <div class="scroll">
       <ul id="past"></ul>
       <button type="button" id="past-more" hidden>Show more</button>
+    </div>
+  </div>
+
+  <div id="usage" role="tabpanel" aria-labelledby="tab-usage">
+    <div class="scroll">
+      <h2>Your plans</h2>
+      <div id="plans"></div>
+      <p id="plans-none" class="hint">No plan limits to show. Claude Code and Codex share them once you are signed in.</p>
+      <h2>Chats in the office</h2>
+      <p class="hint">Tokens count everything a chat has read and written, so the same text read again counts again.</p>
+      <ul id="chats-used"></ul>
+      <p id="chats-none" class="hint">No chat here says what it has used yet.</p>
     </div>
   </div>
 </aside>
@@ -161,7 +173,8 @@
     </div>
     <div id="tools" role="tabpanel" aria-labelledby="tab-tools"><div class="rows"></div></div>
     <div id="staff" role="tabpanel" aria-labelledby="tab-staff">
-      <div class="field"><h3><label for="rest">Rest in the break room for</label></h3><p class="hint">When an agent is finished it waits there. After this time you find it in History.</p><select id="rest"></select><p id="rest-note" role="status"></p></div>
+      <div class="field"><h3><label for="break">Go to the break room after</label></h3><p class="hint">How long a finished agent stays at its desk with nothing new to do.</p><select id="break"></select><p id="break-note" role="status"></p></div>
+      <div class="field"><h3><label for="rest">Rest in the break room for</label></h3><p class="hint">Finished agents wait there. After this time you find it in History.</p><select id="rest"></select><p id="rest-note" role="status"></p></div>
       <div class="field"><h3>Permissions</h3><p class="hint">What new agents start with. You can change it for each one.</p><ul id="modes"></ul><p id="modes-none" class="hint"></p></div>
       <div class="field"><h3>Helpers</h3><p class="hint">Agents you start here can hand suitable work to helpers.</p>
         <label class="check"><input type="checkbox" id="help-cheaper"><span>Use cheaper helpers<small>Smaller models of the same company, in the agent's own tool.</small></span></label>

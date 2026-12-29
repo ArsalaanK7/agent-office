@@ -140,7 +140,7 @@ def props():
     d['room.break']=plate(hx('#5b6a8f')); d['level.break']=level(hx('#33406a'),hx(DIM)); d['room.meeting']=plate(hx('#8792b2')); d['level.meeting']=level(hx('#46557e'),hx(GLOW))
     for p in PHASES: d['skyTile.'+p]=sky(p); d['window.'+p]=on_wall(29,lambda g: window(g,p))
     g=d['ground']=Img(64,10,'#6a7394'); g.rect(0,0,64,1,'#a9b4ca'); g.rect(8,3,10,3,'#525a78'); g.rect(9,5,8,1,'#8790b0'); g.rect(38,5,14,3,'#525a78'); g.rect(39,7,12,1,'#8790b0'); g.rect(28,2,3,1,'#525a78'); g.rect(58,4,2,1,'#525a78')
-    g=d['lift']=Img(22,FLOOR,O); g.rect(1,0,20,FLOOR-1,'#1f2847'); g.box(3,12,16,32,O,HULL); g.box(5,14,12,30,O,DIM); g.rect(6,15,2,28,GLOW); g.rect(10,15,2,28,O); g.box(6,2,10,7,O,'#0b2340'); g.spr(8,4,["..x..",".xxx.","xxxxx"],{'x':GLOW})
+    d['lift']=elevator(22,FLOOR,O,'#1f2847',HULL,DIM,GLOW,SHADE,GLOW)
     g=d['roof']=Img(128,30); g.disc(24,26,13,O); g.disc(24,26,12,'#2f6f8f'); g.disc(21,23,6,'#5fb6d0'); g.rect(9,25,31,1,HULL); g.rect(0,26,128,4,O); g.rect(0,27,128,2,SHADE)
     for x in(56,68): g.box(x,12,11,9,O,'#2c4a9c'); g.rect(x+5,13,1,7,GLOW); g.rect(x+1,16,9,1,GLOW)
     g.rect(66,21,2,5,SHADE); g.rect(104,14,2,12,SHADE); g.disc(102,10,6,O); g.disc(102,10,5,HULL); g.disc(104,8,4,SHADE); g.rect(105,4,3,3,'#ff5a4d')

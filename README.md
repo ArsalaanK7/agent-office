@@ -28,7 +28,7 @@ To use it on another Mac, copy this folder there. Your settings stay on each Mac
 
 ## Ask me or Auto
 
-Agents you start here ask before they change files or run commands. Choose **Auto** in the form, in Settings per tool, or on a running agent:
+Agents you start here use **Auto**. To have one ask before it changes files or runs commands, choose **Ask me** in the form, in Settings per tool, or on a running agent. In Auto:
 
 - Claude Code uses its own auto mode, which needs a recent model (Haiku 5.5 or later). Its checks use a little of your plan.
 - Codex uses its own automatic reviewer inside the folder. That uses a little of your plan too.
@@ -46,9 +46,13 @@ For agents in a git folder: branch and number of changed files, the changes them
 
 **Reviews** are started by you: pick who reviews, how (built in or one of your skills) and 1 to 5 rounds. The loop stops at a clean review, the last round, Stop, an error, or when you send either agent a message.
 
+## Usage
+
+The **Usage** tab shows how much of each plan is used and when it resets (Claude Code and Codex), and the tokens each chat in the office has used (Claude Code, Codex, Copilot CLI and opencode). It is read from the tools themselves and calls no model. Grok Build and Antigravity do not say, so nothing is shown for them.
+
 ## History
 
-Every chat from every tool, newest first. A chat that finished rests in the break room for an hour (Settings > Agents changes that), then waits in History, where **Bring back** puts it in the office again. Names you give agents are kept by Agent Office.
+Every chat from every tool, newest first. A chat that finished stays at its desk for 15 minutes, then rests in the break room for an hour (Settings > Agents changes both), then waits in History, where **Bring back** puts it in the office again. Names you give agents are kept by Agent Office.
 
 ## Sign in first
 

@@ -29,7 +29,7 @@ This is the contract between three builders (engine, art, interface). It replace
 1. **Meeting room**, only while one of these is true; the room does not exist otherwise:
    - a manager has a working employee from a **different provider**: the manager and those employees sit at one table; its other employees stay at their desks;
    - a **review** is running (section 9): the developer agent and its reviewer sit at one table.
-2. **Break room**: a manager that finished at least 1 minute ago, until `settings.restMinutes` after its last activity (default 60; choices 15 minutes, 1 hour, 4 hours, 1 day, always). After that it leaves the scene and is found in History.
+2. **Break room**: a manager that finished at least `settings.breakMinutes` ago (default 15; choices 1, 5, 15, 30, 60), for `settings.restMinutes` after that (default 60; choices 15 minutes, 1 hour, 4 hours, 1 day, always). After that it leaves the scene and is found in History.
 3. **Its provider's room**: everyone else. Finished employees leave after 3 minutes.
 The engine computes this once as `place: "desk"|"break"|"meeting"` plus `table: <id>`, in one pure tested function. The interface only draws it.
 
@@ -58,7 +58,7 @@ GET /api/state {
   folders, recentModels, settings }
 settings {
   provider, folder ("" last used | "none" | path), theme, world, time, openIn:{<harness>:"cli"|"app"}, setupDone,
-  restMinutes, permission:{<harness>:"ask"|"auto"},                                            NEW
+  breakMinutes, restMinutes, permission:{<harness>:"ask"|"auto"},                                            NEW
   delegate:{ cheaper:true, local:false, others:[] },                                                      NEW
   characters:{ <theme>:{ <provider>:"person"|"icon" } } }                                      NEW
 ```
@@ -86,7 +86,7 @@ Form, in this order: a large task box (8 lines or more, grows, focused), model p
 
 **Local models. NEW.** They come from opencode, which finds a running Ollama by itself, and from LM Studio the same way if opencode lists it. When nothing is found, Settings says in one line how to get it (install Ollama, download a model). `local: true` on a model means it runs on this Mac and costs nothing.
 
-**Auto permissions. NEW.** `auto` uses the tool's own reviewed mode where it has one: Claude `--permission-mode auto`, Codex automatic review with the workspace sandbox. For harnesses without one, the app answers by fixed rules: reading, editing inside the agent's own folder and a short list of harmless commands go through, everything else still asks. Never a mode that skips every check. `auto.note` says in one line how it works for that tool, including when the tool's own reviewer uses some of the plan. Default per tool in Settings, chosen per agent in the form, switched on a running agent in its pop-up and chat.
+**Auto permissions. NEW.** `auto` uses the tool's own reviewed mode where it has one: Claude `--permission-mode auto`, Codex automatic review with the workspace sandbox. For harnesses without one, the app answers by fixed rules: reading, editing inside the agent's own folder and a short list of harmless commands go through, everything else still asks. Never a mode that skips every check. `auto.note` says in one line how it works for that tool, including when the tool's own reviewer uses some of the plan. New agents start in `auto`; the default per tool can be changed in Settings, and is chosen per agent in the form, switched on a running agent in its pop-up and chat.
 
 **Delegation. NEW.** Only for agents started here, and only by adding text and one tool when they start; no extra model calls by the app.
 - Two switches in Settings: "Use cheaper helpers" (`cheaper`, on) and "Use models on this Mac" (`local`, off until a local model exists; explain what is missing).
@@ -96,7 +96,7 @@ Form, in this order: a large task box (8 lines or more, grows, focused), model p
 - Helpers from the same provider use the tool's own subagents. For any other provider or a local model the agent gets one tool, `delegate { task, model }`, from a tiny MCP server (`server/delegate-mcp.js`) added for that session only. The engine starts the helper through its normal route in the same folder, with the parent's permission setting, records it as that agent's employee, and returns its final answer. Asks from the helper show up as usual.
 
 ## 8. Screens
-**Office. CHANGED: modular boxes, not columns.** One box per provider ("Claude"), inside it a smaller box per folder ("ereader", "SpaceProjector"), inside that the managers with their employees beside or below them. Boxes snap to a common grid in different sizes (wide, square, tall) like tiles that fit together, never a row of tall columns. The desk sign is the **chat's name**; the folder is on its box. Break room signs show the name with the folder under it, grouped by folder. Boxes grow with their crew and shrink again, with little movement. Only providers with agents get a box; leftover space is shared space that looks meant.
+**Office. CHANGED: modular boxes, not columns.** One box per provider ("Claude"), inside it a smaller box per folder ("ereader", "SpaceProjector"), inside that the managers with their employees beside or below them. Boxes snap to a common grid in different sizes (wide, square, tall) like tiles that fit together, never a row of tall columns. The desk sign is the **chat's name**; the folder is on its box. Break room signs show the name with the folder under it, grouped by folder. Boxes grow with their crew and shrink again, with little movement. Only providers with agents get a box (one that empties stays as bare floor until the picture is cut anew, so the others do not move); leftover space is shared space that looks meant.
 **Too full. NEW.** Fixed rule: when a provider's box would need more than its share of the window at the smallest readable scale, it shows managers only, each with a "+3" tag for hidden employees; if that is still too much, the busiest and those that need the user first, then "and 4 more". Anyone who needs the user is never hidden. Every room and floor has a **maximise** button that shows that room alone with everyone in it; Escape or the same button goes back.
 **Tower.** The same grouping by floor: a provider's floors together, folders side by side on them, manager left and employees in one line to the right, everyone in side profile. Same rules for too full and maximise.
 **Time of day** follows the clock (dawn, morning, afternoon, dusk, evening, night, late night), or a fixed one.
@@ -147,6 +147,9 @@ State: `reviews:[{ id, developerId, reviewerId, skill, rounds, round, status: re
 - `state.delegation.via = { <provider>: { harness, account, label } }`: how that provider's helpers would run, for Settings to name.
 - Read-only reviewing: `agent.can.readOnly` (existing reviewers) and `harnesses[].readOnly` (new ones) say whether the app can make it read-only; `false` means only the prompt asks. Each review has `readOnly`. An existing reviewer must be idle.
 
+**Usage.** A fourth side panel tab, **Usage**: each plan's limits as a meter with percent used and when it resets, then the chats in the office by tokens used. The pop-up and chat head show the same line per chat. All of it is what the tools themselves report, never a model call: plan limits from Claude Code (`get_usage`, the data behind `/usage`) and Codex (`account/rateLimits/read`), asked at most every 5 minutes and on refresh; per chat from Claude transcripts, Codex rollouts, Copilot event files and opencode's session list. Nothing is shown where a tool says nothing.
+State: `plans:[{ id:<harness>, label, plan, at, limits:[{ label, used, resets }] }]`; an agent's `used: null | { tokens, context?, window?, requests?, cost? }`, where `tokens` counts everything read and written, cached included.
+
 ## 10. Themes (art contract)
 `web/themes/index.json` = `[{ id, name }]` in order: `original` Original (default), `retro` 8-Bit, `handheld` Handheld, `space` Space Station, `library` The Library (NEW, replaces `guild`), `neon` Night Arcade.
 ```
@@ -160,7 +163,7 @@ theme.json { id, name, scale, css:{ --bg --panel --panel2 --ink --muted --line -
   props:{ <name>:[x,y,w,h] }, phases:{ <phase>:{ light:[r,g,b,a] } },
   office:{ wall, wallProps, breakProps }, tower:{ floor, lift, breakProps } }
 ```
-Column = state index * frames + frame; frame 0 already shows the symbol. `rows` lists the tower sheet, `officeRows` the office sheet: in the Office `boss` and `helper` face us and come from `officeImage`; `rest` and `meet` look the same in both worlds, exist only in `towerImage` and are always drawn from it, with their row number in `rows`. `meet` = seated without a desk, facing right (the page mirrors it) NEW. Props as built (wallTile, floorTile, room.*, level.*, skyTile.<phase>, window.<phase>, ground, lift, roof, door, clock, board, shelf, plant, coffee, game, front, art, table, badge.<harness>) plus `room.meeting` and `level.meeting` NEW; `table` must seat two to six.
+`officeImage` and `towerImage` are file patterns: `*` is a provider (or `desk`), and each such sheet holds only that provider's rows, in list order, so only the characters on screen are decoded. Column = state index * frames + frame; frame 0 already shows the symbol. `rows` lists the tower sheet, `officeRows` the office sheet: in the Office `boss` and `helper` face us and come from `officeImage`; `rest` and `meet` look the same in both worlds, exist only in `towerImage` and are always drawn from it, with their row number in `rows`. `meet` = seated without a desk, facing right (the page mirrors it) NEW. Props as built (wallTile, floorTile, room.*, level.*, skyTile.<phase>, window.<phase>, ground, lift, roof, door, clock, board, shelf, plant, coffee, game, front, art, table, badge.<harness>) plus `room.meeting` and `level.meeting` NEW; `table` must seat two to six.
 Seats: `x` runs from the table's left edge to the visible `meet` box; the first n are used, more than six people get another table, and the table is drawn in front of them. Left-facing seats are mirrored, so their bubble is covered with the prop `say.question`, `say.input`, `say.done` or `say.idle`, at x = meet.w - say.x - say.w from the visible box and y = say.y in the cell.
 - **The Library. NEW.** Books and quills: writing desks with open books, quills and inkwells, tall shelves, a rolling ladder, card drawers, reading lamps; the tower is a tall old library. It replaces the fantasy guild, which looked like AI art. Restraint is the point: one small shared palette (24 colours at most), one light direction, one pixel density, clean readable shapes, nothing ornamental without a use, no crystal balls, shields, stained glass, glow or noisy textures.
 - **`open` characters** wear a dark blue-grey hoodie (about #4a5a70), not pink. Rooms to match. CHANGED.

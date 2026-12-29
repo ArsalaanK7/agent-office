@@ -223,10 +223,7 @@ def props():
     for p,k in WEAVE.items(): c={'meeting':STONE,'break':VELLUM}.get(p) or TINT[p][1]; g=d['room.'+p]=Img(16,8,c); g.rect(3,2,3,1,k); g.rect(11,6,3,1,k); d['level.'+p]=level(c) # carpets, seen from above
     for p in PHASES: d['skyTile.'+p]=sky(p); d['window.'+p]=on_wall(26,lambda g: window(g,p),WALL)
     g=d['ground']=Img(48,10,STONE); g.rect(0,0,48,1,INK); g.rect(0,4,48,1,TINT['other'][1]); g.rect(0,5,48,5,TINT['other'][1]); g.rect(12,1,1,3,TINT['other'][1]); g.rect(36,1,1,3,TINT['other'][1])
-    g=d['lift']=Img(22,FLOOR,WALNUT); g.rect(0,0,2,FLOOR,BARK); g.rect(20,0,2,FLOOR,BARK) # a bookcase from cellar to roof, and the ladder to climb it
-    for y,b in((12,'bogb'),(25,'oob o'),(38,'gboo'),(51,'bb ob')): row(g,3,y,9,b,21); g.rect(2,y,18,1,OAK)
-    for x in(6,14): g.rect(x-1,0,4,FLOOR,INK); g.rect(x,0,2,FLOOR,PINE)
-    for y in range(3,FLOOR,7): g.rect(8,y,6,2,PINE); g.rect(8,y+2,6,1,INK)
+    d['lift']=elevator(22,FLOOR,INK,WALNUT,OAK,PINE,PAPER,BARK,PAPER) # panelled wood
     g=d['roof']=Img(128,32); g.rect(0,24,128,8,INK); g.rect(0,25,128,2,PAPER); g.rect(0,28,128,3,VELLUM) # a stone ledge, a skylight over the reading room, a chimney
     g.box(20,18,44,7,INK,VELLUM)
     for j in range(9): g.rect(24+j,17-j,36-2*j,1,INK); g.rect(25+j,17-j,34-2*j,1,HAZE)

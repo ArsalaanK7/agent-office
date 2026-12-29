@@ -75,3 +75,14 @@ class Img:
         head=struct.pack('>IIBBBBB',s.w*k,s.h*k,8,3 if small else 6,0,0,0)
         extra=ch(b'PLTE',b''.join(bytes(c[:3]) for c in pal))+ch(b'tRNS',bytes(c[3] for c in pal)) if small else b''
         with open(p,'wb') as f: f.write(b'\x89PNG\r\n\x1a\n'+ch(b'IHDR',head)+extra+ch(b'IDAT',zlib.compress(raw,9))+ch(b'IEND',b''))
+def elevator(w,h,line,wall,frame,door,shine,shade,lamp):
+    """One floor of the tower's lift: a floor lamp over two sliding doors in a frame, on a sill."""
+    g=Img(w,h,wall); g.rect(0,0,1,h,line); g.rect(w-1,0,1,h,line)
+    g.box(w//2-5,2,10,7,line,line,1); g.spr(w//2-3,4,["..xx..",".xxxx.","xxxxxx"],{'x':lamp})
+    g.box(2,11,w-4,h-11,line,frame); g.rect(3,12,w-6,1,shine)
+    leaf=(w-8)//2
+    for x,edge in((4,0),(w-4-leaf,leaf-1)):
+        g.rect(x,14,leaf,h-16,door); g.rect(x+1,15,1,h-18,shine); g.rect(x+leaf-1-edge,14,1,h-16,shade)
+        g.box(x+2,18,leaf-4,11,shade,line)
+    g.rect(w//2-1,14,2,h-16,line); g.rect(1,h-2,w-2,1,shine); g.rect(1,h-1,w-2,1,line)
+    return g

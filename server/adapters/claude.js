@@ -4,23 +4,50 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { claudeAsk, statusOf } from '../asks.js';
 import { hooksBlocked, hooksCurrent, hooksOn, nudge, setHooks } from '../claude-hooks.js';
-import { alive, childEnv, clip, ends, field, head, home, isDir, jsonLines, LEAVE, list, MINUTE, page, pause, plain, Problem, ps, readJson, RECENT, run, stat, tail, which } from '../lib.js';
+import { alive, childEnv, clip, ends, field, head, home, isDir, jsonLines, LEAVE, list, MINUTE, page, pause, plain, Problem, ps, readJson, RECENT, run, stat, tail, tally, which } from '../lib.js';
 
 const base = () => process.env.CLAUDE_CONFIG_DIR || home('.claude');
 
-// Claude Code names its own models when a program says hello. No message is sent, so this costs nothing.
-function offers(bin, cwd) {
+// Asks Claude Code about itself. No message is sent, so this costs nothing.
+function control(bin, cwd, subtype) {
   return new Promise(ok => {
     const p = spawn(bin, ['-p', '--safe-mode', '--no-session-persistence', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose'], { cwd, env: childEnv({ AGENT_OFFICE_AGENT: '1' }), stdio: ['pipe', 'pipe', 'ignore'] });
-    const done = models => { ok(models); p.kill(); };
-    setTimeout(done, 15_000, []).unref();
+    const done = answer => { ok(answer); p.kill(); };
+    setTimeout(done, 15_000, null).unref();
     p.stdin.on('error', () => {});
-    p.on('error', () => ok([]));
-    p.on('close', () => ok([]));
-    jsonLines(p.stdout, m => { if (m.type === 'control_response') done((m.response.response?.models || []).filter(x => x.value !== 'default').map(x => ({ id: x.value, label: named(x.displayName || x.value) }))); });
-    p.stdin.write('{"type":"control_request","request_id":"hello","request":{"subtype":"initialize"}}\n');
+    p.on('error', () => ok(null));
+    p.on('close', () => ok(null));
+    jsonLines(p.stdout, m => { if (m.type === 'control_response') done(m.response.response || null); });
+    p.stdin.write(JSON.stringify({ type: 'control_request', request_id: 'hello', request: { subtype } }) + '\n');
   });
 }
+const offers = async (bin, cwd) => ((await control(bin, cwd, 'initialize'))?.models || []).filter(x => x.value !== 'default').map(x => ({ id: x.value, label: named(x.displayName || x.value) }));
+
+// What Claude Code's /usage shows, in the app's shape.
+export function planOf(u) {
+  if (!u?.rate_limits_available) return null;
+  const limits = (u.rate_limits?.limits || []).filter(l => Number.isFinite(l.percent)).map(l => ({
+    label: l.kind === 'session' ? '5 hours' : l.kind === 'weekly_all' ? 'This week' : `This week, ${l.scope?.model?.display_name || l.kind.replace(/_/g, ' ')}`,
+    used: l.percent, resets: Date.parse(l.resets_at) || 0,
+  }));
+  return limits.length ? { plan: u.subscription_type || '', limits } : null;
+}
+
+// Every reply says what it cost. One reply fills several rows, so it is counted by its id.
+export function count(sum, r) {
+  const u = r.type === 'assistant' && r.message?.usage;
+  if (!u) return;
+  const context = (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0), all = context + (u.output_tokens || 0);
+  if (!all) return;
+  sum.seen ||= new Map();
+  sum.tokens = (sum.tokens || 0) + all - (sum.seen.get(r.message.id) || 0);
+  sum.seen.set(r.message.id, all);
+  sum.context = context;
+}
+const usedIn = file => {
+  const { seen, ...used } = (file && tally(file, '"usage"', count)) || {};
+  return used.tokens ? used : null;
+};
 const named = s => (/claude/i.test(s) ? s : `Claude ${s}`);
 
 const AGAIN = 'Click Connect once more in Settings, so chats that were already open can take a task too.';
@@ -149,7 +176,7 @@ export default ctx => {
       if (done && quiet > LEAVE) return [];
       return [{
         id: `claude:${id}/${f.slice(6, -6)}`, parentId: `claude:${id}`, harness: 'claude', model: t.model || meta.model || '',
-        name: clip(meta.description || 'Helper', 80), role: meta.agentType || 'Employee', folder: t.cwd,
+        used: usedIn(log), name: clip(meta.description || 'Helper', 80), role: meta.agentType || 'Employee', folder: t.cwd,
         status: done ? 'done' : t.phase, line: t.line, startedAt: s.birthtimeMs, updatedAt: s.mtimeMs,
       }];
     });
@@ -250,13 +277,15 @@ export default ctx => {
       };
     },
 
+    plan: async () => planOf(await control(which('claude'), ctx.empty(), 'get_usage')),
+
     async list() {
       const sessions = live(await ps()), blocked = hooksBlocked(base()), connected = !blocked && hooksOn(base());
       const pids = new Set(mine().map(r => r.proc?.pid));
       const out = [], seen = new Set();
       const add = (agent, file, running) => {
         seen.add(agent.id);
-        out.push(agent, ...(file ? employees(agent.id.slice(7), file, running).map(e => ({ ...e, folder: e.folder || agent.folder })) : []));
+        out.push({ ...agent, used: usedIn(file) }, ...(file ? employees(agent.id.slice(7), file, running).map(e => ({ ...e, folder: e.folder || agent.folder })) : []));
       };
       for (const s of sessions) {
         if (pids.has(s.pid) || s.cwd?.startsWith(ctx.aside)) continue; // ours, or the Front Desk

@@ -19,11 +19,12 @@ for (const p of providers) {
 }
 providers.sort((a, b) => b.options.some((o) => o.ready) - a.options.some((o) => o.ready));
 const state = {
-  agents: [], reviews: [], providers, folders: data.folders, delegation: { note: data.note, via: Object.fromEntries(providers.map((p) => [p.id, p.options.find((o) => o.ready && o.harness === p.route.harness && o.account === p.route.account)]).filter(([, o]) => o).map(([id, o]) => [id, { harness: o.harness, account: o.account, label: o.label }])) },
+  agents: [], reviews: [], providers,
+  plans: [{ id: 'claude', label: 'Claude Code', plan: 'pro', at: Date.now(), limits: [{ label: '5 hours', used: 92, resets: Date.now() + 36e5 }, { label: 'This week', used: 37, resets: Date.now() + 3 * 864e5 }] }], folders: data.folders, delegation: { note: data.note, via: Object.fromEntries(providers.map((p) => [p.id, p.options.find((o) => o.ready && o.harness === p.route.harness && o.account === p.route.account)]).filter(([, o]) => o).map(([id, o]) => [id, { harness: o.harness, account: o.account, label: o.label }])) },
   harnesses: data.harnesses.map((h) => ({ ...h, readOnly: h.id !== 'copilot' })).map((h) => (tools.includes(h.id) ? h : { ...h, installed: false, version: '', canStart: false, connected: false, why: '' })),
   settings: {
     provider: bare ? '' : query.has('lost') ? 'xai' : 'anthropic', folder: '', theme: '', world: '', time: query.get('time') ?? 'auto', openIn: {}, setupDone: !bare,
-    restMinutes: 60, permission: { claude: 'ask' }, review: { skill: '', rounds: 1 }, delegate: { local: !query.has('nomodels') && dev, cheaper: true, others: [] },
+    breakMinutes: 15, restMinutes: 60, permission: {}, review: { skill: '', rounds: 1 }, delegate: { local: !query.has('nomodels') && dev, cheaper: true, others: [] },
     characters: query.has('icons') ? Object.fromEntries(['original', 'retro', 'handheld', 'space', 'library', 'neon'].map((t) => [t, Object.fromEntries(data.providers.map((p) => [p.id, 'icon']))])) : {},
   },
 };
@@ -43,6 +44,7 @@ function add(a, boss) {
     folder: '/Users/you/code/' + a.project, why: cannot ?? '',
     can: { steer: free && a.harness !== 'copilot', queue: free, send: free, answer: free, stop: !!a.owned, open: !boss, rename: !boss, permission: !!a.owned && !boss, readOnly: a.harness !== 'copilot' },
     cli: { label: tool.replace(/( CLI)?$/, ' CLI'), command: `${COMMAND[a.harness]} ${a.id.split(':')[1]?.split('/')[0]}` },
+    used: a.harness === 'claude' || a.harness === 'codex' ? { tokens: 40_000 * ++asks, context: 90_000, window: 200_000 } : null,
     startedAt: (clock += 1000), updatedAt: Date.now() - (a.status === 'idle' ? 6e5 : 0),
   };
   if (agent.project === 'No folder') agent.folder = null;
@@ -79,7 +81,7 @@ const send = () => { seat(); push(structuredClone(state)); };
 const change = (a, more) => { Object.assign(a, more, { updatedAt: Date.now() }); send(); };
 function start({ provider, folder, harness, account, model, task, name, permission, role }) {
   const { route } = state.providers.find((p) => p.id === provider), project = folder ? folder.split('/').filter(Boolean).at(-1) : 'No folder';
-  return add({ id: `${harness ?? route.harness}:n${state.agents.length + 1}`, provider, harness: harness ?? route.harness, account: harness ? account : route.account, model, project, role: role ?? 'Manager', status: 'thinking', name: name || task.slice(0, 40), line: '', owned: true, permission: permission ?? 'ask', git: folder ? { branch: 'main', changed: 0, ahead: 0, behind: 0 } : null });
+  return add({ id: `${harness ?? route.harness}:n${state.agents.length + 1}`, provider, harness: harness ?? route.harness, account: harness ? account : route.account, model, project, role: role ?? 'Manager', status: 'thinking', name: name || task.slice(0, 40), line: '', owned: true, permission: permission ?? 'auto', git: folder ? { branch: 'main', changed: 0, ahead: 0, behind: 0 } : null });
 }
 const said = new Map(); // agent id -> what was said since the page opened
 const say = (a, who, text) => said.set(a.id, [...(said.get(a.id) ?? []), { who, text, at: Date.now() }]);

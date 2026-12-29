@@ -37,10 +37,20 @@ class Original(Crew):
             if st in s.SAYS: s.bubble(g,28,11,st,f)
         return g
 def plant():
-    g=Img(12,18); g.box(2,11,8,7,O,'#c9643c'); g.rect(3,12,6,1,'#e08a5c')
-    for a,b,w,h in((1,4,4,6),(6,2,4,8),(3,0,4,9),(8,6,3,4),(0,8,3,3)): g.rect(a,b,w,h,O)
-    for a,b,w,h in((2,5,2,4),(7,3,2,6),(4,1,2,7),(9,7,1,2)): g.rect(a,b,w,h,'#3f9b5a')
-    g.rect(4,1,1,4,'#6fcf7f'); g.rect(7,3,1,3,'#6fcf7f'); return g
+    """A leafy plant in a terracotta pot. Each leaf is outlined on its own, so the ones in front stay readable."""
+    g=Img(22,30); m={'d':'#2c7350','g':'#3f9b5a','l':'#6fcf7f'}
+    up=['..l..','.llg.','llgdd','llgdd','lggdd','.lgd.','..g..']
+    side=['lll....','llllg..','.ggggg.','..dddgg','....dd.']
+    def leaf(rows,x,y,flip=False):
+        a=Img(len(rows[0])+2,len(rows)+2); a.spr(1,1,rows,m); a=a.outlined(O); g.blit(a.flip() if flip else a,x-1,y-1)
+    def stem(*at):
+        for x,y in at: g.px(x,y,'#2c7350'); g.px(x+1,y,O)
+    stem(*[(10,y) for y in range(7,22)],(9,13),(8,12),(7,11),(12,14),(13,13),(14,12),(9,18),(8,17),(12,19),(13,18))
+    leaf(up,8,1)
+    leaf(side,1,7); leaf(side,14,8,True)
+    leaf(side,2,14); leaf(side,13,15,True)
+    g.box(5,21,12,4,O,'#c9643c'); g.rect(6,22,10,1,'#e08a5c')
+    g.box(6,24,10,6,O,'#c9643c'); g.rect(7,25,1,4,'#e08a5c'); g.rect(14,25,1,4,'#a44c32'); return g
 O=Crew.O; WALL=38; FLOOR=48
 def on_wall(w,draw,h=WALL):
     """Wall props are as tall as the wall, so they line up whichever edge the page aligns them to."""
@@ -128,7 +138,7 @@ def props():
     r=d['room.meeting']=Img(12,12,'#a3b1b4'); r.rect(6,0,6,6,'#adbabd'); r.rect(0,6,6,6,'#adbabd'); d['level.meeting']=level(hx('#4c5f68'),hx('#9fb4ba'))
     for p in PHASES: d['skyTile.'+p]=sky(p); d['window.'+p]=on_wall(30,lambda g: window(g,p))
     g=d['ground']=Img(16,8,'#0f1022'); g.rect(0,0,16,1,'#3a3f70'); g.rect(0,1,16,2,'#1b1d38'); g.rect(15,1,1,2,'#0f1022')
-    g=d['lift']=Img(22,FLOOR,O); g.rect(1,0,20,47,'#2a2d45'); g.box(4,14,14,34,O,'#8f98a6'); g.rect(11,15,1,32,O); g.rect(5,15,1,32,'#c3cad4'); g.box(6,4,10,7,O,'#12131f'); g.spr(8,6,["..x..",".xxx.","xxxxx"],{'x':'#ffd23f'})
+    d['lift']=elevator(22,FLOOR,O,'#2a2d45','#6d7390','#8f98a6','#c3cad4','#5d6472','#ffd23f')
     g=d['roof']=Img(128,26); g.rect(0,22,128,4,O); g.rect(0,23,128,2,'#6d7390')
     g.box(14,8,22,14,O,'#a8683f'); g.rect(15,12,20,1,'#7a4529'); g.rect(15,17,20,1,'#7a4529'); g.rect(13,6,24,2,O)
     g.box(56,15,18,8,O,'#8f98a6'); g.rect(58,17,14,1,'#5d6472'); g.rect(58,19,14,1,'#5d6472')

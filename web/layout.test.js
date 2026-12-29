@@ -65,6 +65,7 @@ for (const [name, world] of Object.entries({ office, tower })) {
       const c = crew(n, mix, 5), out = lay(t, c, win), at = `${name}, ${t.id}, ${win.join('x')}, ${n} agents, mix ${mix}, scale ${out.s}`;
       sound(out, c, at);
       must(out.workers.some((w) => w.id === 'desk'), () => `${at}: no front desk`);
+      if (name === 'office') { const d = out.boxes.find((b) => b.id === 'desk'); must(out.boxes.every((b) => b.x >= d.x && b.y + b.h <= d.y + d.h), () => `${at}: the front desk is not bottom left`); }
       if (win[0] >= 1020 && n < 4) must(roll(c).length + 1 === out.workers.length, () => `${at}: hidden without need`);
       if (win[0] >= 1020 && n <= 10) must(out.h * out.s <= win[1], () => `${at}: has to scroll`);
     }
@@ -94,6 +95,16 @@ for (const [name, world] of Object.entries({ office, tower })) {
     must(boxes > 20 && moved / boxes < 0.25, () => `${moved} of ${boxes} rooms moved`);
   });
 }
+
+test('office: a room that empties stays, so that the others do not move', () => {
+  const t = themes[0], at = (list, last) => fit(office, makeSeating()(list, PROVIDERS), t.scale, setup(t, false, 1440, 833), { step: 0.5, last });
+  const list = ['p0', 'p1', 'p0', 'p1'].map((provider, i) => ({ id: 'a' + i, provider, folder: 'f', project: 'f', status: 'working', place: 'desk', startedAt: i }));
+  const rooms = (m) => m.boxes.filter((b) => b.kind !== 'folder').map(({ id, x, y, w, h }) => ({ id, x, y, w, h }));
+  const first = at(list), one = at(list.filter((a) => a.provider === 'p0'), first);
+  assert.deepEqual(rooms(one), rooms(first));
+  assert.deepEqual(rooms(at(list, one)), rooms(first));
+  assert.ok(!at([...list.filter((a) => a.provider === 'p0'), { ...list[0], id: 'n', provider: 'p2' }], one).boxes.some((b) => b.id === 'p1'), 'a new room drops the empty one');
+});
 
 test('office: boxes of many shapes that fill the floor, never a row of tall columns', () => {
   for (const t of themes) for (const win of t === themes[0] ? windows.slice(2) : [windows[2]]) for (const n of [1, 3, 6, 10, 16]) for (const mix of [0, 1, 2]) for (const providers of [1, 3, 5]) {

@@ -334,6 +334,13 @@ h4 { margin: 8px 0 2px 8px; font: 400 16px/1.4 var(--text); color: var(--muted);
 #past .acts { margin: 4px 0 0; }
 #past .acts .quiet { padding-inline: 10px; margin: 0; }
 #past-more { width: 100%; margin-top: 12px; }
+#usage h2 { margin: 12px 0 8px; font-size: 18px; }
+#usage section { margin-bottom: 16px; }
+#usage .limit p { margin: 8px 0 4px; }
+#usage meter { width: 100%; height: 18px; }
+#chats-used { display: grid; gap: 4px; }
+#chats-used button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; text-align: left; }
+#chats-used b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #pick-bar { border-top: 2px solid var(--panel2); padding-top: 14px; }
 #pick-bar button { width: 100%; }
 

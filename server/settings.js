@@ -4,7 +4,7 @@ import { isDir, Problem, readJson, stat, writePrivate } from './lib.js';
 import { findOption, HARNESSES, PROVIDERS } from './providers.js';
 
 const EMPTY = { provider: '', folder: '', theme: '', world: '', time: 'auto', openIn: {}, setupDone: false,
-  restMinutes: 60, permission: {}, delegate: { local: false, cheaper: true, others: [] }, characters: {}, review: { skill: '', rounds: 1 } };
+  breakMinutes: 15, restMinutes: 60, permission: {}, delegate: { local: false, cheaper: true, others: [] }, characters: {}, review: { skill: '', rounds: 1 } };
 const TIMES = ['auto', 'dawn', 'morning', 'afternoon', 'dusk', 'evening', 'night', 'latenight'];
 const themes = () => (readJson(path.join(import.meta.dirname, '../web/themes/index.json')) || []).map(t => t.id);
 const isWay = v => v && ['harness', 'account', 'model'].every(k => typeof v[k] === 'string');
@@ -17,6 +17,7 @@ const FITS = {
   world: v => ['', 'office', 'tower'].includes(v),
   time: v => TIMES.includes(v),
   openIn: v => !!v && typeof v === 'object' && Object.entries(v).every(([k, x]) => Object.hasOwn(HARNESSES, k) && ['cli', 'app'].includes(x)),
+  breakMinutes: v => [1, 5, 15, 30, 60].includes(v),
   restMinutes: v => [0, 15, 60, 240, 1440].includes(v),
   permission: v => every(v, (k, x) => Object.hasOwn(HARNESSES, k) && ['ask', 'auto'].includes(x)),
   delegate: v => every(v, (k, x) => (k === 'others' ? Array.isArray(x) && x.every(p => Object.hasOwn(PROVIDERS, p)) : ['local', 'cheaper'].includes(k) && typeof x === 'boolean')),
@@ -27,7 +28,7 @@ const FITS = {
 const WRONG = {
   provider: 'Pick a provider from the list.', folder: 'That folder does not exist. Pick another folder.', theme: 'That theme does not exist. Pick one from the list.',
   world: 'Pick Office or Tower.', time: 'Pick a time of day from the list.', openIn: 'Pick the command line or the app.', setupDone: 'That setting has a value it cannot have.',
-  restMinutes: 'Pick a rest time from the list.', permission: 'Pick Ask me or Auto.', delegate: 'Turn that helper setting on or off.', characters: 'Pick Character or Icon.', review: 'Pick 1 to 5 rounds.',
+  breakMinutes: 'Pick a break room delay from the list.', restMinutes: 'Pick a rest time from the list.', permission: 'Pick Ask me or Auto.', delegate: 'Turn that helper setting on or off.', characters: 'Pick Character or Icon.', review: 'Pick 1 to 5 rounds.',
 };
 
 // Everything the user chose, in one file in the app's own folder.

@@ -145,7 +145,7 @@ def props():
     for p in PHASES: d['skyTile.'+p]=sky(p); d['window.'+p]=on_wall(30,lambda g: window(g,p),WALL)
     g=d['ground']=Img(64,10,'#120c22'); g.rect(0,0,64,1,'#4a3a7a'); g.rect(0,1,64,1,'#241a40')
     for x,y,w,c in((4,3,9,PINK),(20,5,7,CYAN),(34,3,11,CYAN),(50,6,9,PINK),(10,8,6,GOLD),(41,8,5,PINK)): g.rect(x,y,w,1,mix(c,'#120c22',.6))
-    g=d['lift']=Img(22,FLOOR,O); g.rect(1,0,20,FLOOR-1,LOW); g.box(4,12,14,32,O,CASE); g.rect(5,13,1,30,EDGE); g.rect(10,13,2,31,O); g.rect(3,11,16,1,PINK); g.rect(3,11,1,33,PINK); g.rect(18,11,1,33,PINK); g.box(6,1,10,8,O,O); g.spr(8,3,["..x..",".xxx.","xxxxx"],{'x':CYAN})
+    g=d['lift']=elevator(22,FLOOR,O,LOW,PINK,CASE,EDGE,O,CYAN)
     g=d['roof']=Img(128,34); g.rect(0,29,128,5,O); g.rect(0,31,128,1,PINK); g.rect(0,30,128,1,mix(PINK,O,.6)); g.rect(0,32,128,1,mix(PINK,O,.6))
     for x in(16,48): g.rect(x,22,2,7,EDGE)
     g.box(10,3,46,20,O,LOW); tube(g,12,5,42,16,CYAN); g.spr(17,8,["...x...","...x...","..xxx..","xxxxxxx",".xxxxx.","..x.x..",".x...x."],{'x':GOLD}); g.rect(28,9,21,2,PINK); g.rect(28,13,15,2,PINK); g.spr(46,11,["x..","xx.","xxx","xx.","x.."],{'x':LIME})

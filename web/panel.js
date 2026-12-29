@@ -1,12 +1,13 @@
 import { $, setText, remember, tabs } from './dom.js';
 import { createAgents } from './agents.js';
 import { createHistory } from './history.js';
+import { createUsage } from './usage.js';
 
-const TABS = ['desk', 'agents', 'history'];
+const TABS = ['desk', 'agents', 'history', 'usage'];
 
 // The side panel: the front desk, everyone at work, and every chat there ever was.
 export function createPanel(app) {
-  const panel = $('panel'), drawer = matchMedia('(max-width: 899px)'), agents = createAgents(app), history = createHistory(app);
+  const panel = $('panel'), drawer = matchMedia('(max-width: 899px)'), agents = createAgents(app), history = createHistory(app), usage = createUsage(app);
   let tab = TABS.includes(remember('tab')) ? remember('tab') : 'desk', open = !drawer.matches && remember('panel') !== 'closed';
 
   const showTab = tabs(TABS, (t) => show(t));
@@ -35,7 +36,7 @@ export function createPanel(app) {
 
   function update() {
     if (!app.state || !app.theme || !open) return;
-    ({ desk: () => app.newAgent.draw(), agents: agents.draw, history: history.draw })[tab]();
+    ({ desk: () => app.newAgent.draw(), agents: agents.draw, history: history.draw, usage: usage.draw })[tab]();
   }
 
   return {

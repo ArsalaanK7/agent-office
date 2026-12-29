@@ -1,5 +1,5 @@
 import { $, button, el, setText } from './dom.js';
-import { STATUS, plural, waits } from './logic.js';
+import { STATUS, plural, usedText, waits } from './logic.js';
 import { place } from './layout.js';
 import { asIcon, badge, paint } from './theme.js';
 import { framed, prose } from './talk.js';
@@ -10,14 +10,14 @@ export function createPopup(app) {
   let agent = null, stopping = false;
 
   const face = el('span', { className: 'face' }, el('span', { className: 'sprite' })), name = talk.nameplate('popup-name'), chip = el('span', { className: 'chip' });
-  const icon = el('canvas'), via = el('span'), where = el('p', { className: 'where' }), last = el('div', { className: 'prose', tabIndex: 0 }), says = framed('Last response', last), body = el('div', { className: 'body' });
+  const icon = el('canvas'), via = el('span'), where = el('p', { className: 'where' }), spent = el('p', { className: 'where' }), last = el('div', { className: 'prose', tabIndex: 0 }), says = framed('Last response', last), body = el('div', { className: 'body' });
   const act = talk.view(body, { resized: () => position() }), review = el('div'), mode = talk.permission(), opener = talk.opener();
   const chat = button('Open chat', () => app.chat.open(agent.id), 'strong'), changes = button('', () => app.chat.open(agent.id, 'changes')), ask = button('Start a review', () => app.reviews.open(agent.id), 'quiet');
   const remove = button('Remove', () => app.panel.remove(agent.id), 'quiet'), stop = button('Stop', () => { stopping = true; update(); sure.lastChild.focus(); }, 'quiet');
   const sure = el('div', { className: 'pair', role: 'group', 'aria-label': 'Stop this agent?' },
     button('Yes, stop it', () => { stopping = false; talk.run(agent.id, '', () => talk.post(agent.id, 'stop'), 'Stopped.'); }, 'bad'), button('Keep it going', () => { stopping = false; update(); stop.focus(); }));
   box.append(
-    el('header', {}, face, el('div', {}, name.node, chip, el('p', { className: 'via' }, icon, via), where), el('button', { type: 'button', className: 'close', 'aria-label': 'Close', onclick: () => app.close() })),
+    el('header', {}, face, el('div', {}, name.node, chip, el('p', { className: 'via' }, icon, via), where, spent), el('button', { type: 'button', className: 'close', 'aria-label': 'Close', onclick: () => app.close() })),
     says, review, body,
     el('footer', {}, el('div', { className: 'pair' }, chat, changes), mode.node, opener.node, el('div', { className: 'quiet-row' }, ask, stop, remove), sure),
   );
@@ -31,6 +31,8 @@ export function createPopup(app) {
     setText(via, [a.modelLabel || a.label, a.role !== 'Manager' && !a.parentId && a.role, `via ${a.via}`].filter(Boolean).join(', '));
     setText(where, [a.project, a.git && `on ${a.git.branch}`].filter(Boolean).join(', '));
     where.title = a.folder ?? '';
+    setText(spent, usedText(a.used));
+    spent.hidden = !a.used?.tokens;
     setText(chip, a.gone ? 'Gone' : STATUS[a.status] ?? a.status);
     chip.classList.toggle('hot', waits(a));
     says.hidden = !a.line;

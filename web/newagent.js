@@ -38,7 +38,7 @@ export function createNewAgent(app) {
       : why ? `This model is not ready. ${why}` : !route && mine && !isReady(mine) ? `${mine.label} is your default, but it is not ready. ${mine.options.find((o) => o.why)?.why ?? ''}` : '';
     setText($('new-note').firstElementChild, note);
     $('new-note').hidden = !note;
-    const now = able ? mode ?? settings.permission?.[route?.harness] ?? 'ask' : 'ask';
+    const now = able ? mode ?? settings.permission?.[route?.harness] ?? 'auto' : 'ask';
     modes.draw(now, permissionOptions(h));
     setText($('new-auto'), now === 'auto' || !able ? h?.auto?.note ?? '' : '');
     return now;

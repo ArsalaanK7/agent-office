@@ -33,7 +33,7 @@ after(async () => {
 const agent = id => office.state().agents.find(a => a.id === id);
 const when = async (id, what, check) => { try { return await until(what, () => { const a = agent(id); return a && check(a) && a; }); } catch (e) { e.message += `\n${JSON.stringify(agent(id))}\n${JSON.stringify(model.last?.tools?.map(t => t.name))}`; throw e; } };
 // "stand-in" names no known maker, so the office files it under the harness's own.
-const begin = async task => (await office.start({ provider: 'openai', harness: 'codex', model: MODEL, folder: work, task })).id;
+const begin = async task => (await office.start({ provider: 'openai', harness: 'codex', model: MODEL, folder: work, task, permission: 'ask' })).id;
 
 test('Codex: permission, steer, queue, stop', { skip }, async () => {
   const id = await begin('SLOW TASK');
