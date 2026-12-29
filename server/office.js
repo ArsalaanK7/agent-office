@@ -241,7 +241,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
         const { installed, version, canStart, connected, needsConnect, why } = infos[id];
         return { id, label: HARNESSES[id], cli: CLI[id].label, installed, version, canStart, connected, needsConnect, why: broken[id] || why, app: appOf(id), auto: AUTO[id], readOnly: LOCKS.includes(id) };
       }),
-      plans: Object.entries(plans).filter(([id, p]) => p.limits && infos[id]?.canStart).map(([id, { plan, limits, spent, read }]) => ({ id, label: HARNESSES[id], plan, limits, ...(spent !== undefined && { spent }), at: read })),
+      plans: Object.entries(plans).filter(([id, p]) => p.limits && infos[id]?.canStart).map(([id, { plan, limits, spent, read }]) => ({ id, provider: providerOf('', id), label: HARNESSES[id], plan, limits, ...(spent !== undefined && { spent }), at: read })),
       settings: settings.values,
       recentModels: settings.recentModels,
       folders: allFolders(),

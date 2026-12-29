@@ -8,14 +8,18 @@ export const connectNote = (h, on) => on
   : `Takes Agent Office out of ${h.label}'s settings again.`;
 
 // ---- text of agents, as nodes
-const KIND = { code: 'code', bold: 'strong' };
+const KIND = { code: 'code', bold: 'strong', slanted: 'em', gone: 's' };
 const line = (text) => inline(text).map((p) => (p.kind === 'link' ? el('a', { href: p.href, target: '_blank', rel: 'noreferrer', title: p.href }, p.text) : KIND[p.kind] ? el(KIND[p.kind], {}, p.text) : p.text));
 const MAKE = {
   text: (b) => el('p', {}, line(b.text)),
   quote: (b) => el('blockquote', {}, line(b.text)),
   head: (b) => el('p', { className: 'head' }, line(b.text)),
   code: (b) => el('pre', { tabIndex: 0, role: 'group', 'aria-label': 'Code' }, el('code', {}, b.text)),
-  table: (b) => el('pre', { tabIndex: 0, role: 'group', 'aria-label': 'Table' }, el('code', {}, b.text)),
+  line: () => el('hr'),
+  table: (b) => {
+    const row = (tag, list) => el('tr', {}, b.head.map((_, i) => { const c = el(tag, {}, line(list[i] ?? '')); if (b.sides[i]) c.style.textAlign = b.sides[i]; return c; }));
+    return el('div', { className: 'table', tabIndex: 0, role: 'group', 'aria-label': 'Table' }, el('table', {}, el('thead', {}, row('th', b.head)), el('tbody', {}, b.rows.map((r) => row('td', r)))));
+  },
   list: (b) => el(b.ordered ? 'ol' : 'ul', b.ordered ? { start: b.start } : {}, b.items.map((i) => { const li = el('li', {}, line(i.text)); if (i.deep) li.style.marginLeft = Math.min(i.deep, 8) * 0.6 + 'em'; return li; })),
 };
 export function prose(node, text) {

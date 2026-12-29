@@ -20,7 +20,7 @@ for (const p of providers) {
 providers.sort((a, b) => b.options.some((o) => o.ready) - a.options.some((o) => o.ready));
 const state = {
   agents: [], reviews: [], providers,
-  plans: [{ id: 'claude', label: 'Claude Code', plan: 'pro', at: Date.now(), limits: [{ label: '5 hours', used: 92, resets: Date.now() + 36e5 }, { label: 'This week', used: 37, resets: Date.now() + 3 * 864e5 }] }], folders: data.folders, mcp: [{ name: 'docs', what: 'npx' }],
+  plans: [{ id: 'claude', provider: 'anthropic', label: 'Claude Code', plan: 'pro', at: Date.now(), limits: [{ label: '5 hours', used: 92, resets: Date.now() + 36e5 }, { label: 'This week', used: 37, resets: Date.now() + 3 * 864e5 }] }], folders: data.folders, mcp: [{ name: 'docs', what: 'npx' }],
   delegation: { note: data.note, told: 'Keep your last message short: status, what you need, what is next.', handoff: 'Split off work that does not need you.', offer: [{ id: 'openai', label: 'OpenAI', models: ['gpt-6-luna'] }] },
   harnesses: data.harnesses.map((h) => ({ ...h, cli: h.label.replace(/( CLI)?$/, ' CLI'), readOnly: h.id !== 'copilot' })).map((h) => (tools.includes(h.id) ? h : { ...h, installed: false, version: '', canStart: false, connected: false, why: '' })),
   settings: {

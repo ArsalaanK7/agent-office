@@ -198,6 +198,11 @@ pre { margin: 0; padding: 12px 14px; max-height: 12em; overflow: auto; backgroun
 .prose code { padding: .1em .35em; background: var(--bg); font-size: .88em; }
 .prose pre { max-height: 32em; white-space: pre; overflow-wrap: normal; }
 .prose pre code { padding: 0; background: none; font-size: 14.5px; }
+.prose .table { overflow: auto; }
+.prose table { border-collapse: collapse; }
+.prose th, .prose td { padding: 5px 12px; border: 1px solid var(--muted); text-align: left; vertical-align: top; }
+.prose th { font-weight: 650; background: var(--bg); }
+.prose hr { width: 100%; margin: 0; border: 0; border-top: 2px solid var(--panel2); }
 .prose blockquote { margin: 0; padding-left: 14px; border-left: 3px solid var(--muted); color: var(--muted); white-space: pre-line; }
 
 /* Chat view */

@@ -27,6 +27,11 @@ if (running && alive(running.pid)) {
   if (ok) { await show(link(running.port)); process.exit(); }
 }
 
+// Tools started without a folder of their own look around where they start. In the home folder that made macOS ask
+// for Desktop, Documents and Downloads, so they start in an empty one.
+fs.mkdirSync(file('empty'), { recursive: true, mode: 0o700 });
+process.chdir(file('empty'));
+
 await useLoginPath();
 const hookToken = randomBytes(32).toString('base64url');
 let office;

@@ -1,6 +1,6 @@
 // Reads the text of agents: a little Markdown, and diffs. No DOM and no HTML anywhere, so nothing in it can ever run.
 
-// -> [{ kind: text|head|code|list|quote, ... }]. Anything it does not know stays plain text.
+// -> [{ kind: text|head|code|list|quote|table|line, ... }]. Anything it does not know stays plain text.
 export function blocks(text) {
   const out = [], lines = String(text ?? '').replace(/\r\n?/g, '\n').split('\n');
   let list = null, para = null;
@@ -16,9 +16,13 @@ export function blocks(text) {
     }
     const head = /^#{1,6}\s+(.*)/.exec(line), item = /^(\s*)([-*+]|\d+[.)])\s+(.*)/.exec(line);
     if (!line.trim()) { para = null; if (!/^\s*([-*+]|\d+[.)])\s|^\s{2,}\S/.test(lines[i + 1] ?? '')) list = null; } // a list goes on after a blank line
-    else if (/^\s*\|.*\|\s*$/.test(line)) { // a table keeps its columns in the code font
-      if (para?.kind !== 'table') { end(); out.push((para = { kind: 'table', text: line })); } else para.text += '\n' + line;
-    } else if (head) { end(); out.push({ kind: 'head', text: head[1] }); }
+    else if (line.includes('|') && RULE.test(lines[i + 1] ?? '')) { // a table: its head, a line of dashes, its rows
+      end();
+      const sides = cells(lines[i + 1]).map((c) => (/^:-*:$/.test(c) ? 'center' : /-:$/.test(c) ? 'right' : '')), table = { kind: 'table', head: cells(line), sides, rows: [] };
+      for (i++; lines[i + 1]?.includes('|'); i++) table.rows.push(cells(lines[i + 1]));
+      out.push(table);
+    } else if (/^\s{0,3}([-*_])(\s*\1){2,}\s*$/.test(line)) { end(); out.push({ kind: 'line' }); }
+    else if (head) { end(); out.push({ kind: 'head', text: head[1] }); }
     else if (item) {
       para = null;
       const ordered = /\d/.test(item[2]);
@@ -32,13 +36,16 @@ export function blocks(text) {
   return out;
 }
 
-// `code`, **bold** and links inside a line. -> [{ kind: text|code|bold|link, text, href }]
+const RULE = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
+const cells = (line) => line.trim().replace(/^\||(?<!\\)\|$/g, '').split(/(?<!\\)\|/).map((c) => c.trim().replaceAll('\\|', '|'));
+
+// `code`, **bold**, *slanted*, ~~struck out~~ and links inside a line. -> [{ kind: text|code|bold|slanted|gone|link, text, href }]
 export function inline(text) {
-  const out = [], find = /`([^`\n]+)`|\*\*([^*\n]+)\*\*|\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>()"'`]*[^\s<>()"'`.,;:!?])/g;
+  const out = [], find = /`([^`\n]+)`|\*\*((?:[^*\n]|\*(?!\*))+)\*\*|\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>()"'`]*[^\s<>()"'`.,;:!?])|(?<![\w*])\*([^\s*](?:[^*\n]*[^\s*])?)\*(?![\w*])|(?<!\w)_([^\s_](?:[^_\n]*[^\s_])?)_(?!\w)|~~([^~\n]+)~~/g;
   let from = 0;
   for (const m of text.matchAll(find)) {
     if (m.index > from) out.push({ kind: 'text', text: text.slice(from, m.index) });
-    out.push(m[1] ? { kind: 'code', text: m[1] } : m[2] ? { kind: 'bold', text: m[2] } : { kind: 'link', text: m[3] ?? m[5], href: m[4] ?? m[5] });
+    out.push(m[1] ? { kind: 'code', text: m[1] } : m[2] ? { kind: 'bold', text: m[2] } : m[6] ?? m[7] ? { kind: 'slanted', text: m[6] ?? m[7] } : m[8] ? { kind: 'gone', text: m[8] } : { kind: 'link', text: m[3] ?? m[5], href: m[4] ?? m[5] });
     from = m.index + m[0].length;
   }
   if (from < text.length) out.push({ kind: 'text', text: text.slice(from) });

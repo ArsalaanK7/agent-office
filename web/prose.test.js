@@ -39,3 +39,16 @@ test('chat: pages join without gaps or doubles, and tool steps fold together', (
 });
 
 test('reviews: what they can cost at most', () => assert.deepEqual([1, 2, 3, 5].map(mostTurns), [1, 3, 5, 9]));
+
+test('text: a table is a table, with sides, short rows and escaped bars', () => {
+  const [before, t, after] = blocks('All of it:\n| Model | Chats |\n|:---|---:|\n| `Haiku` | 5 |\n| a \\| b |\nDone');
+  assert.deepEqual([before.kind, after.kind], ['text', 'text']);
+  assert.deepEqual([t.head, t.sides, t.rows], [['Model', 'Chats'], ['', 'right'], [['`Haiku`', '5'], ['a | b']]]);
+  assert.equal(blocks('a | b\nplain')[0].kind, 'text', 'a bar alone makes no table');
+  assert.deepEqual(blocks('one\n\n---\n\ntwo').map((b) => b.kind), ['text', 'line', 'text']);
+});
+test('text: slanted and struck out words, and names with underscores stay as they are', () => {
+  const kinds = (t) => inline(t).filter((p) => p.kind !== 'text').map((p) => [p.kind, p.text]);
+  assert.deepEqual(kinds('*so* and _so_, ~~not~~, **very *much* so**'), [['slanted', 'so'], ['slanted', 'so'], ['gone', 'not'], ['bold', 'very *much* so']]);
+  for (const t of ['my_file_name.js', '2 * 3 * 4', 'a*b*c', '* ']) assert.deepEqual(kinds(t), [], t);
+});
