@@ -9,18 +9,23 @@ const MAKER = { claude: 'anthropic', codex: 'openai', antigravity: 'google', gro
 const NAMES = [
   ['anthropic', /claude|anthropic|\b(opus|sonnet|haiku|fable)\b/],
   ['openai', /gpt|openai|codex|\bo[1-9]\b/],
-  ['google', /gemini|gemma|google/],
+  ['google', /gemini|gemma|google|\b(helium|neon|hydrogen)\b/], // Copilot lists some Gemini models by their last name only
   ['xai', /grok|\bx-?ai\b|composer/],
   ['open', /deepseek|qwen|qwq|kimi|moonshot|glm|z-?ai\b|minimax|llama|mistral|mixtral|codestral|devstral|nemotron|\bphi\b|hermes/],
 ];
+const OPEN = [[/deepseek/, 'DeepSeek'], [/qwen|qwq/, 'Qwen'], [/kimi|moonshot/, 'Kimi'], [/glm|z-?ai\b/, 'GLM'], [/minimax/, 'MiniMax'], [/llama|\bmuse\b/, 'Meta'], [/mistral|mixtral|codestral|devstral/, 'Mistral'], [/nemotron/, 'NVIDIA'], [/\bphi\b/, 'Microsoft'], [/mimo/, 'Xiaomi']];
+// Whose model it is, in the words of "from X via Y".
+export const makerOf = (provider, model = '') => (provider === 'open' ? OPEN.find(([re]) => re.test(model.toLowerCase()))?.[1] || 'an open model' : provider === 'other' ? '' : PROVIDERS[provider]);
 
-// The model's own name decides ("github-copilot/gemini-3" is Google), then the parts before it, then the harness's maker.
-export function providerOf(modelId, harness) {
+// The model's own name decides ("github-copilot/gemini-3" is Google), then the parts before it, then what the tool calls it, then the harness's maker.
+export function providerOf(modelId, harness, label = '') {
   if (isLocal(modelId)) return 'open';
   for (const part of String(modelId || '').toLowerCase().split('/').reverse()) {
     const hit = NAMES.find(([, re]) => re.test(part));
     if (hit) return hit[0];
   }
+  const named = NAMES.find(([, re]) => re.test(label.toLowerCase()));
+  if (named) return named[0];
   return MAKER[harness] || 'other';
 }
 
@@ -51,7 +56,7 @@ export function buildProviders(infos, routes = {}, off = []) {
     const ways = new Map([...KNOWN[id], ...(routes[id] ? [keyOf(routes[id])] : [])].map(k => [k, []]));
     for (const [harness, info] of Object.entries(infos)) {
       for (const m of info.models || []) {
-        if (providerOf(m.id, harness) !== id) continue;
+        if (providerOf(m.id, harness, m.label) !== id) continue;
         const key = keyOf({ harness, account: m.account });
         ways.set(key, [...(ways.get(key) || []), { id: m.id, label: m.label || m.id, tier: tierOf(m.id, isLocal(m.id) && !m.remote), local: isLocal(m.id) && !m.remote, ...(off.includes(m.id) && { off: true }) }]);
       }

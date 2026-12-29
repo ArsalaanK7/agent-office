@@ -35,9 +35,17 @@ BADGE={'claude':[".......x.","......xxx",".....xxx.","....xxx..","...xxx...","..
 'opencode':["..x...x..","..x...x..","xxxxxxxxx","xxxxxxxxx",".xxxxxxx.","..xxxxx..","....x....","....x....","....xxx.."],
 'copilot':["........x","......xxx","....xxxx.","..xxx.xx.","xxxx.xxx.","..xx.xx..","...x.xx..","...xx.x..","...x....."],
 'other':["...x.x...",".xxxxxxx.",".xxxxxxx.","xxx...xxx",".xx...xx.","xxx...xxx",".xxxxxxx.",".xxxxxxx.","...x.x..."]}
+# The marks of icons.py at the size of a badge: whose model it is
+TINYMARK={'anthropic':["....x....",".x..x..x.","..x.x.x..","...xxx...","xxxxxxxxx","...xxx...","..x.x.x..",".x..x..x.","....x...."],
+'openai':["...xxx...",".xxx.xxx.","xx.x.x.xx","x..x.x..x","xxx...xxx","x..x.x..x","xx.x.x.xx",".xxx.xxx.","...xxx..."],
+'google':["....x....","....x....","...xxx...","..xxxxx..","xxxxxxxxx","..xxxxx..","...xxx...","....x....","....x...."],
+'xai':["........x","..xxxx.x.",".x....x..",".x...x.x.",".x..x..x.",".x.x...x.","..x....x.",".x.xxxx..","x........"],
+'open':["....x....","..xx.xx..","xx.....xx","x.xx.xx.x","x...x...x","x...x...x","xx..x..xx","..xx.xx..","....x...."],
+'other':["..xxx....","..xxx....","xxxxxxx..","xxxxxxxx.","xxxxxxxxx","xxxxxxxx.","xxxxxxx..","xxx.xxx..","xx...xx.."]}
 def badges(ink):
     d={}
-    for k,rows in BADGE.items(): d['badge.'+k]=Img(9,9); d['badge.'+k].spr(0,0,rows,{'x':ink})
+    for kind,signs in(('badge.',BADGE),('mark.',TINYMARK)):
+        for k,rows in signs.items(): d[kind+k]=Img(9,9); d[kind+k].spr(0,0,rows,{'x':ink})
     return d
 SKIN=['#f8d8ba','#f2c39b','#dfa97e','#c98a5e','#a86a48','#8a5942']
 # The nine people besides look 0: skin, hair colour, hair cut, extra, clothes, build (-1 slim, 1 broad), height, trousers

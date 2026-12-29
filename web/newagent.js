@@ -1,6 +1,7 @@
 import { $, SEND_KEYS, choices, grow, remember, sendOnCommandEnter, setText } from './dom.js';
 import { isReady, routeId, modelEntries } from './logic.js';
 import { createFolderPicker, createModelPicker } from './picker.js';
+import { suggestSkills } from './skills.js';
 import { permissionOptions } from './talk.js';
 
 // The front desk: the form that starts an agent. What was typed stays there until an agent has started with it.
@@ -14,6 +15,7 @@ export function createNewAgent(app) {
   $('new-folder').append(folder.node);
   $('new-mode').append(modes.node);
   const fit = grow(task);
+  task.after(suggestSkills(app, task, () => folder.value));
   setText($('new-keys'), SEND_KEYS);
   const tell = (text, bad = false) => { setText(status, text); status.className = bad ? 'failed' : 'hint'; };
   task.value = remember('task') ?? '';

@@ -1,12 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { acpAdapter } from '../acp.js';
-import { clip, ends, field, head, home, list, page, pause, plain, Problem, stat, tail, tally } from '../lib.js';
+import { clip, ends, field, head, home, lastWords, list, page, pause, plain, Problem, stat, tail, tally } from '../lib.js';
 
 const root = () => path.join(process.env.COPILOT_HOME || home('.copilot'), 'session-state');
 function about(rows) {
   const said = rows.filter(r => r.type === 'assistant.message').pop();
-  return { line: plain(said?.data?.content), model: rows.map(r => r.data?.newModel || r.data?.model).filter(m => typeof m === 'string').pop() || '' };
+  return { line: plain(said?.data?.content), said: lastWords(said?.data?.content), model: rows.map(r => r.data?.newModel || r.data?.model).filter(m => typeof m === 'string').pop() || '' };
 }
 export function count(sum, r) {
   const u = r.type === 'session.usage_record' && r.data?.usage;

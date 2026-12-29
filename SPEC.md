@@ -169,3 +169,16 @@ Seats: `x` runs from the table's left edge to the visible `meet` box; the first 
 - **`open` characters** wear a dark blue-grey hoodie (about #4a5a70), not pink. Rooms to match. CHANGED.
 - **Icons. NEW.** Drawn in each theme's own style. Use simple pixel versions of the marks people know these tools by (Claude's spark, OpenAI's knot, Gemini's four-point star, Grok's slashed ring), only to identify them; for `open` and `other` design our own. Make `art/preview/icons.png` with every icon in every state and theme, large enough for the user to review.
 - **Everyone different**: at least 8 looks per provider and role, no twins, same clear provider sign on all.
+
+
+## 11. Changes since (these win over the sections above)
+- **Delegation.** `delegate.elsewhere` replaces `others`: off, nothing leaves the agent's own company; on, the agent is told every ready model of the other providers that is not in `modelsOff` and chooses by itself. The engine still checks each `delegate` call against that list.
+- **What agents are told.** `settings.told` (how to answer, for every agent the user talks to) and `settings.handoff` (how to hand on work). `null` means the text in `server/delegation.js`. `state.delegation = { told, handoff, note, offer:[{ id, label, models }] }`. Reviewers get neither; helpers get neither.
+- **Agent.** `said`: the last reply with its Markdown, at most 3000 characters. `from`: whose model, for "from X via Y". `used.compact`: the tokens at which the tool sums the chat up.
+- **Settings.** `groupBy: provider|folder`, `compactAt` (0: the tool decides), `openIn` also takes `here`.
+- **Rooms.** `groupBy: folder` gives one room per project with a box per provider in it. The front desk, break room, meeting room and developer room always hold at least a plant; the break room always has its snack bar.
+- **Developer room.** Git (moved out of the chat view), Terminal, Tools. `GET /api/dev`, `POST /api/dev/open`, `GET /api/terminals`, `GET /api/terminals/events`, `POST /api/terminals`, `/api/terminals/:id/input|size|close`. A shell runs in `mac/pty.c`, which ends with the server. xterm.js in `web/vendor` is the one library in the project; it lives in a frame with a policy of its own.
+- **MCP servers.** `server/mcp.js`, `POST /api/mcp { add: <json> } | { remove: <name> }`, `state.mcp = [{ name, what }]`. Only names and program or host ever reach the page.
+- **Skills.** `/name` at the start of a task or message becomes the tool's own way to start that skill.
+- **Waiting agents** always have a message box next to the question. Employees need no reading before they leave, and leave after an error too.
+- **Open.** `POST .../open { in: here }` returns `{ terminal: { folder, args, title } }` for the page to open.

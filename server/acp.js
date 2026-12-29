@@ -1,7 +1,7 @@
 // One client for every tool that speaks the Agent Client Protocol (agentclientprotocol.com) over stdio:
 // opencode, Copilot CLI, Grok Build and Antigravity. Each adapter only says how its tool differs.
 import { ALLOW, formAsk, showAll } from './asks.js';
-import { clip, LEAVE, MINUTE, pageList, plain, Problem, programs, ps, rpc, run, which } from './lib.js';
+import { clip, lastWords, LEAVE, MINUTE, pageList, plain, Problem, programs, ps, rpc, run, which } from './lib.js';
 import { autoAllows } from './rules.js';
 
 const HELLO = { protocolVersion: 1, clientInfo: { name: 'agent-office', version: '0.1.0' }, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false, elicitation: { form: {} } } };
@@ -33,10 +33,11 @@ export const acpAdapter = tool => ctx => {
     return conn;
   }
 
-  // The one extra tool an agent may have: handing work on. In ACP's shape.
+  // Handing work on, and the user's own MCP servers. In ACP's shape.
   const servers = rec => {
-    const { mcp } = ctx.tools(rec) || {};
-    return mcp ? [{ name: 'office', command: mcp.command, args: mcp.args, env: Object.entries(mcp.env).map(([name, value]) => ({ name, value })) }] : [];
+    const { mcp, more = {} } = ctx.tools(rec) || {}, pairs = o => Object.entries(o).map(([name, value]) => ({ name, value }));
+    return Object.entries({ ...more, ...(mcp && { office: mcp }) }).filter(([, s]) => !s.url || rec.caps?.mcpCapabilities?.http)
+      .map(([name, s]) => (s.url ? { type: 'http', name, url: s.url, headers: pairs(s.headers) } : { name, command: s.command, args: s.args, env: pairs(s.env) }));
   };
 
   async function settings(rec, session) {
@@ -90,6 +91,8 @@ export const acpAdapter = tool => ctx => {
     if (to.log.length > 2000) to.log.shift(); // shortcut: a longer chat loses its oldest lines here, read the tool's own store then
   };
   function update(rec, { update: u, _meta }) {
+    // Comes at any moment, also between two pieces of one text.
+    if (u.sessionUpdate === 'usage_update') { if (!childOf(rec, u._meta || _meta)) rec.room = { context: u.used, window: u.size || undefined }; return; }
     let to = rec;
     rec.updatedAt = Date.now();
     const child = childOf(rec, u._meta || _meta);
@@ -208,8 +211,8 @@ export const acpAdapter = tool => ctx => {
         const helpers = new Map([...rec.children].map(([k, c]) => [`${id}/${k}`, { ...c, parentId: id, account: rec.account, folder: rec.folder }]));
         // The tool's own list, where there is one, knows each helper's model and whether it still works after its manager's turn ended.
         for (const o of others.filter(o => o.parentId === id)) helpers.set(o.id, { ...helpers.get(o.id), ...o, ...(rec.busy && helpers.has(o.id) && { status: helpers.get(o.id).status }) });
-        return [{ ...ctx.view(rec, { steer: rec.steers, close: !!rec.conn }), used: others.find(o => o.id === id)?.used || tool.used?.(rec.id), cli: cli(rec.id) },
-          ...[...helpers].map(([hid, c]) => ({ role: 'Employee', ...c, id: hid, harness: tool.id, name: clip(c.name, 80), line: c.line || '' }))];
+        return [{ ...ctx.view(rec, { steer: rec.steers, close: !!rec.conn }), used: rec.room ? { ...(others.find(o => o.id === id)?.used || tool.used?.(rec.id)), ...rec.room } : others.find(o => o.id === id)?.used || tool.used?.(rec.id), cli: cli(rec.id) },
+          ...[...helpers].map(([hid, c]) => ({ role: 'Employee', ...c, id: hid, harness: tool.id, name: clip(c.name, 80), line: c.line || '', said: lastWords(c.answer) }))];
       });
       const seen = new Set(out.map(a => a.id)), elsewhere = others.length && tool.goesOn ? await inUse() : '';
       for (const a of others) {

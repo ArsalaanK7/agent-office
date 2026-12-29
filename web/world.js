@@ -1,14 +1,14 @@
 import { $, el, setText, sync } from './dom.js';
 import { fit, office, sizesOf, tower } from './layout.js';
 import { asks, describe, isBusy, only, plural, teamsOf, titleOf } from './logic.js';
-import { asIcon, badge, inkOn, ledgeOf, paint, phased, prop } from './theme.js';
+import { asIcon, inkOn, ledgeOf, mark, paint, phased, prop } from './theme.js';
 
-const SHARED = { desk: 'Front desk', break: 'Break room', meeting: 'Meeting room' };
+const SHARED = { desk: 'Front desk', break: 'Break room', meeting: 'Meeting room', dev: 'Developer room' };
 
 // Draws the scene on a canvas at art size, blown up by CSS, and puts the workers on top as buttons.
 export function createWorld(app) {
   const view = $('world'), scene = $('scene'), canvas = $('canvas'), before = $('before'), signs = $('signs'), workers = $('workers'), step = devicePixelRatio >= 2 ? 0.5 : 1;
-  let drawn = '', last = null, phase = '', big = null, planned = '', mixed = new Set(); // mixed: providers whose agents run in more than one program, the only ones where a badge says something
+  let drawn = '', last = null, phase = '', big = null, planned = '';
 
   // Laying out takes a moment, so it is only done when someone came, went, moved, or the window changed.
   function layout() {
@@ -28,8 +28,9 @@ export function createWorld(app) {
   }
 
   const providerOf = (id) => (app.theme.provider[id] || SHARED[id] ? id : 'other');
-  const colour = (id) => app.theme.provider[providerOf(id)] ?? { main: app.theme.css['--muted'], dark: app.theme.css['--panel'] };
-  const tileOf = (id) => (id === 'desk' ? 'break' : id in SHARED ? id : providerOf(id));
+  // b: a box or sign. A project's room and the shared rooms belong to no provider, so they are neutral.
+  const colour = (b) => app.theme.provider[b.provider ? providerOf(b.provider) : b.id] ?? { main: app.theme.css['--muted'], dark: app.theme.css['--panel'] };
+  const tileOf = (b) => (b.id === 'desk' ? 'break' : b.provider ? providerOf(b.provider) : SHARED[b.id] ? b.id : 'other');
 
   function draw(m) {
     const t = app.theme, ctx = canvas.getContext('2d'), { head, tag, wall, floor } = m.o;
@@ -62,16 +63,16 @@ export function createWorld(app) {
       fill(t.css['--line'], b.x, b.y, b.w, b.h);
       for (const l of m.lifts) put('lift', l.x, l.y);
       for (const r of m.boxes) {
-        const c = colour(r.provider ?? r.id);
+        const c = colour(r);
         fill(c.dark, r.x, r.floor - tag, r.w, r.y + r.h - r.floor + tag);
-        tile('level.' + tileOf(r.provider ?? r.id), r.x, r.y + r.h - floor, r.w, floor);
+        tile('level.' + tileOf(r), r.x, r.y + r.h - floor, r.w, floor);
       }
       things();
       tile('ground', 0, ground, m.w, gh);
       light(b.x, b.y, b.w, b.h);
       light(0, ground, m.w, gh);
       for (const r of m.boxes) {
-        const c = colour(r.provider ?? r.id);
+        const c = colour(r);
         fill(c.dark, r.x, r.y, r.w, head);
         fill(c.main, r.x, r.y, r.w, 1);
         if (!r.first) fill(t.css['--line'], r.x - 1, r.y, 1, r.h);
@@ -80,14 +81,13 @@ export function createWorld(app) {
       tile('floorTile', 0, wall, m.w, m.h - wall);
       if (wall) tile('wallTile', 0, 0, m.w, wall);
       for (const b of m.boxes) {
-        if (b.kind === 'room') fill(colour(b.id).dark, b.x, b.y, b.w, b.h);
-        else if (b.kind === 'shared') tile('room.' + tileOf(b.id), b.x, b.y, b.w, b.h);
-        else tile('room.' + providerOf(b.provider), b.x, b.y, b.w, b.h);
+        if (b.kind === 'room') fill(colour(b).dark, b.x, b.y, b.w, b.h);
+        else tile('room.' + tileOf(b), b.x, b.y, b.w, b.h);
       }
       things();
       light(0, 0, m.w, m.h);
       for (const b of m.boxes) {
-        const c = colour(b.provider ?? b.id);
+        const c = colour(b);
         if (b.kind === 'folder') { if (!b.alone) { fill(c.dark, b.x, b.y, b.w, tag + 1); frame(c.main, b); } continue; }
         fill(c.dark, b.x, b.y, b.w, head);
         frame(c.main, b);
@@ -100,9 +100,12 @@ export function createWorld(app) {
 
   // ---- signs. What each says: [heading, text, second line or small print].
   const roomName = (id) => SHARED[id] ?? app.provider(id)?.label ?? 'Other';
+  const roomOf = (a) => (a.place === 'desk' ? app.seats.rooms.find((r) => r.folders.some((f) => f.teams.some((t) => t.id === a.id || t.helpers.includes(a.id))))?.id : a.place);
   function words(g) {
-    if (g.kind === 'folder') return ['', g.text, ''];
-    if (g.kind === 'room') return [g.bare ? '' : roomName(g.id), g.more && g.w * last.s < 300 && !g.bare ? '' : g.text, ''];
+    // In a project's room the boxes inside are providers.
+    const text = g.text || (g.kind === 'folder' ? roomName(g.provider) : g.name && g.inner ? roomName(g.inner) : '');
+    if (g.kind === 'folder') return ['', text, ''];
+    if (g.kind === 'room') return [g.bare ? '' : g.name || roomName(g.id), (g.more || (g.name && g.inner)) && g.w * last.s < 300 && !g.bare ? '' : text, ''];
     const a = app.agent(g.id), review = app.review(g.id);
     if (g.kind === 'table') return review ? ['', titleOf(app.agent(review.developerId) ?? {}) || 'Review', `Round ${review.round} of ${review.rounds}, ${{ reviewing: 'reviewing', fixing: 'fixing', paused: 'waits for you' }[review.status] ?? review.status}`] : ['', a ? titleOf(a) : 'Meeting', 'Working together'];
     const team = teamsOf(app.seats).find((t) => t.id === g.id);
@@ -117,28 +120,32 @@ export function createWorld(app) {
   };
   function sign(n, g, m) {
     at(n, g, m.s);
-    const t = app.theme, room = g.provider ?? g.id;
+    const t = app.theme, room = g.room ?? g.id;
     if (g.kind === 'plus') {
       const a = app.agent(g.id), who = `${plural(g.n, 'more employee')} with ${titleOf(a)}`;
       setText(n, '+' + g.n);
       n.title = who; n.setAttribute('aria-label', `${who}. Show everyone`);
-      n.onclick = () => maximise(providerOf(app.agent(g.id).provider));
+      n.onclick = () => maximise(roomOf(app.agent(g.id)));
       return;
     }
-    n.className = `sign ${g.kind}${g.center ? ' center' : ''}`;
-    const [icon, head, text, small] = n.children, say = words(g), a = app.agent(g.id);
+    const [icon, head, text, small] = n.children, say = words(g), a = app.agent(g.id), who = app.agent(app.review(g.id)?.developerId) ?? a;
+    // The envelope is part of the name plate, so it covers nobody. Someone in a meeting has it on the sign of the table.
+    n.className = `sign ${g.kind}${g.center ? ' center' : ''}${who && app.unread(who) && (g.kind === 'table') === (who.place === 'meeting') ? ' unread' : ''}`;
     [head, text, small].forEach((k, i) => { setText(k, say[i]); k.hidden = !say[i]; });
     text.title = say[1];
-    if (a && g.kind === 'name' && mixed.has(a.provider)) badge(icon, t, a.harness); else icon.hidden = true;
-    n.style.color = g.kind === 'room' || g.kind === 'folder' ? inkOn(colour(room).dark, t) : '';
+    // A room of one provider already says whose model it is.
+    const mixed = g.kind === 'table' || (g.kind === 'name' && app.seats.rooms.some((r) => !r.provider && r.folders.length > 1 && r.folders.some((f) => f.teams.some((x) => x.id === g.id))));
+    const maker = g.kind === 'folder' || g.kind === 'room' ? !g.text && (g.kind === 'folder' ? g.provider : g.name && g.inner) : mixed && who?.provider;
+    if (maker) mark(icon, t, maker); else icon.hidden = true;
+    n.style.color = g.kind === 'room' || g.kind === 'folder' ? inkOn(colour(g).dark, t) : '';
     if (g.kind === 'table') { n.onclick = () => (app.review(g.id) ? app.reviews.show(g.id) : app.toggle(g.id)); n.title = app.review(g.id) ? 'Show this review' : 'Show the manager'; }
     if (g.kind !== 'room') return;
-    const [, , , , begin, and, grow] = n.children, crowd = room !== 'desk' && g.button !== false && (big || app.seats.rooms.length || room !== 'break' || app.seats.rest.length);
+    const [, , , , begin, and, grow] = n.children, crowd = room !== 'desk' && room !== 'dev' && g.button !== false && (big || app.seats.rooms.length || room !== 'break' || app.seats.rest.length);
     and.hidden = !g.more && !(big && crowd); setText(and, big ? 'Show everyone' : g.w * m.s < 400 ? `+${g.more}` : `and ${g.more} more`); and.title = big ? '' : `${g.more} more are not shown. Show this room alone`;
     grow.hidden = !crowd || (room === 'break' && !app.seats.rest.length);
     begin.hidden = room !== 'meeting' || g.button === false || g.w * m.s < 340 || !app.reviews.any();
     setText(begin, '+ Review'); begin.title = 'Start a review'; begin.setAttribute('aria-label', 'Start a review');
-    const label = big ? 'Back to everyone' : `Show only ${roomName(room)}, with everyone in it`;
+    const label = big ? 'Back to everyone' : `Show only ${g.name || roomName(room)}, with everyone in it`;
     grow.title = label; grow.setAttribute('aria-label', label); grow.classList.toggle('back', !!big);
     and.onclick = grow.onclick = () => maximise(room);
   }
@@ -155,7 +162,6 @@ export function createWorld(app) {
       const a = app.agent(w.id);
       who = { provider: a.provider, kind: w.kind, look: app.look(a.id), flip: w.flip, status: w.kind === 'rest' ? 'idle' : a.status, icon: asIcon(t, app.state.settings, a.provider) };
       label = describe(a) + (app.unread(a) ? ', new reply' : '');
-      n.classList.toggle('unread', app.unread(a));
       n.setAttribute('aria-pressed', String(app.selected === a.id));
       n.classList.toggle('calls', asks(a));
       n.classList.toggle('still', !isBusy(a) && !asks(a));
@@ -206,27 +212,25 @@ export function createWorld(app) {
       else if (last?.isTower) view.scrollTop = 0;
     }
     last = m;
-    const ways = {};
-    for (const a of app.state.agents) if (!a.parentId) (ways[a.provider] ??= new Set()).add(a.harness);
-    mixed = new Set(Object.keys(ways).filter((p) => ways[p].size > 1));
     const twins = {}; // a room over several floors has a sign on each
     for (const g of m.signs) { const k = `${g.kind} ${g.id}`; twins[k] = (twins[k] ?? 0) + 1; g.key = `${k} ${twins[k]}`; }
     sync(signs, m.signs, (g) => g.key, makeSign, (n, g) => sign(n, g, m));
     // The tables come last: they stand in front of the people.
-    sync(workers, [...m.workers, ...m.tables.map((x) => ({ ...x, id: `table ${x.id}`, kind: 'table' }))], (w) => w.id, (w) => {
+    sync(workers, [...m.boxes.filter((b) => b.id === 'dev').map((b) => ({ ...b, kind: 'dev' })), ...m.workers, ...m.tables.map((x) => ({ ...x, id: `table ${x.id}`, kind: 'table' }))], (w) => w.id, (w) => {
       if (w.kind === 'table') return el('canvas', { className: 'table' });
+      if (w.kind === 'dev') return el('button', { type: 'button', className: 'worker dev', title: 'Developer room. Git, terminal and tools', ariaLabel: 'Developer room. Git, terminal and tools', onclick: () => app.dev?.open() });
       const desk = w.id === 'desk';
       const n = el('button', { type: 'button', className: 'worker', onclick: () => (desk ? app.newAgent.open() : app.toggle(w.id)) }, el('span', { className: 'window' }, el('span', { className: 'sprite' })));
       if (desk) n.append(el('canvas', { className: 'front' }));
       return n;
-    }, (n, w) => { if (w.kind !== 'table') return worker(n, w, m); prop(n, t, 'table', m.s); at(n, w, m.s); });
+    }, (n, w) => { if (w.kind === 'dev') return at(n, w, m.s); if (w.kind !== 'table') return worker(n, w, m); prop(n, t, 'table', m.s); at(n, w, m.s); });
   }
 
   const find = (box, key) => [...box.children].find((n) => n.dataset.key === key);
   // Someone who is not on screen because the room is too full is found at the manager's desk, or at the sign of the room.
   const node = (id) => {
     const a = app.agent(id);
-    return find(workers, id) ?? (a && (find(workers, a.parentId) ?? find(signs, `room ${a.place === 'desk' ? a.provider : a.place} 1`)));
+    return find(workers, id) ?? (a && (find(workers, a.parentId) ?? find(signs, `room ${roomOf(a)} 1`)));
   };
   new ResizeObserver(() => { render(); app.popup?.place(); }).observe(view);
   view.addEventListener('scroll', () => app.popup?.place(), { passive: true });

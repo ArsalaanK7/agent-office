@@ -1,6 +1,7 @@
 import { SEND_KEYS, button, choices, el, grow, remember, sendOnCommandEnter, sendOnEnter, setText } from './dom.js';
-import { actions, asks, isBusy, titleOf } from './logic.js';
+import { actions, asks, titleOf } from './logic.js';
 import { blocks, inline } from './prose.js';
+import { suggestSkills } from './skills.js';
 
 export const connectNote = (h, on) => on
   ? `Adds Agent Office to ${h.label}'s own settings, so you can answer and message it from here. The settings file is backed up first.`
@@ -66,10 +67,12 @@ export function createTalk(app) {
     let a = null, shape = '', askShown = '', askSince = 0, field = null, fit = () => {};
     const text = () => draft(a.id).trim();
 
-    function message(to, when) {
-      const t = text(), { id } = a;
-      if (t) run(id, t, () => post(to, 'message', { text: t, when })); else field?.focus();
+    function message({ to, when, as }) {
+      const t = text(), { id } = a, who = `your helper "${a.name || titleOf(a)}"`;
+      const words = as === 'about' ? `About ${who}: ${t}` : as === 'pass' ? `Pass this on to ${who} and tell me what it answers: ${t}` : t;
+      if (t) run(id, t, () => post(to, 'message', { text: words, when })); else field?.focus();
     }
+    const others = (buttons, first = '') => buttons.map((b, i) => button(b.text, () => message(b), i ? '' : first));
     // Someone with nothing to do goes back to the desk the moment the task is sent, not when the server says so.
     async function giveTask() {
       const t = text(), { id } = a;
@@ -95,22 +98,23 @@ export function createTalk(app) {
     function box(label, placeholder, send, big = false) {
       const { id } = a, name = `${chat ? 'chat' : 'popup'}-text`;
       field = el('textarea', { id: name, rows: 1, placeholder, value: draft(id), className: big && !chat ? 'big' : '' });
-      const grows = grow(field);
+      const grows = grow(field), skills = suggestSkills(app, field, () => a.folder, resized);
       fit = () => { grows(); resized(); };
       field.addEventListener('input', () => { draft(id, field.value); resized(); });
       // In the big task box Enter starts a new line, as in any text. The one-line boxes send with it.
       if (chat || !big) sendOnEnter(field, send);
       sendOnCommandEnter(field, send);
-      return [el('label', { htmlFor: name, className: chat ? 'sr' : big ? 'title' : '' }, label), field];
+      return [el('label', { htmlFor: name, className: chat ? 'sr' : big ? 'title' : '' }, label), field, skills];
     }
-    function askPart(ask, can) {
+    function askPart(ask, can, buttons = []) {
       const out = [el('p', { className: 'text' }, ask.text)];
       if (ask.detail) out.push(el('pre', { tabIndex: 0, role: 'group', 'aria-label': ask.kind === 'permission' ? 'What it wants to do' : 'Details' }, ask.detail));
       const options = can ? ask.options ?? [] : [];
       if (options.length) out.push(el('div', { className: 'options' }, options.map((o) => el('button', { type: 'button', className: 'option', onclick: () => answer(ask, o) }, el('span', {}, o.label), o.description && el('small', {}, o.description)))));
-      if (can && (ask.allowText || !options.length)) {
-        const send = () => answer(ask);
-        out.push(...box(options.length ? 'Or type your own' : 'Your answer', options.length ? 'Or type your own answer' : 'Type your answer', send), el('div', { className: 'main-row' }, button('Send answer', send, options.length ? '' : 'go')));
+      const typed = can && (ask.allowText || !options.length);
+      if (typed || (can && buttons.length)) {
+        const send = typed ? () => answer(ask) : () => message(buttons[0]);
+        out.push(...box(!typed ? 'Or say something else' : options.length ? 'Or type your own' : 'Your answer', 'Type here', send), el('div', { className: 'pair' }, typed && button('Send answer', send, options.length ? '' : 'go'), others(buttons)));
       }
       return framed({ permission: 'Asks for permission', input: 'Waits for your input' }[ask.kind] ?? 'Has a question', ...out);
     }
@@ -119,10 +123,10 @@ export function createTalk(app) {
       const old = document.activeElement === field && field, caret = old && [old.selectionStart, old.selectionEnd], had = area.contains(document.activeElement), body = [];
       const h = app.harness(a.harness), connect = () => (h?.needsConnect && !h.connected ? [button(`Connect ${h.label}`, () => run(a.id, '', () => app.connect(h, true), `${h.label} is connected.`)), el('p', { className: 'hint' }, connectNote(h, true))] : []);
       field = null;
-      if (ask) body.push(askPart(ask, act.kind === 'answer'));
+      if (ask) body.push(askPart(ask, act.kind === 'answer', act.buttons));
       if (act.kind === 'message') {
-        const send = () => message(act.to, act.buttons[0].when);
-        body.push(...box(act.label, act.to === a.id ? act.placeholder : 'Message its manager', send), el('div', { className: 'pair' }, act.buttons.map((b, i) => button(b.text, () => message(act.to, b.when), i ? '' : 'go'))));
+        if (act.why) body.push(el('p', { className: 'hint' }, act.why));
+        body.push(...box(act.label, 'Type a message', () => message(act.buttons[0])), el('div', { className: 'pair' }, others(act.buttons, 'go')));
       }
       if (act.kind === 'task') {
         const send = act.can ? giveTask : newInstead;
@@ -217,31 +221,25 @@ export function createTalk(app) {
     } };
   }
 
-  // ---- the chat in its own program. The first time it asks which one, and remembers.
+  // ---- the chat in its own program: one click each, the one chosen in Settings first
   function opener() {
-    const node = el('div', { className: 'opener' });
-    let shape = '', choosing = false;
+    const node = el('div', { className: 'opener', role: 'group', 'aria-label': 'Open this chat in' });
+    let shape = '';
     return { node, draw(a) {
       const boss = app.agent(a.parentId), chat = a.can?.open ? a : boss?.can?.open ? boss : null; // an employee is reached through its manager
-      const h = app.harness(a.harness), tool = h?.app?.installed && !h.app.why ? h.app : null, wanted = app.state.settings.openIn?.[h?.id]; // why: it cannot open this very chat
-      const now = JSON.stringify([a.id, chat?.id, tool, wanted, choosing, a.owned && isBusy(a)]);
+      const h = app.harness(a.harness), tool = h?.app?.installed ? h.app : null, wanted = app.state.settings.openIn?.[h?.id];
+      const now = JSON.stringify([a.id, chat?.id, tool, wanted]);
       if (now === shape) return;
-      if (JSON.parse(shape || '[]')[0] !== a.id) choosing = false;
       shape = now;
       node.hidden = !chat;
       if (!chat) return;
-      const go = (where) => run(a.id, '', () => post(chat.id, 'open', { in: where }), where === 'app' ? `Opening it in the ${tool.label}.` : 'Opening it in your terminal.');
-      const cli = () => button(`Open in ${chat.cli.label}`, () => go('cli')), own = () => button(`Open in the ${tool.label}`, () => go('app'));
-      const pick = (yes) => { choosing = yes; shape = ''; this.draw(a); node.querySelector('button')?.focus(); };
-      if (!tool) return node.replaceChildren(cli());
-      if (wanted) return node.replaceChildren(...(wanted === 'app' ? [own(), cli()] : [cli(), own()]));
-      if (!choosing) return node.replaceChildren(button('Open in its own app', () => pick(true)));
-      const choose = async (where) => {
-        try { await app.save({ openIn: { ...app.state.settings.openIn, [h.id]: where } }); } catch { /* it opens anyway, and asks again next time */ }
-        pick(false);
-        go(where);
-      };
-      node.replaceChildren(el('p', { className: 'hint' }, `Where should ${h.label} chats open? I will remember it. You can change it in Settings, Tools.`), button(`In the ${tool.label}`, () => choose('app')), button(`In ${chat.cli.label}`, () => choose('cli')));
+      const go = (where) => run(a.id, '', async () => {
+        const r = await post(chat.id, 'open', { in: where });
+        if (r.terminal) app.dev.terminal(r.terminal);
+        return r;
+      }, where === 'app' ? `Opening it in the ${tool.label}.` : 'Opening it in a terminal.');
+      const ways = [['here', 'Terminal here'], ['cli', 'Terminal app'], ...(tool ? [['app', tool.label]] : [])].sort((x, y) => (y[0] === wanted) - (x[0] === wanted));
+      node.replaceChildren(el('span', { className: 'hint' }, 'Open in'), ...ways.map(([where, text]) => button(text, () => go(where))));
     } };
   }
 

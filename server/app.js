@@ -8,9 +8,11 @@ import { Problem } from './lib.js';
 const WEB = path.join(import.meta.dirname, '../web');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
 const HEADERS = {
-  'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+  'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-src 'self'; frame-ancestors 'none'",
   'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'cross-origin-resource-policy': 'same-origin', 'cache-control': 'no-store',
 };
+// The terminal's display sets styles from script, so it lives in a frame of its own with a policy of its own.
+const TERMINAL = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
 const same = (a, b) => typeof a === 'string' && a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
 export function createApp({ office, token, hookToken }) {
@@ -60,8 +62,18 @@ export function createApp({ office, token, hookToken }) {
     if (get && what === 'agents' && verb === 'log') return send(res, 200, await o.log(id, query.get('before') || ''));
     if (get && what === 'agents' && verb === 'changes') return send(res, 200, await o.changes(id));
     if (get && what === 'agents' && verb === 'pr') return send(res, 200, await o.pr(id));
+    // The developer room. `at` is a folder, or where an agent works.
+    if (get && what === 'terminals' && id === 'events') {
+      res.writeHead(200, { ...HEADERS, 'content-type': 'text/event-stream' });
+      return o.terminals.watch(res);
+    }
+    if (get && what === 'terminals') return send(res, 200, { items: o.terminals.list() });
+    if (get && what === 'dev') return send(res, 200, await o.lookAt(Object.fromEntries(query)));
     if (!get) {
       const b = await body(req);
+      if (what === 'terminals' && !id) return send(res, 200, await o.openTerminal(b));
+      if (what === 'terminals' && ['input', 'size', 'close'].includes(verb)) return send(res, 200, await o.terminals[verb](id, b));
+      if (what === 'dev' && id === 'open') return send(res, 200, await o.openApp(b));
       if (what === 'agents' && !id) return send(res, 200, await o.start(b));
       if (what === 'agents' && verb === 'pr') return send(res, 200, await (more === 'fill' ? o.fillPr(id, b) : o.createPr(id, b)));
       if (what === 'agents' && ['message', 'answer', 'open', 'stop', 'remove', 'commit', 'permission', 'rest'].includes(verb)) return send(res, 200, await o[verb](id, b));
@@ -69,6 +81,7 @@ export function createApp({ office, token, hookToken }) {
       if (what === 'history' && verb === 'activate') return send(res, 200, await o.activate(id));
       if (what === 'reviews') return send(res, 200, await (id ? o.stopReview(id) : o.review(b)));
       if (what === 'routes' && id) return send(res, 200, o.setRoute(id, b));
+      if (what === 'mcp') return send(res, 200, o.changeMcp(b));
       if (what === 'settings') return send(res, 200, o.changeSettings(b));
       if (what === 'connect' && id) return send(res, 200, await o.connect(id, b.on));
       if (what === 'pick-folder') return send(res, 200, await o.pickFolder());
@@ -106,7 +119,7 @@ export function createApp({ office, token, hookToken }) {
     if (!file.startsWith(WEB + path.sep) || file.includes('\0') || !TYPES[path.extname(file)]) throw new Problem('There is nothing here.', 404);
     let data;
     try { data = fs.readFileSync(file); } catch { throw new Problem('There is nothing here.', 404); }
-    send(res, 200, data, { 'content-type': TYPES[path.extname(file)] });
+    send(res, 200, data, { 'content-type': TYPES[path.extname(file)], ...(file === path.join(WEB, 'terminal.html') && { 'content-security-policy': TERMINAL }) });
   }
 
   const server = http.createServer(async (req, res) => {

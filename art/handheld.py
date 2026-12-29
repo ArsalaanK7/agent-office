@@ -2,6 +2,7 @@
 from pocket import *
 from crew import PHASES, badges
 from sky import *
+from extras import SMALL, BREAK, extras
 import icons, random
 A,B,C,E='#08200f','#1f4f2a','#9cc653','#dcf0a4'; WALL=32; FLOOR=36
 THINGS=dict(alert=A,alertInk=E,ink=A,white=E,case=C,glass=A,line=C,dim=B,yellow=E,alarm=E,lit=E,tick=A,cross=A,zed=A,smoke=A,smoke2=B,wood=B,woodLight=C,sofa=E,sofaBack=C)
@@ -14,7 +15,7 @@ def pattern(rows,colours):
 ROOM={'anthropic':["................","................","...##...........","................","................","................","................","................","................","................","...........##...","................","................","................","................","................"],'openai':["........","..#.....",".###....","..#.....","........","......#.",".....###","......#."],
 'google':["#.......","........","........","...#....","..#.#...","...#....","........","........"],'xai':["........","...#....","..#.....",".#......","........",".......#","......#.",".....#.."],
 'open':["........","#...#...",".#.#.#.#","..#...#.","........","........","........","........"],'other':["........",".##.....",".##.....","........","........","........","........","........"],
-'break':["#.......",*["........"]*3,"....#...",*["........"]*3],'meeting':["................"]*3+["...####........."]+["................"]*7+["...........####."]+["................"]*4}
+'break':["#.......",*["........"]*3,"....#...",*["........"]*3],'meeting':["................"]*3+["...####........."]+["................"]*7+["...........####."]+["................"]*4,'dev':["........",".#......","..#.....",".#......","........",".....##.","........","........"]}
 def furniture(c,line):
     d={}
     def prop(name,w,h,*shapes):
@@ -98,11 +99,12 @@ def props():
     for p in PHASES:
         d['skyTile.'+p]=sky(p); g=d['window.'+p]=Img(28,WALL); window(g,p)
     g=d['ground']=Img(16,8,B); g.rect(0,0,16,1,A); g.rect(0,1,16,1,E); g.px(3,4,C); g.px(11,6,C)
-    r=roof(GC); r.rect(0,16,80,3,B); r.rect(0,16,80,1,A); d['roof']=r.outlined(A); d['lift']=lift(GC,B); return d
+    r=roof(GC); r.rect(0,16,80,3,B); r.rect(0,16,80,1,A); d['roof']=r.outlined(A); d['lift']=lift(GC,B)
+    d.update(extras(SMALL,o=A,wood=B,top=E,dark=A,case=E,shade=C,glass=A,water=C,paper=E,bean=B,beanLight=C,beanDark=A,glow=E,goods=[C,E,C,E])); return d
 CREW=Pocket(A,[E,E,C,C,C,C],GREEN,THINGS,{'#b8602c':C,'#d9b25c':E,'#a3a2ad':C,'#7a4a2c':B,'#3a2a2a':B},True); CREW.turned=True
 THEME=dict(id='handheld',name='Handheld',scale=5,maxColours=4,
     css={'--bg':C,'--panel':E,'--panel2':C,'--ink':A,'--muted':B,'--line':A,'--accent':A,'--accentInk':E,'--good':B,'--bad':A},
     fonts=dict(head="'Press Start 2P', monospace",body="VT323, monospace",bodySize=22),provider={p:dict(main=A,dark=E) for p in GREEN},fps=3,icon=dict(n=29,style=icons.Flat(A,{**{p:(E,C,C,B) for p in GREEN},'open':(C,B,E,B)})),
-    office=dict(wall=WALL,wallProps=['window','art','board','door','clock','shelf']),tower=dict(floor=FLOOR,lift=18),breakProps=['coffee','game','plant'],
+    office=dict(wall=WALL,wallProps=['window','art','board','door','clock','shelf']),tower=dict(floor=FLOOR,lift=18),breakProps=BREAK,
     # the hour shows in the patterns: a light on top would make a fifth green
     crew=CREW,props=props,phases={p:dict(light=[0,0,0,0]) for p in PHASES})

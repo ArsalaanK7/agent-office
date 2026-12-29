@@ -18,13 +18,27 @@ To use it on another Mac, copy this folder there. Your settings stay on each Mac
 |---|---|---|---|
 | Claude Code | Real | Real program, pretend model | Real program, pretend model, after Connect |
 | Codex | Real | Real | No. Open the chat |
-| opencode | Real | Real program with Claude, pretend model | No. Open the chat |
+| opencode | Real | Real | No. Open the chat |
 | Copilot CLI | Untested | Sign-in check is real, the rest is pretend | No. Open the chat |
 | Grok Build | Untested | Pretend | No. Open the chat |
-| Antigravity | Untested | Pretend | No. Open the chat |
+| Antigravity | Untested | Sign-in and model list are real, the rest is pretend | No. Open the chat |
 | Aider, Goose, Amp and others | Untested | No | No |
 
-"Open the chat" uses iTerm, or Terminal if you do not have iTerm. This has not been tested on a real screen yet. macOS asks once if it may.
+"Open in" on an agent offers three places: a terminal inside Agent Office, your terminal app (iTerm, or Terminal if you do not have it), and the tool's own app where there is one. macOS asks once if it may control your terminal app. The Claude and ChatGPT apps open the very chat. The opencode and Antigravity apps cannot be told which chat to open, so they open and you pick it from their list.
+
+## Developer room
+
+The room in the office, or **Developer room** at the top:
+
+- **Git**: changes, commit and pull request for the folder, in the copy (worktree) of the agent you pick.
+- **Terminal**: real shells in tabs. They keep running while the room is closed and end when Agent Office quits. Shift+Escape leaves the terminal with the keyboard.
+- **Tools**: opens the folder in Finder, VS Code, PyCharm or IntelliJ IDEA, and starts Bruno, MongoDB Compass and Docker, whichever are installed. It also shows the folder's Python.
+
+## Skills and MCP servers
+
+Type `/` in any message or task box and pick a skill. If the agent's tool does not have that skill, its text is sent along instead.
+
+Agents use the MCP servers their own tool already has. Servers added in Settings > Tools go to every agent started here, whichever tool runs it. They are kept in a private file in `~/.agent-office`, and the page only sees their names.
 
 ## Ask me or Auto
 
@@ -38,7 +52,9 @@ No mode skips every check. In opencode, agents started here use these rules inst
 
 ## Helpers and models on this Mac
 
-Settings > Agents has two switches. **Use cheaper helpers** tells new agents to give small work to cheaper helpers. **Use models on this Mac** adds local ones: install [Ollama](https://ollama.com), download a model, and use opencode, which finds it by itself. An agent can then hand a task to another maker's model or a local one. The helper shows as its employee, at most three at once, with the same Ask or Auto, and it hands nothing further on. Small and local models get no helpers.
+Settings > Agents has three switches. **Use cheaper helpers** tells new agents to give small work to cheaper helpers. **Use models on this Mac** adds local ones: install [Ollama](https://ollama.com), download a model, and use opencode, which finds it by itself. **Use my other providers too** tells agents about every other model you have; they decide whether to use one, and whoever they pick sees the task and your code. Untick single models under Settings > Providers. The helper shows as its employee, at most three at once, with the same Ask or Auto, and it hands nothing further on. Small and local models get no helpers.
+
+What agents are told, about answering you briefly and about handing on work, is under Settings > Agents, and you can change both texts.
 
 ## Code work
 
@@ -47,6 +63,8 @@ For agents in a git folder: branch and number of changed files, the changes them
 **Reviews** are started by you: pick who reviews, how (built in or one of your skills) and 1 to 5 rounds. The loop stops at a clean review, the last round, Stop, an error, or when you send either agent a message.
 
 ## Usage
+
+The rings at the top show each plan's fullest limit. An agent's **Context** bar opens to show the tokens in its chat, how many are left, and when the tool sums the chat up by itself. Settings > Agents sets that point for Claude Code and Codex.
 
 The **Usage** tab shows how much of each plan is used and when it resets (Claude Code and Codex), and the tokens each chat in the office has used (Claude Code, Codex, Copilot CLI and opencode). It is read from the tools themselves and calls no model. Grok Build and Antigravity do not say, so nothing is shown for them.
 

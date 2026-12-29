@@ -14,7 +14,9 @@
     <button type="button" data-world="office">Office</button><button type="button" data-world="tower">Tower</button>
   </div>
   <button type="button" id="waiting"></button>
+  <div id="plan-rings" role="group" aria-label="Plan usage"></div>
   <span class="push"></span>
+  <button type="button" id="dev-open">Developer room</button>
   <button type="button" id="new-agent" class="go">New agent</button>
   <button type="button" popovertarget="themes">Theme</button>
   <button type="button" id="panel-toggle" aria-controls="panel"></button>
@@ -37,10 +39,9 @@
 <section id="chat" aria-label="Chat" tabindex="-1" hidden>
   <header id="chat-head"></header>
   <div id="chat-bar">
-    <div role="tablist" aria-label="Chat and changes"><button type="button" role="tab" id="tab-said" aria-controls="said">Chat</button><button type="button" role="tab" id="tab-changes" aria-controls="changes">Changes</button></div>
     <div id="chat-tools"></div>
   </div>
-  <div id="said" role="tabpanel" aria-labelledby="tab-said">
+  <div id="said">
     <div id="log" tabindex="0" role="log" aria-label="Conversation">
       <p id="log-top" role="status"></p>
       <div id="log-items"></div>
@@ -49,8 +50,9 @@
     <button type="button" id="newer" hidden>New messages below</button>
     <div id="chat-foot"><div id="chat-review" hidden></div><div id="chat-act"></div></div>
   </div>
-  <div id="changes" role="tabpanel" aria-labelledby="tab-changes" tabindex="-1"></div>
 </section>
+
+<section id="dev" aria-label="Developer room" tabindex="-1" hidden></section>
 
 <aside id="panel" aria-label="Front desk, agents, history and usage">
   <div role="tablist" aria-label="Panel">
@@ -171,7 +173,10 @@
       <div class="rows"></div>
       <section id="not-ready"><h3>Not set up yet</h3><ul></ul></section>
     </div>
-    <div id="tools" role="tabpanel" aria-labelledby="tab-tools"><div class="rows"></div></div>
+    <div id="tools" role="tabpanel" aria-labelledby="tab-tools"><div class="rows"></div>
+      <div class="field"><h3>MCP servers</h3><p class="hint">Every agent you start here can use these, on top of the ones its own tool already has.</p><ul id="mcp-list"></ul>
+        <label for="mcp-text">Add a server</label><textarea id="mcp-text" class="big" rows="5" spellcheck="false" placeholder='{ "mcpServers": { "name": { "command": "npx", "args": ["..."] } } }'></textarea>
+        <div class="main-row"><button type="button" id="mcp-add" class="go">Add</button></div><p id="mcp-note" role="status"></p></div></div>
     <div id="staff" role="tabpanel" aria-labelledby="tab-staff">
       <div class="field"><h3><label for="break">Go to the break room after</label></h3><p class="hint">How long a finished agent stays at its desk with nothing new to do.</p><select id="break"></select><p id="break-note" role="status"></p></div>
       <div class="field"><h3><label for="rest">Rest in the break room for</label></h3><p class="hint">Finished agents wait there. After this time you find it in History.</p><select id="rest"></select><p id="rest-note" role="status"></p></div>
@@ -179,13 +184,19 @@
       <div class="field"><h3>Helpers</h3><p class="hint">Agents you start here can hand suitable work to helpers.</p>
         <label class="check"><input type="checkbox" id="help-cheaper"><span>Use cheaper helpers<small>Smaller models of the same company, in the agent's own tool.</small></span></label>
         <label class="check"><input type="checkbox" id="help-local"><span>Use models on this Mac<small id="help-local-why"></small></span></label>
-        <div id="help-others" role="group" aria-labelledby="help-others-title"><p id="help-others-title">Agents may also send work and code to:</p><ul></ul>
-          <p class="hint">Whoever you tick gets to see the task and your code, under the account named there. Leave it empty to keep everything with the company that runs the agent.</p></div>
-        <p id="help-note" role="status"></p>
-        <fieldset id="help-text" class="framed"><legend>What new agents are told</legend><p class="text"></p></fieldset><p id="help-size" class="hint"></p></div>
+        <label class="check"><input type="checkbox" id="help-elsewhere"><span>Use my other providers too<small id="help-elsewhere-why"></small></span></label>
+        <p id="help-note" role="status"></p></div>
+      <div class="field"><h3><label for="compact">Sum up long chats at</label></h3><p class="hint">When a chat gets this big, its older part is replaced by a summary. For Claude Code and Codex. The other tools decide themselves.</p><select id="compact"></select><p id="compact-note" role="status"></p></div>
+      <div class="field"><h3>What new agents are told</h3>
+        <label for="told">How to answer you</label><textarea id="told" class="big" rows="7"></textarea>
+        <div class="main-row"><button type="button" id="told-save" class="go">Save</button><button type="button" id="told-reset" class="quiet">Use the original text</button></div><p id="told-note" role="status"></p>
+        <label for="handoff">How to hand on work</label><textarea id="handoff" class="big" rows="4"></textarea>
+        <div class="main-row"><button type="button" id="handoff-save" class="go">Save</button><button type="button" id="handoff-reset" class="quiet">Use the original text</button></div><p id="handoff-note" role="status"></p>
+        <fieldset id="help-text" class="framed"><legend>Added by itself</legend><p class="text"></p></fieldset></div>
     </div>
     <div id="look" role="tabpanel" aria-labelledby="tab-look">
       <div class="field"><h3>World</h3><div class="switch" role="group" aria-label="World"><button type="button" data-world="office">Office</button><button type="button" data-world="tower">Tower</button></div></div>
+      <div class="field"><h3>Rooms</h3><p class="hint">One room for each provider, or one for each project with everyone who works on it.</p><div id="group"></div><p id="group-note" role="status"></p></div>
       <div class="field"><h3><label for="time">Time of day</label></h3><p class="hint">The light in the office and the sky outside change through the day.</p><select id="time"></select></div>
       <div class="field"><h3>Theme</h3><div class="cards"></div></div>
       <div class="field"><h3>Characters</h3><p id="cast-for" class="hint"></p><div id="cast-all"><b>Everyone</b></div><ul id="cast"></ul><p id="cast-note" role="status"></p></div>

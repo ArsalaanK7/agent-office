@@ -18,6 +18,18 @@ export function patchPlan(n, p) {
   setText(n.lastChild, `Read ${when(p.at).toLowerCase()}`);
 }
 
+// One ring for each plan, in the top bar: the limit closest to running out. A click shows the rest.
+export function drawPlans(app, box) {
+  sync(box, app.state.plans ?? [], (p) => p.id, () => el('button', { type: 'button', className: 'ring', onclick: () => app.panel.show('usage') }, el('i', { 'aria-hidden': 'true' }), el('span')), (n, p) => {
+    const top = p.limits.reduce((a, b) => (b.used > a.used ? b : a)), used = Math.round(top.used);
+    n.style.setProperty('--used', `${used}%`);
+    n.classList.toggle('low', used >= 90);
+    setText(n.firstChild, String(used)); setText(n.lastChild, p.label);
+    n.title = p.limits.map((l) => [l.label, `${Math.round(l.used)}% used`, resets(l.resets)].filter(Boolean).join(', ')).join('\n');
+    n.setAttribute('aria-label', `${p.label} plan. ${n.title.replace(/\n/g, '. ')}`);
+  });
+}
+
 // How much of each plan is gone, and what each chat in the office has used.
 export function createUsage(app) {
   function draw() {

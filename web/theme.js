@@ -106,6 +106,8 @@ export function prop(node, t, name, scale) {
   return node;
 }
 export const badge = (node, t, harness, scale = 2) => prop(node, t, t.props['badge.' + harness] ? 'badge.' + harness : 'badge.other', scale);
+// Whose model it is, whatever program it runs in.
+export const mark = (node, t, provider, scale = 2) => prop(node, t, t.props['mark.' + provider] ? 'mark.' + provider : 'mark.other', scale);
 
 // How many rows at the bottom of the roof are solid from side to side.
 export function ledgeOf(t) {

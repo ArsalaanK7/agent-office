@@ -95,9 +95,10 @@ class Tube(Flat):
         return c if rim else mix(c,s.O,.62)
     def dot(s,p): return s.tones[p][0]
     def edge(s,p): return mix(s.tones[p][1],s.O,.45)
-def sheet(style,n):
-    cell=n+3; g=Img(cell*FRAMES*len(STATES),cell*len(PROVIDERS))
+def sheet(style,n,frames=range(FRAMES),fps=FPS):
+    """A theme that wants a smaller sheet names the few frames it shows."""
+    cell=n+3; k=len(frames); g=Img(cell*k*len(STATES),cell*len(PROVIDERS))
     for r,p in enumerate(PROVIDERS):
         for i,st in enumerate(STATES):
-            for f in range(FRAMES): g.paste(icon(style,p,st,f,n),(i*FRAMES+f)*cell,r*cell)
+            for j,f in enumerate(frames): g.paste(icon(style,p,st,f,n),(i*k+j)*cell,r*cell)
     return g

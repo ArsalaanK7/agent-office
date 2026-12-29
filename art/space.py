@@ -2,6 +2,7 @@
 from crew import *
 from original import on_wall, tones, icon_tones
 from sky import *
+from extras import BIG, BREAK, extras
 import icons
 O='#10131f'; HULL,SHADE,DEEP='#dfe6f2','#a9b4ca','#5a6684'; GLOW,DIM='#5fe3ff','#2b7f9c'; VOID='#070a18'; WALL=38; FLOOR=46
 class Space(Crew):
@@ -137,7 +138,7 @@ def props():
         return g
     d['floorTile']=plate(hx('#4a567c'))
     for p in PROVIDERS: c=P[p][1]; d['room.'+p]=plate(mix(c,'#141a30',.6)); d['level.'+p]=level(mix(c,'#1b2340',.62),mix(c,'#ffffff',.2))
-    d['room.break']=plate(hx('#5b6a8f')); d['level.break']=level(hx('#33406a'),hx(DIM)); d['room.meeting']=plate(hx('#8792b2')); d['level.meeting']=level(hx('#46557e'),hx(GLOW))
+    d['room.break']=plate(hx('#5b6a8f')); d['level.break']=level(hx('#33406a'),hx(DIM)); d['room.meeting']=plate(hx('#8792b2')); d['level.meeting']=level(hx('#46557e'),hx(GLOW)); d['room.dev']=plate(hx('#4a5f6e')); d['level.dev']=level(hx('#22404e'),hx(GLOW))
     for p in PHASES: d['skyTile.'+p]=sky(p); d['window.'+p]=on_wall(29,lambda g: window(g,p))
     g=d['ground']=Img(64,10,'#6a7394'); g.rect(0,0,64,1,'#a9b4ca'); g.rect(8,3,10,3,'#525a78'); g.rect(9,5,8,1,'#8790b0'); g.rect(38,5,14,3,'#525a78'); g.rect(39,7,12,1,'#8790b0'); g.rect(28,2,3,1,'#525a78'); g.rect(58,4,2,1,'#525a78')
     d['lift']=elevator(22,FLOOR,O,'#1f2847',HULL,DIM,GLOW,SHADE,GLOW)
@@ -150,8 +151,11 @@ def props():
     g=d['game']=Img(22,36); g.box(0,0,22,36,O,HULL,1); g.rect(2,2,18,4,'#8d63d6'); g.box(2,8,18,13,O,'#120c30'); g.disc(11,14,3,'#ffd23f'); g.rect(5,11,2,2,GLOW); g.rect(15,17,2,1,'#ff5a4d'); g.box(1,23,20,4,O,SHADE); g.rect(4,24,2,2,'#ff5a4d'); g.rect(15,24,2,2,GLOW); g.rect(4,30,14,1,'#8d63d6')
     g=d['table']=Img(88,18); g.box(4,12,80,6,O,SHADE); [g.rect(x-1,14,1,3,DEEP) for x in(24,44,64)] # the meeting table, its light on
     g.box(0,8,88,6,O,HULL,1); g.rect(1,12,86,1,GLOW); g.rect(41,9,6,1,DIM); g.rect(40,0,8,7,'#0b2340'); g.rect(41,1,5,1,GLOW); g.rect(41,3,3,1,GLOW); g.rect(39,0,1,7,DIM); g.rect(48,0,1,7,DIM)
-    g=d['front']=Img(56,17); counter(g,0,3,56,14,GLOW); g.box(17,9,22,6,O,Space.P['desk'][0]); g.rect(20,11,16,1,'#ffffff'); g.rect(45,0,4,3,'#ff5a4d'); g.box(4,0,8,5,O,'#0b2340'); g.rect(6,2,4,1,GLOW); return d
+    g=d['front']=Img(56,17); counter(g,0,3,56,14,GLOW); g.box(17,9,22,6,O,Space.P['desk'][0]); g.rect(20,11,16,1,'#ffffff'); g.rect(45,0,4,3,'#ff5a4d'); g.box(4,0,8,5,O,'#0b2340'); g.rect(6,2,4,1,GLOW)
+    d.update(extras(BIG,o=O,wood=SHADE,top=HULL,dark=DEEP,case=HULL,shade=SHADE,glass='#0b2340',water=DIM,paper='#ffffff',bean='#5a5fb0',beanLight='#7f86da',beanDark='#3b3f80',glow=GLOW,goods=['#ff5a4d','#ffd23f',GLOW,'#8d63d6']))
+    for k in('snackbar','vending','rack'): g=d[k]; g.rect(2,g.h-1,g.w-4,1,GLOW) # they hover, like the desks
+    return d
 THEME=dict(id='space',name='Space Station',scale=4,
     css={'--bg':VOID,'--panel':'#141b33','--panel2':'#1f2a49','--ink':'#e8f1ff','--muted':'#a9b8d8','--line':'#3b4a78','--accent':GLOW,'--accentInk':'#06202b','--good':'#7df0a8','--bad':'#ff9b93'},
     fonts=dict(head="'Press Start 2P', monospace",body="VT323, monospace",bodySize=22),provider=tones(Space()),icon=dict(style=icons.Beam(O,icon_tones(Space())),n=27),fps=4,
-    office=dict(wall=WALL,wallProps=['window','art','board','door','clock','shelf']),tower=dict(floor=FLOOR,lift=22),breakProps=['coffee','game','plant'],crew=Space(),props=props,phases=lights(.7))
+    office=dict(wall=WALL,wallProps=['window','art','board','door','clock','shelf']),tower=dict(floor=FLOOR,lift=22),breakProps=BREAK,crew=Space(),props=props,phases=lights(.7))

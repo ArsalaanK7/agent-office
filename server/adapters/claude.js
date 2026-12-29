@@ -4,24 +4,24 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { claudeAsk, statusOf } from '../asks.js';
 import { hooksBlocked, hooksCurrent, hooksOn, nudge, setHooks } from '../claude-hooks.js';
-import { alive, childEnv, clip, ends, field, head, home, isDir, jsonLines, LEAVE, list, MINUTE, page, pause, plain, Problem, ps, readJson, RECENT, run, stat, tail, tally, which } from '../lib.js';
+import { alive, childEnv, clip, ends, field, head, home, isDir, jsonLines, lastWords, LEAVE, list, MINUTE, page, pause, plain, Problem, ps, readJson, RECENT, run, stat, tail, tally, which } from '../lib.js';
 
 const base = () => process.env.CLAUDE_CONFIG_DIR || home('.claude');
 
 // Asks Claude Code about itself. No message is sent, so this costs nothing.
-function control(bin, cwd, subtype) {
+function control(bin, cwd, request, { args = [], env } = {}) {
   return new Promise(ok => {
-    const p = spawn(bin, ['-p', '--safe-mode', '--no-session-persistence', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose'], { cwd, env: childEnv({ AGENT_OFFICE_AGENT: '1' }), stdio: ['pipe', 'pipe', 'ignore'] });
+    const p = spawn(bin, ['-p', '--safe-mode', '--no-session-persistence', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', ...args], { cwd, env: childEnv({ AGENT_OFFICE_AGENT: '1', ...env }), stdio: ['pipe', 'pipe', 'ignore'] });
     const done = answer => { ok(answer); p.kill(); };
     setTimeout(done, 15_000, null).unref();
     p.stdin.on('error', () => {});
     p.on('error', () => ok(null));
     p.on('close', () => ok(null));
     jsonLines(p.stdout, m => { if (m.type === 'control_response') done(m.response.response || null); });
-    p.stdin.write(JSON.stringify({ type: 'control_request', request_id: 'hello', request: { subtype } }) + '\n');
+    p.stdin.write(JSON.stringify({ type: 'control_request', request_id: 'hello', request }) + '\n');
   });
 }
-const offers = async (bin, cwd) => ((await control(bin, cwd, 'initialize'))?.models || []).filter(x => x.value !== 'default').map(x => ({ id: x.value, label: named(x.displayName || x.value) }));
+const offers = async (bin, cwd) => ((await control(bin, cwd, { subtype: 'initialize' }))?.models || []).filter(x => x.value !== 'default').map(x => ({ id: x.value, label: named(x.displayName || x.value) }));
 
 // What Claude Code's /usage shows, in the app's shape.
 export function planOf(u) {
@@ -50,6 +50,9 @@ const usedIn = file => {
 };
 const named = s => (/claude/i.test(s) ? s : `Claude ${s}`);
 
+// Claude Code sums up a chat this many tokens before its window is full.
+const SPARE = 33_000;
+const windowFor = at => at && { CLAUDE_CODE_AUTO_COMPACT_WINDOW: String(at + SPARE) };
 const AGAIN = 'Click Connect once more in Settings, so chats that were already open can take a task too.';
 
 export default ctx => {
@@ -60,20 +63,36 @@ export default ctx => {
 
   // ---- agents this app starts: one long-running `claude -p` each, over its stream-json protocol ----
 
+  // How large a chat of this model can get and when it is summed up. Claude Code says so itself, without a model call.
+  const sizes = new Map();
+  function room(model, compactAt = 0) {
+    const key = `${model} ${compactAt}`, known = sizes.get(key), bin = which('claude');
+    if (bin && model && Date.now() - (known?.at || 0) > (known?.window ? 360 : 10) * MINUTE) {
+      sizes.set(key, { ...known, at: Date.now() });
+      control(bin, ctx.empty(), { subtype: 'get_context_usage', detail: 'summary' }, { args: ['--model', model], env: windowFor(compactAt) }).then(r => {
+        if (!(r?.maxTokens > 0)) return;
+        sizes.set(key, { at: Date.now(), window: r.maxTokens, compact: r.isAutoCompactEnabled ? r.autoCompactThreshold : 0 });
+        ctx.changed();
+      });
+    }
+    return known?.window ? { window: known.window, compact: known.compact } : {};
+  }
+
   // Plan mode, where Claude changes nothing, for as long as it reviews.
   const mode = rec => (rec.locked ? 'plan' : rec.permission === 'auto' ? 'auto' : 'manual');
 
   function launch(rec, extra) {
     rec.error = '';
-    const tools = ctx.tools(rec), mcp = tools?.mcp;
+    const tools = ctx.tools(rec), mcp = tools?.mcp, servers = { ...tools?.more, ...(mcp && { office: { ...mcp, alwaysLoad: true } }) };
+    rec.compactAt = ctx.compactAt();
     const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose',
       '--permission-prompt-tool', 'stdio', '--permission-mode', mode(rec), ...(rec.model ? ['--model', rec.model] : []),
       ...(rec.readOnly ? ['--disallowedTools=Edit,Write,NotebookEdit'] : []),
-      ...(tools ? [`--append-system-prompt=${tools.note}`] : []),
+      ...(tools?.note ? [`--append-system-prompt=${tools.note}`] : []),
       // The secret goes through a private file, because command lines can be read by other programs.
-      ...(mcp ? [`--mcp-config=${ctx.privateJson(rec.id, { mcpServers: { office: { ...mcp, alwaysLoad: true } } })}`, '--allowedTools=mcp__office__delegate'] : []), ...extra];
+      ...(Object.keys(servers).length ? [`--mcp-config=${ctx.privateJson(rec.id, { mcpServers: servers })}`] : []), ...(mcp ? ['--allowedTools=mcp__office__delegate'] : []), ...extra];
     // Claude gives up on a slow tool after a while; a helper may take long.
-    const p = spawn(which('claude'), args, { cwd: rec.folder, env: childEnv({ AGENT_OFFICE_AGENT: '1', ...(mcp && { MCP_TOOL_TIMEOUT: String(35 * MINUTE) }) }), stdio: ['pipe', 'pipe', 'pipe'] });
+    const p = spawn(which('claude'), args, { cwd: rec.folder, env: childEnv({ AGENT_OFFICE_AGENT: '1', ...windowFor(rec.compactAt), ...(mcp && { MCP_TOOL_TIMEOUT: String(35 * MINUTE) }) }), stdio: ['pipe', 'pipe', 'pipe'] });
     rec.waits = new Map();
     let errors = '';
     rec.proc = p;
@@ -177,7 +196,7 @@ export default ctx => {
       return [{
         id: `claude:${id}/${f.slice(6, -6)}`, parentId: `claude:${id}`, harness: 'claude', model: t.model || meta.model || '',
         used: usedIn(log), name: clip(meta.description || 'Helper', 80), role: meta.agentType || 'Employee', folder: t.cwd,
-        status: done ? 'done' : t.phase, line: t.line, startedAt: s.birthtimeMs, updatedAt: s.mtimeMs,
+        status: done ? 'done' : t.phase, line: t.line, said: t.said, startedAt: s.birthtimeMs, updatedAt: s.mtimeMs,
       }];
     });
   }
@@ -198,8 +217,8 @@ export default ctx => {
     const name = (s.nameSource === 'user' && s.name) || t.title || (file && ctx.index.get(file, about)?.name) || given || 'New chat';
     return {
       id: `claude:${s.sessionId}`, harness: 'claude', name, folder: s.cwd, model: t.model || '',
-      status: waiting || x?.pending.length ? (ask ? statusOf(ask) : 'alert') : busy ? t.phase || 'working' : waking ? 'thinking' : ctx.rested(at), line: t.line || '', ask,
-      can: { steer: !!x && busy, queue: (!!x && busy) || waking, send: !!x?.wake && !busy && !waking, answer: !!x?.pending.length, stop: false, open: true },
+      status: waiting || x?.pending.length ? (ask ? statusOf(ask) : 'alert') : busy ? t.phase || 'working' : waking ? 'thinking' : ctx.rested(at), line: t.line || '', said: t.said || '', ask,
+      can: { steer: !!x && busy, queue: (!!x && busy) || waking || (connected && waiting), send: !!x?.wake && !busy && !waking, answer: !!x?.pending.length, stop: false, open: true },
       why: blocked || (!connected ? 'Connect Claude to send messages here.'
         : waiting && !x?.pending.length ? 'It asked before Agent Office was listening. Open the chat to answer.'
           : !x && busy ? 'You can send messages here after its next step.'
@@ -277,15 +296,16 @@ export default ctx => {
       };
     },
 
-    plan: async () => planOf(await control(which('claude'), ctx.empty(), 'get_usage')),
+    plan: async () => planOf(await control(which('claude'), ctx.empty(), { subtype: 'get_usage' })),
 
     async list() {
       const sessions = live(await ps()), blocked = hooksBlocked(base()), connected = !blocked && hooksOn(base());
       const pids = new Set(mine().map(r => r.proc?.pid));
       const out = [], seen = new Set();
-      const add = (agent, file, running) => {
+      const add = (agent, file, running, compactAt) => {
         seen.add(agent.id);
-        out.push({ ...agent, used: usedIn(file) }, ...(file ? employees(agent.id.slice(7), file, running).map(e => ({ ...e, folder: e.folder || agent.folder })) : []));
+        const used = usedIn(file);
+        out.push({ ...agent, said: agent.said || (file && tail(file, summary)?.said) || '', used: used && { ...used, ...room(agent.model, compactAt) } }, ...(file ? employees(agent.id.slice(7), file, running).map(e => ({ ...e, folder: e.folder || agent.folder })) : []));
       };
       for (const s of sessions) {
         if (pids.has(s.pid) || s.cwd?.startsWith(ctx.aside)) continue; // ours, or the Front Desk
@@ -294,7 +314,7 @@ export default ctx => {
       for (const rec of mine()) {
         rec.away = seen.has(`claude:${rec.id}`); // opened in a terminal or the app: that window has it now
         if (rec.away) continue;
-        add({ ...ctx.view(rec, { steer: true, close: !!rec.proc }), model: rec.modelNow || rec.model, cli: cli(rec.id) }, transcript(rec.id, rec.folder), !!rec.proc);
+        add({ ...ctx.view(rec, { steer: true, close: !!rec.proc }), model: rec.modelNow || rec.model, cli: cli(rec.id) }, transcript(rec.id, rec.folder), !!rec.proc, rec.compactAt);
       }
       for (const { id, file, at, startedAt } of recent()) {
         if (seen.has(`claude:${id}`)) continue;
@@ -394,7 +414,7 @@ export default ctx => {
       async link(id) {
         const s = live(await ps()).find(x => x.sessionId === id && !mine().some(r => r.proc?.pid === x.pid));
         if (!s) return `claude://resume?session=${id}`;
-        if (/^local_[\w-]+$/.test(s.hostSessionId || '')) return `claude://code/${s.hostSessionId}`;
+        if (/^local_[\w-]+$/.test(s.hostSessionId || '')) return `claude://code/continue?session=${s.hostSessionId}`;
         throw new Problem('This chat is still open in a terminal. Close it there first, or open it in the command line.', 409);
       },
     },
@@ -427,7 +447,7 @@ export default ctx => {
 
 // What the end of a transcript says about its session.
 export function summary(rows) {
-  const s = { line: '', model: '', title: '', cwd: '', phase: 'thinking', open: null, done: false, spoke: false };
+  const s = { line: '', said: '', model: '', title: '', cwd: '', phase: 'thinking', open: null, done: false, spoke: false };
   const open = new Map();
   for (const r of rows) {
     if (r.cwd) s.cwd = r.cwd;
@@ -440,7 +460,7 @@ export function summary(rows) {
       if (r.message.model && r.message.model !== '<synthetic>') s.model = r.message.model;
       for (const b of blocks) {
         s.phase = b.type === 'thinking' ? 'thinking' : 'working';
-        if (b.type === 'text' && b.text.trim()) s.line = plain(b.text);
+        if (b.type === 'text' && b.text.trim()) { s.line = plain(b.text); s.said = lastWords(b.text); }
         if (b.type === 'tool_use') open.set(b.id, b);
       }
       s.done = !open.size && /end_turn|stop_sequence|max_tokens/.test(r.message.stop_reason || '');

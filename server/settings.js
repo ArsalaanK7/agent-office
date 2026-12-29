@@ -4,7 +4,8 @@ import { isDir, Problem, readJson, stat, writePrivate } from './lib.js';
 import { findOption, HARNESSES, PROVIDERS } from './providers.js';
 
 const EMPTY = { provider: '', folder: '', theme: '', world: '', time: 'auto', openIn: {}, setupDone: false,
-  breakMinutes: 15, restMinutes: 60, permission: {}, delegate: { local: false, cheaper: true, others: [] }, characters: {}, review: { skill: '', rounds: 1 }, modelsOff: [] };
+  breakMinutes: 15, restMinutes: 60, permission: {}, delegate: { local: false, cheaper: true, elsewhere: false }, characters: {}, review: { skill: '', rounds: 1 }, modelsOff: [],
+  groupBy: 'provider', told: null, handoff: null, compactAt: 0 }; // told, handoff: null means our own words
 const TIMES = ['auto', 'dawn', 'morning', 'afternoon', 'dusk', 'evening', 'night', 'latenight'];
 const themes = () => (readJson(path.join(import.meta.dirname, '../web/themes/index.json')) || []).map(t => t.id);
 const isWay = v => v && ['harness', 'account', 'model'].every(k => typeof v[k] === 'string');
@@ -16,20 +17,25 @@ const FITS = {
   theme: v => v === '' || themes().includes(v),
   world: v => ['', 'office', 'tower'].includes(v),
   time: v => TIMES.includes(v),
-  openIn: v => !!v && typeof v === 'object' && Object.entries(v).every(([k, x]) => Object.hasOwn(HARNESSES, k) && ['cli', 'app'].includes(x)),
+  openIn: v => !!v && typeof v === 'object' && Object.entries(v).every(([k, x]) => Object.hasOwn(HARNESSES, k) && ['cli', 'app', 'here'].includes(x)),
   breakMinutes: v => [1, 5, 15, 30, 60].includes(v),
   restMinutes: v => [0, 15, 60, 240, 1440].includes(v),
   permission: v => every(v, (k, x) => Object.hasOwn(HARNESSES, k) && ['ask', 'auto'].includes(x)),
-  delegate: v => every(v, (k, x) => (k === 'others' ? Array.isArray(x) && x.every(p => Object.hasOwn(PROVIDERS, p)) : ['local', 'cheaper'].includes(k) && typeof x === 'boolean')),
+  delegate: v => every(v, (k, x) => ['local', 'cheaper', 'elsewhere'].includes(k) && typeof x === 'boolean'),
   characters: v => every(v, (theme, m) => themes().includes(theme) && every(m, (p, x) => Object.hasOwn(PROVIDERS, p) && ['person', 'icon'].includes(x))),
   review: v => isMap(v) && typeof v.skill === 'string' && Number.isInteger(v.rounds) && v.rounds >= 1 && v.rounds <= 5,
   setupDone: v => typeof v === 'boolean',
+  groupBy: v => ['provider', 'folder'].includes(v),
+  told: v => v === null || (typeof v === 'string' && v.length <= 4000),
+  handoff: v => v === null || (typeof v === 'string' && v.length <= 4000),
+  compactAt: v => [0, 100_000, 200_000, 400_000, 600_000, 800_000].includes(v),
   modelsOff: v => Array.isArray(v) && v.every(x => typeof x === 'string'),
 };
 const WRONG = {
   provider: 'Pick a provider from the list.', folder: 'That folder does not exist. Pick another folder.', theme: 'That theme does not exist. Pick one from the list.',
   world: 'Pick Office or Tower.', time: 'Pick a time of day from the list.', openIn: 'Pick the command line or the app.', setupDone: 'That setting has a value it cannot have.',
   breakMinutes: 'Pick a break room delay from the list.', restMinutes: 'Pick a rest time from the list.', permission: 'Pick Ask me or Auto.', delegate: 'Turn that helper setting on or off.', characters: 'Pick Character or Icon.', review: 'Pick 1 to 5 rounds.',
+  groupBy: 'Pick by provider or by folder.', told: 'That text is too long. Use 4,000 characters or fewer.', handoff: 'That text is too long. Use 4,000 characters or fewer.', compactAt: 'Pick a size from the list.', modelsOff: 'Pick models from the list.',
 };
 
 // Everything the user chose, in one file in the app's own folder.
@@ -46,8 +52,10 @@ export function createSettings(dir) {
       saved = {};
     }
   }
+  // Saved when providers were ticked one by one.
+  if (Array.isArray(saved.delegate?.others)) { const { others, ...rest } = saved.delegate; saved.delegate = { ...rest, elsewhere: others.length > 0 }; }
   const values = Object.fromEntries(Object.keys(EMPTY).map(k => [k, k in saved && (k === 'folder' || FITS[k](saved[k])) ? saved[k] : EMPTY[k]]));
-  values.delegate = { ...EMPTY.delegate, ...values.delegate }; // saved before `others` existed
+  values.delegate = { ...EMPTY.delegate, ...values.delegate }; // saved before `elsewhere` existed
   const routes = Object.fromEntries(Object.entries(saved.routes || {}).filter(([k, v]) => Object.hasOwn(PROVIDERS, k) && isWay(v)));
   const recentModels = (Array.isArray(saved.recentModels) ? saved.recentModels : []).filter(w => isWay(w) && Object.hasOwn(PROVIDERS, w.provider)).slice(0, 5);
   const save = () => writePrivate(file, JSON.stringify({ ...values, routes, recentModels }, null, 2) + '\n');

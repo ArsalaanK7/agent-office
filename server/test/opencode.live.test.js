@@ -111,7 +111,7 @@ test('a closed opencode chat goes on here, and opencode deletes it itself', { sk
 });
 
 test('opencode is given the delegate tool, and its helper answers', { skip }, async () => {
-  await office.post('/settings', { delegate: { others: ['openai'] } });
+  await office.post('/settings', { delegate: { elsewhere: true } });
   const id = await office.post('/agents', { provider: 'anthropic', harness: 'opencode', account: 'claude-agent', model: 'claude-agent/opus', folder: work, task: 'HAND TASK' }).then(r => r.id);
   const helper = await until('the helper', async () => (await office.state()).agents.find(x => x.parentId === id), 30_000).catch(e => { e.message += `\n${JSON.stringify(offered)}`; throw e; });
   assert.deepEqual([helper.role, helper.provider, helper.harness], ['Helper', 'openai', 'codex']);

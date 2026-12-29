@@ -5,17 +5,17 @@ sys.dont_write_bytecode=True
 from concurrent.futures import ProcessPoolExecutor
 from px import *
 from crew import STATES, KINDS, PROVIDERS, PHASES, LOOKS, BADGE
-import handheld, icon, icons, library, neon, original, retro, space
+import handheld, icon, icons, library, lineart, neon, original, retro, space
 HERE=pathlib.Path(__file__).resolve().parent; OUT=HERE.parent/'web'/'themes'; PREVIEW=HERE/'preview'
-THEMES=[m.THEME for m in(original,retro,handheld,space,library,neon)]; N=len(STATES)
-ROWS=[f'{p}.{k}.{i}' for p in PROVIDERS for k in KINDS for i in range(LOOKS)]+['desk.boss']
-OFFICE=[r for r in ROWS if r.split('.')[1] in('boss','helper')] # who sits on a sofa or at a table looks the same in both worlds, and is only in the tower's sheet
-NEED=['wallTile','floorTile','ground','lift','roof','door','clock','board','shelf','plant','coffee','game','table','art','front']+[f'{a}.{p}' for a in('room','level') for p in PROVIDERS+['break','meeting']]+[f'{a}.{p}' for a in('skyTile','window') for p in PHASES]+['badge.'+h for h in BADGE]+['say.question','say.input','say.done','say.idle']
+THEMES=[m.THEME for m in(original,retro,handheld,space,library,neon,lineart)]; N=len(STATES)
+def rows_of(crew): return [f'{p}.{k}.{i}' for p in PROVIDERS for k in KINDS for i in range(crew.looks)]+['desk.boss']
+def office_of(crew): return [r for r in rows_of(crew) if r.split('.')[1] in('boss','helper')] # who sits on a sofa or at a table looks the same in both worlds, and is only in the tower's sheet
+NEED=['wallTile','floorTile','ground','lift','roof','door','clock','board','shelf','plant','coffee','game','snackbar','cooler','vending','beanbag','rack','bench','table','art','front']+[f'{a}.{p}' for a in('room','level') for p in PROVIDERS+['break','meeting','dev']]+[f'{a}.{p}' for a in('skyTile','window') for p in PHASES]+['badge.'+h for h in BADGE]+['mark.'+p for p in PROVIDERS]+['say.question','say.input','say.done','say.idle']
 CSS=['--bg','--panel','--panel2','--ink','--muted','--line','--accent','--accentInk','--good','--bad']
 
 def parts(row): p=row.split('.'); return p[0],p[1],int(p[2]) if len(p)>2 else 0
 def sheet(crew,view):
-    w,h=crew.cell; n=crew.frames; rows=OFFICE if view=='office' else ROWS; a=Img(w*n*N,h*len(rows)); a.rows=rows
+    w,h=crew.cell; n=crew.frames; rows=(office_of if view=='office' else rows_of)(crew); a=Img(w*n*N,h*len(rows)); a.rows=rows
     for r,row in enumerate(rows):
         who,kind,look=parts(row)
         for i,st in enumerate(STATES):
@@ -30,12 +30,14 @@ def split(a,d,name):
         for j,r in enumerate(mine): o.paste(a.crop(0,r*h,a.w,h),0,j*h)
         o.save(d/f'{name}-{p}.png')
 def pack(props):
-    """Rows of props, tallest first, 2 px apart."""
-    width=max(480,max(p.w for p in props.values())); x=y=row=0; at={}
-    for name,p in sorted(props.items(),key=lambda kv:(-kv[1].h,kv[0])):
-        if x+p.w>width: x,y,row=0,y+row+2,0
-        at[name]=[x,y,p.w,p.h]; x+=p.w+2; row=max(row,p.h)
-    a=Img(width,y+row)
+    """Rows of props, tallest first, 2 px apart, on the sheet with the fewest pixels."""
+    def fill(width):
+        x=y=row=0; at={}
+        for name,p in sorted(props.items(),key=lambda kv:(-kv[1].h,kv[0])):
+            if x+p.w>width: x,y,row=0,y+row+2,0
+            at[name]=[x,y,p.w,p.h]; x+=p.w+2; row=max(row,p.h)
+        return width*(y+row),width,y+row,at
+    least=max(p.w for p in props.values()); _,w,h,at=min((fill(w) for w in range(least,4*least,8)),key=lambda f: f[0]); a=Img(w,h)
     for name,p in props.items(): a.paste(p,*at[name][:2])
     return a,at
 def cell(a,crew,row,i): w,h=crew.cell; return a.crop(i*w,a.rows.index(row)*h,w,h)
@@ -52,8 +54,8 @@ def build(t):
     props,at=pack({**t['props'](),**crew.says()}); split(tower,d,'workers'); props.save(d/'props.png'); split(office,d,'workers-office')
     cw=t['icon']['n']+3; icons.sheet(**t['icon']).save(d/'icons.png')
     j={k:t[k] for k in('id','name','scale','css','fonts','provider','phases')}
-    j['workers']=dict(cell=list(crew.cell),frames=crew.frames,fps=t['fps'],looks=LOOKS,officeImage='workers-office-*.png',towerImage='workers-*.png',rows=ROWS,officeRows=OFFICE,states=STATES,**{k:box([office,tower],crew,k) for k in KINDS}); j['workers']['meet']['say']=dict(zip('xywh',(*crew.SAY,*at['say.done'][2:])))
-    j['icons']=dict(image='icons.png',cell=[cw,cw],frames=icons.FRAMES,fps=icons.FPS,rows=PROVIDERS,states=STATES); j['meeting']=dict(seats=seats(at['table'][2],j['workers']['meet']['w']))
+    j['workers']=dict(cell=list(crew.cell),frames=crew.frames,fps=t['fps'],looks=crew.looks,officeImage='workers-office-*.png',towerImage='workers-*.png',rows=rows_of(crew),officeRows=office_of(crew),states=STATES,**{k:box([office,tower],crew,k) for k in KINDS}); j['workers']['meet']['say']=dict(zip('xywh',(*crew.SAY,*at['say.done'][2:])))
+    j['icons']=dict(image='icons.png',cell=[cw,cw],frames=len(t['icon'].get('frames',range(icons.FRAMES))),fps=t['icon'].get('fps',icons.FPS),rows=PROVIDERS,states=STATES); j['meeting']=dict(seats=seats(at['table'][2],j['workers']['meet']['w']))
     j['props']=at; j['office']={**t['office'],'breakProps':t['breakProps']}; j['tower']={**t['tower'],'breakProps':t['breakProps']}
     (d/'theme.json').write_text(json.dumps(j,separators=(',',':'))+'\n'); return office,tower,props
 
@@ -67,7 +69,7 @@ def check(t,office,tower,props):
     size=lambda f: struct.unpack('>II',(d/f).read_bytes()[16:24])
     cw,ch=w['cell']; n=w['frames']; views=[office,tower]
     for f,rows in((w['officeImage'],w['officeRows']),(w['towerImage'],w['rows'])): [ok(size(f.replace('*',p))==(cw*n*N,ch*sum(parts(r)[0]==p for r in rows)),f'{f} for {p} has the wrong size') for p in PROVIDERS+['desk']]
-    ok(w['rows']==ROWS and w['officeRows']==OFFICE and w['states']==STATES and w['looks']>=8,'rows, looks or states differ from the spec')
+    ok(w['rows']==rows_of(crew) and w['officeRows']==office_of(crew) and w['states']==STATES and w['looks']>=8,'rows, looks or states differ from the spec')
     for a in views:
         for row in a.rows:
             first=[]; who,kind,look=parts(row)
@@ -79,9 +81,9 @@ def check(t,office,tower,props):
                 for y in range(x): ok(differ(first[x][1],first[y][1])>=12,f'{row}: {first[x][0]} and {first[y][0]} look the same when still')
         for p in PROVIDERS:
             for kind in KINDS if a is tower else('boss','helper'):
-                col=STATES.index('idle' if kind=='rest' else 'working')*n; c=[cell(a,crew,f'{p}.{kind}.{i}',col) for i in range(LOOKS)]
-                for x in range(LOOKS):
-                    for y in range(x): ok(differ(c[x],c[y])>=(24 if kind!='helper' else 10),f'{p}.{kind}: looks {y} and {x} are twins ({differ(c[x],c[y])} pixels)')
+                col=STATES.index('idle' if kind=='rest' else 'working')*n; c=[cell(a,crew,f'{p}.{kind}.{i}',col) for i in range(crew.looks)]
+                for x in range(crew.looks):
+                    for y in range(x): ok(differ(c[x],c[y])>=(min(24,24*cw*ch//1024) if kind!='helper' else 10),f'{p}.{kind}: looks {y} and {x} are twins ({differ(c[x],c[y])} pixels)')
     for k in KINDS: b=w[k]; ok(b['x']>=0 and b['y']>=0 and b['x']+b['w']<=cw and b['y']+b['h']<=ch,f'{k} box leaves the cell')
     ic=j['icons']; ok(size('icons.png')==(ic['cell'][0]*ic['frames']*N,ic['cell'][1]*len(PROVIDERS)) and ic['states']==STATES,'icons.png has the wrong size')
     marks=icons.sheet(**t['icon']); c=ic['cell'][0]; first={(p,st):marks.crop(i*ic['frames']*c,y*c,c,c) for y,p in enumerate(PROVIDERS) for i,st in enumerate(STATES)}
@@ -105,10 +107,10 @@ def check(t,office,tower,props):
     for x,p in enumerate(PHASES):
         for q in PHASES[:x]:
             for k in('skyTile','window'): a,b=get(f'{k}.{p}'),get(f'{k}.{q}'); same=1-differ(a,b)/(a.w*a.h); ok(same<(.55 if k=='skyTile' else .94),f'{k}: {p} looks like {q} ({same:.2f})')
-    marks=[get('badge.'+h) for h in BADGE]
+    marks=[get('badge.'+h) for h in BADGE]+[get('mark.'+p) for p in PROVIDERS]
     for i,m in enumerate(marks):
         ok(len(m.colours())==1 and max(m.w,m.h)<=9,'badges must be tiny and one colour'); ok(m.colours()<={hx(j['css']['--ink'])},'badges must use --ink')
-        for k in range(i): ok(differ(m,marks[k])>=16,f'badges {i} and {k} look alike')
+        for k in range(i): ok(differ(m,marks[k])>=16,f'badges or marks {i} and {k} look alike')
     for name in j['office']['wallProps']: name={'window':'window.morning'}.get(name,name); ok(name in P and P[name][3]==wall,f'wall prop {name} is not as tall as the wall')
     for name in j['office']['breakProps']+j['tower']['breakProps']: ok(name in P,f'break prop {name} is missing')
     c=j['css']; ok(list(c)==CSS,'css names differ from the spec')
@@ -140,7 +142,7 @@ class Stage:
         s.W=s.j['workers']; s.css=s.j['css']; s.wall=s.j['office']['wall']; s.floor,s.lift=s.j['tower']['floor'],s.j['tower']['lift']; s.n,(s.cw,s.ch)=s.W['frames'],s.W['cell']; s.people=True
     def prop(s,k): return s.props.crop(*s.j['props'][f'{k}.{s.phase}' if k in('window','skyTile') else k])
     def colour(s,p): return s.j['provider'].get(p,dict(main=s.css['--muted'],dark=s.css['--panel']))
-    def cut(s,view,row,i): return cell(s.sheets[view if row in s.sheets[view].rows else 'tower'],s.crew,row,i)
+    def cut(s,view,row,i): p,k,n=parts(row); row=row if p=='desk' else f'{p}.{k}.{n%s.crew.looks}'; return cell(s.sheets[view if row in s.sheets[view].rows else 'tower'],s.crew,row,i)
     def worker(s,g,view,row,st,x,floor,f=0,left=0):
         """x is the left of the visible box, floor the line the feet stand on. Returns the next free x."""
         b=s.W[row.split('.')[1]]
@@ -290,14 +292,14 @@ def review():
     names=dict(anthropic='Claude',openai='OpenAI',google='Gemini',xai='Grok',open='Open',other='Other'); blocks=[]; P,Q,L,K=34,44,46,len(STATES)+1; rest=icons.WAY.index(0)
     strips=[('ring',0,'working',range(0,2*K,2)),('cloud',1,'thinking',(rest,14,15,0,2,4,6,8,9)),('prompt',2,'input',(rest,14,15,0,2,4,6,8,9))]
     for t in THEMES:
-        n=t['icon']['n']; c=n+3; a=icons.sheet(**t['icon']); props=t['props'](); g=Img(L+K*Q,34+9*P+8,'#24262e'); write(g,2,4,t['name'],'#ffffff',2)
+        n=t['icon']['n']; c=n+3; a=icons.sheet(t['icon']['style'],n); props=t['props'](); g=Img(L+K*Q,34+9*P+8,'#24262e'); write(g,2,4,t['name'],'#ffffff',2)
         for i,h in enumerate(['mark']+STATES): write(g,L+i*Q+(Q-5*len(h))//2,20,h,'#aeb4c4')
         rows=[(names[p],p,[(STATES.index('done'),rest)]+[(i,0) for i in range(N)]) for p in PROVIDERS]+[(h,PROVIDERS[q],[(STATES.index(st),f%icons.FRAMES) for f in fs]) for h,q,st,fs in strips]
         for r,(h,p,cells) in enumerate(rows):
             y=28+r*P+6*(r>=len(PROVIDERS)); write(g,2,y+P//2-2,h,'#aeb4c4'); g.tile(props['room.'+p],L,y,K*Q,P)
             for i,(s,f) in enumerate(cells): g.blit(a.crop((s*icons.FRAMES+f)*c,PROVIDERS.index(p)*c,c,c),L+i*Q+(Q-c)//2,y+(P-c)//2)
         blocks.append(g)
-    w,h=blocks[0].w+10,blocks[0].h+8; g=Img(2*w+10,3*h+8,'#24262e')
+    w,h=blocks[0].w+10,blocks[0].h+8; g=Img(2*w+10,-(-len(blocks)//2)*h+8,'#24262e')
     for i,b in enumerate(blocks): g.paste(b,10+i%2*w,8+i//2*h)
     g.save(PREVIEW/'icons.png',3)
 if __name__=='__main__':

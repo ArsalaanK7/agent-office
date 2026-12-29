@@ -1,8 +1,7 @@
-import { $, el, setText, sync, tabs, when } from './dom.js';
-import { STATUS, isBusy, plural, titleOf, usedText, waits } from './logic.js';
-import { asIcon, badge, paint } from './theme.js';
+import { $, el, setText, sync, when } from './dom.js';
+import { STATUS, isBusy, plural, runs, titleOf, usedText, waits } from './logic.js';
+import { asIcon, mark, paint } from './theme.js';
 import { prose } from './talk.js';
-import { createChanges } from './changes.js';
 
 // Puts a freshly read last page behind what was read before, without a gap or anything twice.
 export function join(old, page) {
@@ -23,23 +22,20 @@ export function turns(items) {
 export function createChat(app) {
   const page = $('chat'), log = $('log'), list = $('log-items'), top = $('log-top'), newer = $('newer'), { talk } = app;
   const kept = new Map(); // agent id -> { items, before, end: was at the end, y, error }: what was read, and where the user was
-  let agent = null, tab = 'said', loading = false, stale = '', older = false;
+  let agent = null, loading = false, stale = '', older = false;
 
   const face = el('span', { className: 'face' }, el('span', { className: 'sprite' })), name = talk.nameplate(), icon = el('canvas'), via = el('span'), where = el('span'), chip = el('span', { className: 'chip' });
   const mode = talk.permission(), opener = talk.opener(), review = $('chat-review');
   $('chat-head').append(el('button', { type: 'button', className: 'back', title: 'Back to the office (Escape)', onclick: () => close() }, 'Back'), face, el('div', {}, name.node, el('p', { className: 'via' }, icon, via, where)), chip);
   $('chat-tools').append(mode.node, opener.node);
   const act = talk.view($('chat-act'), { chat: true, resized: () => { if (kept.get(agent?.id)?.end) toEnd(); } });
-  const changes = createChanges(app, $('changes'));
-  const turn = (t) => { tab = t; showTab(t); update(); if (t === 'said') restore(); };
-  const showTab = tabs(['said', 'changes'], turn);
 
   // ---- reading
   const state = () => kept.get(agent.id) ?? kept.set(agent.id, { items: null, before: null, end: true, y: 0, error: '' }).get(agent.id);
   const toEnd = () => { log.scrollTop = log.scrollHeight; };
   const restore = () => { const s = state(); if (s.end) toEnd(); else log.scrollTop = s.y; };
   log.addEventListener('scroll', () => {
-    if (!agent || log.hidden || !log.clientHeight) return;
+    if (!agent || !log.clientHeight) return;
     const s = state();
     s.y = log.scrollTop;
     s.end = log.scrollHeight - log.scrollTop - log.clientHeight < 60;
@@ -101,7 +97,7 @@ export function createChat(app) {
     sync(n.lastChild, t.items, (i) => i.id, makeStep, step);
   }
   function draw() {
-    if (!agent || tab !== 'said') return;
+    if (!agent) return;
     const s = state(), had = list.childElementCount, height = log.scrollHeight;
     setText(top, s.error || (!s.items ? 'Loading' : !s.items.length ? 'Nothing has been said yet.' : s.before ? '' : 'This is where the chat begins.'));
     top.className = s.error ? 'failed' : 'hint';
@@ -119,17 +115,14 @@ export function createChat(app) {
     const a = agent = talk.current(agent), t = app.theme, scale = Math.max(1, Math.round(60 / t.workers.boss.h));
     paint(face, t, { provider: a.provider, kind: a.parentId ? 'helper' : 'boss', look: app.look(a.id), status: a.status, world: app.world, scale, icon: asIcon(t, app.state.settings, a.provider) });
     name.draw(a);
-    badge(icon, t, a.harness);
-    setText(via, `${a.modelLabel || a.label}, via ${a.via}`);
+    mark(icon, t, a.provider);
+    setText(via, runs(a));
     setText(where, [a.project, a.git && `on ${a.git.branch}`, usedText(a.used)].filter(Boolean).join(', '));
     where.title = a.folder ?? '';
     setText(chip, a.gone ? 'Gone' : STATUS[a.status] ?? a.status);
     chip.classList.toggle('hot', waits(a));
     mode.draw(a);
     opener.draw(a);
-    $('tab-changes').hidden = !a.git;
-    setText($('tab-changes'), a.git?.changed ? `Changes (${a.git.changed})` : 'Changes');
-    if (tab === 'changes') return a.git ? changes.draw(a) : turn('said');
     act.draw(a);
     app.reviews.card(review, a);
     const busy = isBusy(a);
@@ -137,9 +130,11 @@ export function createChat(app) {
     setText($('log-busy').lastChild, STATUS[a.status]);
     if (stale !== `${a.id} ${a.updatedAt}` && !a.gone) load();
   }
-  function open(id, which = 'said') {
+  function open(id, which) {
     const a = app.agent(id);
     if (!a) return;
+    if (which === 'changes') return app.dev.open({ agent: id, tab: 'git' });
+    app.dev.close();
     if (agent?.id !== id) { act.draw(null); newer.hidden = true; stale = ''; }
     const fresh = page.hidden;
     agent = a;
@@ -148,10 +143,11 @@ export function createChat(app) {
     app.selected = id;
     app.popup.close();
     app.panel.stepAside();
-    turn(which);
+    update();
+    restore();
     draw();
     app.render();
-    if (!(which === 'said' && act.focus()) && fresh) page.focus({ preventScroll: true });
+    if (!act.focus() && fresh) page.focus({ preventScroll: true });
   }
   function close() {
     if (!agent) return;

@@ -59,7 +59,8 @@ test('opening and using every screen calls no model', async () => {
   await office.post('/settings', { restMinutes: 0, permission: { opencode: 'auto' }, delegate: { local: true }, characters: { original: { anthropic: 'icon' } } });
   await office.post('/refresh');
   const s = await office.state();
-  assert.match(s.delegation.note, /^Delegation:/);
+  assert.match(s.delegation.handoff, /^Delegation:/);
+  assert.match(s.delegation.note, /ollama\/llama3/);
   assert.ok(s.harnesses.every(x => typeof x.auto.note === 'string'));
   await sleep(2000);
   assert.deepEqual(modelCalls(), []);
@@ -118,10 +119,10 @@ test('an agent can only add helpers of its own, three at once, and they delegate
   const delegate = (task, model = 'ollama/llama3', secret = env.AGENT_OFFICE_SECRET) => fetch(env.AGENT_OFFICE_URL, { method: 'POST', headers: { authorization: `Bearer ${secret}` }, body: JSON.stringify({ task, model }) }).then(async r => ({ status: r.status, ...await r.json() }));
   assert.equal((await delegate('x', 'ollama/llama3', 'nope')).status, 403);
   assert.match((await delegate('x', 'opencode/big-pickle-free')).error, /Do this part yourself/, 'free cloud models stay shut');
-  await office.post('/settings', { delegate: { others: ['open'] } });
+  await office.post('/settings', { delegate: { elsewhere: true } });
   assert.match((await delegate('Say hi', 'opencode/big-pickle-free')).answer, /Hello from/);
-  await office.post('/settings', { delegate: { others: [], local: false } });
-  for (const m of ['opencode/big-pickle-free', 'ollama/llama3']) assert.equal((await delegate('x', m)).status, 403, `${m} after unticking`);
+  await office.post('/settings', { delegate: { elsewhere: false, local: false } });
+  for (const m of ['opencode/big-pickle-free', 'ollama/llama3']) assert.equal((await delegate('x', m)).status, 403, `${m} after switching it off`);
   await office.post('/settings', { delegate: { local: true } });
   assert.match((await delegate('Say hi')).answer, /Hello from opencode on ollama\/llama3: Say hi/);
   assert.equal(opened().at(-1), 'opencode new 0 []');

@@ -147,11 +147,11 @@ test('open: command line or app, by setting or by choice, with the exact link', 
   close = openElsewhere(c.raw, { entrypoint: 'claude-desktop', hostSessionId: 'local_ab-12' });
   await until('it to be open in the app', () => find(c.id)?.name === 'Open one');
   await office.open(c.id, { in: 'app' });
-  assert.deepEqual(last(), ['app', 'claude://code/local_ab-12']);
+  assert.deepEqual(last(), ['app', 'claude://code/continue?session=local_ab-12']);
   close();
   const apps = Object.fromEntries(office.state().harnesses.map(h => [h.id, h.app]));
   assert.deepEqual([apps.claude, apps.codex], [{ installed: true, label: 'Claude app', why: '' }, { installed: true, label: 'ChatGPT app', why: '' }]);
-  for (const h of ['copilot', 'opencode', 'antigravity', 'grok']) assert.ok(apps[h].why.endsWith('.'), h);
+  for (const h of ['copilot', 'opencode', 'antigravity', 'grok']) assert.ok((apps[h].why || apps[h].note).endsWith('.'), h);
 });
 
 test('the folder window: a folder, or null when cancelled', async () => {

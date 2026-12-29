@@ -5,10 +5,12 @@ import { createWorld } from './world.js';
 import { createTalk } from './talk.js';
 import { createPopup } from './popup.js';
 import { createChat } from './chat.js';
+import { createDev } from './dev.js';
 import { createReviews } from './review.js';
 import { createPanel } from './panel.js';
 import { createNewAgent } from './newagent.js';
 import { createSettings, themeCards } from './settings.js';
+import { drawPlans } from './usage.js';
 
 const api = await import(new URLSearchParams(location.search).has('mock') ? './mock.js' : './api.js');
 const arrange = makeSeating();
@@ -42,6 +44,7 @@ const app = {
   // From a list or a button, where the worker may be out of sight. While a chat is open, that is where the next one opens.
   go(id, here = false) {
     app.panel.stepAside();
+    app.dev.close();
     if (app.chat.isOpen) { if (!here) return app.chat.open(id); app.chat.close(); }
     app.worldView.node(id)?.scrollIntoView({ block: 'center' });
     app.open(id);
@@ -85,6 +88,7 @@ app.talk = createTalk(app);
 app.reviews = createReviews(app);
 app.popup = createPopup(app);
 app.chat = createChat(app);
+app.dev = createDev(app);
 app.panel = createPanel(app);
 app.settings = createSettings(app);
 app.newAgent = createNewAgent(app);
@@ -111,7 +115,9 @@ function render() {
   app.worldView.render();
   app.popup.update();
   app.chat.update();
+  app.dev.update();
   app.panel.update();
+  drawPlans(app, $('plan-rings'));
   app.reviews.update();
   app.settings.update();
 }
@@ -148,7 +154,7 @@ addEventListener('keydown', (e) => {
 // Escape takes one step back: the panel on a small screen, then the pop-up, the chat, the maximised room.
 addEventListener('keydown', (e) => {
   if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || document.querySelector(':popover-open, dialog[open]')) return;
-  if (app.panel.isDrawer) { app.panel.hide(); $('panel-toggle').focus(); } else if (app.chat.isOpen) app.chat.close(); else if (app.selected) app.close(); else if (app.worldView.big) app.worldView.back();
+  if (app.panel.isDrawer) { app.panel.hide(); $('panel-toggle').focus(); } else if (app.dev.isOpen) app.dev.close(); else if (app.chat.isOpen) app.chat.close(); else if (app.selected) app.close(); else if (app.worldView.big) app.worldView.back();
 });
 
 async function wear(id) {
@@ -177,7 +183,7 @@ function ingest() {
   app.state = { ...latest, agents };
   app.order = [...latest.providers].sort((a, b) => a.label.localeCompare(b.label)).map((p) => p.id);
   byId = new Map(agents.map((a) => [a.id, a]));
-  app.seats = arrange(agents, app.order);
+  app.seats = arrange(agents, app.order, latest.settings.groupBy);
   if (app.theme && assignLooks(looks, agents, app.theme.workers.looks || 8)) remember('looks', JSON.stringify(Object.fromEntries(Object.entries(looks).slice(-600))));
   render();
   meet();
@@ -187,7 +193,7 @@ function meet() {
   if (!expectedReview || !app.review(expectedReview)) return;
   const n = app.worldView.sign(expectedReview);
   expectedReview = null;
-  if (app.chat.isOpen || !n) return;
+  if (app.chat.isOpen || app.dev.isOpen || !n) return;
   app.close();
   n.scrollIntoView({ block: 'nearest' });
   n.focus({ preventScroll: true });

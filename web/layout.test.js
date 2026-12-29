@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { office, tower, fit, place, sizesOf } from './layout.js';
-import { makeSeating, actions, assignLooks, contextUsed, gauges, markRead, modelEntries, planFor, only, phaseAt, readRoute, roll, teamsOf, unread } from './logic.js';
+import { makeSeating, actions, assignLooks, contextLines, contextUsed, markRead, modelEntries, only, phaseAt, readRoute, roll, teamsOf, unread } from './logic.js';
+import { matching } from './skills.js';
 
 const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url)));
 const themes = read('themes/index.json').map(({ id }) => read(`themes/${id}/theme.json`));
@@ -24,7 +25,7 @@ function people(n, mix, providers) {
   if (mix === 2) for (const b of list.filter((a) => !a.parentId && a.place === 'desk').slice(0, 3)) for (const a of [b, list.find((k) => k.parentId === b.id)]) if (a) Object.assign(a, { place: 'meeting', table: b.id });
   return list;
 }
-const crew = (...a) => makeSeating()(people(...a), PROVIDERS);
+const crew = (n, mix, providers, groupBy) => makeSeating()(people(n, mix, providers), PROVIDERS, groupBy);
 // The same settings as world.js, for a window of px by py.
 const setup = (t, isTower, px, py) => (s) => {
   const size = sizesOf(t.props), W = t.workers, dims = ({ w, h }) => ({ w, h });
@@ -48,10 +49,13 @@ for (const [name, world] of Object.entries({ office, tower })) {
     apart(out.boxes.filter((b) => b.kind !== 'folder' || name === 'tower'), at, 'rooms');
     const folders = out.boxes.filter((b) => b.kind === 'folder');
     apart(folders, at, 'folders');
-    if (name === 'office') for (const f of folders) must(out.boxes.some((b) => b.kind === 'room' && b.id === f.provider && inside(f, b)), () => `${at}: ${f.id} is outside its provider`);
+    if (name === 'office') for (const f of folders) must(out.boxes.some((b) => b.kind === 'room' && b.id === f.room && inside(f, b)), () => `${at}: ${f.id} is outside its room`);
     apart([...out.workers, ...out.signs, ...out.props], at, 'workers, signs and props');
     apart([...out.tables, ...out.signs, ...out.props, ...out.workers.filter((w) => w.kind !== 'meet')], at, 'tables');
     for (const b of [...out.workers, ...out.tables]) must(out.boxes.some((r) => inside(b, r)), () => `${at}: ${b.id} is outside every room`);
+    // No shared room is ever bare, and there is always something to eat.
+    const has = (id, name) => out.boxes.some((b) => b.id === id && out.props.some((p) => p.name === name && inside(p, b)));
+    for (const id of new Set(out.boxes.filter((b) => b.kind === 'shared').map((b) => b.id))) for (const name of { break: ['plant', 'snackbar'], dev: ['plant', 'bench'] }[id] ?? ['plant']) must(has(id, name), () => `${at}: no ${name} in ${id}`);
     // Everyone is on screen or counted, and who needs the user is always on screen.
     const here = new Set(out.workers.map((w) => w.id)), hot = [...teamsOf(c), ...c.meetings].flatMap((x) => x.hot);
     must(here.size === out.workers.length, () => `${at}: someone is there twice`);
@@ -65,15 +69,26 @@ for (const [name, world] of Object.entries({ office, tower })) {
       const c = crew(n, mix, 5), out = lay(t, c, win), at = `${name}, ${t.id}, ${win.join('x')}, ${n} agents, mix ${mix}, scale ${out.s}`;
       sound(out, c, at);
       must(out.workers.some((w) => w.id === 'desk'), () => `${at}: no front desk`);
+      for (const id of ['break', 'dev']) must(out.boxes.some((b) => b.id === id), () => `${at}: no ${id} room`);
       if (name === 'office') { const d = out.boxes.find((b) => b.id === 'desk'); must(out.boxes.every((b) => b.x >= d.x && b.y + b.h <= d.y + d.h), () => `${at}: the front desk is not bottom left`); }
       if (win[0] >= 1020 && n < 4) must(roll(c).length + 1 === out.workers.length, () => `${at}: hidden without need`);
       if (win[0] >= 1020 && n <= 10) must(out.h * out.s <= win[1], () => `${at}: has to scroll`);
     }
   });
 
+  test(`${name}: a room per folder, with a box per provider in it`, () => {
+    for (const t of themes) for (const win of windows) for (const n of [1, 3, 10, 40]) for (const mix of [0, 1, 2]) {
+      if (themes.indexOf(t) > (win[0] === 1020 && n < 40 ? 9 : 0)) continue;
+      const c = crew(n, mix, 5, 'folder'), out = lay(t, c, win), at = `by folder: ${name}, ${t.id}, ${win.join('x')}, ${n} agents, mix ${mix}, scale ${out.s}`;
+      sound(out, c, at);
+      for (const b of out.boxes.filter((x) => x.kind === 'folder')) must(b.room.startsWith('folder:') && PROVIDERS.includes(b.provider), () => `${at}: ${JSON.stringify(b)}`);
+      if (win[0] >= 1020 && n <= 10) must(out.h * out.s <= win[1], () => `${at}: has to scroll`);
+    }
+  });
+
   test(`${name}: a maximised room shows everyone in it`, () => {
-    for (const t of themes.slice(0, 2)) for (const n of [10, 120]) {
-      const c = crew(n, 2, 2);
+    for (const t of themes.slice(0, 2)) for (const n of [10, 120]) for (const groupBy of ['provider', 'folder']) {
+      const c = crew(n, 2, 2, groupBy);
       for (const id of [...c.rooms.map((r) => r.id), 'break', 'meeting']) {
         const one = only(c, id), out = one && lay(t, one, [1020, 833], { all: true });
         if (!one) continue;
@@ -109,8 +124,8 @@ test('office: a room that empties stays, so that the others do not move', () => 
 test('office: boxes of many shapes that fill the floor, never a row of tall columns', () => {
   for (const t of themes) for (const win of t === themes[0] ? windows.slice(2) : [windows[2]]) for (const n of [1, 3, 6, 10, 16]) for (const mix of [0, 1, 2]) for (const providers of [1, 3, 5]) {
     const out = fit(office, crew(n, mix, providers), t.scale, setup(t, false, ...win), { step: 0.5 }), at = `${t.id}, ${win.join('x')}, ${n} agents, mix ${mix}, ${providers} providers, scale ${out.s}`;
-    const rooms = out.boxes.filter((b) => b.kind !== 'folder'), tall = rooms.filter((b) => b.h > 1.35 * b.w);
-    must(tall.length < 2, () => `${at}: ${tall.map((b) => `${b.id} ${b.w}x${b.h}`)}`);
+    const rooms = out.boxes.filter((b) => b.kind !== 'folder'), narrow = rooms.filter((b) => b.h > 1.35 * b.w), tall = narrow.filter((b) => narrow.some((q) => q !== b && hit({ ...b, x: b.x - 4, w: b.w + 8 }, q)));
+    must(!tall.length, () => `${at}: ${tall.map((b) => `${b.id} ${b.w}x${b.h}`)}`);
     const floor = (out.h - out.o.wall) * out.w;
     must(rooms.reduce((s, b) => s + b.w * b.h, 0) / floor > 0.82, () => `${at}: bare floor between the rooms`);
     for (const r of out.boxes.filter((b) => b.kind !== 'room')) {
@@ -172,14 +187,28 @@ test('seats: by provider and folder, nobody moves when the data is reordered, an
   assert.deepEqual(say(seat(list.map((x) => (x.id === 'c' ? { ...x, place: 'desk' } : x)), ids))[0], ['anthropic', 'x: (g) g/2, c']);
 });
 
+test('seats by folder: every provider of a project in its room, no folder gets a room too', () => {
+  const a = (id, provider, folder, extra) => ({ id, provider, folder, project: folder ?? '', parentId: null, status: 'working', place: 'desk', startedAt: 1, ...extra });
+  const list = [a('a', 'openai', 'x'), a('b', 'anthropic', 'x'), a('b/1', 'google', 'x', { parentId: 'b' }), a('c', 'openai', 'y'), a('d', 'new-one', null)], seat = makeSeating(), first = seat(list, ['anthropic', 'openai', 'google'], 'folder');
+  assert.deepEqual(first.rooms.map((r) => [r.id, r.provider, r.name, ...r.folders.map((f) => `${f.provider}: ${f.teams.map((t) => [t.id, ...t.helpers].join(' '))}`)]), [
+    ['folder:x', null, 'x', 'anthropic: b b/1', 'openai: a'], ['folder:y', null, 'y', 'openai: c'], ['folder:', null, 'No folder', 'other: d']]);
+  assert.deepEqual(seat([...list].reverse(), ['anthropic', 'openai', 'google'], 'folder'), first);
+});
+
 test('the pop-up only offers what can work', () => {
   const boss = { id: 'm', status: 'working', can: { steer: true, queue: true } };
   assert.deepEqual(actions(boss).buttons.map((b) => b.when), ['now', 'done']);
   assert.deepEqual(actions({ ...boss, can: { queue: true } }).buttons.map((b) => b.text), ['Send when done']);
-  assert.equal(actions({ id: 'm/1', status: 'working', can: {} }, boss).to, 'm');
-  assert.equal(actions({ id: 'm/1', status: 'working', can: { steer: true } }, boss).to, 'm/1');
+  const who = (r) => r.buttons.map((b) => [b.text, b.to]);
+  assert.deepEqual(who(actions({ id: 'm/1', status: 'working', can: {} }, boss)), [['Ask its manager', 'm'], ['Pass on to it', 'm']]);
+  assert.deepEqual(who(actions({ id: 'm/1', status: 'working', can: { steer: true } }, boss)), [['Steer now', 'm/1'], ['Ask its manager', 'm']]);
   assert.deepEqual(actions({ id: 'x', status: 'alert', ask: { id: 1 }, can: {}, why: 'Connect it.' }), { kind: 'none', why: 'Connect it.' });
-  for (const status of ['question', 'input', 'alert']) assert.equal(actions({ id: 'x', status, ask: { id: 1 }, can: { answer: true } }).kind, 'answer');
+  for (const status of ['question', 'input', 'alert']) {
+    const r = actions({ id: 'x', status, ask: { id: 1 }, can: { answer: true, steer: true } });
+    assert.deepEqual([r.kind, r.buttons.length], ['answer', 1], 'a message is possible next to the answer');
+  }
+  // Stuck without a question to show: there is still a box to type in.
+  assert.equal(actions({ id: 'x', status: 'alert', ask: null, can: { queue: true } }).kind, 'message');
   // Anyone with nothing to do gets a task box, even when a new agent has to do the work.
   for (const status of ['idle', 'done', 'error']) assert.deepEqual(actions({ id: 'x', status, can: { send: true } }), { kind: 'task', to: 'x', can: true, why: '' });
   assert.deepEqual(actions({ id: 'x', status: 'idle', can: {}, why: 'Connect it.' }), { kind: 'task', to: 'x', can: false, why: 'Connect it.' });
@@ -226,22 +255,22 @@ test('a reply stays unread until its agent is looked at', () => {
   assert.deepEqual([unread(read, a), unread(read, old)], [true, false]);
   markRead(read, [a], 'a');
   assert.equal(unread(read, a), false);
+  assert.equal(unread({}, { ...a, parentId: 'm' }), false, 'an employee needs no reading before it leaves');
   markRead(read, [{ ...a, status: 'working' }], null);
   assert.equal(unread(read, a), true); // the same words again are a new reply
 });
 
-test('usage: context only with a known window, and a plan only for agents that draw on it', () => {
+test('usage: how full, how much is left and when it sums itself up, and what a tool does not say is said', () => {
   assert.equal(contextUsed({ context: 90, window: 200 }), 45);
   assert.equal(contextUsed({ context: 90 }), null);
-  const plans = [{ id: 'claude' }];
-  assert.equal(planFor({ harness: 'claude', account: '' }, plans), plans[0]);
-  assert.equal(planFor({ harness: 'claude', account: 'ollama' }, plans), undefined);
-  assert.equal(planFor({ harness: 'opencode', account: '' }, plans), undefined);
+  assert.deepEqual(contextLines({ context: 50_000, window: 200_000, compact: 167_000 }), ['50K tokens in the chat now', '150K left of 200K', 'Sums itself up at about 167K, 117K from now']);
+  assert.match(contextLines({ context: 170_000, window: 200_000, compact: 167_000 })[2], /soon$/);
+  assert.equal(contextLines({ context: 90 })[1], 'Its tool does not say how many fit.');
+  assert.equal(contextLines(null).length, 1);
 });
-
-test('usage gauges: the fullest plan limit shows, and an unknown window is said, not drawn', () => {
-  const plan = { limits: [{ label: '5 hours', used: 92 }, { label: 'This week', used: 37 }] };
-  assert.deepEqual(gauges({ context: 90, window: 200 }, plan), { context: { value: 45, text: '45% full' }, plan: { value: 92, text: '92% used, 5 hours, nearly gone' } });
-  assert.deepEqual(gauges({ context: 90 }), { context: { value: null, text: '90 tokens, size not reported' }, plan: null });
-  assert.equal(gauges(null).context.text, 'not reported');
+test('skills: "/pony" finds ponytail:ponytail first', () => {
+  const items = ['design:ux-copy', 'ponytail:ponytail-review', 'ponytail:ponytail', 'happy-pony'].map((name) => ({ id: name, name }));
+  assert.deepEqual(matching(items, 'ponytail').map((s) => s.name), ['ponytail:ponytail', 'ponytail:ponytail-review']);
+  assert.deepEqual(matching(items, 'pony').map((s) => s.name), ['ponytail:ponytail', 'ponytail:ponytail-review', 'happy-pony']);
+  assert.equal(matching(items, 'zzz').length, 0);
 });

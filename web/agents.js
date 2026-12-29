@@ -1,6 +1,6 @@
 import { $, button, el, fill, modal, setText, sync } from './dom.js';
-import { STATUS, asks, isBusy, plural, roll, titleOf, waits } from './logic.js';
-import { asIcon, badge, paint } from './theme.js';
+import { STATUS, asks, isBusy, plural, roll, runs, titleOf, waits } from './logic.js';
+import { asIcon, mark, paint } from './theme.js';
 import { clean, roundsOf } from './review.js';
 
 const TRASH = ['claude', 'copilot']; // their chats are files, so they can be put back; the other tools delete for good
@@ -43,8 +43,8 @@ export function createAgents(app) {
     setText(state, STATUS[a.status]);
     state.className = waits(a) ? 'hot' : '';
     setText(says, [kind === 'pin' && a.project, boss && a.provider !== boss.provider && a.label, a.ask?.text || clean(a.line)].filter(Boolean).join(', '));
-    main.title = `${titleOf(a)}, ${a.label}, via ${a.via}`;
-    if (app.mixed) badge(icon, t, a.harness, 2); else icon.hidden = true;
+    main.title = `${titleOf(a)}, ${runs(a)}`;
+    mark(icon, t, a.provider, 2);
     const choosing = picking && kind === 'boss';
     if (choosing) { main.setAttribute('role', 'checkbox'); main.setAttribute('aria-checked', String(picked.has(a.id))); main.removeAttribute('aria-pressed'); }
     else { main.removeAttribute('role'); main.removeAttribute('aria-checked'); main.setAttribute('aria-pressed', String(app.selected === a.id)); }

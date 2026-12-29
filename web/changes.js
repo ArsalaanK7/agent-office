@@ -107,7 +107,7 @@ export function createChanges(app, page) {
     } catch (e) { s.prError = e.message; }
     s.pulling = false;
     if (a?.id === id) draw(a);
-    if (s.pr?.fill?.status === 'waiting') setTimeout(() => { if (a?.id === id && !page.hidden) loadPull(); }, 2500);
+    if (s.pr?.fill?.status === 'waiting') setTimeout(() => { if (a?.id === id && !page.closest('[hidden]')) loadPull(); }, 2500);
   }
   async function doAsk() {
     const { id } = a, s = mine();

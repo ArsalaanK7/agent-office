@@ -44,10 +44,17 @@ export function skills(folder = '') {
   return [...found.values()].sort((a, b) => later(a) - later(b) || a.name.localeCompare(b.name));
 }
 
+// "/name do this" as the user types it, in the way the agent's own tool starts a skill. Anything else stays as it is.
+export function spellOut(words, harness, folder) {
+  const [, name, rest = ''] = words.match(/^\/([\w.:-]+)(?:\s+([\s\S]*))?$/) || [];
+  const all = name ? skills(folder) : [], skill = all.find(s => s.id === name) || all.find(s => s.id.split(':').pop() === name);
+  return skill ? withSkill(skill, harness, rest, 'Work').trim() : words;
+}
+
 // How each tool is told to use a skill it has. One it lacks travels as text.
-export function withSkill(skill, harness, words) {
+export function withSkill(skill, harness, words, verb = 'Review') {
   if (!skill.harnesses.includes(harness)) {
-    return `Review the way these instructions say:\n\n<instructions name="${skill.name}">\n${head(skill.file, 100_000).replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '')}\n</instructions>\n\n${words}`;
+    return `${verb} the way these instructions say:\n\n<instructions name="${skill.name}">\n${head(skill.file, 100_000).replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '')}\n</instructions>\n\n${words}`;
   }
   if (harness === 'claude' || harness === 'copilot') return `/${skill.name} ${words}`;
   if (harness === 'codex') return `$${skill.name} ${words}`;

@@ -24,6 +24,9 @@ export const plain = s => clip(String(s ?? '')
   .replace(/^\s*(#+|[-*>])\s+/gm, '')
   .replace(/\*\*|__|`/g, ''), 1200);
 
+// The last reply with its Markdown kept, for the pop-up to lay out.
+export const lastWords = s => { s = String(s ?? '').trim(); return s.length > 3000 ? s.slice(0, 2999) + '…' : s; };
+
 export const readJson = (file, fallback = null) => {
   try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return fallback; }
 };

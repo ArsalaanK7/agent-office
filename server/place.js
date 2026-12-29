@@ -20,7 +20,7 @@ export function seat(agents, { now = Date.now(), breakMinutes = 15, restMinutes 
   const out = agents.flatMap(a => {
     const table = seats.get(a.id) || null, at = place => [{ ...a, place, table }];
     if (table) return at('meeting');
-    if (a.parentId) return finished(a) && now - a.updatedAt > LEAVE ? [] : at('desk');
+    if (a.parentId) return (finished(a) || a.status === 'error') && now - a.updatedAt > LEAVE ? [] : at('desk');
     if (busyCrew.has(a.id) || !(finished(a) || a.status === 'error')) return at('desk');
     if (tooOld(a)) return [];
     // `sent`: the user moved it there. New activity is newer than that, so it goes back to its desk.

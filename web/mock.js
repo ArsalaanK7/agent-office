@@ -20,12 +20,14 @@ for (const p of providers) {
 providers.sort((a, b) => b.options.some((o) => o.ready) - a.options.some((o) => o.ready));
 const state = {
   agents: [], reviews: [], providers,
-  plans: [{ id: 'claude', label: 'Claude Code', plan: 'pro', at: Date.now(), limits: [{ label: '5 hours', used: 92, resets: Date.now() + 36e5 }, { label: 'This week', used: 37, resets: Date.now() + 3 * 864e5 }] }], folders: data.folders, delegation: { note: data.note, via: Object.fromEntries(providers.map((p) => [p.id, p.options.find((o) => o.ready && o.harness === p.route.harness && o.account === p.route.account)]).filter(([, o]) => o).map(([id, o]) => [id, { harness: o.harness, account: o.account, label: o.label }])) },
+  plans: [{ id: 'claude', label: 'Claude Code', plan: 'pro', at: Date.now(), limits: [{ label: '5 hours', used: 92, resets: Date.now() + 36e5 }, { label: 'This week', used: 37, resets: Date.now() + 3 * 864e5 }] }], folders: data.folders, mcp: [{ name: 'docs', what: 'npx' }],
+  delegation: { note: data.note, told: 'Keep your last message short: status, what you need, what is next.', handoff: 'Split off work that does not need you.', offer: [{ id: 'openai', label: 'OpenAI', models: ['gpt-6-luna'] }] },
   harnesses: data.harnesses.map((h) => ({ ...h, readOnly: h.id !== 'copilot' })).map((h) => (tools.includes(h.id) ? h : { ...h, installed: false, version: '', canStart: false, connected: false, why: '' })),
   settings: {
     provider: bare ? '' : query.has('lost') ? 'xai' : 'anthropic', folder: '', theme: '', world: '', time: query.get('time') ?? 'auto', openIn: {}, setupDone: !bare,
-    breakMinutes: 15, restMinutes: 60, permission: {}, review: { skill: '', rounds: 1 }, delegate: { local: !query.has('nomodels') && dev, cheaper: true, others: [] },
-    characters: query.has('icons') ? Object.fromEntries(['original', 'retro', 'handheld', 'space', 'library', 'neon'].map((t) => [t, Object.fromEntries(data.providers.map((p) => [p.id, 'icon']))])) : {},
+    breakMinutes: 15, restMinutes: 60, permission: {}, review: { skill: '', rounds: 1 }, delegate: { local: !query.has('nomodels') && dev, cheaper: true, elsewhere: false },
+    groupBy: query.get('group') ?? 'provider', told: null, handoff: null, compactAt: 0, modelsOff: [],
+    characters: query.has('icons') ? Object.fromEntries(['original', 'retro', 'handheld', 'space', 'library', 'neon', 'lineart'].map((t) => [t, Object.fromEntries(data.providers.map((p) => [p.id, 'icon']))])) : {},
   },
 };
 state.recentModels = bare ? [] : [{ provider: 'anthropic', harness: 'claude', account: '', model: 'sonnet' }, { provider: 'open', harness: 'opencode', account: 'ollama', model: 'qwen-coder' }];
@@ -44,7 +46,7 @@ function add(a, boss) {
     folder: '/Users/you/code/' + a.project, why: cannot ?? '',
     can: { steer: free && a.harness !== 'copilot', queue: free, send: free, answer: free, stop: !!a.owned, open: !boss, rename: !boss, permission: !!a.owned && !boss, readOnly: a.harness !== 'copilot' },
     cli: { label: tool.replace(/( CLI)?$/, ' CLI'), command: `${COMMAND[a.harness]} ${a.id.split(':')[1]?.split('/')[0]}` },
-    used: a.harness === 'claude' || a.harness === 'codex' ? { tokens: 40_000 * ++asks, context: 90_000, window: 200_000 } : null,
+    used: a.harness === 'claude' || a.harness === 'codex' ? { tokens: 40_000 * ++asks, context: 90_000, window: 200_000, compact: 167_000 } : null, from: label(data.providers, a.provider), said: a.line,
     startedAt: (clock += 1000), updatedAt: Date.now() - (a.status === 'idle' ? 6e5 : 0),
   };
   if (agent.project === 'No folder') agent.folder = null;
@@ -139,6 +141,7 @@ export async function call(method, path, body = {}) {
   if (what === 'pr' && method === 'GET') return pull(a);
   if (what === 'pr') { const { url: link } = pull(a).existing ?? {}, now = { number: 42, url: link ?? 'https://github.com/you/reader-app/pull/42', title: body.title ?? pull(a).existing?.title, unpushed: 0 }; await wait(1200); pulls.set(id, { existing: now }); return { url: now.url }; }
   if (path === '/pick-folder') return { folder: query.has('nofolder') ? null : '/Users/you/work/new-thing' };
+  if (kind === 'dev') return { folder: q('folder'), git: { branch: 'main', ahead: 1, behind: 0, changed: 1, files: [{ path: 'src/index.js', status: 'changed' }], commits: [{ id: 'a1b2c3d', title: 'First version', who: 'You', at: Date.now() - 864e5 }] }, python: null, apps: [{ id: 'finder', name: 'Finder', folder: true, installed: true }, { id: 'bruno', name: 'Bruno', folder: false, installed: false }] };
   if (kind === 'skills') return { items: data.skills };
   if (kind === 'reviews' && id) { const r = state.reviews.find((x) => x.id === id); Object.assign(r, { status: 'stopped', why: 'You stopped it.' }); for (const x of state.agents) if ([r.developerId, r.reviewerId].includes(x.id)) Object.assign(x, { status: 'done', ask: null }); send(); return { ok: true }; }
   if (kind === 'reviews') {

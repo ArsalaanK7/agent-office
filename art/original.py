@@ -1,6 +1,7 @@
 """The approved look: front view in the office, side view in the tower."""
 from crew import *
 from sky import *
+from extras import BIG, BREAK, extras
 import icons
 class Original(Crew):
     def front(s,p,kind,look,st,f):
@@ -136,6 +137,7 @@ def props():
     r=d['room.break']=Img(12,12,'#cba873'); r.rect(6,0,6,6,'#d9b98a'); r.rect(0,6,6,6,'#d9b98a')
     d['level.break']=level(hx('#5c3d30'),hx('#b98f72'))
     r=d['room.meeting']=Img(12,12,'#a3b1b4'); r.rect(6,0,6,6,'#adbabd'); r.rect(0,6,6,6,'#adbabd'); d['level.meeting']=level(hx('#4c5f68'),hx('#9fb4ba'))
+    r=d['room.dev']=Img(12,12,'#5d6a80'); r.rect(6,0,6,6,'#66748b'); r.rect(0,6,6,6,'#66748b'); d['level.dev']=level(hx('#2f3a52'),hx('#7f8fb0'))
     for p in PHASES: d['skyTile.'+p]=sky(p); d['window.'+p]=on_wall(30,lambda g: window(g,p))
     g=d['ground']=Img(16,8,'#0f1022'); g.rect(0,0,16,1,'#3a3f70'); g.rect(0,1,16,2,'#1b1d38'); g.rect(15,1,1,2,'#0f1022')
     d['lift']=elevator(22,FLOOR,O,'#2a2d45','#6d7390','#8f98a6','#c3cad4','#5d6472','#ffd23f')
@@ -149,6 +151,7 @@ def props():
     g=d['game']=Img(20,36); g.box(0,0,20,36,O,'#5f3fa3'); g.rect(2,2,16,4,'#ffd23f'); g.box(2,8,16,12,O,'#12263a'); g.rect(5,11,2,2,'#46c49a'); g.rect(10,11,2,2,'#46c49a'); g.rect(8,16,3,2,'#ffd23f'); g.rect(1,22,18,3,'#8d63d6'); g.px(5,23,'#ff5a4d'); g.px(13,23,'#54e08a'); g.rect(4,29,12,5,'#3c2768')
     g=d['front']=Img(56,17); g.box(1,5,54,12,O,'#a8683f'); g.rect(0,3,56,4,O); g.rect(1,4,54,2,'#e9e3d0'); g.rect(4,9,8,5,'#7a4529'); g.rect(44,9,8,5,'#7a4529'); g.box(17,8,22,7,O,'#3fb9cc'); g.rect(20,11,16,1,CREAM)
     g.rect(44,2,6,1,O); g.rect(45,0,4,2,'#ffd23f'); g.box(4,0,8,5,O,CREAM,0); g.rect(6,2,4,1,'#a59e8c')
+    d.update(extras(BIG,o=O,wood='#a8683f',top='#e9e3d0',dark='#7a4529',case='#cfc8b4',shade='#8f98a6',glass='#12263a',water='#8fd0f0',paper=CREAM,bean='#5a8cf0',beanLight='#86acf8',beanDark='#365fc0',glow='#54e08a',goods=['#ff5a4d','#ffd23f','#6fb7d6','#ff8f8f']))
     return d
 def level(wall,trim):
     """Back wall of a tower floor, with the floorboards along the bottom."""
@@ -161,5 +164,5 @@ def icon_tones(crew): return {p:(crew.lamp(p),c[1] if p!='open' else c[0],mix(cr
 THEME=dict(id='original',name='Original',scale=4,
     css={'--bg':'#14162e','--panel':'#262b42','--panel2':'#2f3550','--ink':'#f6f2e4','--muted':'#b9bdd6','--line':'#1b1626','--accent':'#ffd23f','--accentInk':'#1b1626','--good':'#6fe0a0','--bad':'#ff9a8f'},
     fonts=dict(head="'Press Start 2P', monospace",body="VT323, monospace",bodySize=22),provider=tones(Original()),icon=dict(style=icons.Flat(O,icon_tones(Original())),n=27),fps=4,
-    office=dict(wall=WALL,wallProps=['window','art','board','door','clock','shelf']),tower=dict(floor=FLOOR,lift=22),breakProps=['coffee','game','plant'],
+    office=dict(wall=WALL,wallProps=['window','art','board','door','clock','shelf']),tower=dict(floor=FLOOR,lift=22),breakProps=BREAK,
     crew=Original(),props=props,phases=lights())

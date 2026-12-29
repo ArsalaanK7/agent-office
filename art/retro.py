@@ -4,19 +4,20 @@ from crew import PHASES, badges
 import icons, random
 from original import on_wall
 from sky import *
+from extras import SMALL, BREAK, extras
 INK,W,PAPER,SAND='#2c3148','#ffffff','#fff6dc','#f4dfae'; WOOD,LIGHT,DEEP='#e0a060','#f6cc8c','#b06a3c'; RED,YEL,GRN,LEAF,BLU,PINK='#e0503c','#fcd048','#48b068','#8cd880','#6cb0ec','#f49cb8'
 WALL=36; FLOOR=40
 FAMILY={'anthropic':('#e04a34',['#f59a4a','#fbbf7c','#c9713a','#f2c04e']),'openai':('#ffffff',['#4cc498','#8be0b8','#2f9a86','#5cc4c8']),'google':('#dcf2ff',['#4a8ce8','#86baf4','#3468c0','#58c0e0']),
 'xai':(['#d4d6e6','#f4f4fa','#b4b8cc'],['#9068dc','#b898f0','#6c4cb4','#d07cd4']),'open':(['#4a5a70','#66789a','#3c4a66','#4a6c78'],['#ffffff','#c4d0e2','#9fb2cc','#f4ecd4']),'other':('#fcd048',['#9aa4b8','#c0c8d4','#6f7a94','#8cb0a0']),'desk':('#a8623c',['#38b4c4'])}
 MAIN={'anthropic':'#cc5420','openai':'#1b8560','google':'#2f6ad0','xai':'#7a4ac8','open':'#44546c','other':'#667088','desk':'#157e90'}
-FLOORS={'anthropic':('#ffe8d4','#ffd8b8'),'openai':('#def6e6','#c4ecd2'),'google':('#e0eefe','#c6defa'),'xai':('#eee6fc','#dccff6'),'open':('#ccd6e4','#b8c6d8'),'other':('#eef0f4','#dadee8'),'break':('#fff4d6','#f8e4b0'),'meeting':('#ffe6f0','#fcd0e2')}
+FLOORS={'anthropic':('#ffe8d4','#ffd8b8'),'openai':('#def6e6','#c4ecd2'),'google':('#e0eefe','#c6defa'),'xai':('#eee6fc','#dccff6'),'open':('#ccd6e4','#b8c6d8'),'other':('#eef0f4','#dadee8'),'break':('#fff4d6','#f8e4b0'),'meeting':('#ffe6f0','#fcd0e2'),'dev':('#dcecf0','#c0dae2')}
 STRIP={'anthropic':'#ffd2ac','openai':'#b4e8c8','google':'#b8d6f8','xai':'#d6c6f4','open':'#a4b4ca','other':'#d0d6e2','desk':'#aee4ea'}
 THINGS=dict(alert=YEL,alertInk=INK,ink=INK,white=W,case='#e4e8f0',glass='#34507c',line='#a8e8c0',dim='#6c84ac',yellow=YEL,alarm='#ff8a7a',lit='#7cf09c',tick='#1e8a48',cross='#d8342c',zed=INK,smoke='#b4bccc',smoke2='#8089a0',wood=WOOD,woodLight=LIGHT,sofa='#7cc4e4',sofaBack='#4c9cc8')
 # one pattern per provider, soft enough to sit next to itself ten times
 ROOM={'anthropic':["................","................","...#............","..#.#...........","...#............","................","................","................","................","................","................","...........#....","..........#.#...","...........#....","................","................"],
 'openai':["####....","####....","####....","####....","....####","....####","....####","....####"],'google':["........",".##.....",".##.....","........","........",".....##.",".....##.","........"],'xai':["#......#",".#....#.","..#..#..","...##...","...##...","..#..#..",".#....#.","#......#"],
 'open':["..#.....",".###....","..#.....","........","......#.",".....###","......#.","........"],'other':["########","#.......","#.......","#.......","#.......","#.......","#.......","#......."],
-'break':["########","........","........","........","########","........","........","........"],'meeting':["........"]*3+["...##..."]*2+["........"]*3}
+'break':["########","........","........","........","########","........","........","........"],'meeting':["........"]*3+["...##..."]*2+["........"]*3,'dev':["........",".#......","..#.....",".#......","........",".....##.","........","........"]}
 def tiled(rows,back,colour):
     g=Img(len(rows[0]),len(rows),back); g.spr(0,0,rows,{'#':colour}); return g
 # ---- time of day: sky from the top down, far hills, near hills, cloud, sun or moon, its halo
@@ -105,9 +106,10 @@ def props():
     g=d['coffee']=Img(30,26); g.box(0,13,30,13,INK,WOOD); g.rect(1,14,28,2,W); g.rect(0,16,30,1,INK); g.rect(15,17,1,8,INK); g.px(12,20,YEL); g.px(18,20,YEL); g.box(3,2,11,12,INK,RED); g.rect(5,4,7,2,W); g.box(6,8,5,5,INK,W); g.box(18,9,5,5,INK,W); g.box(24,9,5,5,INK,W); g.px(20,6,W); g.px(26,6,W)
     g=d['game']=Img(26,26); g.box(1,17,24,9,INK,WOOD); g.box(3,1,20,14,INK,'#d4d8e4'); g.box(5,3,13,10,INK,'#4470b0'); g.rect(7,10,9,1,LEAF); g.rect(9,8,3,2,RED); g.rect(13,5,2,1,W); g.px(20,5,RED); g.px(20,8,INK); g.rect(8,15,2,2,INK); g.rect(16,15,2,2,INK); g.box(4,19,9,4,INK,W); g.rect(15,20,7,3,INK); g.px(17,21,RED); g.px(20,21,W)
     g=d['table']=Img(68,12); g.box(2,6,64,6,INK,WOOD); g.box(0,4,68,4,INK,LIGHT); [g.rect(x,4,5,1,W) for x in(10,23,40,53)]; g.box(32,0,5,5,INK,W); g.px(37,2,INK)
-    g=d['front']=Img(40,14); g.box(0,2,40,4,INK,W); g.box(1,5,38,9,INK,WOOD); g.box(14,7,12,5,INK,'#38b4c4'); g.rect(17,9,6,1,W); g.rect(4,8,7,3,DEEP); g.rect(29,8,7,3,DEEP); g.box(31,0,6,3,INK,YEL); return d
+    g=d['front']=Img(40,14); g.box(0,2,40,4,INK,W); g.box(1,5,38,9,INK,WOOD); g.box(14,7,12,5,INK,'#38b4c4'); g.rect(17,9,6,1,W); g.rect(4,8,7,3,DEEP); g.rect(29,8,7,3,DEEP); g.box(31,0,6,3,INK,YEL)
+    d.update(extras(SMALL,o=INK,wood=WOOD,top=W,dark=DEEP,case='#d4d8e4',shade='#a8b0c8',glass='#34507c',water='#8cc8f4',paper=W,bean=PINK,beanLight='#fcc8dc',beanDark='#d86c94',glow=LEAF,goods=[RED,YEL,BLU,W])); return d
 THEME=dict(id='retro',name='8-Bit',scale=6,tileColours=4,
     css={'--bg':'#cdeafa','--panel':'#fffdf4','--panel2':'#f1efe0','--ink':INK,'--muted':'#565e78','--line':INK,'--accent':'#2f62c4','--accentInk':W,'--good':'#1a7442','--bad':'#b82c2c'},
     fonts=dict(head="'Press Start 2P', monospace",body="VT323, monospace",bodySize=22),provider={p:dict(main=MAIN[p],dark=STRIP[p]) for p in MAIN},fps=3,icon=dict(n=29,style=icons.Flat(INK,{p:(c,MAIN[p],W,MAIN[p]) for p,c in dict(anthropic='#f07c44',openai='#4cc498',google='#4a8ce8',xai='#9a74e4',open='#6c7f9e',other='#a4aec0').items()})),
-    office=dict(wall=WALL,wallProps=['window','art','board','door','clock','shelf']),tower=dict(floor=FLOOR,lift=20),breakProps=['coffee','game','plant'],
+    office=dict(wall=WALL,wallProps=['window','art','board','door','clock','shelf']),tower=dict(floor=FLOOR,lift=20),breakProps=BREAK,
     crew=Pocket(INK,['#ffe2c4','#fccca0','#eab080','#d09464','#b47848','#9a6040'],FAMILY,THINGS,{'#b8602c':'#c06a34','#d9b25c':'#f0c050','#a3a2ad':'#b8b8c4','#7a4a2c':'#90583a'}),props=props,phases=lights(.8))

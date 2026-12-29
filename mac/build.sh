@@ -39,6 +39,8 @@ PLIST
 swiftc -O -gnone -target arm64-apple-macos13.5 -file-prefix-map "$PWD=." mac/main.swift -o "$app/Contents/MacOS/Agent Office"
 strip -x "$app/Contents/MacOS/Agent Office"
 cp "$node" "$app/Contents/MacOS/node"
+clang -O2 -target arm64-apple-macos13.5 mac/pty.c -o "$app/Contents/MacOS/pty" # the terminal's helper
+strip -x "$app/Contents/MacOS/pty"
 cp package.json "$app/Contents/Resources/"
 rsync -a --exclude test --exclude pretend server "$app/Contents/Resources/"
 rsync -a --exclude '*.test.js' --exclude 'mock.js*' web "$app/Contents/Resources/"
@@ -59,6 +61,7 @@ fi
 xattr -cr "$app"
 # Node keeps the signature of the people who made it. The rest has no paid Apple signature, so it is signed "ad hoc".
 codesign --verify "$app/Contents/MacOS/node"
+codesign --force --sign - "$app/Contents/MacOS/pty"
 codesign --force --sign - "$app"
 codesign --verify --deep --strict "$app"
 

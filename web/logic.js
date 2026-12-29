@@ -10,25 +10,22 @@ export function usedText(u) {
 }
 
 export const contextUsed = (u) => (u?.context && u.window ? Math.min(100, Math.round((u.context / u.window) * 100)) : null);
-// The two lines the popup shows before it is opened up: how full the chat is, and the plan limit closest to running out.
-export function gauges(u, plan) {
-  const full = contextUsed(u), top = plan?.limits.reduce((a, b) => (b.used > a.used ? b : a));
-  return {
-    context: { value: full, text: full !== null ? `${full}% full` : u?.context ? `${short.format(u.context)} tokens, size not reported` : 'not reported' },
-    plan: top ? { value: top.used, text: `${Math.round(top.used)}% used, ${top.label}${top.used >= 90 ? ', nearly gone' : ''}` } : null,
-  };
+// What the context bar opens up to: how much is in the chat, how much still fits, and when the tool sums it up by itself.
+export function contextLines(u) {
+  if (!u?.context) return ['This tool does not say how full the chat is.'];
+  return [`${short.format(u.context)} tokens in the chat now`,
+    u.window ? `${short.format(Math.max(0, u.window - u.context))} left of ${short.format(u.window)}` : 'Its tool does not say how many fit.',
+    u.compact ? `Sums itself up at about ${short.format(u.compact)}${u.compact > u.context ? `, ${short.format(u.compact - u.context)} from now` : ', soon'}` : u.window ? 'Its tool does not say when it sums itself up.' : ''].filter(Boolean);
 }
-export const contextText = (u) => (contextUsed(u) === null ? '' : `Context: ${short.format(u.context)} of ${short.format(u.window)} tokens`);
-// The plan this agent draws on. One run through another account (a local or keyed model) uses none of it.
-export const planFor = (a, plans = []) => (a.account ? undefined : plans.find((p) => p.id === a.harness));
-
+export const count = (n) => short.format(n);
 export const STATUS = { working: 'Working', thinking: 'Thinking', question: 'Has a question', input: 'Waiting for your input', alert: 'Needs your OK', done: 'Done', idle: 'Resting', error: 'Hit an error' };
 
 export const asks = (a) => ['question', 'input', 'alert'].includes(a.status);
 export const waits = (a) => asks(a) || a.status === 'error';
 export const isBusy = (a) => a.status === 'working' || a.status === 'thinking';
 // read: agent id -> the reply the user has seen, or null once the agent went back to work, so a same-worded one counts as new.
-export const unread = (read, a) => !isBusy(a) && !!a.line && read[a.id] !== a.line;
+// Employees answer their manager, so nobody has to read them before they may leave.
+export const unread = (read, a) => !a.parentId && !isBusy(a) && !!a.line && read[a.id] !== a.line;
 // `open` is whoever the user is looking at. One first met already resting is old news. -> whether `read` changed
 export function markRead(read, agents, open) {
   let changed = false;
@@ -43,18 +40,21 @@ export function markRead(read, agents, open) {
 // What to call someone: the name of the chat, or for an employee its job.
 export const titleOf = (a) => (a.parentId ? a.role : a.name) || a.name || a.label;
 export const describe = (a) => [titleOf(a), a.label, a.project, (STATUS[a.status] ?? a.status).toLowerCase()].join(', ');
+// "Gemini 3 Pro, from Gemini via Copilot CLI"
+export const runs = (a) => [a.modelLabel, a.role !== 'Manager' && !a.parentId && a.role, `${a.from ? `from ${a.from} ` : ''}via ${a.via}`].filter(Boolean).join(', ').replace(/^f/, (c) => (a.modelLabel ? c : 'F'));
 export const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 
 const hash = (text) => [...String(text)].reduce((h, c) => (Math.imul(h, 31) + c.codePointAt(0)) >>> 0, 7) % 9973;
 
 // Turns the list of agents into who sits together, by the places the server gave them. Every person, folder and table keeps
 // its position in the order for as long as it is there, whatever order the data arrives in; newcomers go to the end.
-// rooms = [{ id: <provider>, folders: [{ id, name, teams: [{ id, boss: is the manager at its desk, helpers, hot, load, look }] }] }]
+// rooms = [{ id, provider, name, folders: [{ id, provider, name, teams: [{ id, boss: is the manager at its desk, helpers, hot, load, look }] }] }]
+// A room is a provider with a box per folder or, with groupBy 'folder', a project (provider null) with a box per provider (name '').
 // meetings = [{ id, people, hot }], rest = [{ id, name, people }]; hot = who in the team needs the user, load = how many are busy
 export function makeSeating() {
   const since = new Map();
   let next = 0;
-  return (agents, providers) => {
+  return (agents, providers, groupBy) => {
     const byId = new Map(agents.map((a) => [a.id, a])), here = new Set();
     const seat = (key) => { here.add(key); if (!since.has(key)) since.set(key, next++); return since.get(key); };
     const root = (a) => {
@@ -74,8 +74,9 @@ export function makeSeating() {
       else if (a === boss && a.place === 'break') into(sofas, where, { key: `sofas ${where}`, name: a.project, people: [] }).people.push({ id: a.id, n: seat(`rest ${a.id}`) });
       else {
         const provider = providers.includes(boss.provider) ? boss.provider : 'other';
-        const room = into(rooms, provider, { key: `room ${provider}`, folders: new Map() });
-        const folder = into(room.folders, `${provider} ${where}`, { key: `folder ${provider} ${where}`, name: boss.project, teams: new Map() });
+        const room = groupBy === 'folder' ? into(rooms, `folder:${where}`, { key: `room folder:${where}`, provider: null, name: (where && boss.project) || 'No folder', folders: new Map() })
+          : into(rooms, provider, { key: `room ${provider}`, provider, name: '', folders: new Map() });
+        const folder = into(room.folders, `${provider} ${where}`, { key: `folder ${provider} ${where}`, provider, name: room.name ? '' : boss.project, teams: new Map() });
         const team = into(folder.teams, boss.id, { key: `team ${boss.id}`, boss: false, helpers: [], hot: [], load: 0, look: hash(boss.id) });
         if (a === boss) team.boss = true; else team.helpers.push({ id: a.id, n: seat(`helper ${a.id}`) });
         if (waits(a)) team.hot.push(a.id);
@@ -84,8 +85,9 @@ export function makeSeating() {
     }
     for (const key of since.keys()) if (!here.has(key)) since.delete(key);
     const inOrder = (list) => [...list].sort((a, b) => a.n - b.n).map(({ n, key, ...x }) => x), ids = (list) => inOrder(list).map((x) => x.id);
+    const place = (x) => (x.provider ? [...providers, 'other'].indexOf(x.provider) : 0), byProvider = (list) => [...list].sort((a, b) => place(a) - place(b));
     return {
-      rooms: [...new Set([...providers, 'other'])].filter((id) => rooms.has(id)).map((id) => ({ id, folders: inOrder(rooms.get(id).folders.values()).map((f) => ({ ...f, teams: inOrder(f.teams.values()).map((t) => ({ ...t, helpers: ids(t.helpers) })) })) })),
+      rooms: byProvider(inOrder(rooms.values())).map((r) => ({ ...r, folders: (r.provider ? inOrder : (l) => byProvider(inOrder(l)))(r.folders.values()).map((f) => ({ ...f, teams: inOrder(f.teams.values()).map((t) => ({ ...t, helpers: ids(t.helpers) })) })) })),
       meetings: inOrder(tables.values()).map((t) => ({ ...t, people: ids(t.people) })),
       rest: inOrder(sofas.values()).map((f) => ({ ...f, people: ids(f.people) })),
     };
@@ -106,28 +108,25 @@ export function only(seats, id) {
 
 const NONE = {};
 // Turns `can` into what the pop-up shows. Nothing that would fail gets a button; `why` says what is missing.
-// kind: answer | message | task | none. `to` is who receives a message: the agent, or its manager.
+// kind: answer | message | task | none. A button says who gets the text (`to`), when, and for a manager how it is put (`as`).
 export function actions(a, parent) {
   if (a.starting) return { kind: 'none', why: '' }; // a task is on its way to it
-  const can = a.can ?? NONE, boss = parent?.can ?? NONE;
-  const talk = (who, c, label, placeholder) => {
-    const buttons = [];
-    if (isBusy(who) || asks(who)) {
-      if (c.steer) buttons.push({ text: 'Steer now', when: 'now' });
-      if (c.queue) buttons.push({ text: 'Send when done', when: 'done' });
-    }
-    if (!buttons.length && c.send) buttons.push({ text: 'Send', when: 'now' });
-    return buttons.length ? { kind: 'message', to: who.id, label, placeholder, buttons } : null;
-  };
-  if (asks(a) && a.ask) {
-    if (can.answer) return { kind: 'answer' };
-    return { kind: 'none', why: a.why || 'Answer this one in its own chat.' };
+  const can = a.can ?? NONE;
+  const own = [];
+  if (isBusy(a) || asks(a)) {
+    if (can.steer) own.push({ text: 'Steer now', when: 'now', to: a.id });
+    if (can.queue) own.push({ text: 'Send when done', when: 'done', to: a.id });
   }
+  if (!own.length && can.send) own.push({ text: 'Send', when: 'now', to: a.id });
+  // An employee can always be asked about through its manager, also when it takes no messages itself.
+  const boss = parent?.can ?? NONE, active = parent && (isBusy(parent) || asks(parent)), when = active ? (boss.steer ? 'now' : boss.queue ? 'done' : '') : boss.send ? 'now' : '';
+  const through = when ? [{ text: 'Ask its manager', when, to: parent.id, as: 'about' }, ...(own.length ? [] : [{ text: 'Pass on to it', when, to: parent.id, as: 'pass' }])] : [];
+  const buttons = [...own, ...through], message = buttons.length ? { kind: 'message', label: isBusy(a) || parent ? 'Message' : 'Next message', buttons } : null;
+  // While it waits, there is always a way to say something else than an answer.
+  if (asks(a) && a.ask) return can.answer ? { kind: 'answer', buttons } : { ...(message || { kind: 'none' }), why: a.why || 'Answer this one in its own chat.' };
   // A manager with nothing to do gets a task. If it cannot take one, a new agent can do it instead.
   if (!parent && !isBusy(a) && !asks(a)) return { kind: 'task', to: a.id, can: !!can.send, why: can.send ? '' : a.why || 'It cannot take messages from here.' };
-  const own = isBusy(a) ? talk(a, can, 'Message', 'Type a message') : talk(a, can, 'Next message', 'What should it do next?');
-  const via = !own && parent && talk(parent, boss, 'Tell its manager', 'Type a message');
-  return own || via || { kind: 'none', why: a.why || parent?.why || 'It cannot take messages from here.' };
+  return message ? { ...message, why: asks(a) ? a.why || 'It waits for something its tool did not pass on. Open its chat to see it.' : '' } : { kind: 'none', why: a.why || parent?.why || 'It cannot take messages from here.' };
 }
 
 // ---- models

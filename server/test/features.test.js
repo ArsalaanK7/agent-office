@@ -91,28 +91,27 @@ test('delegation: tiers, the offer and a short note', () => {
   });
   assert.equal(providers.find(p => p.id === 'open').options[0].models[0].local, true);
   const both = { cheaper: true, local: true };
-  assert.deepEqual(offerOf(providers, { ...both, others: ['openai'] }, 'anthropic').map(m => m.model).sort(), ['gpt-6-luna', 'ollama/llama3']);
+  assert.deepEqual(offerOf(providers, { ...both, elsewhere: true }, 'anthropic').map(m => m.model).sort(), ['gpt-6', 'gpt-6-luna', 'ollama/llama3'], 'every model it could use, the choice is its own');
   const long = Array.from({ length: 8 }, (_, i) => ({ key: `opencode/some-long-model-name-${i}`, tier: 'local' }));
-  assert.ok(noteOf(both, long).split(/\s+/).length < 120);
+  assert.ok(noteOf(both, long).split(/\s+/).length < 140);
+  assert.match(noteOf(both, long, 'MY WORDS'), /^MY WORDS .*some-long-model-name-7/);
   assert.equal(noteOf({ cheaper: false, local: true }, []), '');
   assert.doesNotMatch(noteOf(both, []), /delegate tool/);
 });
 
-test('delegation: code goes only where the user said', () => {
+test('delegation: nothing leaves the company until the user switches it on', () => {
   const free = { id: 'opencode/deepseek-v4-flash-free', account: 'opencode' };
   const providers = buildProviders({
     claude: { canStart: true, models: [{ id: 'opus' }, { id: 'haiku' }] }, codex: { canStart: true, models: [{ id: 'gpt-6-luna' }] },
     opencode: { canStart: true, models: [free, { id: 'ollama/llama3', account: 'ollama' }, { id: 'lmstudio/qwen', account: 'lmstudio', remote: true }] },
   });
-  const models = (more, own) => offerOf(providers, { cheaper: true, local: false, others: [], ...more }, own).map(m => m.model).sort();
+  const models = (more, own) => offerOf(providers, { cheaper: true, local: false, elsewhere: false, ...more }, own).map(m => m.model).sort();
   const cases = [
     ['nothing by itself, not even free cloud models', {}, 'anthropic', []],
     ['nor for an agent of another maker', {}, 'openai', []],
     ['local models need only their switch', { local: true }, 'anthropic', ['ollama/llama3']],
-    ['a ticked provider, and only it', { others: ['openai'] }, 'anthropic', ['gpt-6-luna']],
-    ['ticking open models never brings local ones', { others: ['open'] }, 'anthropic', [free.id]],
-    ['remote "local" models count as cloud', { local: true, others: ['open'] }, 'anthropic', ['ollama/llama3', free.id]],
-    ['its own provider is the job of its own subagents', { others: ['anthropic'] }, 'anthropic', []],
+    ['switched on: every other provider, but no local ones', { elsewhere: true }, 'anthropic', ['gpt-6-luna', free.id]],
+    ['its own provider is the job of its own subagents', { elsewhere: true }, 'openai', ['haiku', free.id, 'opus']],
   ];
   for (const [what, more, own, want] of cases) assert.deepEqual(models(more, own), want, what);
   assert.equal(providers.find(p => p.id === 'open').options.flatMap(o => o.models).find(m => m.id === 'lmstudio/qwen').local, false);
@@ -348,5 +347,5 @@ test('a model that is switched off is never chosen for a new agent', () => {
   const option = p.options.find(o => o.harness === 'claude');
   assert.equal(p.route.model, 'haiku');
   assert.equal(modelFor('anthropic', option, ''), 'haiku');
-  assert.deepEqual(offerOf([p], { others: ['anthropic'] }, 'openai').map(m => m.model), ['haiku']);
+  assert.deepEqual(offerOf([p], { elsewhere: true }, 'openai').map(m => m.model), ['haiku']);
 });

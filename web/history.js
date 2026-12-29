@@ -1,5 +1,5 @@
 import { $, button, el, fill, lastPart, setText, sync, when } from './dom.js';
-import { badge } from './theme.js';
+import { mark } from './theme.js';
 
 // Every chat on this Mac, from every tool, newest first. The server reads them from the tools' own files.
 export function createHistory(app) {
@@ -54,7 +54,7 @@ export function createHistory(app) {
       setText(who.firstChild, x.name || 'Chat without a title'); who.firstChild.title = x.name;
       setText(who.lastChild, [x.removed && 'Removed', x.project, x.label, when(x.updatedAt)].filter(Boolean).join(', '));
       n.classList.toggle('removed', !!x.removed);
-      if (app.theme) badge(icon, app.theme, x.harness); icon.title = `via ${x.via}`;
+      if (app.theme) mark(icon, app.theme, x.provider); icon.title = `via ${x.via}`;
       setText(back, 'Bring back'); back.setAttribute('aria-label', `Bring back ${x.name}`); task.setAttribute('aria-label', `Give ${x.name} a task`);
       back.onclick = () => bring(x); task.onclick = () => bring(x, true);
     });

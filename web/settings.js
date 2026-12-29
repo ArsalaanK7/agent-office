@@ -1,5 +1,5 @@
 import { $, choices, el, fill, isMac, modal, setText, sync, tabs } from './dom.js';
-import { PHASES, isReady, modelEntries, optionId, plural } from './logic.js';
+import { PHASES, count, isReady, modelEntries, optionId, plural } from './logic.js';
 import { asIcon, badge, dress, loadFonts, loadTheme, paint, themeList } from './theme.js';
 import { createFolderPicker, createModelPicker } from './picker.js';
 import { connectNote, permissionOptions } from './talk.js';
@@ -80,7 +80,7 @@ export function createSettings(app) {
   const REST = { 15: '15 minutes', 60: '1 hour', 240: '4 hours', 1440: '1 day', 0: 'Always' };
   $('rest').onchange = () => change('rest', () => app.save({ restMinutes: +$('rest').value }));
   const saveHelp = (part) => change('help', () => app.save({ delegate: { ...app.state.settings.delegate, ...part } }));
-  for (const [id, key] of [['help-cheaper', 'cheaper'], ['help-local', 'local']]) $(id).onchange = () => saveHelp({ [key]: $(id).checked });
+  for (const [id, key] of [['help-cheaper', 'cheaper'], ['help-local', 'local'], ['help-elsewhere', 'elsewhere']]) $(id).onchange = () => saveHelp({ [key]: $(id).checked });
   function drawStaff() {
     const { settings, harnesses, providers, delegation } = app.state, local = providers.some((p) => p.options.some((o) => o.ready && o.models.some((m) => m.local)));
     fill($('break'), Object.entries(BREAK));
@@ -105,22 +105,28 @@ export function createSettings(app) {
     $('help-cheaper').checked = !!settings.delegate?.cheaper;
     $('help-local').checked = !!settings.delegate?.local && local; $('help-local').disabled = !local;
     setText($('help-local-why'), local ? 'They cost nothing, and nothing leaves this Mac.' : 'No model found on this Mac. Install Ollama from ollama.com and download a model with it. It shows up here by itself.');
-    // Companies whose models may get work from agents of others, and the way it would go. Models on this Mac have their own switch above.
-    const others = settings.delegate?.others ?? [], away = providers.map((p) => ({ p, o: p.options.find((o) => delegation?.via?.[p.id] && optionId(o) === optionId(delegation.via[p.id])) })).filter(({ o }) => o && !(o.models.length && o.models.every((m) => m.local)));
-    $('help-others').hidden = !away.length;
-    sync($('help-others').querySelector('ul'), away, ({ p }) => p.id, ({ p }) => {
-      const box = el('input', { type: 'checkbox', onchange: () => { const now = app.state.settings.delegate?.others ?? []; saveHelp({ others: box.checked ? [...now, p.id] : now.filter((x) => x !== p.id) }); } });
-      return el('li', {}, el('label', { className: 'check' }, box, el('span', {}, el('span'), el('small'))));
-    }, (n, { p, o }) => {
-      const [box, text] = n.firstChild.children;
-      box.checked = others.includes(p.id);
-      setText(text.firstChild, p.label); setText(text.lastChild, `Goes through ${o.label}.`);
-    });
+    $('help-elsewhere').checked = !!settings.delegate?.elsewhere;
+    setText($('help-elsewhere-why'), delegation?.offer?.length ? `They choose by themselves among: ${delegation.offer.map((p) => `${p.label} (${p.models.length})`).join(', ')}. Whoever they pick sees the task and your code. Untick single models under Providers.` : 'They choose by themselves. Whoever they pick sees the task and your code.');
     note($('help-note'), 'help');
-    const text = delegation?.note ?? '';
-    $('help-text').hidden = !text;
-    setText($('help-text').querySelector('p'), text);
-    setText($('help-size'), text ? `${plural(text.split(/\s+/).filter(Boolean).length, 'word')}, added once when an agent starts. Small and local models do not get it.` : 'New agents are not told anything about helpers.');
+    fill($('compact'), [0, 100_000, 200_000, 400_000, 600_000, 800_000].map((n) => [String(n), n ? `${count(n)} tokens` : 'Let the tool decide']));
+    if (document.activeElement !== $('compact')) $('compact').value = String(settings.compactAt ?? 0);
+    note($('compact-note'), 'compact');
+    for (const key of ['told', 'handoff']) {
+      const box = $(key), now = settings[key] ?? delegation?.[key] ?? '';
+      // What is being typed stays, whatever arrives from the server.
+      if (box.dataset.now !== now && (box.value === (box.dataset.now ?? '') || document.activeElement !== box)) { box.value = now; box.dataset.now = now; }
+      $(key + '-save').disabled = box.value === now;
+      $(key + '-reset').hidden = settings[key] == null;
+      note($(key + '-note'), key);
+    }
+    setText($('help-text').querySelector('p.text'), delegation?.note ?? '');
+    $('help-text').hidden = !delegation?.note;
+  }
+  $('compact').onchange = () => change('compact', () => app.save({ compactAt: +$('compact').value }), 'Saving', 'Saved. It counts from when an agent starts or wakes up.');
+  for (const key of ['told', 'handoff']) {
+    $(key).oninput = () => { $(key + '-save').disabled = $(key).value === $(key).dataset.now; };
+    $(key + '-save').onclick = () => change(key, () => app.save({ [key]: $(key).value }), 'Saving', 'Saved. New agents are told this.');
+    $(key + '-reset').onclick = () => { $(key).blur(); $(key).value = $(key).dataset.now; change(key, () => app.save({ [key]: null }), 'Saving', 'Back to the original text.'); };
   }
 
   // ---- first run
@@ -163,7 +169,15 @@ export function createSettings(app) {
 
   // ---- providers
   const rows = new Map(); // provider id -> its model picker
+  // The ticks as the user left them. A redraw while saving must not put the old ones back.
+  let ticks = null;
+  const offNow = () => ticks ?? app.state.settings.modelsOff ?? [];
+  async function tick(id, next) {
+    ticks = next;
+    if (!await change(id, () => app.save({ modelsOff: next })) && ticks === next) { ticks = null; update(); }
+  }
   function drawProviders() {
+    if (ticks && JSON.stringify(ticks) === JSON.stringify(app.state.settings.modelsOff)) ticks = null;
     const t = app.theme, { providers, settings } = app.state;
     sync($('providers').querySelector('.rows'), providers.filter(isReady), (p) => p.id, (p) => {
       const picker = createModelPicker(app, { name: `Model for ${p.label}`, others: false,
@@ -184,14 +198,14 @@ export function createSettings(app) {
         setText(k.lastChild.lastChild, o.why);
       });
       // One tick for each model. With several tools, each has its own list to open.
-      const ways = p.options.filter((o) => o.ready && o.models.length), off = settings.modelsOff ?? [], nested = ways.length > 1;
+      const ways = p.options.filter((o) => o.ready && o.models.length), off = offNow(), nested = ways.length > 1;
       const count = (list) => { const ids = new Set(list.map((m) => m.id)); return `${[...ids].filter((id) => !off.includes(id)).length} of ${ids.size}`; };
       models.hidden = !ways.length;
       setText(models.firstChild, `Models for new agents: ${count(ways.flatMap((o) => o.models))}`);
       sync(models.lastChild, ways, (o) => `${nested} ${optionId(o)}`, () => el('li', {}, nested ? el('details', {}, el('summary'), el('ul')) : el('ul')), (li, o) => {
         if (nested) setText(li.firstChild.firstChild, `${o.label}: ${count(o.models)}`);
         sync(nested ? li.firstChild.lastChild : li.firstChild, o.models, (m) => m.id, (m) => {
-          const box = el('input', { type: 'checkbox', onchange: () => { const now = app.state.settings.modelsOff ?? []; change(p.id, () => app.save({ modelsOff: box.checked ? now.filter((x) => x !== m.id) : [...new Set([...now, m.id])] })); } });
+          const box = el('input', { type: 'checkbox', onchange: () => tick(p.id, box.checked ? offNow().filter((x) => x !== m.id) : [...new Set([...offNow(), m.id])]) });
           return el('li', {}, el('label', { className: 'check' }, box, el('span')));
         }, (row, m) => {
           const [box, text] = row.firstChild.children;
@@ -210,11 +224,12 @@ export function createSettings(app) {
 
   // ---- tools
   function drawTools() {
+    drawMcp();
     const logins = (h) => [...new Set(app.state.providers.flatMap((p) => p.options).filter((o) => o.harness === h.id && o.ready && o.account).map((o) => o.label.replace(`${h.label}, `, '')))];
     sync($('tools').querySelector('.rows'), [...app.state.harnesses].sort((a, b) => b.installed - a.installed), (h) => h.id, () => el('section', {},
       el('canvas'),
       el('div', { className: 'main' }, el('h3'), el('p'), el('p', { className: 'warn' }),
-        el('div', { className: 'opens' }, el('span', {}, 'Open chats in'), el('div', { className: 'switch', role: 'group', 'aria-label': 'Open chats in' }, el('button', { type: 'button' }, 'Command line'), el('button', { type: 'button' })), el('p', { className: 'hint' })),
+        el('div', { className: 'opens' }, el('span', {}, 'Open chats in'), el('div', { className: 'switch', role: 'group', 'aria-label': 'Open chats in' }, el('button', { type: 'button' }, 'Terminal here'), el('button', { type: 'button' }, 'Terminal app'), el('button', { type: 'button' })), el('p', { className: 'hint' })),
         el('button', { type: 'button' }), el('p', { className: 'hint' }), el('p', { role: 'status' }))),
     (n, h) => {
       badge(n.firstChild, app.theme, h.id, 3);
@@ -223,17 +238,17 @@ export function createSettings(app) {
       setText(facts, !h.installed ? (h.why ? '' : 'Not installed') : [`Installed${h.version ? ' ' + h.version : ''}`, can && (h.connected ? 'connected' : 'not connected'), accounts.length && `signed in to ${accounts.join(' and ')}`].filter(Boolean).join(', '));
       setText(why, h.why ?? '');
       why.className = h.installed ? 'warn' : 'hint';
-      opens.hidden = !h.installed || !h.app?.installed;
-      opens.children[1].hidden = !!h.app?.why;
-      setText(opens.firstChild, h.app?.why ? 'Chats open in the command line.' : 'Open chats in');
-      if (h.app?.installed) {
-        const wanted = app.state.settings.openIn?.[h.id], [cli, own] = opens.children[1].children;
-        setText(own, h.app.label);
-        for (const [b, where] of [[cli, 'cli'], [own, 'app']]) {
+      opens.hidden = !h.installed;
+      setText(opens.firstChild, 'Offer first for its chats');
+      if (h.installed) {
+        const wanted = app.state.settings.openIn?.[h.id], [here, cli, own] = opens.children[1].children;
+        own.hidden = !h.app?.installed;
+        setText(own, h.app?.label ?? '');
+        for (const [b, where] of [[here, 'here'], [cli, 'cli'], [own, 'app']]) {
           b.setAttribute('aria-pressed', String(wanted === where));
           b.onclick = () => change(h.id, () => app.save({ openIn: { ...app.state.settings.openIn, [h.id]: where } }));
         }
-        setText(opens.lastChild, h.app.why || (wanted ? '' : 'Asks you the first time.'));
+        setText(opens.lastChild, h.app?.note ?? '');
       }
       button.hidden = !can;
       setText(button, `${h.connected ? 'Disconnect' : 'Connect'} ${h.label}`);
@@ -244,7 +259,16 @@ export function createSettings(app) {
     });
   }
 
+  // ---- MCP servers, given to every agent started here
+  $('mcp-add').onclick = async () => { if (await change('mcp', () => app.api.call('POST', '/mcp', { add: $('mcp-text').value }), 'Saving', 'Added. New agents can use it.')) $('mcp-text').value = ''; };
+  function drawMcp() {
+    sync($('mcp-list'), app.state.mcp ?? [], (s) => s.name, (s) => el('li', {}, el('b'), el('span', { className: 'hint' }), el('button', { type: 'button', className: 'quiet', 'aria-label': `Remove ${s.name}`, onclick: () => change('mcp', () => app.api.call('POST', '/mcp', { remove: s.name }), 'Saving', 'Removed.') }, 'Remove')), (n, s) => { setText(n.children[0], s.name); setText(n.children[1], s.what); });
+    note($('mcp-note'), 'mcp');
+  }
+
   // ---- look
+  const groups = choices('Rooms', [{ id: 'provider', label: 'By provider' }, { id: 'folder', label: 'By project' }], (groupBy) => change('group', () => app.save({ groupBy })));
+  $('group').append(groups.node);
   fill($('time'), [['auto', "Follow this Mac's clock"], ...Object.entries(PHASES)]);
   $('time').onchange = () => app.setTime($('time').value);
   // A character or an icon, for each provider in the theme that is on.
@@ -267,6 +291,8 @@ export function createSettings(app) {
     note($('cast-note'), 'cast');
   }
   function drawLook() {
+    groups.draw(app.state.settings.groupBy ?? 'provider');
+    note($('group-note'), 'group');
     drawCast();
     if (document.activeElement !== $('time')) $('time').value = app.time;
     note($('look-note'), 'look');

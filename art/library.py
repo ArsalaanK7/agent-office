@@ -6,6 +6,7 @@ from original import on_wall
 from sky import BODY, body, lights, cloud
 import functools, random
 import icons
+from extras import BIG, BREAK, extras
 INK,WALNUT,BARK,OAK,PINE,PAPER,VELLUM,SKIN,BRASS,NIGHT,HAZE='#241c1a','#3f2c24','#6b4530','#935f3c','#c4935c','#f4e9d0','#d3bf96','#efc49c','#e3b24e','#1c2333','#bcd6e6'
 TINT=dict(anthropic=('#dc8452','#6f3d30'),openai=('#74b08c','#2e5446'),google=('#74a2d4','#304b76'),xai=('#ab8dc8','#53416a'),open=('#8799b0','#323d4d'),other=('#a9a193','#4d4842'),desk=(BRASS,OAK)); HOODIE='#4a5a70'
 GREEN,LEAF=TINT['openai'][1],TINT['openai'][0]; SLATE,STONE=TINT['open'][0],TINT['other'][0]
@@ -211,7 +212,7 @@ def shelf(g):
     g.rect(1,5,52,1,BRASS)
     for x in(32,41): g.rect(x-1,5,4,37,INK); g.rect(x,5,2,37,PINE)
     for y in range(9,41,5): g.rect(34,y,7,2,PINE); g.rect(34,y+2,7,1,INK)
-WEAVE=dict(anthropic=WALNUT,openai=TINT['open'][1],google=TINT['xai'][1],xai=HOODIE,open=NIGHT,other=WALNUT,meeting=VELLUM,**{'break':STONE})
+WEAVE=dict(anthropic=WALNUT,openai=TINT['open'][1],google=TINT['xai'][1],xai=HOODIE,open=NIGHT,other=WALNUT,meeting=VELLUM,dev=SLATE,**{'break':STONE})
 def level(wall):
     """Books run along the top of every floor, out of the way of the bubbles. The wall below stays empty."""
     g=Img(48,FLOOR,wall); g.rect(0,0,48,9,WALNUT); row(g,0,8,7,'bboogbo oobgbb',49); g.rect(0,8,48,1,OAK); g.rect(0,9,48,1,INK)
@@ -220,7 +221,7 @@ def props():
     d=badges(PAPER)
     g=d['wallTile']=Img(24,WALL,VELLUM); g.rect(0,0,24,2,BARK); g.rect(0,2,24,1,INK); g.rect(0,31,24,1,INK); g.rect(0,32,24,1,PINE); g.rect(0,33,24,8,OAK); g.rect(0,33,1,8,BARK); g.rect(0,40,24,1,BARK); g.rect(0,41,24,1,INK)
     g=d['floorTile']=Img(32,16,BARK); g.rect(0,7,32,1,WALNUT); g.rect(0,15,32,1,WALNUT); g.rect(8,0,1,7,WALNUT); g.rect(24,8,1,7,WALNUT)
-    for p,k in WEAVE.items(): c={'meeting':STONE,'break':VELLUM}.get(p) or TINT[p][1]; g=d['room.'+p]=Img(16,8,c); g.rect(3,2,3,1,k); g.rect(11,6,3,1,k); d['level.'+p]=level(c) # carpets, seen from above
+    for p,k in WEAVE.items(): c={'meeting':STONE,'break':VELLUM,'dev':HOODIE}.get(p) or TINT[p][1]; g=d['room.'+p]=Img(16,8,c); g.rect(3,2,3,1,k); g.rect(11,6,3,1,k); d['level.'+p]=level(c) # carpets, seen from above
     for p in PHASES: d['skyTile.'+p]=sky(p); d['window.'+p]=on_wall(26,lambda g: window(g,p),WALL)
     g=d['ground']=Img(48,10,STONE); g.rect(0,0,48,1,INK); g.rect(0,4,48,1,TINT['other'][1]); g.rect(0,5,48,5,TINT['other'][1]); g.rect(12,1,1,3,TINT['other'][1]); g.rect(36,1,1,3,TINT['other'][1])
     d['lift']=elevator(22,FLOOR,INK,WALNUT,OAK,PINE,PAPER,BARK,PAPER) # panelled wood
@@ -240,9 +241,10 @@ def props():
     g=d['table']=Img(88,21); bench(g,0,11,88,3,[(6,22),(33,22),(60,22)]); lampshade(g,39,13) # the reading table
     for x in(11,27,52,68): g.rect(x+1,12,8,1,PAPER); g.rect(x,13,9,1,PAPER)
     g=d['front']=Img(56,19); bench(g,0,4,56,3,[(4,14),(21,14),(38,14)])
-    g.box(44,2,7,4,INK,BRASS,1); g.box(3,0,12,5,INK,TINT['anthropic'][0]); g.rect(4,2,10,1,PAPER); g.rect(4,3,10,1,TINT['google'][0]); return d
+    g.box(44,2,7,4,INK,BRASS,1); g.box(3,0,12,5,INK,TINT['anthropic'][0]); g.rect(4,2,10,1,PAPER); g.rect(4,3,10,1,TINT['google'][0])
+    d.update(extras(BIG,o=INK,wood=OAK,top=PINE,dark=BARK,case=PINE,shade=OAK,glass=WALNUT,water=HAZE,paper=PAPER,bean=GREEN,beanLight=LEAF,beanDark=NIGHT,glow=BRASS,goods=[TINT['anthropic'][0],BRASS,TINT['google'][0],PAPER])); return d
 THEME=dict(id='library',name='The Library',scale=4,maxColours=24,
     css={'--bg':INK,'--panel':WALNUT,'--panel2':BARK,'--ink':PAPER,'--muted':VELLUM,'--line':INK,'--accent':BRASS,'--accentInk':INK,'--good':LEAF,'--bad':TINT['anthropic'][0]},
     fonts=dict(head="'Pixelify Sans', monospace",body="VT323, monospace",bodySize=22),provider={p:dict(main=a,dark=b if p!='desk' else BARK) for p,(a,b) in TINT.items()},fps=4,
     icon=dict(n=27,style=icons.Flat(INK,{p:(a,b if p!='open' else HOODIE,PAPER) for p,(a,b) in TINT.items()})),
-    office=dict(wall=WALL,wallProps=['window','art','board','door','clock','shelf']),tower=dict(floor=FLOOR,lift=22),breakProps=['coffee','game','plant'],crew=Library(),props=props,phases=lights())
+    office=dict(wall=WALL,wallProps=['window','art','board','door','clock','shelf']),tower=dict(floor=FLOOR,lift=22),breakProps=BREAK,crew=Library(),props=props,phases=lights())
