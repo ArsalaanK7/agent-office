@@ -6,8 +6,16 @@ import AppKit
     private static var hour: UInt64 { UInt64(Date().timeIntervalSince1970 / 3600) }
     // A number for this hour, a different one for each egg.
     private static func roll(_ egg: UInt64) -> UInt64 { var x = (hour &+ egg << 32) &* 0x9E3779B97F4A7C15; x ^= x >> 29; x &*= 0xBF58476D1CE4E5B9; return x ^ (x >> 32) }
-    // The duck: about one hour in twelve, on one manager's desk only.
-    static func duckDesk(_ desks: [String]) -> String? { desks.isEmpty || roll(1) % 12 != 0 ? nil : desks.sorted()[Int(roll(2) % UInt64(desks.count))] }
+    // The duck: about one hour in twelve, on one manager's desk only. It stays ten minutes at most, and leaves with its manager.
+    private static var perch: (hour: UInt64, id: String, until: Date)?
+    static func duckDesk(_ desks: [String], now: Date = Date()) -> (id: String, until: Date)? {
+        if perch?.hour != hour {
+            guard !desks.isEmpty, roll(1) % 12 == 0 else { return nil }
+            perch = (hour, desks.sorted()[Int(roll(2) % UInt64(desks.count))], now + 600)
+        }
+        guard let p = perch, now < p.until, desks.contains(p.id) else { return nil }
+        return (p.id, p.until)
+    }
     // The initials, about one hour in eight: on a mug on a manager's desk, or written on a whiteboard.
     static func initialled(_ desks: [String], _ boards: Int) -> (desk: String?, board: Int?) {
         let n = desks.count + boards

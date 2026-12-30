@@ -552,13 +552,14 @@ enum Geometry {
     private struct Part { var id: String, blocks: [Block], w: Int, look = 0 }
     private struct Cell { var id: String, kind = BoxKind.shared, room: String? = nil, name: String? = nil, provider: String? = nil, text = "", w: Int, blocks: [Block] = [], names: [String]? = nil, teams: [Part]? = nil, look = 1, meeting: Table? = nil, plant = false; var place: String { room ?? id } }
 
+    static let DIRT = 24 // the ground between the front desk's floor and the basement
     // Floors from the bottom up, each a row of cells. The lowest is the basement, under the street: the developer room.
     // A folder is one cell with its teams in a line: the manager at the left,
     // its employees to its right. Folders of one provider share a floor as long as they fit.
     static func tower(_ crew: Seats, _ given: Options) -> Picture {
         let o = withDeveloper(given)
         let desk = o.desk, rest = o.rest, side = o.lift + 3, full = o.w - 2 * EDGE - side, tall = max(o.floor, o.boss.h, o.helper.h, rest.h + o.tag2 - o.tag, o.meet.h + o.tag2 - o.tag, desk.h) // names in two lines reach down into the room
-        let pitch = tall + o.head + o.tag, under = o.all ? 0 : 1, low = under * (tallest(musts("dev", o)) + o.head), street = under > 0 ? 1 : o.size["ground"]!.h, roof = EDGE + o.size["roof"]!.h // low: the least height of the basement; street: what shows below it
+        let pitch = tall + o.head + o.tag, under = o.all ? 0 : 1, low = under * (tallest(musts("dev", o)) + o.head), street = under > 0 ? 1 : o.size["ground"]!.h, dirt = under * DIRT, roof = EDGE + o.size["roof"]!.h // low: the least height of the basement; street: what shows below it
         func least(_ id: String) -> Int { sum(musts(id, o)) { $0.w + AIR } + AIR }
         func rests(_ floors: [[Cell]]) -> Int { floors.filter { $0[0].id == "break" }.count }
         let breakNames = o.breakProps + ["window"], upstairs = breakNames.filter { $0 != "snackbar" }, plant = musts("meeting", o)[0]
@@ -608,19 +609,19 @@ enum Geometry {
         }
         // Only as wide as the crew needs: some sky stays beside the tower. Wider only when that saves floors that do not fit.
         let slim = min(full, max(2 * o.minRoom + 1, Int((Double(full) * (o.all ? 1 : 0.86)).rounded(.down))))
-        func high(_ n: Int) -> Int { street + low + (n - under) * pitch }
+        func high(_ n: Int) -> Int { street + dirt + low + (n - under) * pitch }
         var inner = slim, floors = build(inner)
         // One that scrolls is always full width, so that it does not change back and forth.
         if high(floors.count) + roof > o.h || rests(floors) > 1 || crew.rooms.contains(where: { r in floors.filter { $0[0].room == r.id }.count > 1 }) { let more = build(full); if more.count < floors.count || o.most > 0 { inner = full; floors = more } }
 
-        let fits = high(floors.count) <= o.h, ok = fits || high(floors.count) + roof <= o.most, cellar = under * max(low, min(o.floor + o.head, fits ? o.h - street - (floors.count - under) * pitch : Int.max)), h = max(o.h, high(floors.count) + (fits ? 0 : cellar - low + roof)), w = inner + side, left = over(o.w - w, 2), ground = h - street - cellar // the basement is as high as a floor when there is height left, or the tower scrolls anyway
+        let fits = high(floors.count) <= o.h, ok = fits || high(floors.count) + roof <= o.most, cellar = under * max(low, min(o.floor + o.head, fits ? o.h - street - dirt - (floors.count - under) * pitch : Int.max)), h = max(o.h, high(floors.count) + (fits ? 0 : cellar - low + roof)), w = inner + side, left = over(o.w - w, 2), ground = h - street - cellar - dirt // the basement is as high as a floor when there is height left, or the tower scrolls anyway
         let out = Picture(w: o.w, h: h)
         out.ground = ground; out.ok = ok; out.cost = !o.all && rests(floors) > 1 ? 1 : nil; out.need = Double(high(floors.count)) / Double(o.h)
         var named: [String: Int] = [:], count: [String: Int] = [:] // room -> its lowest floor, which has the button to maximise it
         for row in floors { for id in Set(row.map(\.place)) { count[id, default: 0] += 1 } }
         out.floors = count
         for (n, var cells) in floors.enumerated() {
-            let below = n < under, base = below ? ground + cellar : ground - (n - under) * pitch, top = below ? ground : base - pitch, y = below ? top + o.head : base - tall
+            let below = n < under, base = below ? ground + dirt + cellar : ground - (n - under) * pitch, top = below ? ground + dirt : base - pitch, y = below ? top + o.head : base - tall
             out.lifts.append(Thing(name: "lift", x: left + 1, y: base - o.floor, w: o.lift, h: o.floor))
             var extra = inner - wide(cells), x = left + side - 1
             for i in cells.indices {
@@ -654,7 +655,7 @@ enum Geometry {
                 x += c.w + 1
             }
         }
-        out.building = Thing(name: "", x: left, y: ground - (floors.count - under) * pitch, w: w, h: (floors.count - under) * pitch + cellar)
+        out.building = Thing(name: "", x: left, y: ground - (floors.count - under) * pitch, w: w, h: (floors.count - under) * pitch + dirt + cellar)
         return out
     }
 

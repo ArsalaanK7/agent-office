@@ -73,6 +73,9 @@ let SHARED = ["desk": "Front desk", "break": "Break room", "meeting": "Meeting r
                 }
             }
             fill(t.line, box(b.x, b.y, b.w, b.h))
+            if let dev = m.boxes.first(where: { $0.id == "dev" }) { // the ground shows through the tower, over the basement
+                tile("ground", b.x, ground, b.w, gh); tile("earth", b.x, ground + gh, b.w, dev.y - ground - gh)
+            }
             for l in m.lifts { put("lift", l.x, l.y) }
             for r in m.boxes {
                 fill(colour(r).dark, box(r.x, r.floor - tag, r.w, r.y + r.h - r.floor + tag))
