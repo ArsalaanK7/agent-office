@@ -281,8 +281,16 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
                 secrets.append(balloon)
             }
         }
-        if let id = Eggs.scratched(m.boxes.filter { $0.kind != .folder }.map(\.id)), let b = m.boxes.first(where: { $0.id == id }) {
-            secrets.append(Eggs.words(Eggs.initials, CGPoint(x: CGFloat(b.x + b.w) * s - 56, y: CGFloat(b.y + b.h) * s - 4), .monospacedSystemFont(ofSize: 10, weight: .bold), t.muted.withAlphaComponent(0.55)))
+        let boards = m.props.filter { $0.name == "board" }, ask = Eggs.initialled(m.workers.filter { $0.kind == .boss }.map(\.id), boards.count)
+        if let id = ask.desk, let w = m.workers.first(where: { $0.id == id }) { // the other end of the desk from the duck
+            secrets.append(Eggs.mug(CGRect(x: CGFloat(w.x + w.w) * s - 34, y: CGFloat(w.y + w.h) * s - 25, width: 34, height: 18)))
+        }
+        if let i = ask.board {
+            let b = boards[i]
+            secrets.append(Eggs.words(Eggs.initials, CGPoint(x: CGFloat(b.x) * s + 8, y: CGFloat(b.y + 20) * s), .monospacedSystemFont(ofSize: 9, weight: .bold), .black))
+        }
+        if Eggs.sweeping, let w = m.workers.first(where: { $0.kind == .desk }) { // beside her head
+            secrets.append(Eggs.minesweeper(CGRect(x: CGFloat(w.x) * s + 48, y: CGFloat(w.y) * s - 4, width: 56, height: 41)))
         }
         plates.show(atTable + secrets, backing, sharp: sharp)
 
