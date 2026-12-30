@@ -1,7 +1,7 @@
 // One client for every tool that speaks the Agent Client Protocol (agentclientprotocol.com) over stdio:
 // opencode, Copilot CLI, Grok Build and Antigravity. Each adapter only says how its tool differs.
 import { ALLOW, formAsk, showAll } from './asks.js';
-import { clip, lastWords, LEAVE, MINUTE, pageList, plain, Problem, programs, ps, rpc, run, stays, which } from './lib.js';
+import { clip, lastWords, GONE, MINUTE, pageList, plain, Problem, programs, ps, rpc, run, stays, which } from './lib.js';
 import { autoAllows } from './rules.js';
 import { planOf, STEPS } from './steps.js';
 
@@ -252,7 +252,7 @@ export const acpAdapter = tool => ctx => {
         const closed = !!tool.goesOn && !a.parentId && a.status === 'idle' && !elsewhere;
         out.push({ harness: tool.id, closed, can: { open: !a.parentId, send: closed }, why: a.parentId || closed ? '' : elsewhere || 'It was started in another window. Open the chat to reply.', cli: a.parentId ? null : cli(a.id.slice(tool.id.length + 1)), ...a });
       }
-      return out.filter(a => !(a.parentId && a.status === 'done' && Date.now() - a.updatedAt > LEAVE));
+      return out.filter(a => !(a.parentId && a.status === 'done' && Date.now() - a.updatedAt > GONE));
     },
     plan: tool.plan && (() => tool.plan(which(tool.bin), ctx)),
     history: async () => (which(tool.bin) && await tool.history?.(ctx)) || [],

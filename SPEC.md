@@ -29,8 +29,8 @@ This is the contract between three builders (engine, art, interface). It replace
 1. **Meeting room**, only while one of these is true; the room does not exist otherwise:
    - a manager has a working employee from a **different provider**: the manager and those employees sit at one table; its other employees stay at their desks;
    - a **review** is running (section 9): the developer agent and its reviewer sit at one table.
-2. **Break room**: a manager that has slept (a minute after it finished) for at least `settings.breakMinutes` (default 15; choices 1, 5, 15, 30, 60), for `settings.restMinutes` after that (default 60; choices 15 minutes, 1 hour, 4 hours, 1 day, always). After that it leaves the scene and is found in History. A finished manager the user pinned (to its desk or to the break room) stays there for good instead.
-3. **Its provider's room**: everyone else. Finished employees leave after 3 minutes.
+2. **Break room**: a manager that has slept (`settings.sleepMinutes` after it finished, default 1, 1 to 300; it is greyed out from then on) for at least `settings.breakMinutes` (default 15; choices 1, 5, 15, 30, 60), for `settings.restMinutes` after that (default 60; choices 15 minutes, 1 hour, 4 hours, 1 day, always). After that it leaves the scene and is found in History. A finished manager the user pinned (to its desk or to the break room) stays there for good instead.
+3. **Its provider's room**: everyone else. Finished employees leave after 20 seconds, ones that failed after 3 minutes.
 The engine computes this once as `place: "desk"|"break"|"meeting"` plus `table: <id>`, in one pure tested function. The interface only draws it.
 
 ## 5. State
@@ -180,7 +180,7 @@ Seats: `x` runs from the table's left edge to the visible `meet` box; the first 
 - **Agent.** `said`: the last reply with its Markdown, at most 3000 characters. `from`: whose model, for "from X via Y". `used.compact`: the tokens at which the tool sums the chat up.
 - **Settings.** `groupBy: provider|folder`, `compactAt` (0: the tool decides), `openIn` also takes `here`.
 - **Rooms.** `groupBy: folder` gives one room per project with a box per provider in it. The front desk, break room, meeting room and developer room always hold at least a plant; the break room always has its snack bar.
-- **Steady rooms.** A meeting lasts 3 minutes (`LEAVE`) longer than its work, or than the last step of its review, unless the user sends the manager away. A new room takes the place of an emptied one, else a part of the room where that costs least; one that has outgrown its place moves alone. The picture is cut anew only when none of that fits (`follow` in `web/layout.js`).
+- **Steady rooms.** A meeting lasts 20 seconds (`GONE`) longer than its employees' work, and 3 minutes (`LEAVE`) longer than the last step of its review, unless the user sends the manager away. A new room takes the place of an emptied one, else a part of the room where that costs least; one that has outgrown its place moves alone. The picture is cut anew only when none of that fits (`follow` in `web/layout.js`).
 - **Basement.** In the tower the developer room is the basement: a floor of its own under the street, lower than the others, in the brick of `level.dev` with the tile `earth` around it. `ground` in the layout's answer is where the street lies. A maximised room has none.
 - **Pop-up.** A click anywhere else in the window closes it, after that click did what it does (`ClickAway` in `RootView.swift`, `away` in `web/app.js`). Not the click that only wakes the window or closes a list.
 - **Furniture and signs.** Rooms get another line of furniture wherever one fits in height (`lineUp`), the front desk's room also a column beside the desk. In the tower a room's sign is a solid bar in its full colour. Who sleeps outside the break room is drawn duller.

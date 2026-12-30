@@ -9,7 +9,7 @@ import * as devtools from './devtools.js';
 import * as git from './git.js';
 import { createHistory, pageOf } from './history.js';
 import { createLater } from './later.js';
-import { clip, createIndex, home, isDir, lastWords, LEAVE, limitOf, DOZE, MINUTE, plain, Problem, readJson, RECENT, useLoginPath, writePrivate } from './lib.js';
+import { clip, createIndex, home, isDir, lastWords, LEAVE, limitOf, MINUTE, plain, Problem, readJson, RECENT, useLoginPath, writePrivate } from './lib.js';
 import * as realMac from './mac.js';
 import { createMcp } from './mcp.js';
 import { atWork, running, seat, sharing, withHats } from './place.js';
@@ -75,7 +75,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
     kept: id => kept[id] || 0,
     // How long a finished chat stays in the office.
     // A pinned one stays for good. `id` may be `tool:`, for a list that takes one window for all its chats.
-    window: id => (settings.values.restMinutes && !Object.keys(pinned).some(p => (id.endsWith(':') ? p.startsWith(id) : p === id)) ? DOZE + (settings.values.breakMinutes + settings.values.restMinutes) * MINUTE : Infinity),
+    window: id => (settings.values.restMinutes && !Object.keys(pinned).some(p => (id.endsWith(':') ? p.startsWith(id) : p === id)) ? (settings.values.sleepMinutes + settings.values.breakMinutes + settings.values.restMinutes) * MINUTE : Infinity),
     privateJson(name, value) { const f = file(`mcp/${name}.json`); writePrivate(f, JSON.stringify(value)); return f; },
     // An empty folder, for the moments a tool must start somewhere but should find nothing. Chats in it are never shown.
     aside: file('empty'),
@@ -95,7 +95,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
       Object.assign(rec, { busy: false, error, updatedAt: now, finishedAt: now }, error && { line: error });
       save();
     },
-    rested: at => (Date.now() - at < DOZE ? 'done' : 'idle'),
+    rested: at => (Date.now() - at < settings.values.sleepMinutes * MINUTE ? 'done' : 'idle'),
     view: (rec, { steer = false, close = false } = {}) => ({
       id: `${rec.harness}:${rec.id}`, harness: rec.harness, account: rec.account, model: rec.model, name: rec.name, folder: rec.folder, owned: true,
       status: rec.pending.length ? statusOf(rec.pending[0].ask) : rec.error ? 'error' : rec.busy ? rec.phase : ctx.rested(rec.finishedAt),
@@ -266,7 +266,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
     if (stop) throw new Problem(stop.text, 409);
   }
   function state() {
-    const seated = seat(shaped(), { breakMinutes: settings.values.breakMinutes, restMinutes: settings.values.restMinutes, reviews: reviews.list, sent, pinned });
+    const seated = seat(shaped(), { sleepMinutes: settings.values.sleepMinutes, breakMinutes: settings.values.breakMinutes, restMinutes: settings.values.restMinutes, reviews: reviews.list, sent, pinned });
     const shares = shared();
     return {
       agents: seated.map(({ cliArgs, program, where, hat, ...a }) => ({ ...a, ...doing(a, hat), shares: shares.get(a.id) || [] })),
@@ -645,7 +645,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
       hidden = hidden.filter(x => x !== was);
       saveHidden();
     }
-    const rested = Date.now() - DOZE - settings.values.breakMinutes * MINUTE;
+    const rested = Date.now() - (settings.values.sleepMinutes + settings.values.breakMinutes) * MINUTE;
     let rec = owned.get(id);
     if (!rec) {
       keep(id);

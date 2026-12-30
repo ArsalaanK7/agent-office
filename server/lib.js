@@ -11,9 +11,9 @@ export class Problem extends Error {
 
 export const home = (...p) => path.join(os.homedir(), ...p);
 export const MINUTE = 60_000;
-export const DOZE = MINUTE; // a finished agent sits up this long, then sleeps
 export const RECENT = 30 * MINUTE; // sessions stay listed this long after their last activity
-export const LEAVE = 3 * MINUTE; // finished employees leave after this
+export const LEAVE = 3 * MINUTE; // how long a meeting, or an employee that failed, stays after it is over
+export const GONE = 20_000; // finished employees leave after this
 
 export const clip = (s, n = 280) => {
   s = String(s ?? '').replace(/\s+/g, ' ').trim();

@@ -226,6 +226,7 @@ private struct StaffPage: View {
             if s.alerts != "off" { AlertPreview() }
             Outcome(store, "alerts")
         }.field("Show an alert when an agent", hint: "A small card in the corner of the screen while Agent Office is not in front. You can answer right there, or click it to open the agent.")
+        Minutes(id: "sleep", key: "sleepMinutes", least: 1, now: s.sleepMinutes).field("Grey out after", hint: "How long a finished agent sits at its desk before it falls asleep. 1 to 300 minutes.")
         Minutes(id: "break", key: "breakMinutes", least: 1, now: s.breakMinutes).field("Go to the break room after", hint: "How long a finished agent sleeps at its desk. 1 to 300 minutes.")
         Minutes(id: "rest", key: "restMinutes", least: 0, now: s.restMinutes).field("Rest in the break room for", hint: "After that you find it in History. Up to 300 minutes, and 0 keeps it there.")
     }

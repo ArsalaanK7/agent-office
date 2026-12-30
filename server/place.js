@@ -1,5 +1,5 @@
 // Who sits where (SPEC section 4), in one pure function. The page only draws what this says.
-import { DOZE, LEAVE, MINUTE } from './lib.js';
+import { GONE, LEAVE, MINUTE } from './lib.js';
 
 export const atWork = a => ['working', 'thinking', 'question', 'input', 'alert'].includes(a.status);
 const finished = a => a.status === 'done' || a.status === 'idle';
@@ -26,8 +26,8 @@ export function sharing(agents, rootOf, reviews = []) {
 
 export const running = r => ['reviewing', 'fixing', 'paused'].includes(r.status);
 
-// Returns the agents still in the scene, each with `place` and `table`. A finished manager sleeps at its desk for `breakMinutes`, then rests for `restMinutes` (0: never leaves).
-export function seat(agents, { now = Date.now(), breakMinutes = 15, restMinutes = 60, reviews = [], sent = {}, pinned = {} } = {}) {
+// Returns the agents still in the scene, each with `place` and `table`. A finished manager falls asleep after `sleepMinutes`, sleeps at its desk for `breakMinutes`, then rests for `restMinutes` (0: never leaves).
+export function seat(agents, { now = Date.now(), sleepMinutes = 1, breakMinutes = 15, restMinutes = 60, reviews = [], sent = {}, pinned = {} } = {}) {
   const seats = new Map(); // id -> table, for the meeting room
   // Everybody stays a little after a meeting is over, so that the room does not come and go with every short errand.
   const recent = at => now - at <= LEAVE, sentAway = a => !pinned[a.id] && sent[a.id] >= a.updatedAt;
@@ -35,23 +35,23 @@ export function seat(agents, { now = Date.now(), breakMinutes = 15, restMinutes 
   for (const r of [...over, ...reviews.filter(running)]) for (const id of [r.developerId, r.reviewerId]) seats.set(id, r.id);
   for (const a of agents) if (over.some(r => r.id === seats.get(a.id)) && sentAway(a)) seats.delete(a.id);
   for (const m of agents.filter(a => !a.parentId)) {
-    const others = agents.filter(e => e.parentId === m.id && (atWork(e) || recent(e.updatedAt) && !sentAway(m)) && e.provider !== m.provider);
+    const others = agents.filter(e => e.parentId === m.id && (atWork(e) || now - e.updatedAt <= (e.status === 'error' ? LEAVE : GONE) && !sentAway(m)) && e.provider !== m.provider);
     if (!others.length) continue;
     const table = over.some(r => r.id === seats.get(m.id)) ? m.id : seats.get(m.id) || m.id; // a new meeting is not the review that just ended
     for (const a of [m, ...others]) seats.set(a.id, table);
   }
   const busyCrew = new Set(agents.filter(a => a.parentId && atWork(a)).map(a => a.parentId));
-  const tooOld = a => restMinutes > 0 && now - a.updatedAt > DOZE + (breakMinutes + restMinutes) * MINUTE;
+  const tooOld = a => restMinutes > 0 && now - a.updatedAt > (sleepMinutes + breakMinutes + restMinutes) * MINUTE;
   const out = agents.flatMap(a => {
     const table = seats.get(a.id) || null, at = place => [{ ...a, place, table, pinned: pinned[a.id] || '' }];
     if (table) return at('meeting');
-    if (a.parentId) return (finished(a) || a.status === 'error') && now - a.updatedAt > LEAVE ? [] : at('desk');
+    if (a.parentId) return (finished(a) || a.status === 'error') && now - a.updatedAt > (finished(a) ? GONE : LEAVE) ? [] : at('desk');
     if (busyCrew.has(a.id) || !(finished(a) || a.status === 'error')) return at('desk');
     // Pinned: it stays where the user put it, and never leaves. While at work it is at its desk whichever it is.
     if (pinned[a.id]) return at(pinned[a.id]);
     if (tooOld(a)) return [];
     // `sent`: the user moved it there. New activity is newer than that, so it goes back to its desk.
-    return at(sentAway(a) || finished(a) && now - a.updatedAt >= DOZE + breakMinutes * MINUTE ? 'break' : 'desk');
+    return at(sentAway(a) || finished(a) && now - a.updatedAt >= (sleepMinutes + breakMinutes) * MINUTE ? 'break' : 'desk');
   });
   const here = new Set(out.map(a => a.id));
   return out.filter(a => !a.parentId || here.has(a.parentId));

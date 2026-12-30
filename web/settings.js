@@ -92,7 +92,7 @@ export function createSettings(app) {
 
   // ---- agents: how long they rest, what they may do, who helps them
   // Minutes are typed. They are saved when the user leaves the box or presses Enter.
-  const MINUTES = { break: ['breakMinutes', 1], rest: ['restMinutes', 0] };
+  const MINUTES = { sleep: ['sleepMinutes', 1], break: ['breakMinutes', 1], rest: ['restMinutes', 0] };
   for (const [id, [key, least]] of Object.entries(MINUTES)) {
     $(id).onchange = () => {
       const n = Number($(id).value.trim() || NaN);
