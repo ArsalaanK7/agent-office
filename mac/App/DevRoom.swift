@@ -65,6 +65,7 @@ struct DevRoom: View {
                     default: if let a, a.git != nil { ChangesView(agent: a).id(a.id) } else { FolderGit(place: place) }
                     }
                 }.frame(maxWidth: .infinity, maxHeight: .infinity)
+                Text(Eggs.signed ? "\(Eggs.maker) · \(Eggs.initials)" : Eggs.maker).font(reading(12)).foregroundStyle(Color(t.muted)).padding(.horizontal, 10).padding(.vertical, 3).border(Color(t.muted).opacity(0.5)).frame(maxWidth: .infinity, alignment: .trailing).padding(.horizontal, 20).padding(.vertical, 6)
             }
             .foregroundStyle(Color(t.ink)).accessibilityElement(children: .contain).accessibilityLabel("Developer room")
             .onAppear {

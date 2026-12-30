@@ -111,7 +111,7 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
     private var spots: [String: Spot] = [:], order: [Spot] = [], rects: [CGRect] = []
     private var hovered: Spot?, pressed: Spot?, byKey = false
     private(set) var focused: String?
-    private var selected: String?, wanted: String?
+    private var selected: String?, wanted: String?, quacking = false
     private var clock: Timer?, watching = false, paused = false
 
     init(_ store: Store) {
@@ -266,7 +266,25 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
         } else { developer.removeFromSuperlayer() }
         // The tables come last: they stand in front of the people.
         tables.show(m.tables.map { Piece(CGRect(x: CGFloat($0.x) * s, y: CGFloat($0.y) * s, width: CGFloat($0.w) * s, height: CGFloat($0.h) * s), prop: t.prop("table")) }, backing, sharp: sharp)
-        plates.show(atTable, backing, sharp: sharp)
+
+        // The rare ones (see Eggs.swift). The duck goes after the workers, so a click on it is the duck's.
+        var secrets: [Piece] = []
+        if let id = Eggs.duckDesk(m.workers.filter { $0.kind == .boss }.map(\.id)), let w = m.workers.first(where: { $0.id == id }) {
+            let r = CGRect(x: CGFloat(w.x) * s, y: CGFloat(w.y + w.h) * s - 28, width: 30, height: 21)
+            secrets.append(Eggs.duck(r))
+            let x = spot("duck")
+            (x.look, x.label, x.help, x.rect, x.act) = (.button, "Rubber duck", "Rubber duck", r.offsetBy(dx: left, dy: 0), { [weak self] in self?.quack() })
+            here.append(x)
+            if quacking {
+                var balloon = Eggs.words(Self.quip, CGPoint(x: r.minX, y: r.minY - 2), t.bodyFont(t.rem), t.ink, back: t.panel)
+                balloon.rect.origin.x = max(0, min(r.minX, CGFloat(m.w) * s - balloon.rect.width))
+                secrets.append(balloon)
+            }
+        }
+        if let id = Eggs.scratched(m.boxes.filter { $0.kind != .folder }.map(\.id)), let b = m.boxes.first(where: { $0.id == id }) {
+            secrets.append(Eggs.words(Eggs.initials, CGPoint(x: CGFloat(b.x + b.w) * s - 56, y: CGFloat(b.y + b.h) * s - 4), .monospacedSystemFont(ofSize: 10, weight: .bold), t.muted.withAlphaComponent(0.55)))
+        }
+        plates.show(atTable + secrets, backing, sharp: sharp)
 
         // What each manager is doing hangs over its head, in front of the cloud that says it thinks.
         let doing = m.signs.compactMap { maker.step($0, self) }
@@ -293,6 +311,13 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
         }
         mark()
         hover()
+    }
+    private static let quip = "Quack! Have you tried explaining it?"
+    private func quack() {
+        guard !quacking else { return }
+        quacking = true; show()
+        NSAccessibility.post(element: self, notification: .announcementRequested, userInfo: [.announcement: Self.quip])
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in self?.quacking = false; self?.show() }
     }
     private func paint(_ m: Geometry.Picture, _ t: Theme) {
         let now = Art(theme: t.id, phase: store.phase, s: m.s, w: m.w, h: m.h, wall: m.o.wall, boxes: m.boxes, props: m.props)
