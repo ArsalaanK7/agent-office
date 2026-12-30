@@ -656,7 +656,8 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
     const rows = new Map((await everything()).map(r => [r.id, r]));
     for (const h of hidden) {
       if (h.deleted) rows.delete(h.id);
-      else if (!rows.has(h.id) && h.back) rows.set(h.id, { id: h.id, ...h.back, updatedAt: h.at });
+      // A chat whose folder is gone cannot come back, so it is not offered as one.
+      else if (!rows.has(h.id) && h.back && isDir(h.back.folder)) rows.set(h.id, { id: h.id, ...h.back, updatedAt: h.at });
     }
     for (const [id, r] of owned) if (!rows.has(id)) rows.set(id, { id, harness: r.harness, account: r.account, model: r.model, folder: r.folder, name: r.name, updatedAt: r.updatedAt });
     for (const [id, r] of owned) if (r.parent) rows.delete(id);
@@ -664,7 +665,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
   }
   // The same as the page lists them, each with where its text is.
   async function listed() {
-    const removed = new Set(hidden.filter(h => !h.deleted).map(h => h.id));
+    const removed = new Set(hidden.filter(h => !h.deleted && isDir(h.back?.folder)).map(h => h.id));
     return (await chats()).map(r => {
       const p = providerOf(r.model, r.harness);
       return { file: r.file, parse: adapters[r.harness]?.parse, log: owned.get(r.id)?.log, item: { id: r.id, provider: p, label: PROVIDERS[p], harness: r.harness, via: via(r.harness, r.account), name: names[r.id] || r.name || 'New chat', ...placeOf(r.folder), updatedAt: Math.round(r.updatedAt), removed: removed.has(r.id) } };
