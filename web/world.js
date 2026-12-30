@@ -198,6 +198,8 @@ export function createWorld(app) {
       if (out) n.style.setProperty('--flag', flagged(t, a.limit));
       n.classList.toggle('still', !isBusy(a) && !asks(a));
     }
+    // Asleep outside the break room: duller, so that nobody takes them for being at work.
+    n.classList.toggle('asleep', who.status === 'idle' && w.kind !== 'rest');
     if (n.title !== label) { n.title = label; n.setAttribute('aria-label', label); }
     paint(n.firstChild, t, { ...who, world: app.world, scale: s });
     // Seen from the other side of the table a character is mirrored, but what its bubble says must not be.
