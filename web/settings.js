@@ -37,7 +37,7 @@ export function createSettings(app) {
   const picks = new Map(); // row id -> the route the user just chose, until the server's state has it
   let page = 'defaults';
   const turn = (t) => { page = t; show(t); update(); if (t === 'look') themeCards(app, $('look').querySelector('.cards')); };
-  const show = tabs(['defaults', 'providers', 'tools', 'staff', 'look'], turn);
+  const show = tabs(['defaults', 'staff', 'helpers', 'texts', 'providers', 'tools', 'mcp', 'look'], turn);
 
   // Runs a change and says under its row how it went.
   async function change(id, request, busy = 'Saving', done = 'Saved') {
@@ -67,11 +67,27 @@ export function createSettings(app) {
   $('setup-again').onclick = () => { dialog.close(); openSetup(); };
   let folderSet;
   function drawDefaults() {
-    const { settings } = app.state;
+    const { settings, harnesses } = app.state;
     agents.draw(picks.has('agents') ? picks.get('agents') : agentsNow());
     if (folderSet !== settings.folder) { folderSet = settings.folder; folder.value = settings.folder === 'none' ? null : settings.folder; }
     folder.draw();
     note(agents.note, 'agents'); note($('d-folder-note'), 'folder');
+    const able = harnesses.filter((h) => h.installed && h.canStart);
+    setText($('modes-none'), able.length ? '' : 'No tool on this Mac can start agents yet.');
+    sync($('modes'), able, (h) => h.id, (h) => {
+      const row = choices(`Permissions for ${h.label}`, [], (mode) => change('mode ' + h.id, () => app.save({ permission: { ...app.state.settings.permission, [h.id]: mode } })));
+      const n = el('li', {}, el('canvas'), el('div', { className: 'who' }, el('b'), el('span')), row.node, el('p', { role: 'status' }));
+      n.draw = row.draw;
+      return n;
+    }, (n, h) => {
+      badge(n.firstChild, app.theme, h.id, 2);
+      setText(n.children[1].firstChild, h.label); setText(n.children[1].lastChild, h.auto?.note ?? '');
+      n.draw(settings.permission?.[h.id] ?? 'auto', permissionOptions(h));
+      note(n.lastChild, 'mode ' + h.id);
+    });
+    fill($('compact'), [0, 200_000, 400_000, 600_000, 800_000, 1_000_000].map((n) => [String(n), n ? `${count(n)} tokens` : 'Let the tool decide']));
+    if (document.activeElement !== $('compact')) $('compact').value = String(settings.compactWindow ?? 0);
+    note($('compact-note'), 'compact');
   }
 
   // ---- agents: how long they rest, what they may do, who helps them
@@ -87,39 +103,30 @@ export function createSettings(app) {
   const saveHelp = (part) => change('help', () => app.save({ delegate: { ...app.state.settings.delegate, ...part } }));
   for (const [id, key] of [['help-cheaper', 'cheaper'], ['help-local', 'local'], ['help-elsewhere', 'elsewhere']]) $(id).onchange = () => saveHelp({ [key]: $(id).checked });
   function drawStaff() {
-    const { settings, harnesses, providers, delegation } = app.state, local = providers.some((p) => p.options.some((o) => o.ready && o.models.some((m) => m.local)));
+    const { settings } = app.state;
     for (const [id, [key]] of Object.entries(MINUTES)) {
       if (document.activeElement !== $(id) && !notes.get(id)?.bad) $(id).value = String(settings[key]);
       note($(id + '-note'), id);
     }
-    const able = harnesses.filter((h) => h.installed && h.canStart);
-    setText($('modes-none'), able.length ? '' : 'No tool on this Mac can start agents yet.');
-    sync($('modes'), able, (h) => h.id, (h) => {
-      const row = choices(`Permissions for ${h.label}`, [], (mode) => change('mode ' + h.id, () => app.save({ permission: { ...app.state.settings.permission, [h.id]: mode } })));
-      const n = el('li', {}, el('canvas'), el('div', { className: 'who' }, el('b'), el('span')), row.node, el('p', { role: 'status' }));
-      n.draw = row.draw;
-      return n;
-    }, (n, h) => {
-      badge(n.firstChild, app.theme, h.id, 2);
-      setText(n.children[1].firstChild, h.label); setText(n.children[1].lastChild, h.auto?.note ?? '');
-      n.draw(settings.permission?.[h.id] ?? 'auto', permissionOptions(h));
-      note(n.lastChild, 'mode ' + h.id);
-    });
+  }
+  function drawHelpers() {
+    const { settings, providers, delegation } = app.state, local = providers.some((p) => p.options.some((o) => o.ready && o.models.some((m) => m.local)));
     $('help-cheaper').checked = !!settings.delegate?.cheaper;
     $('help-local').checked = !!settings.delegate?.local && local; $('help-local').disabled = !local;
     setText($('help-local-why'), local ? 'They cost nothing, and nothing leaves this Mac.' : 'No model found on this Mac. Install Ollama from ollama.com and download a model with it. It shows up here by itself.');
     $('help-elsewhere').checked = !!settings.delegate?.elsewhere;
     setText($('help-elsewhere-why'), delegation?.offer?.length ? `They choose by themselves among: ${delegation.offer.map((p) => `${p.label} (${p.models.length})`).join(', ')}. Whoever they pick sees the task and your code. Untick single models under Providers.` : 'They choose by themselves. Whoever they pick sees the task and your code.');
     note($('help-note'), 'help');
-    fill($('compact'), [0, 200_000, 400_000, 600_000, 800_000, 1_000_000].map((n) => [String(n), n ? `${count(n)} tokens` : 'Let the tool decide']));
-    if (document.activeElement !== $('compact')) $('compact').value = String(settings.compactWindow ?? 0);
-    note($('compact-note'), 'compact');
+  }
+  function drawTexts() {
+    const { settings, delegation } = app.state;
     for (const key of ['told', 'handoff']) {
       const box = $(key), now = settings[key] ?? delegation?.[key] ?? '';
       // What is being typed stays, whatever arrives from the server.
       if (box.dataset.now !== now && (box.value === (box.dataset.now ?? '') || document.activeElement !== box)) { box.value = now; box.dataset.now = now; }
       $(key + '-save').disabled = box.value === now;
       $(key + '-reset').hidden = settings[key] == null;
+      setText($(key + '-name'), { told: 'How to answer you', handoff: 'How to hand on work' }[key] + (settings[key] == null ? '' : ', changed by you'));
       note($(key + '-note'), key);
     }
     setText($('help-text').querySelector('p.text'), delegation?.note ?? '');
@@ -187,9 +194,9 @@ export function createSettings(app) {
         entries: () => { const now = app.provider(p.id); return modelEntries(app.state, app.order, { only: p.id, using: now.options.map((o) => ({ provider: p.id, harness: o.harness, account: o.account, model: '' })) }); },
         pick: (e) => choose(p.id, routeOf(e), () => saveRoute(routeOf(e))) });
       rows.set(p.id, picker);
-      return el('section', {}, el('span', { className: 'face' }, el('span', { className: 'sprite' })), el('div', { className: 'main' }, el('h3'), picker.node, el('p', { className: 'warn' }), el('p', { role: 'status' }), el('label', { className: 'open-with' }, el('span', {}, 'Open its agents in'), el('select', { onchange: (e) => change(p.id, () => app.save({ openWith: { [p.id]: e.target.value } })) })), el('ul', { className: 'more' }), el('details', {}, el('summary'), el('p', { className: 'hint' }, 'Only ticked models can be picked for new agents and helpers.'), el('ul'))));
+      return el('section', {}, el('span', { className: 'face' }, el('span', { className: 'sprite' })), el('div', { className: 'main' }, el('h3'), picker.node, el('p', { className: 'warn' }), el('p', { role: 'status' }), el('details', {}, el('summary'), el('label', { className: 'open-with' }, el('span', {}, 'Open its agents in'), el('select', { onchange: (e) => change(p.id, () => app.save({ openWith: { [p.id]: e.target.value } })) })), el('ul', { className: 'more' }), el('p', { className: 'hint' }, 'Only ticked models can be picked for new agents and helpers.'), el('ul'))));
     }, (n, p) => {
-      const face = n.firstChild, [title, , warn, status, opens, more, models] = n.lastChild.children, target = opens.lastChild, box = t.workers.boss, scale = Math.max(1, Math.round(90 / box.h));
+      const face = n.firstChild, [title, , warn, status, options] = n.lastChild.children, [head, opens, more, only, models] = options.children, target = opens.lastChild, box = t.workers.boss, scale = Math.max(1, Math.round(60 / box.h));
       paint(face, t, { provider: p.id, kind: 'boss', status: 'working', scale });
       setText(title, p.label + (settings.provider === p.id ? ', your default' : ''));
       const why = rows.get(p.id).draw(picks.get(p.id) ?? { provider: p.id, ...p.route }, 'Choose a model');
@@ -205,9 +212,9 @@ export function createSettings(app) {
       // One tick for each model. With several tools, each has its own list to open.
       const ways = p.options.filter((o) => o.ready && o.models.length), off = offNow(), nested = ways.length > 1;
       const count = (list) => { const ids = new Set(list.map((m) => m.id)); return `${[...ids].filter((id) => !off.includes(id)).length} of ${ids.size}`; };
-      models.hidden = !ways.length;
-      setText(models.firstChild, `Models for new agents: ${count(ways.flatMap((o) => o.models))}`);
-      sync(models.lastChild, ways, (o) => `${nested} ${optionId(o)}`, () => el('li', {}, nested ? el('details', {}, el('summary'), el('ul')) : el('ul')), (li, o) => {
+      only.hidden = !ways.length;
+      setText(head, ways.length ? `Options, ${count(ways.flatMap((o) => o.models))} models on` : 'Options');
+      sync(models, ways, (o) => `${nested} ${optionId(o)}`, () => el('li', {}, nested ? el('details', {}, el('summary'), el('ul')) : el('ul')), (li, o) => {
         if (nested) setText(li.firstChild.firstChild, `${o.label}: ${count(o.models)}`);
         sync(nested ? li.firstChild.lastChild : li.firstChild, o.models, (m) => m.id, (m) => {
           const box = el('input', { type: 'checkbox', onchange: () => tick(p.id, box.checked ? offNow().filter((x) => x !== m.id) : [...new Set([...offNow(), m.id])]) });
@@ -235,24 +242,28 @@ export function createSettings(app) {
     term.draw(app.state.settings.terminal ?? 'cli'); note($('term-note'), 'term');
     fill($('files-in'), [['', 'The developer room'], ...(app.state.editors ?? []).map((e) => [e.id, e.name])]);
     $('files-in').value = app.state.settings.filesIn ?? ''; note($('files-note'), 'files');
-    drawMcp();
     const logins = (h) => [...new Set(app.state.providers.flatMap((p) => p.options).filter((o) => o.harness === h.id && o.ready && o.account).map((o) => o.label.replace(`${h.label}, `, '')))];
-    sync($('tools').querySelector('.rows'), [...app.state.harnesses].sort((a, b) => b.installed - a.installed), (h) => h.id, () => el('section', {},
+    const rest = app.state.harnesses.filter((h) => !h.installed), missing = $('missing');
+    missing.hidden = !rest.length;
+    setText(missing.firstElementChild, `Not installed: ${rest.length}`);
+    for (const [rows, list] of [[$('tools').querySelector('.rows'), app.state.harnesses.filter((h) => h.installed)], [missing.lastElementChild, rest]]) sync(rows, list, (h) => h.id, () => el('section', {},
       el('canvas'),
-      el('div', { className: 'main' }, el('h3'), el('p'), el('p', { className: 'warn' }),
-        el('button', { type: 'button' }), el('p', { className: 'hint' }), el('p', { role: 'status' }))),
+      el('div', { className: 'main' }, el('h3'), el('p', { className: 'hint' }), el('p', { className: 'warn' }), el('p', { className: 'hint' }), el('p', { role: 'status' })),
+      el('button', { type: 'button' })),
     (n, h) => {
-      badge(n.firstChild, app.theme, h.id, 3);
-      const [name, facts, why, button, effect, status] = n.lastChild.children, can = h.installed && h.needsConnect, accounts = logins(h);
+      badge(n.firstChild, app.theme, h.id, 2);
+      const [name, facts, why, effect, status] = n.children[1].children, button = n.lastChild, can = h.installed && h.needsConnect, accounts = logins(h);
       setText(name, h.label);
       setText(facts, !h.installed ? (h.why ? '' : 'Not installed') : [`Installed${h.version ? ' ' + h.version : ''}`, can && (h.connected ? 'connected' : 'not connected'), accounts.length && `signed in to ${accounts.join(' and ')}`].filter(Boolean).join(', '));
       setText(why, h.why ?? '');
       why.className = h.installed ? 'warn' : 'hint';
       button.hidden = !can;
-      setText(button, `${h.connected ? 'Disconnect' : 'Connect'} ${h.label}`);
+      setText(button, h.connected ? 'Disconnect' : 'Connect');
+      button.title = can ? connectNote(h, !h.connected) : '';
+      button.setAttribute('aria-label', `${button.textContent} ${h.label}`);
       button.className = h.connected ? '' : 'go';
       button.onclick = () => { if (notes.get(h.id)?.text !== 'Working on it') change(h.id, () => app.connect(h, !h.connected), 'Working on it', h.connected ? 'Disconnected' : 'Connected'); };
-      setText(effect, can ? connectNote(h, !h.connected) : h.installed && !h.why ? 'Works without connecting.' : '');
+      setText(effect, can && !h.connected ? connectNote(h, true) : '');
       note(status, h.id);
     });
   }
@@ -311,7 +322,7 @@ export function createSettings(app) {
   function update() {
     if (!app.state || !app.theme) return;
     if (setup.open) drawSetup();
-    if (dialog.open) ({ defaults: drawDefaults, providers: drawProviders, tools: drawTools, staff: drawStaff, look: drawLook })[page]();
+    if (dialog.open) ({ defaults: drawDefaults, staff: drawStaff, helpers: drawHelpers, texts: drawTexts, providers: drawProviders, tools: drawTools, mcp: drawMcp, look: drawLook })[page]();
   }
 
   function open(which = page) {

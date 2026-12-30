@@ -44,8 +44,9 @@ export function tabs(names, pick) {
   names.forEach((t, i) => {
     $('tab-' + t).onclick = () => pick(t);
     $('tab-' + t).onkeydown = (e) => {
-      const step = { ArrowRight: 1, ArrowLeft: names.length - 1 }[e.key];
+      const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: names.length - 1, ArrowUp: names.length - 1 }[e.key];
       if (!step) return;
+      e.preventDefault();
       const to = names[(i + step) % names.length];
       pick(to);
       $('tab-' + to).focus();

@@ -26,26 +26,48 @@ private struct UsualModel: View {
 }
 
 struct SettingsSheet: View {
-    static let tabs = [(id: "defaults", label: "Defaults"), ("providers", "Providers"), ("tools", "Tools"), ("staff", "Agents"), ("look", "Look"), ("developer", "Developer")]
+    static let tabs = [(id: "defaults", label: "New agents"), ("staff", "Alerts and breaks"), ("helpers", "Helpers"), ("texts", "Instructions"), ("providers", "Providers"), ("tools", "Tools"), ("mcp", "MCP servers"), ("look", "Look"), ("developer", "Developer")]
     @Environment(Store.self) var store
     @State var page: String
     var body: some View {
         VStack(spacing: 0) {
             SheetHead(title: "Settings")
-            Tabs(tabs: Self.tabs, value: page) { page = $0 }
-            ScrollView {
-                VStack(alignment: .leading, spacing: 26) {
-                    switch page {
-                    case "providers": ProvidersPage()
-                    case "tools": ToolsPage()
-                    case "staff": StaffPage()
-                    case "look": LookPage()
-                    case "developer": DeveloperEditor().field("Your developer", hint: "The person in the developer room. Each theme draws them in its own colours.")
-                    default: DefaultsPage()
-                    }
-                }.padding(22).frame(maxWidth: .infinity, alignment: .leading)
-            }.id(page)
-        }.frame(width: 780, height: 720).onAppear { store.notes = [:] }
+            HStack(spacing: 0) {
+                SideTabs(tabs: Self.tabs, value: page) { page = $0 }
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 30) {
+                        switch page {
+                        case "providers": ProvidersPage()
+                        case "tools": ToolsPage()
+                        case "mcp": McpPage()
+                        case "staff": StaffPage()
+                        case "helpers": HelpersPage()
+                        case "texts": TextsPage()
+                        case "look": LookPage()
+                        case "developer": DeveloperEditor().field("Your developer", hint: "The person in the developer room. Each theme draws them in its own colours.")
+                        default: DefaultsPage()
+                        }
+                    }.padding(22).frame(maxWidth: .infinity, alignment: .leading)
+                }.id(page)
+            }
+        }.frame(width: 860, height: 720).onAppear { store.notes = [:] }
+    }
+}
+
+// The pages down the side: room for whole words, and for more of them.
+private struct SideTabs: View {
+    @Environment(Store.self) var store
+    let tabs: [(id: String, label: String)], value: String
+    let pick: (String) -> Void
+    var body: some View {
+        let t = store.theme!
+        VStack(spacing: 0) {
+            ForEach(tabs, id: \.id) { x in
+                Button { pick(x.id) } label: { Text(x.label).font(t.body(min(t.rem, 21))).lineLimit(1).padding(.horizontal, 18).frame(maxWidth: .infinity, minHeight: 42, alignment: .leading).background(Color(x.id == value ? t.panel : t.bg)).overlay(alignment: .leading) { if x.id == value { Color(t.accent).frame(width: 4) } }.contentShape(Rectangle()) }
+                    .buttonStyle(.plain).accessibilityAddTraits(x.id == value ? .isSelected : [])
+            }
+            Spacer(minLength: 0)
+        }.padding(.top, 10).frame(width: 200).background(Color(t.bg)).accessibilityElement(children: .contain).accessibilityAddTraits(.isTabBar).accessibilityLabel("Settings pages")
     }
 }
 
@@ -53,6 +75,7 @@ private struct DefaultsPage: View {
     @Environment(Store.self) var store
     @State private var picked: Route??
     var body: some View {
+        let s = store.settings, able = (store.state?.harnesses ?? []).filter { $0.installed && $0.canStart }
         UsualModel(now: picked ?? store.usual) { r in picked = .some(r); Task { await store.change("agents") { _ in try await store.saveUsual(r) }; picked = nil } }
         Outcome(store, "agents")
         VStack(alignment: .leading, spacing: 8) {
@@ -62,6 +85,21 @@ private struct DefaultsPage: View {
             }
             Outcome(store, "folder")
         }.field("Start folder", hint: "Where new agents work unless you pick something else.")
+        VStack(alignment: .leading, spacing: 14) {
+            if able.isEmpty { Hint("No tool on this Mac can start agents yet.") }
+            ForEach(able) { h in
+                HStack(alignment: .top, spacing: 12) {
+                    BadgeView(harness: h.id).frame(width: 24)
+                    VStack(alignment: .leading, spacing: 2) { Text(h.label); Hint(h.auto?.note ?? ""); Outcome(store, "mode \(h.id)") }
+                    Spacer(minLength: 8)
+                    Choices(label: "Permissions for \(h.label)", options: permissionOptions(h), value: s.permission[h.id] ?? "auto") { store.save("mode \(h.id)", ["permission": [h.id: $0]]) }.fixedSize()
+                }
+            }
+        }.field("Permissions", hint: "What new agents start with. You can change it for each one.")
+        VStack(alignment: .leading, spacing: 8) {
+            Drop(label: "Auto-compact window", options: [0, 200_000, 400_000, 600_000, 800_000, 1_000_000].map { (String($0), $0 == 0 ? "Let the tool decide" : "\(count(Double($0))) tokens") }, value: String(s.compactWindow)) { store.save("compact", ["compactWindow": Int($0) ?? 0], done: "Saved. New agents get it.") }.frame(maxWidth: 340)
+            Outcome(store, "compact")
+        }.field("Auto-compact window", hint: "How many tokens a chat may hold before it auto-compacts. For Claude Code and Codex, up to what the model allows. You can pick another one for each new agent.")
         Button("Go through the setup again") { store.sheet = .setup }.buttonStyle(.quiet)
     }
 }
@@ -84,7 +122,7 @@ private struct ProvidersPage: View {
     private func one(_ p: Provider) -> some View {
         let now = picks[p.id] ?? store.route(of: p.id), why = store.state.flatMap { readRoute($0, now)?.why } ?? "", ready = p.options.filter { $0.ready && !$0.models.isEmpty }
         return HStack(alignment: .top, spacing: 16) {
-            SpriteView(who: Who(provider: p.id, icon: store.asIcon(p.id)))
+            SpriteView(who: Who(provider: p.id, icon: store.asIcon(p.id)), height: 60).frame(width: 64)
             VStack(alignment: .leading, spacing: 10) {
                 Heading(p.label + (store.settings.provider == p.id ? ", your default" : ""))
                 ModelPicker(name: "Model for \(p.label)", route: now, recent: false, only: p.id) { x in
@@ -94,10 +132,10 @@ private struct ProvidersPage: View {
                 }
                 if !why.isEmpty { Outcome("What you chose is not ready any more. \(why)", bad: true) }
                 Outcome(store, p.id)
-                HStack { Text("Open its agents in").font(reading(16)); Drop(label: "Open the agents of \(p.label) in", options: [("", "The tool that runs it")] + (store.state?.harnesses ?? []).filter(\.installed).map { ($0.id, $0.app?.installed == true ? "\($0.app!.label) or \($0.cli)" : $0.cli) }, value: store.settings.openWith[p.id] ?? "") { store.save(p.id, ["openWith": [p.id: $0]]) } }
-                ForEach(p.options.filter { !$0.ready }) { o in HStack(spacing: 8) { BadgeView(harness: o.harness); Hint("\(o.label) is not ready. \(o.why)") } }
-                if !ready.isEmpty {
-                    Fold("Models for new agents: \(tally(ready.flatMap(\.models)))", open: binding(p.id)) {
+                Fold(ready.isEmpty ? "Options" : "Options, \(tally(ready.flatMap(\.models))) models on", open: binding(p.id)) {
+                    HStack { Text("Open its agents in").font(reading(16)); Drop(label: "Open the agents of \(p.label) in", options: [("", "The tool that runs it")] + (store.state?.harnesses ?? []).filter(\.installed).map { ($0.id, $0.app?.installed == true ? "\($0.app!.label) or \($0.cli)" : $0.cli) }, value: store.settings.openWith[p.id] ?? "") { store.save(p.id, ["openWith": [p.id: $0]]) } }
+                    ForEach(p.options.filter { !$0.ready }) { o in HStack(spacing: 8) { BadgeView(harness: o.harness); Hint("\(o.label) is not ready. \(o.why)") } }
+                    if !ready.isEmpty {
                         Hint("Only ticked models can be picked for new agents and helpers.")
                         ForEach(ready) { o in
                             if ready.count > 1 { Fold("\(o.label): \(tally(o.models))", open: binding("\(p.id) \(o.id)")) { boxes(p, o) }.padding(.leading, 12) } else { boxes(p, o) }
@@ -124,13 +162,41 @@ private struct ProvidersPage: View {
 
 private struct ToolsPage: View {
     @Environment(Store.self) var store
+    @State private var missing = false
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) { Choices(label: "Terminals open in", options: [Choice(id: "cli", label: "Your terminal app"), Choice(id: "here", label: "Agent Office")], value: store.settings.terminal) { store.save("term", ["terminal": $0]) }; Outcome(store, "term") }.field("Terminals open in")
+        VStack(alignment: .leading, spacing: 8) { Drop(label: "Open files in", options: [("", "The developer room")] + (store.state?.editors ?? []).map { ($0.id, $0.name) }, value: store.settings.filesIn) { store.save("files", ["filesIn": $0]) }; Outcome(store, "files") }.field("Open files in", hint: "Where a file that an agent names opens.")
+        let all = store.state?.harnesses ?? [], rest = all.filter { !$0.installed }
+        VStack(alignment: .leading, spacing: 18) {
+            ForEach(all.filter(\.installed)) { tool($0) }
+            if !rest.isEmpty { Fold("Not installed: \(rest.count)", open: $missing) { ForEach(rest) { tool($0) } } }
+        }.field("On this Mac")
+    }
+    private func tool(_ h: Harness) -> some View {
+        let can = h.installed && h.needsConnect
+        let logins = (store.state?.providers ?? []).flatMap(\.options).filter { $0.harness == h.id && $0.ready && !$0.account.isEmpty }.map { $0.label.replacingOccurrences(of: "\(h.label), ", with: "") }.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+        let facts = !h.installed ? (h.why.isEmpty ? "Not installed" : "") : ["Installed\(h.version.isEmpty ? "" : " " + h.version)", can ? (h.connected ? "connected" : "not connected") : "", logins.isEmpty ? "" : "signed in to \(logins.joined(separator: " and "))"].filter { !$0.isEmpty }.joined(separator: ", ")
+        return HStack(alignment: .top, spacing: 16) {
+            BadgeView(harness: h.id).frame(width: 24)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(h.label).font(store.theme.body()); Hint(facts)
+                if h.installed { Outcome(h.why, bad: true) } else { Hint(h.why) }
+                Hint(h.installed ? h.app?.note ?? "" : "")
+                if can && !h.connected { Hint(connectNote(h, true)) }
+                Outcome(store, h.id)
+            }
+            Spacer(minLength: 8)
+            if can { Button(h.connected ? "Disconnect" : "Connect") { Task { await store.change(h.id, busy: "Working on it", done: h.connected ? "Disconnected" : "Connected") { try await $0.call("POST", "/connect/\(API.part(h.id))", ["on": !h.connected]) } } }.buttonStyle(.pixel(h.connected ? .plain : .go, small: true)).fixedSize().help(connectNote(h, !h.connected)).accessibilityLabel("\(h.connected ? "Disconnect" : "Connect") \(h.label)") }
+        }
+    }
+}
+
+private struct McpPage: View {
+    @Environment(Store.self) var store
     @State private var server = ""
     @State private var asking = "" // the server that is about to go
     @FocusState private var focus: Bool
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) { Choices(label: "Terminals open in", options: [Choice(id: "cli", label: "Your terminal app"), Choice(id: "here", label: "Agent Office")], value: store.settings.terminal) { store.save("term", ["terminal": $0]) }; Outcome(store, "term") }.field("Terminals open in")
-        VStack(alignment: .leading, spacing: 8) { Drop(label: "Open files in", options: [("", "The developer room")] + (store.state?.editors ?? []).map { ($0.id, $0.name) }, value: store.settings.filesIn) { store.save("files", ["filesIn": $0]) }; Outcome(store, "files") }.field("Open files in", hint: "Where a file that an agent names opens.")
-        ForEach((store.state?.harnesses ?? []).sorted { $0.installed && !$1.installed }) { h in tool(h); Color(store.theme.panel2).frame(height: 2) }
         VStack(alignment: .leading, spacing: 10) {
             ForEach(store.state?.mcp ?? []) { s in HStack { Text(s.name); Hint(s.what); Spacer(); if asking != s.name { Button("Remove") { asking = s.name }.buttonStyle(.quiet).accessibilityLabel("Remove \(s.name)") } }
                 if asking == s.name {
@@ -147,71 +213,50 @@ private struct ToolsPage: View {
         }.field("MCP servers", hint: "Every agent you start here can use these, on top of the ones its own tool already has.")
     }
     private func add() { let text = server; Task { if await store.change("mcp", done: "Added. New agents can use it.", { try await $0.call("POST", "/mcp", ["add": text]) }) { server = "" } } }
-    private func tool(_ h: Harness) -> some View {
-        let can = h.installed && h.needsConnect
-        let logins = (store.state?.providers ?? []).flatMap(\.options).filter { $0.harness == h.id && $0.ready && !$0.account.isEmpty }.map { $0.label.replacingOccurrences(of: "\(h.label), ", with: "") }.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
-        let facts = !h.installed ? (h.why.isEmpty ? "Not installed" : "") : ["Installed\(h.version.isEmpty ? "" : " " + h.version)", can ? (h.connected ? "connected" : "not connected") : "", logins.isEmpty ? "" : "signed in to \(logins.joined(separator: " and "))"].filter { !$0.isEmpty }.joined(separator: ", ")
-        return HStack(alignment: .top, spacing: 16) {
-            BadgeView(harness: h.id, scale: 3).frame(width: 40)
-            VStack(alignment: .leading, spacing: 8) {
-                Heading(h.label); Hint(facts)
-                if h.installed { Outcome(h.why, bad: true) } else { Hint(h.why) }
-                Hint(h.installed ? h.app?.note ?? "" : "")
-                if can {
-                    Button("\(h.connected ? "Disconnect" : "Connect") \(h.label)") { Task { await store.change(h.id, busy: "Working on it", done: h.connected ? "Disconnected" : "Connected") { try await $0.call("POST", "/connect/\(API.part(h.id))", ["on": !h.connected]) } } }.buttonStyle(.pixel(h.connected ? .plain : .go))
-                    Hint(connectNote(h, !h.connected))
-                } else if h.installed && h.why.isEmpty { Hint("Works without connecting.") }
-                Outcome(store, h.id)
-            }
-        }
-    }
 }
 
 private struct StaffPage: View {
     @Environment(Store.self) var store
     var body: some View {
-        let s = store.settings, able = (store.state?.harnesses ?? []).filter { $0.installed && $0.canStart }, d = s.delegate ?? Delegate(), offer = store.state?.delegation?.offer ?? []
-        let local = (store.state?.providers ?? []).contains { $0.options.contains { $0.ready && $0.models.contains(where: \.local) } }
+        let s = store.settings
         VStack(alignment: .leading, spacing: 8) {
             Choices(label: "Alerts", options: [Choice(id: "all", label: "Needs me or is done"), Choice(id: "asks", label: "Needs me"), Choice(id: "off", label: "Never")], value: s.alerts) { store.save("alerts", ["alerts": $0]) }
             Check(label: "Make alerts look like Mac notifications", on: s.macAlerts, disabled: s.alerts == "off") { store.save("alerts", ["macAlerts": $0]) }
             if s.alerts != "off" { AlertPreview() }
             Outcome(store, "alerts")
         }.field("Show an alert when an agent", hint: "A small card in the corner of the screen while Agent Office is not in front. You can answer right there, or click it to open the agent.")
-        Minutes(id: "break", key: "breakMinutes", least: 1, now: s.breakMinutes).field("Go to the break room after", hint: "How long a finished agent sleeps at its desk before it goes. 1 to 300 minutes.")
-        Minutes(id: "rest", key: "restMinutes", least: 0, now: s.restMinutes).field("Rest in the break room for", hint: "Finished agents wait there. After this time you find it in History. Up to 300 minutes, and 0 keeps them there.")
-        VStack(alignment: .leading, spacing: 14) {
-            if able.isEmpty { Hint("No tool on this Mac can start agents yet.") }
-            ForEach(able) { h in
-                HStack(alignment: .top, spacing: 12) {
-                    BadgeView(harness: h.id).frame(width: 24)
-                    VStack(alignment: .leading, spacing: 2) { Text(h.label); Hint(h.auto?.note ?? ""); Outcome(store, "mode \(h.id)") }
-                    Spacer(minLength: 8)
-                    Choices(label: "Permissions for \(h.label)", options: permissionOptions(h), value: s.permission[h.id] ?? "auto") { store.save("mode \(h.id)", ["permission": [h.id: $0]]) }.fixedSize()
-                }
-            }
-        }.field("Permissions", hint: "What new agents start with. You can change it for each one.")
+        Minutes(id: "break", key: "breakMinutes", least: 1, now: s.breakMinutes).field("Go to the break room after", hint: "How long a finished agent sleeps at its desk. 1 to 300 minutes.")
+        Minutes(id: "rest", key: "restMinutes", least: 0, now: s.restMinutes).field("Rest in the break room for", hint: "After that you find it in History. Up to 300 minutes, and 0 keeps it there.")
+    }
+}
+private struct HelpersPage: View {
+    @Environment(Store.self) var store
+    var body: some View {
+        let d = store.settings.delegate ?? Delegate(), offer = store.state?.delegation?.offer ?? []
+        let local = (store.state?.providers ?? []).contains { $0.options.contains { $0.ready && $0.models.contains(where: \.local) } }
         VStack(alignment: .leading, spacing: 4) {
             Check(label: "Use cheaper helpers", hint: "Smaller models of the same company, in the agent's own tool.", on: d.cheaper) { help("cheaper", $0) }
             Check(label: "Use models on this Mac", hint: local ? "They cost nothing, and nothing leaves this Mac." : "No model found on this Mac. Install Ollama from ollama.com and download a model with it. It shows up here by itself.", on: d.local && local, disabled: !local) { help("local", $0) }
             Check(label: "Use my other providers too", hint: "They choose by themselves\(offer.isEmpty ? "" : " among: \(offer.map { "\($0.label) (\($0.models.count))" }.joined(separator: ", "))"). Whoever they pick sees the task and your code. Untick single models under Providers.", on: d.elsewhere) { help("elsewhere", $0) }
             Outcome(store, "help")
         }.field("Helpers", hint: "Helpers cost extra, so agents you start here are told to use one only when a task really needs it.")
-        VStack(alignment: .leading, spacing: 8) {
-            Drop(label: "Auto-compact window", options: [0, 200_000, 400_000, 600_000, 800_000, 1_000_000].map { (String($0), $0 == 0 ? "Let the tool decide" : "\(count(Double($0))) tokens") }, value: String(s.compactWindow)) { store.save("compact", ["compactWindow": Int($0) ?? 0], done: "Saved. New agents get it.") }.frame(maxWidth: 340)
-            Outcome(store, "compact")
-        }.field("Auto-compact window", hint: "How many tokens a chat may hold before it auto-compacts. For Claude Code and Codex, up to what the model allows. You can pick another one for each new agent.")
-        VStack(alignment: .leading, spacing: 18) {
+    }
+    private func help(_ key: String, _ on: Bool) { store.save("help", ["delegate": [key: on]]) }
+}
+private struct TextsPage: View {
+    @Environment(Store.self) var store
+    var body: some View {
+        let s = store.settings
+        VStack(alignment: .leading, spacing: 10) {
             Told(id: "told", label: "How to answer you", own: s.told, usual: store.state?.delegation?.told ?? "")
             Told(id: "handoff", label: "How to hand on work", own: s.handoff, usual: store.state?.delegation?.handoff ?? "")
             if let note = store.state?.delegation?.note, !note.isEmpty { Framed(label: "Added by itself") { Text(note).font(reading(15)).textSelection(.enabled) } }
         }.field("What new agents are told")
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: 10) {
             Told(id: "reviewer", label: "First round, without a skill", own: s.reviewer, usual: store.state?.delegation?.reviewer ?? "", done: "Saved. New reviews use it.")
             Told(id: "reviewAgain", label: "Later rounds, after the fixes", own: s.reviewAgain, usual: store.state?.delegation?.reviewAgain ?? "", done: "Saved. The next round uses it.")
         }.field("What reviewers are asked", hint: "The changes, \u{201C}change nothing\u{201D} and how to end the reply are always added. To use a review skill for the first round, pick it under How when you start a review.")
     }
-    private func help(_ key: String, _ on: Bool) { store.save("help", ["delegate": [key: on]]) }
 }
 // Minutes are typed. They are saved when the user leaves the box or presses Return.
 private struct Minutes: View {
@@ -234,10 +279,10 @@ private struct Told: View {
     @Environment(Store.self) var store
     let id: String, label: String; let own: String?; let usual: String; var done = "Saved. New agents are told this."
     @State private var text = ""
+    @State private var open = false
     @FocusState private var focus: Bool
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(label).font(store.theme.body())
+        Fold(own == nil ? label : "\(label), changed by you", open: $open) {
             WriteBox(label: label, text: $text, lines: 4...14, skills: false, focused: $focus, send: save)
             HStack(spacing: 14) { Button("Save", action: save).buttonStyle(.go).disabled(text == own ?? usual); if own != nil { Button("Use the original text") { text = usual; store.save(id, [id: NSNull()], done: "Back to the original text.") }.buttonStyle(.quiet) } }
             Outcome(store, id)
@@ -249,8 +294,10 @@ private struct Told: View {
 
 private struct LookPage: View {
     @Environment(Store.self) var store
+    @State private var each = false
     var body: some View {
         let s = store.settings, providers = store.state?.providers ?? [], cast = { (p: String) in store.asIcon(p) ? "icon" : "person" }, kinds = [Choice(id: "person", label: "Character"), Choice(id: "icon", label: "Icon")]
+        ThemeCards(columns: 2).field("Theme")
         Choices(label: "World", options: [Choice(id: "office", label: "Office"), Choice(id: "tower", label: "Tower")], value: store.world) { store.setWorld($0) }.field("World")
         VStack(alignment: .leading, spacing: 8) {
             Choices(label: "Rooms", options: [Choice(id: "provider", label: "By provider"), Choice(id: "folder", label: "By project")], value: s.groupBy.isEmpty ? "provider" : s.groupBy) { store.save("group", ["groupBy": $0]) }
@@ -258,7 +305,6 @@ private struct LookPage: View {
             Outcome(store, "group")
         }.field("Rooms", hint: "One room for each provider, or one for each project with everyone who works on it.")
         Drop(label: "Time of day", options: [("auto", "Follow this Mac's clock")] + PHASES.map { ($0.id, $0.label) }, value: store.time) { store.setTime($0) }.frame(maxWidth: 340).field("Time of day", hint: "The light in the office and the sky outside change through the day.")
-        ThemeCards().field("Theme")
         VStack(alignment: .leading, spacing: 8) {
             Choices(label: "Pet cat", options: [Choice(id: "ginger", label: "Ginger"), Choice(id: "calico", label: "Calico"), Choice(id: "grey", label: "Grey and white")], value: store.settings.cat.isEmpty ? "ginger" : store.settings.cat) { store.save("pet", ["cat": $0]) }
             Outcome(store, "pet")
@@ -266,7 +312,7 @@ private struct LookPage: View {
         VStack(alignment: .leading, spacing: 10) {
             let first = providers.first.map { cast($0.id) } ?? ""
             HStack { Text("Everyone"); Spacer(); Choices(label: "Everyone", options: kinds, value: providers.allSatisfy { cast($0.id) == first } ? first : "") { set(providers.map(\.id), $0) } }
-            ForEach(providers) { p in HStack(spacing: 14) { SpriteView(who: Who(provider: p.id, icon: store.asIcon(p.id)), height: 60).frame(width: 64); Text(p.label); Spacer(); Choices(label: p.label, options: kinds, value: cast(p.id)) { set([p.id], $0) } } }
+            Fold("One by one", open: $each) { ForEach(providers) { p in HStack(spacing: 14) { SpriteView(who: Who(provider: p.id, icon: store.asIcon(p.id)), height: 60).frame(width: 64); Text(p.label); Spacer(); Choices(label: p.label, options: kinds, value: cast(p.id)) { set([p.id], $0) } } } }
             Outcome(store, "cast")
         }.field("Characters", hint: "This is for the \(store.theme.file.name) theme. An icon turns into a question mark, an exclamation mark or a tick when that is what matters.")
         Outcome(store, "look")
