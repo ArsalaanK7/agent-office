@@ -26,7 +26,7 @@ const state = {
   settings: {
     provider: bare ? '' : query.has('lost') ? 'xai' : 'anthropic', folder: '', theme: '', world: '', time: query.get('time') ?? 'auto', openWith: {}, terminal: 'cli', shortcuts: [{ kind: 'command', name: 'Dev server', what: 'npm run dev' }], setupDone: !bare,
     breakMinutes: 15, restMinutes: 60, permission: {}, review: { skill: '', rounds: 1 }, delegate: { local: !query.has('nomodels') && dev, cheaper: true, elsewhere: false },
-    groupBy: query.get('group') ?? 'provider', told: null, handoff: null, splitRooms: query.get('split') !== 'no', compactWindow: 0, modelsOff: [],
+    groupBy: query.get('group') ?? 'provider', told: null, handoff: null, splitRooms: query.get('split') !== 'no', developerShown: true, compactWindow: 0, modelsOff: [],
     developer: { skin: '#c68642', hair: { kind: 'waves', color: '#2b1b14' }, beard: 'none', glasses: { kind: 'none', color: '#1b1626' }, top: { kind: 'hoodie', color: '#2f7d73', second: '#f6f2e4', pattern: 'plain' }, bottom: { kind: 'jeans', color: '#3d5a8c', second: '#e0a43a', pattern: 'plain' }, shoes: '#f6f2e4' },
     characters: query.has('icons') ? Object.fromEntries(['original', 'retro', 'handheld', 'space', 'library', 'neon', 'lineart'].map((t) => [t, Object.fromEntries(data.providers.map((p) => [p.id, 'icon']))])) : {},
   },

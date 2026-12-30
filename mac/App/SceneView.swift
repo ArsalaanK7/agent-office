@@ -256,7 +256,7 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
             kept.insert(w.id); here.append(x)
         }
         for (id, f) in figures where !kept.contains(id) { f.layer.removeFromSuperlayer(); figures[id] = nil }
-        if let p = m.props.first(where: { $0.name == "developer" }), let sprite = Person.sprite(store.settings.developer ?? Developer(), t, scale: s, backing: backing) {
+        if store.settings.developerShown ?? true, let p = m.props.first(where: { $0.name == "developer" }), let sprite = Person.sprite(store.settings.developer ?? Developer(), t, scale: s, backing: backing) {
             let box = CGRect(x: CGFloat(p.x) * s, y: CGFloat(p.y) * s, width: CGFloat(p.w) * s, height: CGFloat(p.h) * s)
             people.addSublayer(developer)
             developer.bounds = CGRect(origin: .zero, size: sprite.size)

@@ -262,7 +262,7 @@ export function createWorld(app) {
     for (const g of m.signs) { const k = `${g.kind} ${g.id}`; twins[k] = (twins[k] ?? 0) + 1; g.key = `${k} ${twins[k]}`; }
     sync(signs, m.signs, (g) => g.key, makeSign, (n, g) => sign(n, g, m));
     // The tables come last: they stand in front of the people.
-    sync(workers, [...m.boxes.filter((b) => b.id === 'dev').map((b) => ({ ...b, kind: 'dev' })), ...m.workers, ...m.props.filter((p) => p.name === 'developer').map((p) => ({ ...p, id: 'developer', kind: 'developer' })), ...m.tables.map((x) => ({ ...x, id: `table ${x.id}`, kind: 'table' }))], (w) => w.id, (w) => {
+    sync(workers, [...m.boxes.filter((b) => b.id === 'dev').map((b) => ({ ...b, kind: 'dev' })), ...m.workers, ...m.props.filter((p) => p.name === 'developer' && app.state.settings.developerShown !== false).map((p) => ({ ...p, id: 'developer', kind: 'developer' })), ...m.tables.map((x) => ({ ...x, id: `table ${x.id}`, kind: 'table' }))], (w) => w.id, (w) => {
       if (w.kind === 'table') return el('canvas', { className: 'table' });
       if (w.kind === 'dev') return el('button', { type: 'button', className: 'worker dev', title: 'Developer room. Git, terminal and tools', ariaLabel: 'Developer room. Git, terminal and tools', onclick: () => app.dev?.open() });
       if (w.kind === 'developer') return el('button', { type: 'button', className: 'worker developer', title: 'Developer', ariaLabel: 'Developer', onclick: () => app.dev?.open() }, el('canvas'));
