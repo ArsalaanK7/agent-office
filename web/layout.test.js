@@ -178,6 +178,16 @@ test('scrolls before it shrinks or leaves anybody out, and stays as it is', () =
   assert.equal(run(office, n, floor).h, floor.h);
 });
 
+test('tower: the break room has a full floor, and a single one where a smaller scale allows it', () => {
+  for (const t of themes) for (const n of [0, 3, 7]) {
+    const list = [{ id: 'm', provider: 'p0', folder: 'x', project: 'x', parentId: null, startedAt: 0, status: 'working', place: 'desk' }, ...Array.from({ length: n }, (_, i) => ({ id: 'r' + i, provider: 'p0', folder: 'x', project: 'x', parentId: null, startedAt: i, status: 'done', place: 'break' }))];
+    const out = fit(tower, makeSeating()(list, PROVIDERS), t.scale, setup(t, true, 1440, 833), { step: 0.5 }), rooms = out.boxes.filter((b) => b.id === 'break');
+    assert.equal(rooms.length, 1, `${t.id}, ${n} resting`);
+    assert.ok(!out.boxes.some((b) => b.id !== 'break' && b.y === rooms[0].y), `${t.id}, ${n} resting: shares its floor`);
+    assert.equal(out.workers.filter((w) => w.kind === 'rest').length, n);
+  }
+});
+
 test('tower: gets smaller again before it leaves anybody out', () => {
   for (const t of themes.filter((t) => [4, 6].includes(t.scale))) for (const n of [40, 120]) {
     // `least` as fit() has it, and what fits there in three windows.

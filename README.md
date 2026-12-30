@@ -149,7 +149,7 @@ Every chat from every tool, newest first.
 
 A chat you started in another window comes into the office only after **you typed a message** in it. Opening or resuming one, scripted runs such as `claude -p`, and messages from other agents bring nobody in. Going back in a Claude chat leaves an older copy of it behind; only the newest copy shows.
 
-A chat that finished stays at its desk for 15 minutes, then rests in the break room for an hour (Settings > Agents changes both), then waits in History, where **Bring back** puts it in the office again. **Pin to desk** and **Pin to break room**, under More in an agent's pop-up, keep it there until you unpin or remove it (while working it is at its desk). Names you give agents are kept by Agent Office.
+A chat that finished stays at its desk for 15 minutes, then rests in the break room for an hour (Settings > Agents changes both), then waits in History, where **Bring back** puts it in the office again. **Pin to desk** and **Pin to break room**, under the pin at the top of an agent's pop-up, keep it there until you unpin or remove it (while working it is at its desk). Names you give agents are kept by Agent Office.
 
 ## Sign in first
 

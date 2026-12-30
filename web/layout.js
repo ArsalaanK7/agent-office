@@ -434,7 +434,7 @@ export function tower(crew, given) {
   const o = withDeveloper(given);
   const { boss, helper, plus, desk, rest, meet } = o.box, side = o.lift + 3, full = o.w - 2 * EDGE - side, tall = Math.max(o.floor, boss.h, helper.h, rest.h + o.tag2 - o.tag, meet.h + o.tag2 - o.tag, desk.h); // names in two lines reach down into the room
   const pitch = tall + o.head + o.tag, under = o.all ? 0 : 1, low = under * (tallest(musts('dev', o)) + o.head), street = under ? 1 : o.size.ground[1], roof = EDGE + o.size.roof[1]; // low: the least height of the basement; street: what shows below it
-  const least = (id) => sum(musts(id, o), (p) => p.w + AIR) + AIR, deskW = desk.w + least('desk') + 3 * AIR, breakW = Math.max(o.minRoom, least('break') + rest.w + AIR);
+  const least = (id) => sum(musts(id, o), (p) => p.w + AIR) + AIR, rests = (floors) => floors.filter((f) => f[0].id === 'break').length;
   const breakNames = [...o.breakProps, 'window'], upstairs = breakNames.filter((k) => k !== 'snackbar'), [plant] = musts('meeting', o);
 
   const teamCells = (t, inner) => { // a team too long for a floor goes on upstairs
@@ -445,10 +445,10 @@ export function tower(crew, given) {
   };
   const build = (inner) => {
     const floors = [], couch = sofas(crew.rest, o), perSofa = (w) => Math.max(0, Math.floor((w - AIR) / ((couch[0]?.w ?? rest.w) + AIR)));
-    // At street level: the front desk, and the break room if it fits. The rest goes upstairs.
-    const front = Math.min(inner, Math.max(deskW, o.minRoom)), beside = inner - front - 1, wide = !o.all && beside >= breakW, first = wide ? beside : inner, [bar, green] = musts('break', o), here = perSofa(first - least('break') + AIR);
-    if (under) floors.push([{ id: 'dev', kind: 'shared', w: inner, blocks: musts('dev', o), names: DEV }], [{ id: 'desk', kind: 'shared', w: front, blocks: seats(['desk'], 'desk', desk) }]);
-    if (!o.all || couch.length) { const cell = { id: 'break', kind: 'shared', w: first, blocks: [bar, ...couch.slice(0, here), green], names: breakNames }; if (wide) floors[1].push(cell); else floors.push([cell]); }
+    // The front desk at street level and the break room over it, each a full floor. Sofas that do not fit go on upstairs.
+    const [bar, green] = musts('break', o), here = perSofa(inner - least('break') + AIR);
+    if (under) floors.push([{ id: 'dev', kind: 'shared', w: inner, blocks: musts('dev', o), names: DEV }], [{ id: 'desk', kind: 'shared', w: inner, blocks: seats(['desk'], 'desk', desk) }]);
+    if (!o.all || couch.length) floors.push([{ id: 'break', kind: 'shared', w: inner, blocks: [bar, ...couch.slice(0, here), green], names: breakNames }]);
     for (const some of chunks(couch.slice(here), Math.max(1, perSofa(inner)))) floors.push([{ id: 'break', kind: 'shared', w: inner, blocks: some, names: upstairs }]);
     const meets = pack(crew.meetings.map((m) => { const t = meeting(m, o); return { ...t, id: 'meeting', table: m.id, kind: 'shared', meeting: t, w: Math.min(inner, Math.max(t.w + 2 * AIR, o.minRoom)) }; }), inner, 1);
     if (crew.meetings.length) { // its plant stands beside a table or, where no floor has room for it, on one of its own
@@ -479,10 +479,10 @@ export function tower(crew, given) {
   const high = (n) => street + low + (n - under) * pitch;
   let inner = slim, floors = build(inner);
   // One that scrolls is always full width, so that it does not change back and forth.
-  if (high(floors.length) + roof > o.h || crew.rooms.some((r) => floors.filter((f) => f[0].room === r.id).length > 1)) { const more = build(full); if (more.length < floors.length || o.most) { inner = full; floors = more; } }
+  if (high(floors.length) + roof > o.h || rests(floors) > 1 || crew.rooms.some((r) => floors.filter((f) => f[0].room === r.id).length > 1)) { const more = build(full); if (more.length < floors.length || o.most) { inner = full; floors = more; } }
 
   const fits = high(floors.length) <= o.h, ok = fits || high(floors.length) + roof <= (o.most ?? 0), cellar = under * Math.max(low, Math.min(o.floor + o.head, fits ? o.h - street - (floors.length - under) * pitch : Infinity)), h = Math.max(o.h, high(floors.length) + (fits ? 0 : cellar - low + roof)), w = inner + side, left = Math.floor((o.w - w) / 2), ground = h - street - cellar; // the basement is as high as a floor when there is height left, or the tower scrolls anyway
-  const out = { w: o.w, h, ground, ok, need: high(floors.length) / o.h, boxes: [], floors: {}, lifts: [], workers: [], tables: [], signs: [], props: [], cuts: {} };
+  const out = { w: o.w, h, ground, ok, need: high(floors.length) / o.h, cost: !o.all && rests(floors) > 1 ? 1 : undefined, boxes: [], floors: {}, lifts: [], workers: [], tables: [], signs: [], props: [], cuts: {} };
   const named = new Map(); // room -> its lowest floor, which has the button to maximise it
   for (const row of floors) for (const id of new Set(row.map((c) => c.room ?? c.id))) out.floors[id] = (out.floors[id] ?? 0) + 1;
   floors.forEach((cells, n) => {
@@ -581,7 +581,7 @@ export function fit(world, crew, base, setup, { step = 1, all = false, last = nu
     const top = best?.top ?? s, points = (now.cost ?? 0) + 1 - s / top - (now.kept ? 0.5 : 0);
     if (points < score) { best = now; score = points; }
     best.top = top;
-    if (now.cost === undefined) break; // the tower looks the same at every scale
+    if (now.cost === undefined) break; // a tower looks the same at every scale, unless a smaller one gets the break room onto one floor
   }
   if (best) return best;
   // Before anybody is left out, the scene gets higher than the window, and the tower also smaller again, down to `least`.

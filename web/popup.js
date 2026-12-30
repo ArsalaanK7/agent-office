@@ -19,14 +19,16 @@ export function createPopup(app) {
   const remove = el('button', { type: 'button', className: 'close trash', title: 'Remove', 'aria-label': 'Remove this agent', onclick: () => app.panel.remove(agent.id) }), stop = button('Stop', () => { stopping = true; update(); sure.lastChild.focus(); });
   const rest = button('Send to break room', () => { box.focus({ preventScroll: true }); talk.run(agent.id, '', () => talk.post(agent.id, 'rest'), 'Sent to the break room.'); }, 'quiet');
   const pins = [['desk', 'desk'], ['break', 'break room']].map(([to, room]) => {
-    const node = button('', () => { box.focus({ preventScroll: true }); const next = agent.pinned === to ? '' : to; talk.run(agent.id, '', () => talk.post(agent.id, 'pin', { to: next }), next ? `Pinned to the ${room}.` : 'Unpinned.'); }, 'quiet');
+    const node = button('', () => { pin.open = false; box.focus({ preventScroll: true }); const next = agent.pinned === to ? '' : to; talk.run(agent.id, '', () => talk.post(agent.id, 'pin', { to: next }), next ? `Pinned to the ${room}.` : 'Unpinned.'); }, 'quiet');
     return { to, room, node };
   });
-  const more = el('details', { className: 'more-acts' }, el('summary', {}, 'More'), mode.node, el('div', { className: 'quiet-row' }, ask, ...pins.map((p) => p.node), rest));
+  const more = el('details', { className: 'more-acts' }, el('summary', {}, 'More'), mode.node, el('div', { className: 'quiet-row' }, ask, rest));
+  const pin = el('details', { className: 'pin-menu' }, el('summary', { className: 'close pin' }), el('div', {}, ...pins.map((p) => p.node)));
+  pin.addEventListener('focusout', (e) => { if (!pin.contains(e.relatedTarget)) pin.open = false; });
   const sure = el('div', { className: 'pair', role: 'group', 'aria-label': 'Stop this agent?' },
     button('Yes, stop it', () => { stopping = false; talk.run(agent.id, '', () => talk.post(agent.id, 'stop'), 'Stopped.'); }, 'bad'), button('Keep it going', () => { stopping = false; update(); stop.focus(); }));
   box.append(
-    el('header', {}, face, el('div', {}, name.node, el('div', { className: 'state' }, chip, out), el('p', { className: 'via' }, icon, via), where), remove, el('button', { type: 'button', className: 'close', 'aria-label': 'Close', onclick: () => app.close() })),
+    el('header', {}, face, el('div', {}, name.node, el('div', { className: 'state' }, chip, out), el('p', { className: 'via' }, icon, via), where), pin, remove, el('button', { type: 'button', className: 'close', 'aria-label': 'Close', onclick: () => app.close() })),
     context, says, review, body,
     el('footer', {}, el('div', { className: 'pair' }, chat, git, stop), sure, opener.node, more),
   );
@@ -47,7 +49,11 @@ export function createPopup(app) {
     sync(facts, [...contextLines(a.used), usedText({ ...a.used, context: 0 }) && `Used in all: ${usedText({ ...a.used, context: 0 })}`].filter(Boolean), (l) => l.replace(/[\d.,]+[KMB]?/g, ''), () => el('li'), setText);
     // Only a manager at its desk with nothing going on, its employees included.
     const free = (x) => !isBusy(x) && !asks(x);
-    for (const p of pins) { p.node.hidden = !!a.parentId || a.gone; setText(p.node, a.pinned === p.to ? `Unpin from ${p.room}` : `Pin to ${p.room}`); }
+    for (const p of pins) setText(p.node, a.pinned === p.to ? `Unpin from ${p.room}` : `Pin to ${p.room}`);
+    pin.hidden = !!a.parentId || a.gone;
+    pin.classList.toggle('on', !!a.pinned);
+    pin.firstChild.title = a.pinned ? `Pinned to the ${pins.find((p) => p.to === a.pinned).room}` : 'Pin';
+    pin.firstChild.setAttribute('aria-label', pin.firstChild.title);
     rest.hidden = !!a.parentId || a.gone || !!a.pinned || a.place !== 'desk' || !free(a) || app.state.agents.some((k) => k.parentId === a.id && !free(k));
     setText(chip, a.gone ? 'Gone' : statusOf(a));
     chip.classList.toggle('hot', waits(a));
@@ -66,7 +72,7 @@ export function createPopup(app) {
     remove.hidden = !!a.parentId || a.gone;
     if (!a.can?.stop) stopping = false;
     stop.hidden = !a.can?.stop || stopping;
-    more.hidden = mode.node.hidden && ask.hidden && pins.every((p) => p.node.hidden) && rest.hidden;
+    more.hidden = mode.node.hidden && ask.hidden && rest.hidden;
     sure.hidden = !stopping;
     position();
   }
@@ -98,7 +104,7 @@ export function createPopup(app) {
       agent = app.agent(id);
       if (!agent) return;
       stopping = false;
-      context.open = more.open = false;
+      context.open = more.open = pin.open = false;
       box.hidden = false;
       document.body.classList.add('talking');
       act.draw(null);

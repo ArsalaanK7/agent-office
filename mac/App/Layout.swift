@@ -560,7 +560,7 @@ enum Geometry {
         let desk = o.desk, rest = o.rest, side = o.lift + 3, full = o.w - 2 * EDGE - side, tall = max(o.floor, o.boss.h, o.helper.h, rest.h + o.tag2 - o.tag, o.meet.h + o.tag2 - o.tag, desk.h) // names in two lines reach down into the room
         let pitch = tall + o.head + o.tag, under = o.all ? 0 : 1, low = under * (tallest(musts("dev", o)) + o.head), street = under > 0 ? 1 : o.size["ground"]!.h, roof = EDGE + o.size["roof"]!.h // low: the least height of the basement; street: what shows below it
         func least(_ id: String) -> Int { sum(musts(id, o)) { $0.w + AIR } + AIR }
-        let deskW = desk.w + least("desk") + 3 * AIR, breakW = max(o.minRoom, least("break") + rest.w + AIR)
+        func rests(_ floors: [[Cell]]) -> Int { floors.filter { $0[0].id == "break" }.count }
         let breakNames = o.breakProps + ["window"], upstairs = breakNames.filter { $0 != "snackbar" }, plant = musts("meeting", o)[0]
 
         func teamCells(_ t: Team, _ inner: Int) -> [Part] { // a team too long for a floor goes on upstairs
@@ -575,13 +575,10 @@ enum Geometry {
             var floors: [[Cell]] = []
             let couch = sofas(crew.rest, o)
             func perSofa(_ w: Int) -> Int { max(0, over(w - AIR, (couch.first?.w ?? rest.w) + AIR)) }
-            // At street level: the front desk, and the break room if it fits. The rest goes upstairs.
-            let front = min(inner, max(deskW, o.minRoom)), beside = inner - front - 1, isWide = !o.all && beside >= breakW, first = isWide ? beside : inner, must = musts("break", o), here = min(couch.count, perSofa(first - least("break") + AIR))
-            if under > 0 { floors = [[Cell(id: "dev", w: inner, blocks: musts("dev", o), names: DEV)], [Cell(id: "desk", w: front, blocks: seats(["desk"], .desk, desk))]] }
-            if !o.all || !couch.isEmpty {
-                let cell = Cell(id: "break", w: first, blocks: [must[0]] + couch[..<here] + [must[1]], names: breakNames)
-                if isWide { floors[1].append(cell) } else { floors.append([cell]) }
-            }
+            // The front desk at street level and the break room over it, each a full floor. Sofas that do not fit go on upstairs.
+            let must = musts("break", o), here = min(couch.count, perSofa(inner - least("break") + AIR))
+            if under > 0 { floors = [[Cell(id: "dev", w: inner, blocks: musts("dev", o), names: DEV)], [Cell(id: "desk", w: inner, blocks: seats(["desk"], .desk, desk))]] }
+            if !o.all || !couch.isEmpty { floors.append([Cell(id: "break", w: inner, blocks: [must[0]] + couch[..<here] + [must[1]], names: breakNames)]) }
             for some in chunks(Array(couch[here...]), max(1, perSofa(inner))) { floors.append([Cell(id: "break", w: inner, blocks: some, names: upstairs)]) }
             let shared = crew.meetings.map { m in let t = meeting(m, o); return Cell(id: "meeting", w: min(inner, max(t.w + 2 * AIR, o.minRoom)), meeting: t) }
             var meets = pack(shared.map(\.w), inner, 1).map { Array(shared[$0]) }
@@ -614,11 +611,11 @@ enum Geometry {
         func high(_ n: Int) -> Int { street + low + (n - under) * pitch }
         var inner = slim, floors = build(inner)
         // One that scrolls is always full width, so that it does not change back and forth.
-        if high(floors.count) + roof > o.h || crew.rooms.contains(where: { r in floors.filter { $0[0].room == r.id }.count > 1 }) { let more = build(full); if more.count < floors.count || o.most > 0 { inner = full; floors = more } }
+        if high(floors.count) + roof > o.h || rests(floors) > 1 || crew.rooms.contains(where: { r in floors.filter { $0[0].room == r.id }.count > 1 }) { let more = build(full); if more.count < floors.count || o.most > 0 { inner = full; floors = more } }
 
         let fits = high(floors.count) <= o.h, ok = fits || high(floors.count) + roof <= o.most, cellar = under * max(low, min(o.floor + o.head, fits ? o.h - street - (floors.count - under) * pitch : Int.max)), h = max(o.h, high(floors.count) + (fits ? 0 : cellar - low + roof)), w = inner + side, left = over(o.w - w, 2), ground = h - street - cellar // the basement is as high as a floor when there is height left, or the tower scrolls anyway
         let out = Picture(w: o.w, h: h)
-        out.ground = ground; out.ok = ok; out.need = Double(high(floors.count)) / Double(o.h)
+        out.ground = ground; out.ok = ok; out.cost = !o.all && rests(floors) > 1 ? 1 : nil; out.need = Double(high(floors.count)) / Double(o.h)
         var named: [String: Int] = [:], count: [String: Int] = [:] // room -> its lowest floor, which has the button to maximise it
         for row in floors { for id in Set(row.map(\.place)) { count[id, default: 0] += 1 } }
         out.floors = count
@@ -742,7 +739,7 @@ enum Geometry {
             if best == nil { top = s }
             let points = (now.cost ?? 0) + 1 - s / top - (now.kept ? 0.5 : 0)
             if points < score { best = now; score = points }
-            if now.cost == nil { break } // the tower looks the same at every scale
+            if now.cost == nil { break } // a tower looks the same at every scale, unless a smaller one gets the break room onto one floor
         }
         if let best { return best }
         // Before anybody is left out, the scene gets higher than the window, and the tower also smaller again, down to `least`.

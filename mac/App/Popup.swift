@@ -21,7 +21,7 @@ struct Popup: View {
                 Hint([a.project, a.git.map { "on \($0.branch)" } ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")).help(a.folder ?? "")
             }.frame(idealWidth: 220, maxWidth: .infinity, alignment: .leading)
             let tools = HStack(spacing: 14) {
-                if a.parentId == nil && !a.gone { IconButton(symbol: "trash", label: "Remove this agent") { store.sheet = .remove([a.id]) } }
+                if a.parentId == nil && !a.gone { pin(a); IconButton(symbol: "trash", label: "Remove this agent") { store.sheet = .remove([a.id]) } }
                 IconButton(symbol: "xmark", label: "Close") { store.selected = nil }
             }
             ViewThatFits(in: .horizontal) {
@@ -57,15 +57,9 @@ struct Popup: View {
                 }.accessibilityElement(children: .contain).accessibilityLabel("Stop this agent?")
             }
             Opener(agent: a)
-            if !(a.permission ?? "").isEmpty || store.canReview(a) || a.parentId == nil && !a.gone {
+            if !(a.permission ?? "").isEmpty || store.canReview(a) || canRest(a) {
                 Fold("More", open: $more) {
                     PermissionSwitch(agent: a)
-                    if a.parentId == nil && !a.gone {
-                        HStack(spacing: 18) { ForEach([("desk", "desk"), ("break", "break room")], id: \.0) { to, room in
-                            let on = a.pinned == to
-                            Button(on ? "Unpin from \(room)" : "Pin to \(room)") { Task { await store.run(a.id, "pin", ["to": on ? "" : to], done: on ? "Unpinned." : "Pinned to the \(room).") } }.buttonStyle(.quiet)
-                        } }
-                    }
                     HStack(spacing: 18) {
                         if store.canReview(a) { Button("Start a review") { store.sheet = .review(a.id) }.buttonStyle(.quiet) }
                         if canRest(a) { Button("Send to break room") { Task { await store.run(a.id, "rest", [:], done: "Sent to the break room.") } }.buttonStyle(.quiet) }
@@ -73,6 +67,14 @@ struct Popup: View {
                 }
             }
         }.padding(20)
+    }
+    private func pin(_ a: Agent) -> some View {
+        let places = [("desk", "desk"), ("break", "break room")], now = places.first { $0.0 == a.pinned }.map { "Pinned to the \($0.1)" } ?? "Pin"
+        return Menu { ForEach(places, id: \.0) { to, room in
+            let on = a.pinned == to
+            Button(on ? "Unpin from \(room)" : "Pin to \(room)") { Task { await store.run(a.id, "pin", ["to": on ? "" : to], done: on ? "Unpinned." : "Pinned to the \(room).") } }
+        } } label: { Image(systemName: a.pinned.isEmpty ? "pin" : "pin.fill").font(.system(size: 17, weight: .semibold)).frame(width: 30) }
+            .menuStyle(.button).buttonStyle(.bare).menuIndicator(.hidden).fixedSize().help(now).accessibilityLabel(now)
     }
     // Only a manager at its desk with nothing going on, its employees included.
     private func canRest(_ a: Agent) -> Bool {

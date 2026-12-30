@@ -129,8 +129,8 @@ canvas { image-rendering: pixelated; flex: none; }
 .worker { position: absolute; padding: 0; min-height: 0; background: none; }
 .worker:hover, .worker:active { background: none; transform: none; }
 .worker:hover .sprite { filter: brightness(1.15); }
-.worker.asleep .sprite { filter: saturate(.35) brightness(.7); }
-.worker.asleep:hover .sprite { filter: saturate(.35) brightness(.85); }
+.worker.asleep .sprite { filter: saturate(.85) brightness(.55); }
+.worker.asleep:hover .sprite { filter: saturate(.85) brightness(.7); }
 .worker[aria-pressed=true]::after { content: ""; position: absolute; inset: auto 0 -5px; height: 5px; background: var(--accent); }
 .worker .window { position: absolute; left: 0; bottom: 0; }
 .worker:focus-visible { outline-offset: 0; }
@@ -168,6 +168,12 @@ h2 input { margin: -6px 0; }
 .close { width: 44px; padding: 0; margin: -8px -8px 0 0; background: none; flex: none; display: grid; place-items: center; }
 .close::before { content: ""; width: 20px; height: 20px; background: var(--ink); clip-path: polygon(0 0, 20% 0, 20% 20%, 40% 20%, 40% 40%, 60% 40%, 60% 20%, 80% 20%, 80% 0, 100% 0, 100% 20%, 80% 20%, 80% 40%, 60% 40%, 60% 60%, 80% 60%, 80% 80%, 100% 80%, 100% 100%, 80% 100%, 80% 80%, 60% 80%, 60% 60%, 40% 60%, 40% 80%, 20% 80%, 20% 100%, 0 100%, 0 80%, 20% 80%, 20% 60%, 40% 60%, 40% 40%, 20% 40%, 20% 20%, 0 20%); }
 .close.trash::before { width: 20px; height: 22px; clip-path: polygon(35% 0, 65% 0, 65% 9%, 100% 9%, 100% 22%, 0 22%, 0 9%, 35% 9%, 35% 22%, 9% 22%, 9% 30%, 32% 30%, 32% 86%, 42% 86%, 42% 30%, 58% 30%, 58% 86%, 68% 86%, 68% 30%, 91% 30%, 91% 100%, 9% 100%, 9% 22%, 35% 22%); }
+.close.pin { cursor: pointer; min-height: 44px; list-style: none; }
+.close.pin::-webkit-details-marker { display: none; }
+.close.pin::before { width: 18px; height: 22px; background: var(--muted); clip-path: polygon(20% 0, 80% 0, 80% 14%, 70% 14%, 70% 42%, 100% 56%, 100% 68%, 56% 68%, 56% 100%, 44% 100%, 44% 68%, 0 68%, 0 56%, 30% 42%, 30% 14%, 20% 14%); }
+.pin-menu { position: relative; flex: none; }
+.pin-menu.on .close.pin::before { background: var(--accent); }
+.pin-menu > div { position: absolute; right: 0; top: 100%; z-index: 2; display: grid; justify-items: start; padding: 4px 14px; white-space: nowrap; background: var(--panel2); box-shadow: inset 0 0 0 2px var(--line); }
 .framed { min-width: 0; margin: 0; padding: 4px 14px 14px; border: 2px solid var(--muted); display: grid; gap: 12px; }
 .framed legend { padding: 0 8px; margin-left: -8px; font: 400 13px/1.4 var(--head); font-size-adjust: .62; color: var(--ink); }
 #popup .framed > .prose { max-height: 11.5em; overflow: auto; }
