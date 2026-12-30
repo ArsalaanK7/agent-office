@@ -67,7 +67,8 @@ export function sizesOf(props) {
   const size = Object.fromEntries(Object.entries(props).map(([k, r]) => [k, r.slice(2)]));
   return { window: size['window.morning'], ...size };
 }
-const DEV = ['rack', 'board', 'shelf', 'plant'], LOBBY = ['plant', 'shelf', 'cooler', 'beanbag', 'coffee', 'vending'];
+const LOBBY_FLOOR = ['plant', 'shelf']; // no beanbags at the front desk
+const DEV = ['rack', 'board', 'shelf', 'plant'], LOBBY = ['plant', 'shelf', 'cooler', 'coffee', 'vending'];
 // What a shared room always has, however small it is.
 const MUST = { break: ['snackbar', 'plant'], dev: ['bench', 'developer', 'plant'], desk: ['plant'], meeting: ['plant'] };
 const musts = (id, o) => (MUST[id] ?? ['plant']).map((name) => ({ name, w: o.size[name][0], h: o.size[name][1] }));
@@ -358,7 +359,7 @@ function sharedBox(id, blocks, names, more, o, weight) {
         const [desk] = blocks, [plant] = must, floor = r.y + h, aside = desk.w + AIR, beside = aside + plant.w + 2 * AIR <= w;
         add(out, { ...desk, x: r.x, y: floor - desk.h }, o);
         if (beside) lineUp(out, { ...r, x: r.x + aside, w: w - aside }, [{ blocks: must, h }], names, o, 1);
-        lineUp(out, { ...r, w: beside ? aside : w, h: h - desk.h }, beside ? [] : [{ blocks: must, h: plant.h }], FLOOR, o, 0);
+        lineUp(out, { ...r, w: beside ? aside : w, h: h - desk.h }, beside ? [] : [{ blocks: must, h: plant.h }], LOBBY_FLOOR, o, 0);
       } else {
         const rows = lines(w), spare = h - sum(rows, tallest);
         lineUp(out, r, rows.map((l, i) => ({ blocks: roomy(l, w, o), h: Math.max(tallest(l), i ? 0 : Math.min(wish, tallest(l) + spare)) })), names, o, 0);
