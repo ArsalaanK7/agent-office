@@ -116,6 +116,7 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
     private(set) var focused: String?
     private var selected: String?, wanted: String?, quacking = false, duckLeaves: Timer?, purring = false, blueLeaves: Timer?
     private var windows: [CGRect] = [], sparkClock: Timer?, sparkFrame = 0, santaClock: Timer?, santaWalk: Timer?, ufoWalk: Timer?, shipWalk: Timer?, laserWalk: Timer?, mergeLeaves: Timer?, typed: [UInt16] = [], keys: Any?, moonTaps = 0, faceUntil: Date?, catTaps: [Date] = []
+    private var coffeeTaps: [Date] = [], spilling: Int?
     private var clock: Timer?, watching = false, paused = false
 
     init(_ store: Store) {
@@ -394,6 +395,20 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
                 secrets.append(Eggs.halloween ? Eggs.pumpkin(r) : Eggs.coffee(r))
             }
         }
+        // Five quick clicks on a coffee machine (see coffeeTapped).
+        for (i, p) in m.props.filter({ $0.name == "coffee" }).enumerated() {
+            let r = CGRect(x: CGFloat(p.x) * s, y: CGFloat(p.y) * s, width: CGFloat(p.w) * s, height: CGFloat(p.h) * s)
+            let x = spot("coffee \(i)")
+            (x.look, x.label, x.help, x.rect, x.act) = (.button, "Coffee machine", "Coffee machine", r.offsetBy(dx: left, dy: 0), { [weak self] in self?.coffeeTapped(i) })
+            here.append(x)
+            if spilling == i { secrets.append(Eggs.overflow(r)) }
+        }
+        if Eggs.leapDay { // the developer's hat, and the sign that says why
+            if developer.superlayer != nil { secrets.append(Eggs.frogHat(CGRect(x: developer.frame.midX - 6.5 * s, y: developer.frame.minY - 3 * s, width: 13 * s, height: 6.5 * s))) }
+            var sign = Eggs.words(Eggs.leapWords, .zero, t.bodyFont(t.rem), t.ink, back: t.panel)
+            sign.rect.origin = CGPoint(x: max(0, (CGFloat(m.w) * s - sign.rect.width) / 2), y: 4)
+            secrets.append(sign)
+        }
         if let moon, let until = faceUntil, Date() < until { secrets.append(Eggs.moonFace(moon)) }
         plates.show(atTable + secrets, backing, sharp: sharp)
 
@@ -440,6 +455,14 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
         catTaps = (catTaps + [now]).filter { now.timeIntervalSince($0) < 3 }
         if catTaps.count == 10 { catTaps = []; laserDance() }
         purr()
+    }
+    private func coffeeTapped(_ machine: Int) {
+        let now = Date()
+        coffeeTaps = (coffeeTaps + [now]).filter { now.timeIntervalSince($0) < 3 }
+        guard coffeeTaps.count >= 5, spilling == nil else { return }
+        coffeeTaps = []; spilling = machine; show()
+        NSAccessibility.post(element: self, notification: .announcementRequested, userInfo: [.announcement: "The coffee overflows"])
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in self?.spilling = nil; self?.show() }
     }
     private func laserDance() {
         guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, cat.superlayer != nil else { return }
@@ -547,6 +570,13 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
         f.asleep = who.status == "idle" && w.kind != .rest // duller outside the break room
         f.body.bounds = CGRect(origin: .zero, size: sprite.size)
         f.body.position = CGPoint(x: (desk ? 4 * s : 0) + sprite.size.width / 2, y: box.height - (desk ? 3 * s : 0) - sprite.size.height / 2)
+        if Eggs.leapDay { // on top of everything of theirs, also the front desk's counter
+            let pose = t.pose(w.kind.rawValue)
+            let h = Eggs.head(t.id, w.kind.rawValue, office: store.world != "tower"), size = CGSize(width: h.wide * s, height: h.wide * s / 2)
+            var x0 = (h.at.x - pose.x) * s + (desk ? 4 * s : 0)
+            if w.flip { x0 = box.width - x0 }
+            over.append(Eggs.frogHat(CGRect(x: x0 - size.width / 2, y: (h.at.y - pose.y) * s - (desk ? 3 * s : 0) - 2 * s, width: size.width, height: size.height)))
+        }
         f.show(lit: hovered === x, sharp: t.fine == 1)
         f.over.show(over, backing, sharp: t.fine == 1)
         (x.look, x.label, x.help, x.on, x.act) = (.worker, label, label, on, act)
