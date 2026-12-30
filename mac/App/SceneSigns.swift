@@ -154,7 +154,7 @@ final class Spot: NSAccessibilityElement {
         // A room of one provider already says whose model it is.
         let mixed = g.kind == .table || (g.kind == .name && seats.rooms.contains { r in r.provider == nil && (r.folders.count > 1 || r.folders.first?.provider == nil) && r.folders.contains { $0.teams.contains { $0.id == g.id } } })
         let maker = mixed ? who?.provider : nil, icon = maker.map { (theme.propSize(theme.markName($0)) ?? .zero).applying(CGAffineTransform(scaleX: 2, y: 2)) }
-        let font = t.bodyFont(g.kind == .name ? min(22, 1.05 * t.rem) : t.rem), l = letters(title, font, t.ink), n = letters(note, small, t.ink)
+        let font = t.bodyFont(g.kind == .name ? nameSize(a) : t.rem), l = letters(title, font, t.ink), n = letters(note, small, t.ink)
         let lead: CGFloat = out != nil || mail ? 34 : 0, high = 1.1 * font.pointSize + (g.kind == .name ? 4 : 3), noteHigh: CGFloat = 18 + (g.kind == .name ? 10 : 3)
         let side = icon.map { $0.width + 6 } ?? 0
         var wide = lead + min(l.wide, 260) + 14, tail = note.isEmpty ? 0 : n.wide + (g.kind == .name ? 7 : 14) // a long title is cut off with dots
@@ -190,11 +190,14 @@ final class Spot: NSAccessibilityElement {
     }
     // The manager this name belongs to, when it is at its desk and says what it does.
     private func doing(_ g: Geometry.Sign) -> Agent? { g.kind == .name && m.workers.contains { $0.id == g.id && $0.kind != .rest && $0.kind != .meet } ? store.agent(g.id).flatMap { $0.step.isEmpty ? nil : $0 } : nil }
+    // A helper's desk in the tower has smaller print than its manager's.
+    private func small(_ a: Agent?) -> Bool { a?.parentId != nil && store.world == "tower" }
+    private func nameSize(_ a: Agent?) -> CGFloat { small(a) ? (0.8 * theme.rem).rounded() : min(22, 1.05 * theme.rem) }
     // What a manager at its desk is doing, in small print right under its name.
     func step(_ g: Geometry.Sign, _ scene: SceneCanvas) -> (pieces: [Piece], spot: Spot)? {
         guard let a = doing(g) else { return nil }
-        let s = CGFloat(m.s), l = letters(a.step, NSFont.systemFont(ofSize: 15), theme.ink), most = CGFloat(g.w) * s, wide = min(l.wide + 14, most)
-        let left = CGFloat(g.x) * s, under = (CGFloat(g.y) + CGFloat(m.o.tag) / 2) * s + (1.1 * min(22, 1.05 * theme.rem) + 4) / 2 - 2 // on the edge of the name plate
+        let s = CGFloat(m.s), l = letters(a.step, NSFont.systemFont(ofSize: small(a) ? 12 : 15), theme.ink), most = CGFloat(g.w) * s, wide = min(l.wide + 14, most)
+        let left = CGFloat(g.x) * s, under = (CGFloat(g.y) + CGFloat(m.o.tag) / 2) * s + (1.1 * nameSize(a) + 4) / 2 - 2 // on the edge of the name plate
         let box = CGRect(x: g.center ? left + (most - wide) / 2 : left, y: under, width: wide, height: 19)
         guard let words = text(l, box.minX + 7, box.midY, wide - 14, theme.ink) else { return nil }
         let x = scene.spot("step \(a.id)"), label = "\(a.title): \(a.step). Show its plan and steps"
