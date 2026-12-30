@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
@@ -79,7 +80,7 @@ export default ctx => {
       if (p.item.type === 'agentMessage' && p.item.text?.trim()) { rec.answer = p.item.text; rec.answerAt = Date.now(); rec.line = plain(p.item.text); }
     } else if (method === 'turn/plan/updated') rec.plan = itemsOf(p.plan);
     else if (method === 'thread/name/updated' && p.threadName) rec.name = clip(p.threadName, 60);
-    else if (method === 'serverRequest/resolved') rec.pending = rec.pending.filter(x => x.ask.id.split(':')[0] !== `c${p.requestId}`);
+    else if (method === 'serverRequest/resolved') rec.pending = rec.pending.filter(x => !x.ask.id.startsWith(`c${p.requestId}_`));
     else if (method === 'turn/completed') {
       const { status, error } = p.turn;
       rec.turn = null;
@@ -89,7 +90,7 @@ export default ctx => {
   }
 
   function ask(rec, method, p, requestId) {
-    const id = `c${requestId}`;
+    const id = `c${requestId}_${randomUUID()}`; // never reused: the app remembers answered ids
     return new Promise((ok, fail) => {
       const add = x => { rec.pending.push(x); rec.updatedAt = Date.now(); ctx.changed(); };
       const decide = yes => ok({ decision: yes ? 'accept' : 'decline' });

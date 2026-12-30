@@ -1,5 +1,6 @@
 // One client for every tool that speaks the Agent Client Protocol (agentclientprotocol.com) over stdio:
 // opencode, Copilot CLI, Grok Build and Antigravity. Each adapter only says how its tool differs.
+import { randomUUID } from 'node:crypto';
 import { ALLOW, formAsk, showAll } from './asks.js';
 import { clip, lastWords, GONE, MINUTE, pageList, plain, Problem, programs, ps, rpc, run, stays, which } from './lib.js';
 import { autoAllows } from './rules.js';
@@ -135,7 +136,7 @@ export const acpAdapter = tool => ctx => {
   }
 
   function ask(rec, method, p, requestId) {
-    const id = `r${requestId}_`;
+    const id = `r${randomUUID()}_`; // the app remembers answered ids, and request numbers start over in every chat
     rec.updatedAt = Date.now();
     childOf(rec, p._meta || p.toolCall?._meta); // a helper can ask after its manager's turn is over
     return new Promise((ok, fail) => {
