@@ -15,6 +15,7 @@ extension Store {
     // Someone with nothing to do goes back to the desk the moment the task is sent, not when the engine says so.
     func giveTask(_ id: String, _ text: String) {
         guard sent[id]?.kind != .sending else { return }
+        if isAside(text) { Task { await run(id, text, "message", ["text": text]) }; return } // it gets no task
         expect(id)
         Task { if !(await run(id, text, "message", ["text": text, "when": "now"], done: "Started.")) { expect(id, false) } }
     }
@@ -23,9 +24,13 @@ extension Store {
         Task { await run(a.id, "permission", ["mode": mode], done: mode == "auto" ? "Auto is on. \(harness(a.harness)?.auto?.note ?? "")" : "It asks you again before it does something new.") }
     }
     func answer(_ id: String, _ ask: Ask, _ o: Ask.Option? = nil, text: String = "") {
+        if o == nil && isAside(text) { Task { await run(id, text, "message", ["text": text]) }; return } // the question stays open
         Task { if await run(id, o?.label ?? text, "answer", o.map { ["askId": ask.id, "optionId": $0.id] } ?? ["askId": ask.id, "text": text], done: "Answer sent.") { answered.insert(ask.id) } }
     }
 }
+
+// "/btw question": answered on the side, so it goes as typed and changes nothing.
+private func isAside(_ text: String) -> Bool { text.range(of: #"^/btw(\s|$)"#, options: .regularExpression) != nil }
 
 // A text box that grows with its text. Offers skills while it starts with "/", the way the tools' own command lines do.
 struct WriteBox: View {
@@ -176,7 +181,7 @@ struct TalkBox: View {
     private func result(_ s: Sent) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             if !s.text.isEmpty && !(chat && s.kind == .sent) { Text(linked("You: \(s.text)")).font(reading(15)).lineLimit(6) }
-            Outcome(s.note, bad: s.kind == .failed)
+            if s.note.count > 400 { ScrollView { Outcome(s.note, bad: s.kind == .failed).frame(maxWidth: .infinity, alignment: .leading) }.frame(height: 220) } else { Outcome(s.note, bad: s.kind == .failed) }
             let next = store.waiting.filter { $0 != agent.id }.count
             if s.kind == .sent && next > 0 { Button("Next, \(next) \(next == 1 ? "needs" : "need") you") { store.nextWaiting() }.buttonStyle(.pixel(.plain, small: true)).help("Command+J") }
         }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 14).padding(.vertical, 10).background(Color(store.theme.bg))
@@ -185,7 +190,7 @@ struct TalkBox: View {
     private func message(_ b: TalkButton) {
         let t = text, id = agent.id, who = "your helper \"\(agent.name.isEmpty ? agent.title : agent.name)\""
         guard !t.isEmpty else { focus = true; return }
-        let words = switch b.how { case .about: "About \(who): \(t)"; case .pass: "Pass this on to \(who) and tell me what it answers: \(t)"; case .plain: t }
+        let words = switch isAside(t) ? .plain : b.how { case .about: "About \(who): \(t)"; case .pass: "Pass this on to \(who) and tell me what it answers: \(t)"; case .plain: t }
         Task { await store.run(id, t, "message", ["text": words, "when": b.when], to: b.to) }
     }
     private func giveTask() { if text.isEmpty { focus = true } else { store.giveTask(agent.id, text) } }

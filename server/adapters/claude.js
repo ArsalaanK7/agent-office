@@ -10,11 +10,11 @@ import { alive, childEnv, clip, ends, field, head, home, isDir, jsonLines, lastT
 const base = () => process.env.CLAUDE_CONFIG_DIR || home('.claude');
 
 // Asks Claude Code about itself. No message is sent, so this costs nothing.
-function control(bin, cwd, request, { args = [], env } = {}) {
+function control(bin, cwd, request, { args = [], env, wait = 15_000 } = {}) {
   return new Promise(ok => {
     const p = spawn(bin, ['-p', '--safe-mode', '--no-session-persistence', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', ...args], { cwd, env: childEnv({ AGENT_OFFICE_AGENT: '1', ...env }), stdio: ['pipe', 'pipe', 'ignore'] });
     const done = answer => { ok(answer); p.kill(); };
-    setTimeout(done, 15_000, null).unref();
+    setTimeout(done, wait, null).unref();
     p.stdin.on('error', () => {});
     p.on('error', () => ok(null));
     p.on('close', () => ok(null));
@@ -45,6 +45,18 @@ export function count(sum, r) {
   sum.seen.set(r.message.id, all);
   sum.context = context;
 }
+// Work a chat left running in the background and has not heard the end of: task id -> when it began.
+export function background(sum, r) {
+  const t = r.toolUseResult, open = sum.open ||= new Map();
+  const id = t?.backgroundTaskId || (t?.status === 'async_launched' && t.agentId) || (t && 'persistent' in t && t.taskId);
+  if (id) open.set(id, Date.parse(r.timestamp));
+  if (t?.task_id) open.delete(t.task_id); // stopped by the agent itself
+  // The news of its end. Only where Claude Code puts it: a command's output can quote one.
+  const note = [r.content, r.attachment?.prompt, r.message?.content].find(c => typeof c === 'string' && c.startsWith('<task-notification>'));
+  if (note?.includes('<status>')) open.delete(note.match(/<task-id>([^<]+)</)?.[1]);
+}
+// Whether the program running it, up since `from`, still waits for one. Whatever an earlier one started ended with it.
+const waitsOn = (file, from) => !!file && [...tally(file, /ackgroundTaskId|async_launched|"persistent"|task_id|<task-notification>/, background)?.open?.values() || []].some(at => at >= from);
 // What a chat began with. Going back in a chat, or branching off, leaves the old file behind and copies its rows into a new one.
 const roots = new Map();
 function rootOf(file) {
@@ -117,6 +129,7 @@ export default ctx => {
     // Claude gives up on a slow tool after a while; a helper may take long.
     const p = spawn(which('claude'), args, { cwd: rec.folder, env: childEnv({ AGENT_OFFICE_AGENT: '1', ...windowFor(rec.compactWindow), ...(mcp && { MCP_TOOL_TIMEOUT: String(35 * MINUTE) }) }), stdio: ['pipe', 'pipe', 'pipe'] });
     rec.waits = new Map();
+    rec.procAt = Date.now();
     let errors = '';
     rec.proc = p;
     p.stdin.on('error', () => {});
@@ -341,22 +354,27 @@ export default ctx => {
       const pids = new Set(mine().map(r => r.proc?.pid));
       const out = [], seen = new Set(), newest = new Map(); // what a chat began with -> when its newest copy was last at work
       const names = new Map(sessions.map(s => [`claude:${s.sessionId}`, s.name])); // what other chats address one by
-      const add = (agent, file, running, size) => {
+      const ourIdle = new Map(); // our own chats that are doing nothing, by agent id -> what they began with
+      const add = (agent, file, running, size) => { // `running`: when its program started, 0 when it has none
         seen.add(agent.id);
         const root = file && rootOf(file);
         if (root) newest.set(root, Math.max(newest.get(root) || 0, agent.updatedAt));
         const used = usedIn(file), t = (file && tail(file, summary)) || {}, stopped = t.error && ['done', 'idle'].includes(agent.status);
-        out.push({ ...agent, peer: names.get(agent.id), talks: t.talks, said: agent.said || t.said || '', mcp: agent.mcp || t.mcp, steps: t.steps, plan: file && !['done', 'idle', 'error'].includes(agent.status) ? planIn(file) : [], ...(stopped && { status: 'error', line: t.error }), used: used && { ...used, ...room(agent.model, size) } }, ...(file ? employees(agent.id.slice(7), file, running).map(e => ({ ...e, folder: e.folder || agent.folder })) : []));
+        const waiting = !!running && ['done', 'idle'].includes(agent.status) && !stopped && waitsOn(file, running);
+        out.push({ ...agent, peer: names.get(agent.id), talks: t.talks, ...(waiting && { status: 'working' }), said: agent.said || t.said || '', mcp: agent.mcp || t.mcp, steps: t.steps, plan: file && !['done', 'idle', 'error'].includes(agent.status) ? planIn(file) : [], ...(stopped && { status: 'error', line: t.error }), used: used && { ...used, ...room(agent.model, size) } }, ...(file ? employees(agent.id.slice(7), file, running).map(e => ({ ...e, folder: e.folder || agent.folder })) : []));
       };
       for (const s of sessions) {
         if (pids.has(s.pid) || s.cwd?.startsWith(ctx.aside)) continue; // ours, or the Front Desk
         const a = stranger(s, connected, blocked);
-        if (a) add(a, transcript(s.sessionId, s.cwd), true);
+        if (a) add(a, transcript(s.sessionId, s.cwd), s.startedAt || 1);
       }
       for (const rec of mine()) {
         rec.away = seen.has(`claude:${rec.id}`); // opened in a terminal or the app: that window has it now
         if (rec.away) continue;
-        add({ ...ctx.view(rec, { steer: true, close: !!rec.proc }), model: rec.modelNow || rec.model, cli: cli(rec.id) }, transcript(rec.id, rec.folder), !!rec.proc, rec.compactWindow);
+        const file = transcript(rec.id, rec.folder), id = `claude:${rec.id}`;
+        add({ ...ctx.view(rec, { steer: true, close: !!rec.proc }), model: rec.modelNow || rec.model, cli: cli(rec.id) }, file, rec.proc ? rec.procAt : 0, rec.compactWindow);
+        rec.waiting = !!rec.proc && waitsOn(file, rec.procAt); // its program is not let go meanwhile
+        if (file && !rec.busy && !rec.pending.length && !rec.waiting && !rec.parent && !ctx.kept(id)) ourIdle.set(id, rootOf(file));
       }
       const closed = [];
       for (const { id, file, startedAt } of recent()) {
@@ -376,7 +394,9 @@ export default ctx => {
       }
       const open = new Set(sessions.map(s => s.sessionId));
       for (const id of strangers.keys()) if (!open.has(id) && !seen.has(`claude:${id}`)) { const x = strangers.get(id); x.wake?.(null); x.pending.forEach(p => p.drop()); strangers.delete(id); }
-      return out;
+      // One of ours that was carried on as a copy elsewhere (the command line forks a chat that is open here) is the same agent.
+      const hidden = new Set(out.filter(a => newest.get(ourIdle.get(a.id)) > a.updatedAt).map(a => a.id));
+      return out.filter(a => !hidden.has(a.id) && !hidden.has(a.parentId));
     },
 
     efforts: () => ['low', 'medium', 'high', 'xhigh', 'max'],
@@ -386,6 +406,12 @@ export default ctx => {
       launch(rec, ['--session-id', rec.id, `--name=${rec.name}`]);
       say(rec, task);
       return rec;
+    },
+
+    // Claude Code's own /btw, asked of a copy of the chat that is not saved. Gives up before the app does.
+    async aside(id, folder, model, question) {
+      const got = await control(which('claude'), folder, { subtype: 'side_question', question }, { args: ['--resume', id, ...(model ? ['--model', model] : [])], env: windowFor(ctx.compactWindow()), wait: 80_000 });
+      return got?.response || '';
     },
 
     message(id, rec, text, when) {

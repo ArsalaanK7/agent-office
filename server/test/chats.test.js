@@ -71,7 +71,8 @@ test('claude: what is running or was closed lately', async () => {
     jsonl(path.join(dir, 'claude/sessions', `${p.pid}.json`), [{ pid: p.pid, sessionId, cwd: dir, status, startedAt: Date.now(), statusUpdatedAt: Date.now() }]);
     return p;
   });
-  const make = () => claude({ owned: new Map(), aside: path.join(dir, 'aside'), dir, window: () => window, kept: id => kept.get(id) || 0, index: createIndex(path.join(dir, 'index.json')), changed() {}, rested: () => 'idle' });
+  const owned = new Map();
+  const make = () => claude({ owned, view: r => ({ id: `claude:${r.id}`, status: 'idle', updatedAt: r.updatedAt }), aside: path.join(dir, 'aside'), dir, window: () => window, kept: id => kept.get(id) || 0, index: createIndex(path.join(dir, 'index.json')), changed() {}, rested: () => 'idle' });
   let a = make();
   const ids = async () => (await a.list()).map(x => x.id.slice(7)).sort();
   try {
@@ -85,6 +86,11 @@ test('claude: what is running or was closed lately', async () => {
     kept.set(`claude:${before}`, Date.now());
     assert.deepEqual(await ids(), [fresh, old, program, running, working, after, before].sort(), 'unless the user brought that one back');
     assert.ok((await a.history()).map(x => x.id).includes(older), 'History has them all');
+    // One of ours that was carried on as a copy does not show beside it.
+    owned.set(`claude:${older}`, { id: older, harness: 'claude', folder: dir, pending: [], updatedAt: Date.now() - 24 * 60_000 });
+    assert.ok(!(await ids()).includes(older));
+    owned.get(`claude:${older}`).busy = true;
+    assert.ok((await ids()).includes(older), 'but it does while it works');
   } finally { windows.forEach(p => p.kill()); }
 });
 
