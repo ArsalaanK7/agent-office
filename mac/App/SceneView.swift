@@ -76,14 +76,14 @@ private final class Figure {
         if !lit { bright = nil } else if bright?.key != s.key + " lit" { bright = Sprite(frames: s.frames.map(Self.lit), fps: s.fps, size: s.size, rect: s.rect, flip: s.flip, key: s.key + " lit") }
         body.show(bright ?? s, sharp: sharp)
     }
-    // Some of the colour and much of the light gone.
+    // Most of the colour and some of the light gone.
     private static func dulled(_ image: CGImage) -> CGImage {
         guard let c = CGContext(data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return image }
         let r = CGRect(x: 0, y: 0, width: image.width, height: image.height)
         c.interpolationQuality = .none
         c.draw(image, in: r)
-        c.setBlendMode(.saturation); c.setFillColor(CGColor(gray: 0.5, alpha: 0.15)); c.fill(r)
-        c.setBlendMode(.sourceAtop); c.setFillColor(CGColor(gray: 0, alpha: 0.45)); c.fill(r)
+        c.setBlendMode(.saturation); c.setFillColor(CGColor(gray: 0.5, alpha: 0.65)); c.fill(r)
+        c.setBlendMode(.sourceAtop); c.setFillColor(CGColor(gray: 0, alpha: 0.3)); c.fill(r)
         c.setBlendMode(.destinationIn); c.draw(image, in: r) // the fills also covered what was see-through
         return c.makeImage() ?? image
     }

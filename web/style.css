@@ -129,8 +129,8 @@ canvas { image-rendering: pixelated; flex: none; }
 .worker { position: absolute; padding: 0; min-height: 0; background: none; }
 .worker:hover, .worker:active { background: none; transform: none; }
 .worker:hover .sprite { filter: brightness(1.15); }
-.worker.asleep .sprite { filter: saturate(.85) brightness(.55); }
-.worker.asleep:hover .sprite { filter: saturate(.85) brightness(.7); }
+.worker.asleep .sprite { filter: saturate(.35) brightness(.7); }
+.worker.asleep:hover .sprite { filter: saturate(.35) brightness(.85); }
 .worker[aria-pressed=true]::after { content: ""; position: absolute; inset: auto 0 -5px; height: 5px; background: var(--accent); }
 .worker .window { position: absolute; left: 0; bottom: 0; }
 .worker:focus-visible { outline-offset: 0; }
