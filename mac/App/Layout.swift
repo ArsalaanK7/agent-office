@@ -613,7 +613,7 @@ enum Geometry {
         // One that scrolls is always full width, so that it does not change back and forth.
         if high(floors.count) + roof > o.h || crew.rooms.contains(where: { r in floors.filter { $0[0].room == r.id }.count > 1 }) { let more = build(full); if more.count < floors.count || o.most > 0 { inner = full; floors = more } }
 
-        let fits = high(floors.count) <= o.h, ok = fits || high(floors.count) + roof <= o.most, h = max(o.h, high(floors.count) + (fits ? 0 : roof)), w = inner + side, left = over(o.w - w, 2), cellar = under * max(low, min(o.floor + o.head, o.h - street - (floors.count - under) * pitch)), ground = h - street - cellar // as high as a floor when there is height left
+        let fits = high(floors.count) <= o.h, ok = fits || high(floors.count) + roof <= o.most, cellar = under * max(low, min(o.floor + o.head, fits ? o.h - street - (floors.count - under) * pitch : Int.max)), h = max(o.h, high(floors.count) + (fits ? 0 : cellar - low + roof)), w = inner + side, left = over(o.w - w, 2), ground = h - street - cellar // the basement is as high as a floor when there is height left, or the tower scrolls anyway
         let out = Picture(w: o.w, h: h)
         out.ground = ground; out.ok = ok; out.need = Double(high(floors.count)) / Double(o.h)
         var named: [String: Int] = [:], count: [String: Int] = [:] // room -> its lowest floor, which has the button to maximise it

@@ -332,8 +332,8 @@ POCKET_HAIR=dict(
 .......oo..ooo......
 ..ooo.oaaooaaao.oo..
 .oaaaoaccaaccaaoaao.
-oaccaaca.aaa.caaccao
-oaaaa..a......a.aaao
+.oaccaacaaacaaaccao.
+oaaaa.aa...aa.a.aaao
 .oao............oao.
 oaao............oaao
 oaao............oaao

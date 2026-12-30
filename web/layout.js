@@ -479,7 +479,7 @@ export function tower(crew, given) {
   // One that scrolls is always full width, so that it does not change back and forth.
   if (high(floors.length) + roof > o.h || crew.rooms.some((r) => floors.filter((f) => f[0].room === r.id).length > 1)) { const more = build(full); if (more.length < floors.length || o.most) { inner = full; floors = more; } }
 
-  const fits = high(floors.length) <= o.h, ok = fits || high(floors.length) + roof <= (o.most ?? 0), h = Math.max(o.h, high(floors.length) + (fits ? 0 : roof)), w = inner + side, left = Math.floor((o.w - w) / 2), cellar = under * Math.max(low, Math.min(o.floor + o.head, o.h - street - (floors.length - under) * pitch)), ground = h - street - cellar; // as high as a floor when there is height left
+  const fits = high(floors.length) <= o.h, ok = fits || high(floors.length) + roof <= (o.most ?? 0), cellar = under * Math.max(low, Math.min(o.floor + o.head, fits ? o.h - street - (floors.length - under) * pitch : Infinity)), h = Math.max(o.h, high(floors.length) + (fits ? 0 : cellar - low + roof)), w = inner + side, left = Math.floor((o.w - w) / 2), ground = h - street - cellar; // the basement is as high as a floor when there is height left, or the tower scrolls anyway
   const out = { w: o.w, h, ground, ok, need: high(floors.length) / o.h, boxes: [], floors: {}, lifts: [], workers: [], tables: [], signs: [], props: [], cuts: {} };
   const named = new Map(); // room -> its lowest floor, which has the button to maximise it
   for (const row of floors) for (const id of new Set(row.map((c) => c.room ?? c.id))) out.floors[id] = (out.floors[id] ?? 0) + 1;
