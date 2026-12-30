@@ -78,7 +78,11 @@ let SHARED = ["desk": "Front desk", "break": "Break room", "meeting": "Meeting r
             if let dev = m.boxes.first(where: { $0.id == "dev" }) { // the ground shows through the tower, over the basement
                 tile("ground", b.x, ground, b.w, gh); tile("earth", b.x, ground + gh, b.w, dev.y - ground - gh)
             }
-            for l in m.lifts { put("lift", l.x, l.y) }
+            for l in m.lifts { // a shaft is a run of lift sprites lined up on its bottom, cut off at the top
+                let s = size("lift"); c.saveGState(); c.clip(to: box(l.x, l.y, l.w, l.h))
+                var j = l.y + l.h - s.h; while j + s.h > l.y { put("lift", l.x, j); j -= s.h }
+                c.restoreGState()
+            }
             for r in m.boxes {
                 fill(colour(r).dark, box(r.x, r.floor - tag, r.w, r.y + r.h - r.floor + tag))
                 tile("level." + tileOf(r), r.x, r.y + r.h - m.o.floor, r.w, m.o.floor)

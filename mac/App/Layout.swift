@@ -622,7 +622,7 @@ enum Geometry {
         out.floors = count
         for (n, var cells) in floors.enumerated() {
             let below = n < under, base = below ? ground + dirt + cellar : ground - (n - under) * pitch, top = below ? ground + dirt : base - pitch, y = below ? top + o.head : base - tall
-            out.lifts.append(Thing(name: "lift", x: left + 1, y: base - o.floor, w: o.lift, h: o.floor))
+            if !below { out.lifts.append(Thing(name: "lift", x: left + 1, y: base - o.floor, w: o.lift, h: o.floor + (n == under ? ground + dirt + cellar - base : 0))) } // the front desk's shaft runs down through the dirt to the basement
             var extra = inner - wide(cells), x = left + side - 1
             for i in cells.indices {
                 let grow = over(extra, cells.count - i)
