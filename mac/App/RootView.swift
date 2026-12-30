@@ -145,18 +145,28 @@ private struct TopBar: View {
 private struct PlanRing: View {
     @Environment(Store.self) var store
     let plan: Plan
+    @State private var open = false
     var body: some View {
-        let t = store.theme!, colour = t.provider(plan.provider)?.main ?? t.good, used = plan.limits.map(\.used).max() ?? 0, says = plan.limits.isEmpty ? spentText(plan) : plan.limits.map { [$0.label, "\(Int($0.used.rounded()))% used", resets($0.resets)].filter { !$0.isEmpty }.joined(separator: ", ") }.joined(separator: "\n")
-        Button { store.show("usage") } label: {
+        let t = store.theme!, colour = t.provider(plan.provider)?.main ?? t.good, used = plan.limits.map(\.used).max() ?? 0, hot = used >= 90 || !plan.warnings.isEmpty, says = ((plan.limits.isEmpty ? [spentText(plan)] : plan.limits.map { [$0.label, "\(Int($0.used.rounded()))% used", resets($0.resets)].filter { !$0.isEmpty }.joined(separator: ", ") }) + plan.warnings.map(\.text)).joined(separator: "\n")
+        Button { open = true } label: {
             HStack(spacing: 10) {
                 MarkView(provider: plan.provider, harness: plan.id).overlay(Color(colour)).mask(MarkView(provider: plan.provider, harness: plan.id))
                 ZStack {
                     Circle().stroke(Color(t.panel2), lineWidth: 4)
-                    Circle().trim(from: 0, to: min(used, 100) / 100).stroke(Color(colour), style: StrokeStyle(lineWidth: 4, lineCap: .butt)).rotationEffect(.degrees(-90))
-                    Text(plan.limits.isEmpty ? count(plan.spent ?? 0) : String(Int(used.rounded()))).font(reading(plan.limits.isEmpty ? 10 : 12, used >= 90 ? .heavy : .semibold)).minimumScaleFactor(0.7).foregroundStyle(Color(used >= 90 ? t.bad : t.ink)).frame(width: 26)
+                    Circle().trim(from: 0, to: min(used, 100) / 100).stroke(Color(plan.warnings.isEmpty ? colour : t.bad), style: StrokeStyle(lineWidth: 4, lineCap: .butt)).rotationEffect(.degrees(-90))
+                    Text(plan.limits.isEmpty ? count(plan.spent ?? 0) : String(Int(used.rounded()))).font(reading(plan.limits.isEmpty ? 10 : 12, hot ? .heavy : .semibold)).minimumScaleFactor(0.7).foregroundStyle(Color(hot ? t.bad : t.ink)).frame(width: 26)
                 }.frame(width: 34, height: 34)
             }.padding(.vertical, 2).contentShape(Rectangle())
         }.buttonStyle(.plain).help("\(plan.label)\n\(says)").accessibilityLabel("Plan usage of \(plan.label). \(says.replacingOccurrences(of: "\n", with: ". "))")
+            .popover(isPresented: $open, arrowEdge: .bottom) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 14) {
+                        PlanSummary(plan: plan)
+                        PlanLimits(plan: plan)
+                        HStack { Button("All usage") { open = false; store.show("usage") }.buttonStyle(.quiet); Spacer() }
+                    }.padding(16)
+                }.frame(width: 340, height: plan.limits.isEmpty ? 300 : min(600, 350 + CGFloat(plan.limits.count) * 50)).foregroundStyle(Color(t.ink)).background(Color(t.panel)).environment(store).onAppear { store.notes = [:] }
+            }
     }
 }
 func spentText(_ p: Plan) -> String { "\(count(p.spent ?? 0)) tokens today. It does not report a limit." }
@@ -166,6 +176,13 @@ private struct Notice: View {
     var body: some View {
         let t = store.theme!, news = store.state?.notice ?? ""
         if !store.notice.isEmpty { bar { Text(store.notice).foregroundStyle(Color(t.ink)) } }
+        else if let w = store.warning {
+            bar {
+                Text(w.text).foregroundStyle(Color(w.level == "stop" ? t.bad : t.ink))
+                Button("Limits") { store.sheet = .settings("usage") }.buttonStyle(.go)
+                Button("OK") { store.read(w) }.buttonStyle(.pixel)
+            }
+        }
         else if !news.isEmpty && news != store.readNotice { bar { Text(news).textSelection(.enabled); Button("OK") { store.readNotice = news }.buttonStyle(.pixel) } }
         else if let r = store.notes["removed"], !r.text.isEmpty, !(store.panelShows && store.tab == "agents") { bar { Text(r.text); Button("OK") { store.notes["removed"] = nil }.buttonStyle(.pixel) } }
         else if let a = store.crowded {

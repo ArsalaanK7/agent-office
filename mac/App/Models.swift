@@ -78,7 +78,8 @@ struct Provider: Decodable, Equatable, Identifiable {
     var isReady: Bool { options.contains { $0.ready } }
 }
 struct Limit: Decodable, Equatable, Identifiable { @L var label: String; @L var used: Double; @L var resets: Double; var id: String { label } }
-struct Plan: Decodable, Equatable, Identifiable { let id: String; @L var provider: String; @L var label: String; @L var plan: String; @L var at: Double; @L var limits: [Limit]; var spent: Double? }
+struct Plan: Decodable, Equatable, Identifiable { let id: String; @L var provider: String; @L var label: String; @L var plan: String; @L var at: Double; @L var limits: [Limit]; var spent: Double?; @L var today: Double; @L var warnings: [Warning] }
+struct Warning: Decodable, Equatable, Identifiable { let id: String; @L var level: String; @L var text: String }
 struct ReviewStep: Decodable, Equatable { @L var kind: String; @L var text: String; @L var at: Double }
 struct Review: Decodable, Equatable, Identifiable {
     let id: String
@@ -114,6 +115,7 @@ struct OfficeSettings: Decodable, Equatable {
     @L var projects: [String: Project] = [:]; var errand: Route?; @L var alerts = ""; @L var macAlerts = false; var developerShown: Bool?
     var developer: Developer?
     @L var cat = "" // empty: ginger
+    @L var usage: [String: [String: Int]] = [:] // plan -> day, dayStop, cycle, cycleStop
 }
 struct Offer: Decodable, Equatable, Identifiable { let id: String; @L var label: String; @L var models: [String] }
 struct Delegation: Decodable, Equatable { @L var told = ""; @L var handoff = ""; @L var reviewer = ""; @L var reviewAgain = ""; @L var note = ""; @L var offer: [Offer] = [] }

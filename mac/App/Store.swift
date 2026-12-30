@@ -35,6 +35,7 @@ struct TerminalOrder: Equatable { var id = UUID(); var folder: String?; var agen
     private var covered: Bool { selected != nil || chat != nil || dev != nil }
     var panelShows: Bool { panelOpen && !(narrow && covered) }
     var readNotice = ""
+    var readWarnings: [String] = [] // usage warnings the user has put away
     var readShares = ""       // the warning about a shared copy that was read
     @ObservationIgnored let prefs = Prefs()
     @ObservationIgnored var api: API?
@@ -58,7 +59,7 @@ struct TerminalOrder: Equatable { var id = UUID(); var folder: String?; var agen
     @ObservationIgnored private var seen: (theme: String, world: String, time: String) = ("", "", "")
 
     init() {
-        looks = prefs["looks", [:]]; lookOrder = prefs["lookOrder", []]; replies = prefs["replies", [:]]; putAway = prefs["reviews", []]; drafts = prefs["drafts", [:]]
+        looks = prefs["looks", [:]]; lookOrder = prefs["lookOrder", []]; replies = prefs["replies", [:]]; putAway = prefs["reviews", []]; drafts = prefs["drafts", [:]]; readWarnings = prefs["warnings", []]
         world = prefs["world", "office"]; time = prefs["time", "auto"]; tab = prefs["tab", "desk"]; panelOpen = prefs["panel", true]
         theme = Theme.load(prefs["theme", "original"]) ?? Theme.load("original")!
         dress()
@@ -215,6 +216,9 @@ struct TerminalOrder: Equatable { var id = UUID(); var folder: String?; var agen
     func nextWaiting() { let ids = waiting; guard !ids.isEmpty else { return }; go(ids[((ids.firstIndex(of: selected ?? chat ?? "") ?? -1) + 1) % ids.count]) }
     // Escape takes one step back.
     func back() { if sheet != nil { sheet = nil } else if dev != nil { dev = nil } else if chat != nil { chat = nil } else if selected != nil { selected = nil } else { big = nil } }
+
+    var warning: Warning? { state?.plans.flatMap(\.warnings).first { !readWarnings.contains($0.id) } }
+    func read(_ w: Warning) { readWarnings = Array((readWarnings + [w.id]).suffix(100)); prefs["warnings", []] = readWarnings }
 
     // ---- how it looks
     func wear(_ id: String) { guard let t = Theme.load(id) else { return }; theme = t; prefs["theme", ""] = id; Theme.forget(but: id); dress() }
