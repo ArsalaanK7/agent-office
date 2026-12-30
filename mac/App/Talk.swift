@@ -130,7 +130,6 @@ struct TalkBox: View {
                 }
             case .none: if !act.why.isEmpty { Hint(act.why); connect }
             }
-            if let sent { result(sent) }
         }.disabled(busy)
             // A new question can appear just as the user clicks: clicks that were meant for the old one are ignored.
             .onChange(of: agent.ask?.id) { _, now in if now != nil { askSince = Date() } }
@@ -180,15 +179,6 @@ struct TalkBox: View {
             Hint(connectNote(h, true)); Outcome(store, h.id)
         }
     }
-    private func result(_ s: Sent) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            if !s.text.isEmpty && !(chat && s.kind == .sent) { Text(linked("You: \(s.text)")).font(reading(15)).lineLimit(6) }
-            if s.note.count > 400 { ScrollView { Outcome(s.note, bad: s.kind == .failed).frame(maxWidth: .infinity, alignment: .leading) }.frame(height: 220) } else { Outcome(s.note, bad: s.kind == .failed) }
-            let next = store.waiting.filter { $0 != agent.id }.count
-            if s.kind == .sent && next > 0 { Button("Next, \(next) \(next == 1 ? "needs" : "need") you") { store.nextWaiting() }.buttonStyle(.pixel(.plain, small: true)).help("Command+J") }
-        }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 14).padding(.vertical, 10).background(Color(store.theme.bg))
-    }
-
     private func message(_ b: TalkButton) {
         let t = text, id = agent.id, who = "your helper \"\(agent.name.isEmpty ? agent.title : agent.name)\""
         guard !t.isEmpty else { focus = true; return }
