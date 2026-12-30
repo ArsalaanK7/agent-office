@@ -121,7 +121,7 @@ enum Geometry {
             return o
         }
     }
-    static let DEV = ["rack", "board", "shelf", "plant"], LOBBY = ["plant", "shelf", "cooler", "beanbag", "coffee", "vending"]
+    static let DEV = ["rack", "board", "shelf", "plant"], LOBBY = ["plant", "shelf", "cooler", "coffee", "vending"]
     // What a shared room always has, however small it is.
     static func musts(_ id: String, _ o: Options) -> [Block] {
         (["break": ["snackbar", "plant"], "dev": ["bench", "developer", "plant"]][id] ?? ["plant"]).map { Block(name: $0, w: o.size[$0]?.w ?? 0, h: o.size[$0]?.h ?? 0) }
@@ -459,7 +459,7 @@ enum Geometry {
                 desk.x = x; desk.y = floor - desk.h
                 add(out, desk, o)
                 if beside { lineUp(out, x + aside, y, w - aside, h, [Line(blocks: must, h: h)], names, o, 1) }
-                lineUp(out, x, y, beside ? aside : w, h - desk.h, beside ? [] : [Line(blocks: must, h: plant.h)], FLOOR, o, 0)
+                lineUp(out, x, y, beside ? aside : w, h - desk.h, beside ? [] : [Line(blocks: must, h: plant.h)], ["plant", "shelf"], o, 0) // no beanbags at the front desk
             } else {
                 let rows = lines(w)!, spare = h - sum(rows, high)
                 lineUp(out, x, y, w, h, rows.enumerated().map { i, l in Line(blocks: roomy(Array(all[l]), w, o), h: max(high(l), i > 0 ? 0 : min(wish, high(l) + spare))) }, names, o, 0)
