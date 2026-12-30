@@ -40,23 +40,29 @@ import AppKit
             } }
         }
     }
-    // Blocky paintings of our own for the picture frames: sunset, night, a mushroom, a little house.
+    // Blocky paintings of our own for the picture frames: sunset, night, a mushroom, a little house, a sailboat, a moon, flowers, a mountain lake.
     private static let paintings = [
         ["ppppppppppp", "pppooooopppp", "ppooyyyoopp", "ooooyyyoooo", "bbbbyyybbbb", "bbbbbbbbbbb", "dbbdddbbbdd"],
         ["nnnnnnnnnnn", "nnwwnnnnnwn", "nnwwnnnnnnn", "nnnnnnsnnnn", "nnnnnsssnnn", "nnsnsssssnn", "ggggggggggg"],
         ["ccccccccccc", "cccrrrrrccc", "ccrwrrrwrcc", "crrrrwrrrrc", "ccccwwwcccc", "ccccwkwcccc", "ggggggggggg"],
         ["ccccccccccc", "cccccrccwwc", "ccccrrrcccc", "cccrrrrrccc", "cccwkwwwccc", "cccwwwtwccc", "ggggggtgggg"],
+        ["ccccccccccc", "ccccwcccccc", "cccccwwcccc", "ccccwwwwccc", "ccccccccccc", "ktttttttttk", "bbbbbbbbbbb"],
+        ["nnnnnnnnnnn", "nnnnnwwnnnn", "nnnnwwnnnnn", "nnnnnnnnnnn", "wnnnnnnnnnn", "ggggggggggg", "ttttttttttt"],
+        ["ccccccccccc", "ccrrrcccccc", "ccrrrcccccc", "cccgccccccc", "ccccgcccccc", "ggggggggggg", "ttttttttttt"],
+        ["ccccccccccc", "cccccwwcccc", "ccssssscccc", "ssssssssscc", "bbbbbbbbbbb", "bbbbbbbbbbb", "ggggggggggg"],
     ]
     private static let hill = ["ccccccccccc", "cwwccccccc", "ccccccwwwcc", "cccccccccc", "cccgggccccc", "ggggggggccg", "lllggggglll", "llllllllll"]
     private static let paint: [Character: UInt32] = ["p": 0x7b4a8c, "o": 0xf08a3c, "y": 0xffe066, "b": 0x2f6db5, "d": 0x1f4a80, "n": 0x14183c, "w": 0xf4f4f4, "s": 0x6d7390, "g": 0x4ea83a, "l": 0x7cc84a, "c": 0x6fb7ee, "r": 0xd23b3b, "k": 0x2a1d14, "t": 0x8a5a2b]
     // Which frame has the green hill this hour: about one hour in four has one.
     static func hillFrame(_ frames: Int) -> Int? { frames == 0 || roll(6) % 4 != 0 ? nil : Int(roll(7) % UInt64(frames)) }
+    // The pixel-art paintings above, then the artist's own pictures from PaintingArt, as colours per cell.
+    private static let pictures: [[[UInt32]]] = paintings.map { rows in rows.map { row in row.map { paint[$0]! } } } + PaintingArt.all
+    private static let hillColors: [[UInt32]] = hill.map { row in row.map { paint[$0]! } }
     static func painting(_ c: CGContext, _ r: CGRect, _ i: Int, hill isHill: Bool) {
-        let rows = isHill ? hill : paintings[i % paintings.count], wide = rows.map(\.count).max()!
-        for (y, row) in rows.enumerated() {
-            let cells = Array(row)
+        let rows = isHill ? hillColors : pictures[i % pictures.count], wide = rows.map(\.count).max()!
+        for (y, cells) in rows.enumerated() {
             for x in 0..<wide {
-                let v = paint[cells[min(x, cells.count - 1)]]!
+                let v = cells[min(x, cells.count - 1)]
                 c.setFillColor(red: CGFloat(v >> 16) / 255, green: CGFloat(v >> 8 & 255) / 255, blue: CGFloat(v & 255) / 255, alpha: 1)
                 c.fill(CGRect(x: r.minX + CGFloat(x) * r.width / CGFloat(wide), y: r.maxY - CGFloat(y + 1) * r.height / CGFloat(rows.count), width: r.width / CGFloat(wide), height: r.height / CGFloat(rows.count)))
             }
