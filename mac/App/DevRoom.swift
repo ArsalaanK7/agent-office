@@ -39,6 +39,7 @@ extension Place { var json: [String: String] { agent.map { ["agent": $0] } ?? ["
 struct DevRoom: View {
     static let tabs = [(id: "git", label: "Git"), ("worktrees", "Worktrees"), ("files", "Files"), ("prs", "Pull requests"), ("checks", "Checks"), ("terminal", "Terminal"), ("servers", "Servers"), ("cluster", "Cluster"), ("summary", "Summary"), ("tools", "Tools")]
     @Environment(Store.self) var store
+    @State private var maker = false
     private struct Now: Equatable { var place: Place; var order: UUID? }
     private let desk = Desk.one, terminals = Terminals.one
     var body: some View {
@@ -65,9 +66,13 @@ struct DevRoom: View {
                     default: if let a, a.git != nil { ChangesView(agent: a).id(a.id) } else { FolderGit(place: place) }
                     }
                 }.frame(maxWidth: .infinity, maxHeight: .infinity)
-                Text(Eggs.maker).font(reading(12)).foregroundStyle(Color(t.muted)).padding(.horizontal, 10).padding(.vertical, 3).border(Color(t.muted).opacity(0.5)).frame(maxWidth: .infinity, alignment: .trailing).padding(.horizontal, 20).padding(.vertical, 6)
             }
             .foregroundStyle(Color(t.ink)).accessibilityElement(children: .contain).accessibilityLabel("Developer room")
+            // The plaque: its initials, and the full line after a click.
+            .overlay(alignment: .bottomTrailing) {
+                Button { maker.toggle() } label: { Text(maker ? Eggs.maker : Eggs.initials).font(reading(12)).foregroundStyle(Color(t.muted)).padding(.horizontal, 8).padding(.vertical, 2).background(Color(t.panel)).border(Color(t.muted).opacity(0.5)) }
+                    .buttonStyle(.plain).accessibilityLabel(Eggs.maker).help(Eggs.maker).padding(12)
+            }
             .onAppear {
                 terminals.stay()
                 if place.folder.isEmpty, var last = desk.last { if place.tab != "git" { last.tab = place.tab }; desk.last = last; store.dev = last } else { settle(place, new: true) } // back to where one was
