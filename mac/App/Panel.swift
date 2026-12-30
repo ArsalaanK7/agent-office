@@ -532,7 +532,9 @@ struct RemoveSheet: View {
                 } catch { bad.append("\(a.title): \(error.localizedDescription)") }
             }
             working = false
-            store.notes["removed"] = (said.joined(separator: " "), false)
+            let text = said.joined(separator: " ")
+            store.notes["removed"] = (text, false)
+            Task { try? await Task.sleep(for: .seconds(3)); if store.notes["removed"]?.text == text { store.notes["removed"] = nil } } // the banner goes after 3 seconds
             if bad.isEmpty { store.sheet = nil } else { failed = bad.joined(separator: "\n") } // say what stayed and why, and leave only a way out
         }
     }
