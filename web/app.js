@@ -9,7 +9,7 @@ import { createDev } from './dev.js';
 import { createReviews } from './review.js';
 import { createPanel } from './panel.js';
 import { createNewAgent } from './newagent.js';
-import { createSettings, themeCards } from './settings.js';
+import { createSettings } from './settings.js';
 import { drawPlans } from './usage.js';
 
 const api = await import(new URLSearchParams(location.search).has('mock') ? './mock.js' : './api.js');
@@ -181,7 +181,6 @@ async function wear(id) {
     return true;
   } catch { return false; }
 }
-$('themes').addEventListener('beforetoggle', (e) => { if (e.newState === 'open') themeCards(app, $('themes')); });
 
 // ---- go
 let seen = {};

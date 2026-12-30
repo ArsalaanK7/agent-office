@@ -126,7 +126,6 @@ struct PixelCup: Shape {
 
 private struct TopBar: View {
     @Environment(Store.self) var store
-    @State private var themes = false
     var body: some View {
         let t = store.theme!, n = store.waiting.count
         // Words where they fit, then pictures, then only the plan that is closest to running out.
@@ -143,7 +142,6 @@ private struct TopBar: View {
             cup
             button("Developer room", "hammer.fill", words, .pixel, key: "Command+Shift+D") { store.dev == nil ? store.openDev() : (store.dev = nil) }.accessibilityAddTraits(store.dev != nil ? .isSelected : [])
             button("New agent", "plus", words, .go, key: "Command+N") { store.newAgent() }
-            button("Theme", "paintpalette.fill", words, .pixel) { themes = true }.popover(isPresented: $themes, arrowEdge: .bottom) { ThemeCards().padding(12).frame(width: 340).background(Color(store.theme.panel)).environment(store) }
             button(store.panelShows ? "Hide panel" : "Show panel", "sidebar.right", words, .pixel, key: "Command+0") { store.togglePanel() }
             IconButton(symbol: "magnifyingglass", label: "Search") { store.sheet = .search }.help("Search everything (Command+F)")
             IconButton(symbol: "gearshape.fill", label: "Settings") { store.sheet = .settings("defaults") }.help("Settings (Command+comma)")
