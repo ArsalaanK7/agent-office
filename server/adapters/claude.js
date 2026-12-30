@@ -353,6 +353,7 @@ export default ctx => {
       const sessions = live(await ps()), blocked = hooksBlocked(base()), connected = !blocked && hooksOn(base());
       const pids = new Set(mine().map(r => r.proc?.pid));
       const out = [], seen = new Set(), newest = new Map(); // what a chat began with -> when its newest copy was last at work
+      const ourIdle = new Map(); // our own chats that are doing nothing, by agent id -> what they began with
       const add = (agent, file, running, size) => { // `running`: when its program started, 0 when it has none
         seen.add(agent.id);
         const root = file && rootOf(file);
@@ -369,8 +370,10 @@ export default ctx => {
       for (const rec of mine()) {
         rec.away = seen.has(`claude:${rec.id}`); // opened in a terminal or the app: that window has it now
         if (rec.away) continue;
-        add({ ...ctx.view(rec, { steer: true, close: !!rec.proc }), model: rec.modelNow || rec.model, cli: cli(rec.id) }, transcript(rec.id, rec.folder), rec.proc ? rec.procAt : 0, rec.compactWindow);
-        rec.waiting = !!rec.proc && waitsOn(transcript(rec.id, rec.folder), rec.procAt); // its program is not let go meanwhile
+        const file = transcript(rec.id, rec.folder), id = `claude:${rec.id}`;
+        add({ ...ctx.view(rec, { steer: true, close: !!rec.proc }), model: rec.modelNow || rec.model, cli: cli(rec.id) }, file, rec.proc ? rec.procAt : 0, rec.compactWindow);
+        rec.waiting = !!rec.proc && waitsOn(file, rec.procAt); // its program is not let go meanwhile
+        if (file && !rec.busy && !rec.pending.length && !rec.waiting && !rec.parent && !ctx.kept(id)) ourIdle.set(id, rootOf(file));
       }
       const closed = [];
       for (const { id, file, startedAt } of recent()) {
@@ -390,7 +393,9 @@ export default ctx => {
       }
       const open = new Set(sessions.map(s => s.sessionId));
       for (const id of strangers.keys()) if (!open.has(id) && !seen.has(`claude:${id}`)) { const x = strangers.get(id); x.wake?.(null); x.pending.forEach(p => p.drop()); strangers.delete(id); }
-      return out;
+      // One of ours that was carried on as a copy elsewhere (the command line forks a chat that is open here) is the same agent.
+      const hidden = new Set(out.filter(a => newest.get(ourIdle.get(a.id)) > a.updatedAt).map(a => a.id));
+      return out.filter(a => !hidden.has(a.id) && !hidden.has(a.parentId));
     },
 
     efforts: () => ['low', 'medium', 'high', 'xhigh', 'max'],
