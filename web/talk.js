@@ -9,7 +9,9 @@ export const connectNote = (h, on) => on
 
 // ---- text of agents, as nodes
 const KIND = { code: 'code', bold: 'strong', slanted: 'em', gone: 's' };
-const line = (text) => inline(text).map((p) => (p.kind === 'link' ? el('a', { href: p.href, target: '_blank', rel: 'noreferrer', title: p.href }, p.text) : KIND[p.kind] ? el(KIND[p.kind], {}, p.text) : p.text));
+// A file opens in the editor chosen in Settings; without one it is shown as code.
+let editor = false;
+const line = (text) => inline(text).map((p) => (p.kind === 'file' ? (editor ? el('a', { href: '#', title: p.path, 'data-file': p.path, 'data-line': p.line }, el('code', {}, p.text)) : el('code', {}, p.text)) : p.kind === 'link' ? el('a', { href: p.href, target: '_blank', rel: 'noreferrer', title: p.href }, p.text) : KIND[p.kind] ? el(KIND[p.kind], {}, p.text) : p.text));
 const MAKE = {
   text: (b) => el('p', {}, line(b.text)),
   quote: (b) => el('blockquote', {}, line(b.text)),
@@ -23,8 +25,8 @@ const MAKE = {
   list: (b) => el(b.ordered ? 'ol' : 'ul', b.ordered ? { start: b.start } : {}, b.items.map((i) => { const li = el('li', {}, line(i.text)); if (i.deep) li.style.marginLeft = Math.min(i.deep, 8) * 0.6 + 'em'; return li; })),
 };
 export function prose(node, text) {
-  if (node.dataset.text === text) return;
-  node.dataset.text = text;
+  if (node.dataset.text === text && node.dataset.editor === String(editor)) return;
+  Object.assign(node.dataset, { text, editor });
   node.replaceChildren(...blocks(text).map((b) => MAKE[b.kind](b)));
 }
 // A box with its label set into its border line.
@@ -39,6 +41,15 @@ export function createTalk(app) {
   let drafts = new Map();
   try { drafts = new Map(JSON.parse(remember('drafts')) ?? []); } catch { /* a fresh start */ }
   const redraw = () => { for (const v of views) v(); };
+  // The pop-up or chat the link is in says whose copy it means.
+  globalThis.document?.addEventListener('click', (e) => {
+    const a = e.target.closest?.('a[data-file]');
+    if (!a) return;
+    e.preventDefault();
+    const agent = a.closest('[data-agent]')?.dataset.agent;
+    if (!agent) return alert("Open this agent's pop-up or chat to open the file.");
+    app.api.call('POST', '/dev/openfile', { agent, path: a.dataset.file, line: +a.dataset.line }).catch((x) => alert(x.message));
+  });
   function draft(id, text) {
     if (text === undefined) return drafts.get(id) ?? '';
     if (text) drafts.set(id, text); else drafts.delete(id);
@@ -147,6 +158,9 @@ export function createTalk(app) {
     function update() {
       if (!a) return;
       a = current(a);
+      editor = !!app.state.settings.filesIn;
+      const root = node.closest('#popup, #chat');
+      if (root) root.dataset.agent = a.id;
       const ask = asks(a) && a.ask, is = ask && answered.has(ask.id), boss = app.agent(a.parentId), act = is ? { kind: 'none', why: '' } : actions(a, boss), h = app.harness(a.harness);
       const now = JSON.stringify([a.id, act, !is && ask, h?.connected]);
       if (now !== shape) {

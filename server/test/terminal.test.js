@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
-import { openApp, pythonOf } from '../devtools.js';
+import { editorsHere, openApp, openFile, pythonOf } from '../devtools.js';
+import { createSettings } from '../settings.js';
 import { sleep, startOffice, tempDir, until, withChange } from '../pretend/helpers.js';
 
 let office, home, work;
@@ -145,6 +146,32 @@ test('Python is found by reading, apps are opened by a fixed name', async () => 
   await assert.rejects(openApp('vscode', dir, fake), /not on this Mac/);
   await assert.rejects(openApp('pycharm', '/no/such', fake), /not there/);
   await assert.rejects(openApp('../x', dir, fake), /not on the list/);
+});
+
+test('a file opens in the chosen editor, at its line, and only from inside the folder', async () => {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(home, 'files-')));
+  fs.mkdirSync(path.join(dir, 'src/deep'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'src/deep/a b.command'), 'x');
+  fs.writeFileSync(path.join(home, 'outside.txt'), 'x');
+  fs.symlinkSync(path.join(home, 'outside.txt'), path.join(dir, 'out.txt'));
+  const file = path.join(dir, 'src/deep/a b.command');
+  const did = [], fake = { here: async () => new Set(['com.microsoft.VSCode', 'com.jetbrains.pycharm.ce', 'dev.zed.Zed']), start: async (...a) => { did.push(a[1]); } };
+  await openFile('vscode', dir, 'src/deep/a b.command', 12, fake);
+  await openFile('pycharm', dir, 'deep/a b.command', 3, fake); // the one file that ends so
+  await openFile('zed', dir, file, 3, fake);
+  assert.deepEqual(did, [['-b', 'com.microsoft.VSCode', `vscode://file${file.replace(' ', '%20')}:12`], ['-n', '-b', 'com.jetbrains.pycharm.ce', '--args', '--line', '3', file], ['-b', 'dev.zed.Zed', file]]);
+  for (const name of ['../outside.txt', path.join(home, 'outside.txt'), 'out.txt']) await assert.rejects(openFile('zed', dir, name, 0, fake), /not in this folder/, name);
+  await assert.rejects(openFile('zed', dir, 'src', 0, fake), /no file/);
+  await assert.rejects(openFile('zed', dir, 'gone.txt', 0, fake), /no file/);
+  await assert.rejects(openFile('finder', dir, file, 0, fake), /Pick an editor/);
+  await assert.rejects(openFile('', dir, file, 0, fake), /Pick an editor/);
+  await assert.rejects(openFile('nova', dir, file, 0, fake), /not on this Mac/);
+  assert.equal(did.length, 3);
+  assert.deepEqual((await editorsHere(fake.here)).map(e => e.id), ['vscode', 'pycharm', 'zed']);
+  const settings = createSettings(fs.mkdtempSync(path.join(home, 'set-')));
+  settings.set({ filesIn: 'zed' }, []);
+  assert.equal(settings.values.filesIn, 'zed');
+  for (const v of ['finder', 'nope', 1]) assert.throws(() => settings.set({ filesIn: v }, []), /where files open/, String(v));
 });
 
 test('shells die with the server, also when it crashes and when they do not listen', async () => {

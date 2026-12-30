@@ -26,7 +26,7 @@ private struct LogText: NSViewRepresentable {
     let text: String, ink: NSColor, back: NSColor
     func makeNSView(context: Context) -> NSScrollView {
         let scroll = NSTextView.scrollableTextView(), view = scroll.documentView as! NSTextView
-        view.isEditable = false; view.font = .monospacedSystemFont(ofSize: 12, weight: .regular); view.textContainerInset = NSSize(width: 8, height: 8); view.setAccessibilityLabel("Log")
+        view.isEditable = false; view.linkTextAttributes = linkLook; view.font = .monospacedSystemFont(ofSize: 12, weight: .regular); view.textContainerInset = NSSize(width: 8, height: 8); view.setAccessibilityLabel("Log")
         return scroll
     }
     func updateNSView(_ scroll: NSScrollView, context: Context) {
@@ -35,7 +35,7 @@ private struct LogText: NSViewRepresentable {
         guard view.string != text else { return }
         // Follows the end, unless the reader has gone back up.
         let atEnd = view.string.isEmpty || scroll.contentView.bounds.maxY >= view.frame.height - 30
-        view.string = text; view.textColor = ink
+        view.string = text; view.textColor = ink; linkify(view.textStorage!)
         if atEnd { DispatchQueue.main.async { view.layoutManager.map { $0.ensureLayout(for: view.textContainer!) }; view.scrollToEndOfDocument(nil) } }
     }
 }
@@ -165,7 +165,7 @@ private struct Checks: View {
                 Outcome(note, bad: true)
                 if let run {
                     TimelineView(.periodic(from: .now, by: 1)) { c in status(run, now: c.date) }
-                    if run.command != line { Text("Ran: \(run.command)").font(.system(size: 13, design: .monospaced)).textSelection(.enabled) }
+                    if run.command != line { Text(linked("Ran: \(run.command)")).font(.system(size: 13, design: .monospaced)).textSelection(.enabled) }
                     LogBox(text: run.output, title: "Send the failed tests", say: run.status == "failed" ? "These tests fail. Find out why and fix it." : "", folder: place.folder)
                 }
             }
@@ -241,7 +241,7 @@ private struct Checks: View {
             HStack(alignment: .firstTextBaseline, spacing: 14) {
                 Label(word, systemImage: symbol).font(reading(14, .semibold)).foregroundStyle(Color(colour)).frame(width: 90, alignment: .leading)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text([b.name, b.title].filter { !$0.isEmpty }.joined(separator: ": ")).font(reading(15, .semibold)).fixedSize(horizontal: false, vertical: true)
+                    Text(linked([b.name, b.title].filter { !$0.isEmpty }.joined(separator: ": "))).font(reading(15, .semibold)).fixedSize(horizontal: false, vertical: true)
                     Text([b.commit, b.at > 0 ? when(b.at) : "", b.took > 0 ? "took \(span(b.took))" : ""].filter { !$0.isEmpty }.joined(separator: ", ")).font(reading(14)).foregroundStyle(Color(t.muted))
                 }.textSelection(.enabled)
                 Spacer(minLength: 0)

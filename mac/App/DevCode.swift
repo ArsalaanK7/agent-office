@@ -82,6 +82,16 @@ final class CodeScroll: NSScrollView {
             dress(); ruler.count(); colour()
         }
     }
+    // Where the cursor is, counted from 1.
+    var line: Int { (view.textStorage!.mutableString.substring(to: view.selectedRange().location)).utf8.reduce(1) { $1 == 10 ? $0 + 1 : $0 } }
+    func go(to line: Int) {
+        let s = view.textStorage!.mutableString
+        var at = 0
+        for _ in 1..<line { let next = NSMaxRange(s.lineRange(for: NSRange(location: at, length: 0))); if next >= s.length { break }; at = next }
+        view.setSelectedRange(NSRange(location: at, length: 0))
+        view.scrollRangeToVisible(s.lineRange(for: NSRange(location: at, length: 0)))
+        view.window?.makeFirstResponder(view)
+    }
     var selected: String { (view.textStorage!.string as NSString).substring(with: view.selectedRange()) }
     init(path: String) {
         // TextKit 1: it lays out only what shows, and the line numbers can ask it where each line is.

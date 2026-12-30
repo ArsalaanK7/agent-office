@@ -98,7 +98,7 @@ private struct AlertCard: View {
                 }.buttonStyle(.plain).help("Open it in Agent Office").accessibilityLabel("Open \(a.title) in Agent Office. \(a.statusText)")
                 Button { Alerts.one.close(a.id) } label: { Image(systemName: "xmark").font(.system(size: 12, weight: .bold)).foregroundStyle(soft).frame(width: 36, height: 36).contentShape(Rectangle()) }.buttonStyle(.plain).help("Dismiss").accessibilityLabel("Dismiss")
             }
-            if !says.isEmpty { Text(says).font(reading(14)).lineLimit(all ? nil : 3).fixedSize(horizontal: false, vertical: true).help(says) }
+            if !says.isEmpty { Text(linked(says)).font(reading(14)).lineLimit(all ? nil : 3).fixedSize(horizontal: false, vertical: true).help(says) }
             if let ask {
                 if !ask.detail.isEmpty { detail(ask.detail, mac) }
                 if a.may.answer { answers(ask) } else { Text("Open it to answer.").font(reading(13)).foregroundStyle(soft) }
@@ -118,7 +118,7 @@ private struct AlertCard: View {
             if long { Button(all ? "Show less" : "Show all of it") { all.toggle() }.buttonStyle(.plain).font(reading(13, .semibold)).underline().frame(minHeight: 28).contentShape(Rectangle()) }
         }.padding(.horizontal, 8).padding(.vertical, 6).frame(maxWidth: .infinity, alignment: .leading).background(mac ? Color.primary.opacity(0.07) : Color(store.theme.bg)).clipShape(RoundedRectangle(cornerRadius: mac ? 8 : 0))
     }
-    private func code(_ text: String) -> some View { Text(text).font(.system(size: 12, design: .monospaced)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }
+    private func code(_ text: String) -> some View { Text(linked(text)).font(.system(size: 12, design: .monospaced)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }
     @ViewBuilder private func answers(_ ask: Ask) -> some View {
         let buttons = ForEach(Array(ask.options.enumerated()), id: \.element.id) { i, o in
             Button(o.label) { answer(ask, o) }.buttonStyle(AlertButton(go: ask.kind == "permission" && i == 0)).help(o.description).lineLimit(1)

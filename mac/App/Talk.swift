@@ -137,9 +137,9 @@ struct TalkBox: View {
     private func asking(_ ask: Ask, _ act: Acts) -> some View {
         let can = act.kind == .answer, typed = can && (ask.allowText || ask.options.isEmpty)
         return Framed(label: ["permission": "Asks for permission", "input": "Waits for your input"][ask.kind] ?? "Has a question") {
-            Text(ask.text).font(reading(17)).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+            Text(linked(ask.text)).font(reading(17)).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
             if !ask.detail.isEmpty {
-                ScrollView { Text(ask.detail).font(.system(size: 14, design: .monospaced)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(12).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tall = $0 } }
+                ScrollView { Text(linked(ask.detail)).font(.system(size: 14, design: .monospaced)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(12).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tall = $0 } }
                     .frame(maxHeight: 200).fixedSize(horizontal: false, vertical: ask.detail.count < 400).background(Color(store.theme.bg)).accessibilityLabel(ask.kind == "permission" ? "What it wants to do" : "Details")
                 if tall > 201 { Hint("There is more. Scroll to read all of it.") }
             }
@@ -172,7 +172,7 @@ struct TalkBox: View {
     }
     private func result(_ s: Sent) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            if !s.text.isEmpty && !(chat && s.kind == .sent) { Text("You: \(s.text)").font(reading(15)).lineLimit(6) }
+            if !s.text.isEmpty && !(chat && s.kind == .sent) { Text(linked("You: \(s.text)")).font(reading(15)).lineLimit(6) }
             Outcome(s.note, bad: s.kind == .failed)
             let next = store.waiting.filter { $0 != agent.id }.count
             if s.kind == .sent && next > 0 { Button("Next, \(next) \(next == 1 ? "needs" : "need") you") { store.nextWaiting() }.buttonStyle(.pixel(.plain, small: true)).help("Command+J") }

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { blocks, diffs, inline } from './prose.js';
+import { blocks, diffs, inline, links } from './prose.js';
 import { join, turns } from './chat.js';
 import { mostTurns } from './review.js';
 
@@ -18,7 +18,23 @@ test('text: paragraphs, headings, lists, code and tables, and anything odd stays
 test('text: links only lead to web pages', () => {
   assert.deepEqual(inline('see `a*b` and **this**, [docs](https://x.dev/a) or https://y.dev/b.').map((p) => [p.kind, p.text]), [['text', 'see '], ['code', 'a*b'], ['text', ' and '], ['bold', 'this'], ['text', ', '], ['link', 'docs'], ['text', ' or '], ['link', 'https://y.dev/b'], ['text', '.']]);
   assert.deepEqual(inline('on `http://localhost:3000` now').map((p) => [p.kind, p.href]), [['text', undefined], ['link', 'http://localhost:3000'], ['text', undefined]]);
-  assert.ok(inline('[x](javascript:alert(1)) [y](file:///etc)').every((p) => p.kind === 'text'));
+  assert.ok(inline('[x](javascript:alert(1)) [y](data:text/html,a/b.c) [z](mailto:a@b.co) [w](#top)').every((p) => p.kind === 'text'));
+});
+
+test('text: web addresses without a scheme, also in text that is shown as it is', () => {
+  const hrefs = (t) => links(t).filter((p) => p.kind === 'link').map((p) => p.href);
+  assert.deepEqual(hrefs('on localhost:3000/x, 127.0.0.1:5173. and www.example.com/a_b!'), ['http://localhost:3000/x', 'http://127.0.0.1:5173', 'https://www.example.com/a_b']);
+  assert.deepEqual(hrefs('at localhost, redis://localhost:6379, a@127.0.0.1:27017, javascript:alert(1), file:///etc'), []);
+  assert.equal(links('a **b** `c`')[0].text, 'a **b** `c`');
+  assert.deepEqual(inline('`localhost:5173` [app](localhost:3000)').filter((p) => p.kind === 'link').map((p) => p.href), ['http://localhost:5173', 'http://localhost:3000']);
+});
+
+test('text: files, with and without a line', () => {
+  const files = (t) => inline(t).filter((p) => p.kind === 'file').map((p) => [p.text, p.path, p.line]);
+  assert.deepEqual(files('[foo.ts:12](src/foo.ts#L12) [`foo.ts`](src/foo.ts:12:3) [x](/abs/path/foo.ts) [y](file:///abs/my%20file.ts#L2-L9) [z](app/(group)/page.tsx) [r](README.md)'),
+    [['foo.ts:12', 'src/foo.ts', 12], ['foo.ts', 'src/foo.ts', 12], ['x', '/abs/path/foo.ts', 0], ['y', '/abs/my file.ts', 2], ['z', 'app/(group)/page.tsx', 0], ['r', 'README.md', 0]]);
+  assert.deepEqual(files('`src/foo.ts:12` `src/a%20b.js`'), [['src/foo.ts:12', 'src/foo.ts', 12], ['src/a%20b.js', 'src/a%20b.js', 0]]);
+  assert.deepEqual(files('`a/b` `npm run x/y.js` `@types/node` `foo.ts` `v1.2/3.5` `s3://b/c.txt`'), []);
 });
 
 test('diffs: split by file, with line numbers, also for new, deleted and oddly named files', () => {

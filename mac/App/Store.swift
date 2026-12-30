@@ -190,6 +190,23 @@ struct TerminalOrder: Equatable { var id = UUID(); var folder: String?; var agen
         (chat, selected) = (nil, nil)
         dev = place
     }
+    // Where an agent's paths are looked up. A helper, or one who left, has no copy of its own to pick in the room.
+    func place(of a: Agent?) -> Place? {
+        guard let a, let folder = a.folder else { return nil }
+        return Place(folder: folder, agent: a.parentId == nil && byId[a.id] != nil ? a.id : first(folder))
+    }
+    var editorName: String? { state?.editors.first { $0.id == settings.filesIn }?.name ?? (settings.filesIn.isEmpty ? nil : "your editor") }
+    // A file named in a text: in the editor chosen in Settings, else in the developer room.
+    func openPath(_ place: Place, _ path: String, _ line: Int) {
+        var room = place
+        room.tab = "files"
+        let show = { (self.chat, self.selected, self.sheet, self.dev) = (nil, nil, nil, room) }
+        guard !settings.filesIn.isEmpty else { show(); Task { await Shelf.of(room).show(api, room, path, line) }; return }
+        Task {
+            do { try await api?.call("POST", "/dev/openfile", (place.json as [String: Any]).merging(["path": path, "line": line] as [String: Any]) { a, _ in a }) }
+            catch { show(); Shelf.of(room).missed = error.localizedDescription }
+        }
+    }
     func openTerminal(_ order: TerminalOrder) { openDev(folder: order.folder, agent: order.agent, tab: "terminal"); terminalOrder = order }
     func show(_ tab: String) { if narrow { (selected, chat, dev) = (nil, nil, nil) }; self.tab = tab; panelOpen = true; prefs["tab", ""] = tab; prefs["panel", true] = true }
     func togglePanel() { if narrow && covered { return show(tab) }; panelOpen.toggle(); prefs["panel", true] = panelOpen }

@@ -230,8 +230,11 @@ export function createSettings(app) {
   // ---- tools
   const term = choices('Terminals open in', [{ id: 'cli', label: 'Your terminal app' }, { id: 'here', label: 'Agent Office' }], (terminal) => change('term', () => app.save({ terminal })));
   $('term').append(term.node);
+  $('files-in').onchange = (e) => change('files', () => app.save({ filesIn: e.target.value }));
   function drawTools() {
     term.draw(app.state.settings.terminal ?? 'cli'); note($('term-note'), 'term');
+    fill($('files-in'), [['', 'The developer room'], ...(app.state.editors ?? []).map((e) => [e.id, e.name])]);
+    $('files-in').value = app.state.settings.filesIn ?? ''; note($('files-note'), 'files');
     drawMcp();
     const logins = (h) => [...new Set(app.state.providers.flatMap((p) => p.options).filter((o) => o.harness === h.id && o.ready && o.account).map((o) => o.label.replace(`${h.label}, `, '')))];
     sync($('tools').querySelector('.rows'), [...app.state.harnesses].sort((a, b) => b.installed - a.installed), (h) => h.id, () => el('section', {},

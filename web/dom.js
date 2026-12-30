@@ -1,3 +1,5 @@
+import { links } from './prose.js';
+
 export const $ = (id) => document.getElementById(id);
 
 // Strings become text nodes, so agent text can never turn into HTML.
@@ -109,3 +111,13 @@ export function when(time, now = Date.now()) {
   if (days === 1) return `Yesterday, ${clock.format(t)}`;
   return days < 200 ? day.format(t) : full.format(t);
 }
+
+// Every web address an agent or program wrote can be clicked, wherever it is shown. Not inside something that is clicked as a whole.
+const KEEP = 'a, button, summary, label, select, textarea, [role=tab], .xterm, script, style, svg, title';
+function link(node) {
+  if (node.nodeType !== 3) return void [...node.childNodes].forEach(link);
+  if (!node.parentElement || node.parentElement.closest(KEEP)) return;
+  const parts = links(node.data);
+  if (parts.some((p) => p.kind === 'link')) node.replaceWith(...parts.map((p) => (p.kind === 'link' ? el('a', { href: p.href, target: '_blank', rel: 'noreferrer' }, p.text) : p.text)));
+}
+if (globalThis.MutationObserver) new MutationObserver((all) => all.forEach((m) => m.addedNodes.forEach(link))).observe(document.body, { childList: true, subtree: true });

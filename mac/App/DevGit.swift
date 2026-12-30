@@ -263,7 +263,7 @@ struct ChangesView: View {
         WriteBox(label: "Description", text: Binding(get: { s.text }, set: { if $0 != s.text { s.text = $0; s.touched = true } }), lines: 9...16, skills: false, focused: $body_) {}.field("Description")
         if let o = s.offer {
             VStack(alignment: .leading, spacing: 10) {
-                Text(o.say).font(reading(16)).fixedSize(horizontal: false, vertical: true)
+                Text(linked(o.say)).font(reading(16)).fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 10) { Button("Replace") { s.accept(true) }.buttonStyle(.pixel); Button("Keep mine") { s.accept(false) }.buttonStyle(.pixel) }
             }.padding(12).frame(maxWidth: .infinity, alignment: .leading).background(Color(store.theme.bg)).accessibilityElement(children: .contain).accessibilityLabel("Replace what you wrote?")
         }
@@ -292,6 +292,7 @@ struct ChangesView: View {
             if let c = colour[l.kind] { if last == l.kind { bands[bands.count - 1].count += 1 } else { bands.append((i, 1, c.withAlphaComponent(0.16))) } } else if l.kind == .gap && i > 0 { bands.append((i, 0, t.panel)) }
             last = l.kind
         }
+        linkify(right)
         (gutter, code, self.bands) = (Rich(lines: left), Rich(lines: right), bands)
     }
 }

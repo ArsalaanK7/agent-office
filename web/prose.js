@@ -39,13 +39,51 @@ export function blocks(text) {
 const RULE = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
 const cells = (line) => line.trim().replace(/^\||(?<!\\)\|$/g, '').split(/(?<!\\)\|/).map((c) => c.trim().replaceAll('\\|', '|'));
 
-// `code`, **bold**, *slanted*, ~~struck out~~ and links inside a line. -> [{ kind: text|code|bold|slanted|gone|link, text, href }]
+// A web address: with http(s), or plainly one without it.
+const REST = '[^\\s<>()"\'`]*[^\\s<>()"\'`.,;:!?]';
+const ADDRESS = `https?:\\/\\/${REST}|(?<![\\w.@/:-])(?:(?:localhost|127\\.0\\.0\\.1|\\[::1\\]):\\d{1,5}(?!\\w)|www\\.[\\w-]+(?:\\.[\\w-]+)+(?::\\d+)?)(?:[/?#](?:${REST})?)?`;
+const WHOLE = new RegExp(`^(?:${ADDRESS})$`);
+const href = (a) => (/^https?:/.test(a) ? a : `${a.startsWith('www.') ? 'https' : 'http'}://${a}`);
+// Only the web addresses of a text that is shown as it is. -> [{ kind: text|link, text, href }]
+export function links(text) {
+  const out = [];
+  let from = 0;
+  for (const m of String(text).matchAll(new RegExp(ADDRESS, 'g'))) {
+    if (m.index > from) out.push({ kind: 'text', text: text.slice(from, m.index) });
+    out.push({ kind: 'link', text: m[0], href: href(m[0]) });
+    from = m.index + m[0].length;
+  }
+  if (from < text.length) out.push({ kind: 'text', text: text.slice(from) });
+  return out;
+}
+
+// "src/a.ts:12", "a.ts#L12-L20", "file:///a.ts" -> { kind: 'file', path, line } (line 0: none), or null where it is no path.
+function file(target) {
+  const at = /(?::(\d+)(?::\d+)?|#L(\d+)(?:-L?\d+)?)$/.exec(target);
+  const path = target.slice(0, at?.index ?? target.length).replace(/^file:\/\//, '');
+  if (/^(#|\/\/|[a-z][a-z0-9+.-]*:)/i.test(path) || !/\/|\.\w*[a-z]\w*$/i.test(path)) return null;
+  return { kind: 'file', path, line: +(at?.[1] ?? at?.[2] ?? 0) };
+}
+const decoded = (s) => { try { return decodeURIComponent(s); } catch { return s; } };
+function code(text) {
+  if (WHOLE.test(text)) return { kind: 'link', text, href: href(text) };
+  const f = !/\s/.test(text) && file(text);
+  return f && f.path.includes('/') && /\.\w*[a-z]\w*$/i.test(f.path) ? { ...f, text } : { kind: 'code', text };
+}
+function marked(all, label, target) {
+  if (WHOLE.test(target)) return { kind: 'link', text: label, href: href(target) };
+  const f = file(target);
+  return f ? { ...f, path: decoded(f.path), text: label.replace(/^`(.*)`$/, '$1') } : { kind: 'text', text: all };
+}
+
+// `code`, **bold**, *slanted*, ~~struck out~~, links and files inside a line. -> [{ kind: text|code|bold|slanted|gone|link|file, text, href, path, line }]
 export function inline(text) {
-  const out = [], find = /`([^`\n]+)`|\*\*((?:[^*\n]|\*(?!\*))+)\*\*|\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>()"'`]*[^\s<>()"'`.,;:!?])|(?<![\w*])\*([^\s*](?:[^*\n]*[^\s*])?)\*(?![\w*])|(?<!\w)_([^\s_](?:[^_\n]*[^\s_])?)_(?!\w)|~~([^~\n]+)~~/g;
+  const out = [], find = new RegExp(String.raw`\`([^\`\n]+)\`|\*\*((?:[^*\n]|\*(?!\*))+)\*\*|\[([^\]\n]+)\]\(((?:[^\s()]|\([^\s()]*\))+)\)|(` + ADDRESS + String.raw`)|(?<![\w*])\*([^\s*](?:[^*\n]*[^\s*])?)\*(?![\w*])|(?<!\w)_([^\s_](?:[^_\n]*[^\s_])?)_(?!\w)|~~([^~\n]+)~~`, 'g');
   let from = 0;
   for (const m of text.matchAll(find)) {
     if (m.index > from) out.push({ kind: 'text', text: text.slice(from, m.index) });
-    out.push(m[1] ? (/^https?:\/\/[^\s<>"']+$/.test(m[1]) ? { kind: 'link', text: m[1], href: m[1] } : { kind: 'code', text: m[1] }) : m[2] ? { kind: 'bold', text: m[2] } : m[6] ?? m[7] ? { kind: 'slanted', text: m[6] ?? m[7] } : m[8] ? { kind: 'gone', text: m[8] } : { kind: 'link', text: m[3] ?? m[5], href: m[4] ?? m[5] });
+    out.push(m[1] ? code(m[1]) : m[2] ? { kind: 'bold', text: m[2] } : m[3] ? marked(m[0], m[3], m[4]) : m[5] ? { kind: 'link', text: m[5], href: href(m[5]) }
+      : m[6] ?? m[7] ? { kind: 'slanted', text: m[6] ?? m[7] } : { kind: 'gone', text: m[8] });
     from = m.index + m[0].length;
   }
   if (from < text.length) out.push({ kind: 'text', text: text.slice(from) });

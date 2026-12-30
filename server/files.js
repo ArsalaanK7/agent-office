@@ -1,6 +1,7 @@
 // The files of a folder, for the editor in the developer room: listing, reading, saving, and both sides of a change.
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { look, status, where } from './git.js';
 import { Problem, stat } from './lib.js';
@@ -15,6 +16,19 @@ function inside(root, name) {
   const top = real(root), file = real(path.resolve(root, name)), rel = file && path.relative(top, file);
   if (!rel || rel === '..' || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel) || rel.split(path.sep).some(p => p.toLowerCase() === '.git')) throw new Problem('That file is not in this folder.', 403);
   return file;
+}
+
+// A file as an agent wrote it: relative or whole, else the one file that ends with it. `path` is as the listing spells it.
+export async function find(folder, name) {
+  if (typeof name !== 'string' || !name || name.includes('\0')) throw new Problem('Pick a file from the list.');
+  const root = (await where(folder))?.root || folder, given = name.startsWith('~/') ? os.homedir() + name.slice(1) : name;
+  // Relative to where the agent works, else to the top of the repository.
+  const from = [folder, root].map(f => path.resolve(f, given)).find(f => stat(f)?.isFile()) || path.resolve(root, given);
+  const rel = path.relative(real(root), real(from) || from) || '.', file = inside(root, rel);
+  if (stat(file)?.isFile()) return { path: rel, file };
+  const end = path.normalize(given), all = path.isAbsolute(given) ? [] : (await files(folder)).files.filter(f => f === end || f.endsWith(`/${end}`));
+  if (all.length === 1) return { path: all[0], file: inside(root, all[0]) };
+  throw new Problem(all.length ? `Several files here end in ${name}. Pick one from the list.` : `There is no file ${name} here.`, 404);
 }
 
 export async function files(folder) {

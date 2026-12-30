@@ -79,7 +79,7 @@ struct ServersTab: View {
                     Text(x.name).font(reading(16, .semibold))
                     Text([x.project, x.from.isEmpty ? "" : "started in \(x.from)", x.startedAt > 0 ? when(x.startedAt) == "Just now" ? "just started" : "running since \(when(x.startedAt))" : ""].filter { !$0.isEmpty }.joined(separator: ", ")).font(reading(14)).foregroundStyle(Color(t.muted))
                     if x.open { Label("Other computers can reach it", systemImage: "network").font(reading(14)) }
-                    Text(x.command).font(.system(size: 12, design: .monospaced)).foregroundStyle(Color(t.muted)).lineLimit(1).truncationMode(.middle).help(x.command)
+                    Text(linked(x.command)).font(.system(size: 12, design: .monospaced)).foregroundStyle(Color(t.muted)).lineLimit(1).truncationMode(.middle).help(x.command)
                     Hint(x.stop.isEmpty ? x.why : "")
                 }.fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
                 Button("Open") { if let url = URL(string: "http://localhost:\(x.port)") { NSWorkspace.shared.open(url) } }.buttonStyle(.pixel(.plain, small: true)).accessibilityLabel("Open port \(x.port) in the browser")

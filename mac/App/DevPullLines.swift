@@ -121,7 +121,7 @@ struct LineRow: View {
             }.foregroundStyle(Color(t.muted)).padding(.trailing, 6).frame(maxHeight: .infinity, alignment: .top).contentShape(Rectangle()).accessibilityHidden(true)
                 .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .global).onChanged(drag).onEnded { _ in notes.dragging = false })
             Text([.add: "+", .del: "-"][l.kind, default: " "]).foregroundStyle(Color(l.kind == .add || l.kind == .del ? t.ink : t.muted)).frame(width: 14)
-            Text(text.isEmpty ? " " : String(text)).foregroundStyle(Color(t.ink)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
+            Text(linked(text.isEmpty ? " " : String(text))).foregroundStyle(Color(t.ink)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
         }
         .font(.system(size: 12, design: .monospaced)).padding(.vertical, 1)
         .background(Color(t.bg))
@@ -241,7 +241,7 @@ struct SaidView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             Text([said.who, ["approved": "approved", "changes": "asked for changes"][said.verdict] ?? "", when(said.at)].filter { !$0.isEmpty }.joined(separator: ", ")).font(reading(13, .semibold)).foregroundStyle(Color(store.theme.muted))
-            if !said.text.isEmpty { Prose(said.text, size: 15) }
+            if !said.text.isEmpty { Prose(said.text, size: 15, place: store.dev) }
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
 }
@@ -299,7 +299,7 @@ private struct DraftCard: View {
                 Button("Remove") { notes.kept.drafts.removeAll { $0.id == draft.id } }.buttonStyle(.quiet).accessibilityLabel("Remove your comment")
             }
             if editing { WriteBox(label: "Your comment", text: Binding(get: { draft.text }, set: { v in if let i = notes.kept.drafts.firstIndex(where: { $0.id == draft.id }) { notes.kept.drafts[i].text = v } }), lines: 2...8, skills: false, focused: $focus) { editing = false }.fixedSize(horizontal: false, vertical: true) }
-            else { Prose(draft.text, size: 15) }
+            else { Prose(draft.text, size: 15, place: store.dev) }
         }.card(store.theme)
     }
 }
@@ -317,8 +317,8 @@ struct AskCard: View {
                 if who != nil { Button("Open chat") { store.openChat(ask.agent) }.buttonStyle(.quiet) }
                 Button("Remove") { notes.kept.asks.removeAll { $0.id == ask.id } }.buttonStyle(.quiet).accessibilityLabel("Remove this question")
             }
-            Text(ask.question).font(reading(15, .semibold)).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-            if ask.lost { Outcome("No answer came. \(ask.answer)", bad: true) } else if !ask.answer.isEmpty { Prose(ask.answer, size: 15) }
+            Text(linked(ask.question)).font(reading(15, .semibold)).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+            if ask.lost { Outcome("No answer came. \(ask.answer)", bad: true) } else if !ask.answer.isEmpty { Prose(ask.answer, size: 15, place: store.dev) }
             else if let who, who.asks { HStack(spacing: 12) { Text("\(ask.name) needs you before it can answer.").font(reading(15)); Button("Answer it") { store.openChat(ask.agent) }.buttonStyle(.pixel) } }
             else if let who, who.isBusy || who.starting { Hint("\(ask.name) is still working on it.") }
             else { Hint(Date().timeIntervalSince1970 - ask.at < 30 ? "Starting" : "No answer yet.") }

@@ -32,7 +32,7 @@ struct Popup: View {
             if a.asks { TalkBox(agent: a) }
             if !a.plan.isEmpty { PlanList(plan: a.plan) }
             if !a.step.isEmpty { StepList(agent: a) }
-            if !said.isEmpty { LastResponse(text: said) }
+            if !said.isEmpty { LastResponse(text: said, place: store.place(of: a)) }
             if !a.shares.isEmpty {
                 Framed(label: "Same copy") {
                     Text("\(a.shares.compactMap { store.agent($0)?.title }.formatted(.list(type: .and))) \(a.shares.count == 1 ? "is" : "are") also working in this copy of \(a.project), so they can overwrite each other.").font(reading(16)).fixedSize(horizontal: false, vertical: true)
@@ -104,7 +104,7 @@ private struct PlanList: View {
                     ForEach(Array(plan.enumerated()), id: \.offset) { _, x in
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
                             Image(systemName: ["done": "checkmark.square.fill", "now": "arrowtriangle.right.fill"][x.status] ?? "square").frame(width: 16).foregroundStyle(Color(x.status == "done" ? t.good : t.ink))
-                            Text(x.text).fixedSize(horizontal: false, vertical: true).foregroundStyle(Color(x.status == "now" ? t.ink : t.muted))
+                            Text(linked(x.text)).fixedSize(horizontal: false, vertical: true).foregroundStyle(Color(x.status == "now" ? t.ink : t.muted))
                         }.font(reading(16, x.status == "now" ? .semibold : .regular))
                             .accessibilityElement(children: .ignore).accessibilityLabel("\(x.text), \(["done": "done", "now": "at it now"][x.status] ?? "still to do")")
                     }
@@ -119,16 +119,16 @@ private struct StepList: View {
     var body: some View {
         let before = agent.status == "working" ? agent.steps.dropLast() : agent.steps[...]
         Framed(label: "Right now") {
-            Text(agent.step).font(reading(16, .semibold)).fixedSize(horizontal: false, vertical: true)
+            Text(linked(agent.step)).font(reading(16, .semibold)).fixedSize(horizontal: false, vertical: true)
             if !before.isEmpty { VStack(alignment: .leading, spacing: 4) { ForEach(Array(before.suffix(4).reversed().enumerated()), id: \.offset) { Hint($1).lineLimit(1) } }.accessibilityElement(children: .combine).accessibilityLabel("Before that: \(before.suffix(4).reversed().joined(separator: ", "))") }
         }
     }
 }
 private struct LastResponse: View {
-    let text: String
+    let text: String, place: Place?
     @State private var height: CGFloat = 0
     var body: some View {
-        Framed(label: "Last response") { ScrollView { Prose(text).frame(maxWidth: .infinity, alignment: .leading).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 } }.scrollBounceBehavior(.basedOnSize).frame(height: min(max(height, 20), 230)) }
+        Framed(label: "Last response") { ScrollView { Prose(text, place: place).frame(maxWidth: .infinity, alignment: .leading).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 } }.scrollBounceBehavior(.basedOnSize).frame(height: min(max(height, 20), 230)) }
     }
 }
 private struct ContextBar: View {

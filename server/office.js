@@ -50,7 +50,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
   const owned = new Map(); // agents this app started or took over, by full id
   const infos = {}, broken = {}, plans = {};
   const settings = createSettings(dir), mcp = createMcp(file('mcp.json'));
-  let agents = [], folders = [], apps = {}, closed = false, known = false; // known: every tool has said once whether it is ready
+  let agents = [], folders = [], apps = {}, editors = null, closed = false, known = false; // known: every tool has said once whether it is ready
   let hidden = readJson(file('hidden.json'), []);
   if (!Array.isArray(hidden)) hidden = [];
   let names = readJson(file('names.json'), {});
@@ -143,6 +143,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
   async function refreshInfo(again) {
     const none = { installed: false, version: '', canStart: false, connected: false, needsConnect: false, why: '', models: [] };
     await Promise.all([
+      (!editors || again) && devtools.editorsHere().then(found => { editors = found; }, () => {}),
       mac.appsFor(Object.values(adapters).flatMap(a => a.app?.scheme || [])).then(found => { apps = found; }, () => {}),
       ...Object.values(adapters).map(async a => {
         try { infos[a.id] = { ...none, ...await a.info(again) }; } catch { infos[a.id] = { ...none, why: `${HARNESSES[a.id]} did not answer. Check that it runs in a terminal.` }; }
@@ -260,6 +261,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
       }),
       plans: Object.entries(plans).filter(([id, p]) => p.limits && infos[id]?.canStart).map(([id, { plan, limits, spent, read }]) => ({ id, provider: providerOf('', id), label: HARNESSES[id], plan, limits, ...(spent !== undefined && { spent }), at: read })),
       settings: settings.values,
+      editors: editors || [],
       recentModels: settings.recentModels,
       cheapest: cheapest(providers()),
       folders: allFolders(),
@@ -711,6 +713,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
     devGet: more.get, devAct: more.act,
     openTerminal: b => terminals.open({ folder: at(b), args: b.args, title: b.title }),
     lookAt: b => devtools.lookAt(at(b)),
+    openFile: b => devtools.openFile(settings.values.filesIn, at(b), b.path, b.line),
     openApp: b => (b.shortcut === undefined ? devtools.openApp(b.app, at(b)) : devtools.openOwn(settings.values.shortcuts.find(x => x.kind === 'app' && x.name === b.shortcut), at(b))),
   };
 

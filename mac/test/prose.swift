@@ -23,7 +23,11 @@ import Foundation
         same(numbers("1. a\n1. b\n   - x\n   - y\n1. c\n   1. d\n   2. e\n1. f"), ["1.", "2.", "•", "•", "3.", "1.", "2.", "4."], "numbers of nested lists")
 
         same(parts("see `a*b` and **this**, [docs](https://x.dev/a) or https://y.dev/b."), [["text", "see "], ["code", "a*b"], ["text", " and "], ["bold", "this"], ["text", ", "], ["link", "docs"], ["text", " or "], ["link", "https://y.dev/b"], ["text", "."]], "parts of a line")
-        same(styled("[x](javascript:alert(1)) [y](file:///etc)"), [], "links only lead to web pages")
+        same(styled("[x](javascript:alert(1)) [y](data:text/html,a/b.c) [z](mailto:a@b.co) [w](#top)"), [], "links only lead to web pages")
+        same(inline("on localhost:3000/x, www.example.com. redis://localhost:6379").filter { $0.kind == .link }.map(\.href), ["http://localhost:3000/x", "https://www.example.com"], "addresses without a scheme")
+        func files(_ t: String) -> [String] { inline(t).filter { $0.kind == .file }.map { "\($0.text)|\($0.href)|\($0.line)" } }
+        same(files("[foo.ts:12](src/foo.ts#L12) [`foo.ts`](src/foo.ts:12:3) [y](file:///abs/my%20file.ts#L2-L9) [z](app/(group)/page.tsx) [r](README.md) `src/a.ts:7`"), ["foo.ts:12|src/foo.ts|12", "foo.ts|src/foo.ts|12", "y|/abs/my file.ts|2", "z|app/(group)/page.tsx|0", "r|README.md|0", "src/a.ts:7|src/a.ts|7"], "files")
+        same(files("`a/b` `npm run x/y.js` `@types/node` `foo.ts` `v1.2/3.5` `s3://b/c.txt`"), [], "code stays code")
         same(styled("*so* and _so_, ~~not~~, **very *much* so**"), [["slanted", "so"], ["slanted", "so"], ["gone", "not"], ["bold", "very *much* so"]], "slanted and struck out")
         for t in ["my_file_name.js", "2 * 3 * 4", "a*b*c", "* "] { same(styled(t), [], t) }
 

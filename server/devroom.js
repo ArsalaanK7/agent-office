@@ -41,6 +41,7 @@ export function createDevRoom({ at, project, start, message, turnOver, shells, c
     worktrees: async p => git.worktrees(p.root, people),
     files: async (p) => editor.files(p.root),
     file: async (p, q) => editor.read(p.root, q.path),
+    find: async (p, q) => ({ path: (await editor.find(at(q), q.path)).path }),
     sides: async (p, q) => editor.sides(p.root, q.path),
     prs: async p => pulls.prs(repo(p)),
     pr: async (p, q) => pulls.pr(repo(p), q.n),

@@ -133,7 +133,7 @@ private struct PullView: View {
                 Heading("#\(p.number) \(p.title)", 16).textSelection(.enabled)
                 Hint([p.mine ? "Yours" : "By \(p.author)", "\(p.branch) into \(p.base)", when(p.updatedAt), p.draft ? "Draft" : "", DECISION[p.decision] ?? "", p.asked ? "Asks for your review" : ""].filter { !$0.isEmpty }.joined(separator: ", "))
             }
-            if !p.body.isEmpty { Prose(p.body, size: 15) }
+            if !p.body.isEmpty { Prose(p.body, size: 15, place: store.dev) }
             if !p.talk.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {
                     Heading("Talk")
@@ -163,7 +163,7 @@ private struct PullView: View {
             }
             if shown.contains(key) {
                 if let log = logs[key], !log.bad {
-                    ScrollView { Text(log.text).font(.system(size: 12, design: .monospaced)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(8) }.frame(height: 240).background(Color(t.panel))
+                    ScrollView { Text(linked(log.text)).font(.system(size: 12, design: .monospaced)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(8) }.frame(height: 240).background(Color(t.panel))
                     Button("Send to an agent") { store.sheet = .hand(Hand(title: "Send the failed log", text: log.text, say: "The check \(c.name) failed on pull request #\(n), branch \(p.branch). Find out why.", folder: place.folder)) }.buttonStyle(.pixel)
                 } else if let log = logs[key] { Outcome(log.text, bad: true) } else { Hint("Getting the log") }
             }

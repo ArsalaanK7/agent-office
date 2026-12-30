@@ -6,16 +6,18 @@ struct Prose: View {
     @Environment(Store.self) var store
     let text: String
     var size: CGFloat = 16
-    init(_ text: String, size: CGFloat = 16) { self.text = text; self.size = size }
+    var place: Place? // where a path in the text is looked up; without one a file is only code
+    init(_ text: String, size: CGFloat = 16, place: Place? = nil) { self.text = text; self.size = size; self.place = place }
     var body: some View {
-        let t = store.theme!, laid = Laid.of(text, size, t)
+        let t = store.theme!, laid = Laid.of(text, size, t, files: place != nil), store = store
+        let open: OpenPath? = place.map { p in { store.openPath(p, $0, $1) } }
         VStack(alignment: .leading, spacing: (size * 0.7).rounded()) {
             ForEach(Array(laid.pieces.enumerated()), id: \.offset) { _, p in
                 switch p {
-                case .words(let r): Words(rich: r)
-                case .quote(let r): Words(rich: r).padding(.leading, 14).overlay(alignment: .leading) { Color(t.muted).frame(width: 3) }
-                case .code(let r): Sideways(rich: r, tall: 420, back: t.bg).accessibilityElement(children: .contain).accessibilityLabel("Code")
-                case .table(let r): Sideways(rich: r, inset: .zero, fills: false).accessibilityElement(children: .contain).accessibilityLabel("Table")
+                case .words(let r): Words(rich: r, open: open)
+                case .quote(let r): Words(rich: r, open: open).padding(.leading, 14).overlay(alignment: .leading) { Color(t.muted).frame(width: 3) }
+                case .code(let r): Sideways(rich: r, tall: 420, back: t.bg, open: open).accessibilityElement(children: .contain).accessibilityLabel("Code")
+                case .table(let r): Sideways(rich: r, inset: .zero, fills: false, open: open).accessibilityElement(children: .contain).accessibilityLabel("Table")
                 case .line: Color(t.panel2).frame(height: 2).accessibilityHidden(true)
                 }
             }
@@ -29,10 +31,10 @@ struct Prose: View {
     let pieces: [Piece]
     init(_ pieces: [Piece]) { self.pieces = pieces }
     private static let kept: NSCache<NSString, Laid> = { let c = NSCache<NSString, Laid>(); c.countLimit = 150; return c }()
-    static func of(_ text: String, _ size: CGFloat, _ t: Theme) -> Laid {
-        let key = "\(t.id) \(size) \(text)" as NSString
+    static func of(_ text: String, _ size: CGFloat, _ t: Theme, files: Bool) -> Laid {
+        let key = "\(t.id) \(size) \(files) \(text)" as NSString
         if let old = kept.object(forKey: key) { return old }
-        let now = Laid(read(text, Ink(size: size, t: t)))
+        let now = Laid(read(text, Ink(size: size, t: t, files: files)))
         kept.setObject(now, forKey: key)
         return now
     }
@@ -46,7 +48,7 @@ struct Prose: View {
             case .list(let items):
                 let marks = marks(items), wide = marks.map { ($0 as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: ink.size)]).width }.max() ?? 0
                 for (i, m) in zip(items.indices, marks) { run.append(ink.item(items[i], m, wide: wide, last: i == items.count - 1)) }
-            case .quote(let s): flush(); let q = Ink(size: ink.size, t: ink.t, colour: ink.t.muted).block(s); q.deleteCharacters(in: NSRange(location: q.length - 1, length: 1)); out.append(.quote(Rich(q)))
+            case .quote(let s): flush(); let q = Ink(size: ink.size, t: ink.t, files: ink.files, colour: ink.t.muted).block(s); q.deleteCharacters(in: NSRange(location: q.length - 1, length: 1)); out.append(.quote(Rich(q)))
             case .code(let s): flush(); out.append(.code(Rich.code(s, size: ink.size * 0.85, colour: ink.t.ink)))
             case .table(let head, let sides, let rows): flush(); out.append(.table(ink.table(head, sides, rows)))
             case .line: flush(); out.append(.line)
@@ -58,7 +60,7 @@ struct Prose: View {
 }
 
 @MainActor private struct Ink {
-    let size: CGFloat, t: Theme
+    let size: CGFloat, t: Theme, files: Bool
     var colour: NSColor? = nil
     func line(_ text: String, bold: Bool = false) -> NSMutableAttributedString {
         let out = NSMutableAttributedString(), plain = NSFont.systemFont(ofSize: size, weight: bold ? .bold : .regular), colour = colour ?? t.ink
@@ -66,7 +68,9 @@ struct Prose: View {
             var a: [NSAttributedString.Key: Any] = [.font: plain, .foregroundColor: colour]
             switch p.kind {
             case .text: break
-            case .code: a[.font] = NSFont.monospacedSystemFont(ofSize: size * 0.88, weight: bold ? .semibold : .regular); a[.backgroundColor] = t.bg
+            case .code, .file:
+                a[.font] = NSFont.monospacedSystemFont(ofSize: size * 0.88, weight: bold ? .semibold : .regular); a[.backgroundColor] = t.bg
+                if p.kind == .file && files { a[.link] = fileLink(p.href, p.line); a[.toolTip] = p.href }
             case .bold: a[.font] = NSFont.systemFont(ofSize: size, weight: .semibold)
             case .slanted: a[.font] = NSFontManager.shared.convert(plain, toHaveTrait: .italicFontMask)
             case .gone: a[.strikethroughStyle] = NSUnderlineStyle.single.rawValue
@@ -138,7 +142,9 @@ struct Prose: View {
     static func code(_ text: String, size: CGFloat, colour: NSColor) -> Rich {
         let key = "\(size) \(colour) \(text)" as NSString
         if let old = codes.object(forKey: key) { return old }
-        let now = Rich(lines: NSAttributedString(string: text, attributes: mono(size, colour)))
+        let all = NSMutableAttributedString(string: text, attributes: mono(size, colour))
+        linkify(all)
+        let now = Rich(lines: all)
         codes.setObject(now, forKey: key)
         return now
     }
@@ -178,12 +184,29 @@ struct Prose: View {
     }
 }
 
+// A file in a text is a link of our own, which nothing outside this app ever opens.
+typealias OpenPath = (String, Int) -> Void
+private func fileLink(_ path: String, _ line: Int) -> URL? {
+    var c = URLComponents()
+    (c.scheme, c.queryItems) = ("officefile", [URLQueryItem(name: "path", value: path), URLQueryItem(name: "line", value: String(line))])
+    return c.url
+}
+// Makes the web addresses in a text of a program clickable.
+func linkify(_ s: NSMutableAttributedString) { for (r, url) in webLinks(s.string) { s.addAttribute(.link, value: url, range: r) } }
+let linkLook: [NSAttributedString.Key: Any] = [.underlineStyle: NSUnderlineStyle.single.rawValue, .cursor: NSCursor.pointingHand]
+
 final class WordsView: NSTextView {
+    var openPath: OpenPath?
+    override func clicked(onLink link: Any, at: Int) {
+        guard let url = link as? URL else { return }
+        if url.scheme == "officefile", let q = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems, let path = q.first?.value { openPath?(path, Int(q.last?.value ?? "") ?? 0) }
+        else if ["http", "https"].contains(url.scheme) { super.clicked(onLink: link, at: at) }
+    }
     static func make(_ old: Bool) -> WordsView {
         let v = WordsView(usingTextLayoutManager: !old)
         (v.isEditable, v.isSelectable, v.drawsBackground, v.textContainerInset, v.isVerticallyResizable, v.isHorizontallyResizable) = (false, true, false, .zero, false, false)
         v.textContainer!.lineFragmentPadding = 0
-        v.linkTextAttributes = [.underlineStyle: NSUnderlineStyle.single.rawValue, .cursor: NSCursor.pointingHand]
+        v.linkTextAttributes = linkLook
         return v
     }
     // Tab goes from control to control, not from paragraph to paragraph.
@@ -196,8 +219,9 @@ final class WordsView: NSTextView {
 // Text that wraps, as wide as it needs to be.
 struct Words: NSViewRepresentable {
     let rich: Rich
+    var open: OpenPath? = nil
     func makeNSView(context: Context) -> WordsView { .make(rich.old) }
-    func updateNSView(_ v: WordsView, context: Context) { v.show(rich.text) }
+    func updateNSView(_ v: WordsView, context: Context) { v.openPath = open; v.show(rich.text) }
     func sizeThatFits(_ p: ProposedViewSize, nsView: WordsView, context: Context) -> CGSize? {
         let w = min(max(p.width ?? 700, 1), 4000), s = rich.fit(w).size
         return CGSize(width: s.width > w * 0.9 ? w : s.width + 1, height: s.height)
@@ -207,8 +231,10 @@ struct Words: NSViewRepresentable {
 struct Sideways: NSViewRepresentable {
     let rich: Rich
     var tall = CGFloat.infinity, back: NSColor? = nil, inset = NSSize(width: 14, height: 12), fills = true
+    var open: OpenPath? = nil
     func makeNSView(context: Context) -> SideScroll { SideScroll(rich.old) }
     func updateNSView(_ v: SideScroll, context: Context) {
+        v.words.openPath = open
         v.words.textContainerInset = inset
         v.drawsBackground = back != nil
         if let back { v.backgroundColor = back }

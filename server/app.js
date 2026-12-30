@@ -81,6 +81,7 @@ export function createApp({ office, token, hookToken }) {
       if (what === 'terminals' && !id) return send(res, 200, await o.openTerminal(b));
       if (what === 'terminals' && ['input', 'size', 'close'].includes(verb)) return send(res, 200, await o.terminals[verb](id, b));
       if (what === 'dev' && id === 'open') return send(res, 200, await o.openApp(b));
+      if (what === 'dev' && id === 'openfile') return send(res, 200, await o.openFile(b));
       if (what === 'dev' && id) return send(res, 200, await o.devAct(id, b));
       if (what === 'agents' && !id) return send(res, 200, await o.start(b));
       if (what === 'agents' && verb === 'pr') return send(res, 200, await (more === 'fill' ? o.fillPr(id, b) : o.createPr(id, b)));

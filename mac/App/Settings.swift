@@ -129,6 +129,7 @@ private struct ToolsPage: View {
     @FocusState private var focus: Bool
     var body: some View {
         VStack(alignment: .leading, spacing: 8) { Choices(label: "Terminals open in", options: [Choice(id: "cli", label: "Your terminal app"), Choice(id: "here", label: "Agent Office")], value: store.settings.terminal) { store.save("term", ["terminal": $0]) }; Outcome(store, "term") }.field("Terminals open in")
+        VStack(alignment: .leading, spacing: 8) { Drop(label: "Open files in", options: [("", "The developer room")] + (store.state?.editors ?? []).map { ($0.id, $0.name) }, value: store.settings.filesIn) { store.save("files", ["filesIn": $0]) }; Outcome(store, "files") }.field("Open files in", hint: "Where a file that an agent names opens.")
         ForEach((store.state?.harnesses ?? []).sorted { $0.installed && !$1.installed }) { h in tool(h); Color(store.theme.panel2).frame(height: 2) }
         VStack(alignment: .leading, spacing: 10) {
             ForEach(store.state?.mcp ?? []) { s in HStack { Text(s.name); Hint(s.what); Spacer(); if asking != s.name { Button("Remove") { asking = s.name }.buttonStyle(.quiet).accessibilityLabel("Remove \(s.name)") } }

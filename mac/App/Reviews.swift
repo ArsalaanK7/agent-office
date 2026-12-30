@@ -147,7 +147,7 @@ struct RoundsSheet: View {
                             let mine = s.kind == "review", n = r.steps[...i].filter { $0.kind == "review" }.count
                             VStack(alignment: .leading, spacing: 8) {
                                 HStack(alignment: .firstTextBaseline, spacing: 12) { Text(mine ? "Round \(n), \(by) reviewed" : "Then \(dev) fixed").font(reading(15, .semibold)); if s.at > 0 { Text(when(s.at)).font(reading(13)).foregroundStyle(Color(t.muted)) } }
-                                Prose(clean(s.text), size: 15)
+                                Prose(clean(s.text), size: 15, place: store.place(of: store.agent(r.developerId)))
                             }.frame(maxWidth: .infinity, alignment: .leading)
                         }
                     }.padding(.horizontal, 20).padding(.bottom, 20)
@@ -179,7 +179,7 @@ struct ReviewCard: View {
         if let r = store.latestReview(agent), r.isGoing || !store.putAway.contains(r.id) {
             let ready = store.isSendable(r)
             Framed(label: r.isGoing ? "Review, round \(r.round) of \(r.rounds)" : "Review") {
-                if ready { Capped(most: 190) { Prose(clean(r.steps.last!.text), size: 15) } } else { Text(store.reviewSay(r)).font(reading(16)).fixedSize(horizontal: false, vertical: true).textSelection(.enabled) }
+                if ready { Capped(most: 190) { Prose(clean(r.steps.last!.text), size: 15, place: store.place(of: store.agent(r.developerId))) } } else { Text(linked(store.reviewSay(r))).font(reading(16)).fixedSize(horizontal: false, vertical: true).textSelection(.enabled) }
                 ViewThatFits(in: .horizontal) { HStack(spacing: 12) { buttons(r, ready) }; VStack(alignment: .leading, spacing: 10) { buttons(r, ready) } }
             }
         }

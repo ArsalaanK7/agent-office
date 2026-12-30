@@ -11,7 +11,13 @@ extension Theme {
 func reading(_ size: CGFloat = 16, _ weight: Font.Weight = .regular) -> Font { .system(size: size, weight: weight) }
 
 // ---- text
-struct Hint: View { @Environment(Store.self) var store; let text: String; init(_ t: String) { text = t }; var body: some View { if !text.isEmpty { Text(text).font(reading(15)).foregroundStyle(Color(store.theme.muted)).fixedSize(horizontal: false, vertical: true).textSelection(.enabled) } } }
+// A text of an agent or a program, as it is, with its web addresses clickable.
+func linked(_ s: String) -> AttributedString {
+    var out = AttributedString(s)
+    for (r, url) in webLinks(s) { if let at = Range<AttributedString.Index>(r, in: out) { out[at].link = url; out[at].underlineStyle = .single } }
+    return out
+}
+struct Hint: View { @Environment(Store.self) var store; let text: String; init(_ t: String) { text = t }; var body: some View { if !text.isEmpty { Text(linked(text)).font(reading(15)).foregroundStyle(Color(store.theme.muted)).fixedSize(horizontal: false, vertical: true).textSelection(.enabled) } } }
 struct Heading: View { @Environment(Store.self) var store; let text: String; var size: CGFloat = 14; init(_ t: String, _ size: CGFloat = 14) { text = t; self.size = size }; var body: some View { Text(text).font(store.theme.head(size)).lineSpacing(5).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader) } }
 // How something went, under the control it belongs to. Read out by VoiceOver when it changes.
 struct Outcome: View {
@@ -20,7 +26,7 @@ struct Outcome: View {
     init(_ text: String, bad: Bool = false) { self.text = text; self.bad = bad }
     init(_ store: Store, _ id: String) { let n = store.notes[id]; text = n?.text ?? ""; bad = n?.bad ?? false }
     var body: some View {
-        Group { if !text.isEmpty { Text(text).font(reading(15)).foregroundStyle(Color(bad ? store.theme.bad : store.theme.good)).fixedSize(horizontal: false, vertical: true).textSelection(.enabled) } }
+        Group { if !text.isEmpty { Text(linked(text)).font(reading(15)).foregroundStyle(Color(bad ? store.theme.bad : store.theme.good)).fixedSize(horizontal: false, vertical: true).textSelection(.enabled) } }
             .onChange(of: text) { _, now in if !now.isEmpty { AccessibilityNotification.Announcement(now).post() } }
     }
 }

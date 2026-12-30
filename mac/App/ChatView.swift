@@ -159,7 +159,7 @@ private struct TurnRow: View {
         if turn.who == "tool" { steps } else {
             VStack(alignment: .leading, spacing: 6) {
                 if head { HStack(alignment: .firstTextBaseline, spacing: 12) { Text(you ? "You" : name).font(reading(14, .semibold)); if let at = turn.at, at > 0 { Text(when(at)).font(reading(13)).foregroundStyle(Color(t.muted)) } } }
-                Prose(turn.items[0].text)
+                Prose(turn.items[0].text, place: store.place(of: store.agent(store.chat)))
             }.padding(.horizontal, you ? 16 : 0).padding(.vertical, you ? 12 : 0).background(Color(you ? t.panel2 : t.panel)).overlay(alignment: .leading) { if you { Color(t.accent).frame(width: 4) } }
                 .padding(.leading, you ? 96 : 0).frame(maxWidth: .infinity, alignment: you ? .trailing : .leading)
         }

@@ -24,9 +24,13 @@ private let unshown = ["large": "This file is too large to open here.", "binary"
     var conflict = false   // someone else changed it since it was read
     var saving = false
     var compare = false
+    var goTo = 0           // a line to jump to once the text shows
     var lines: [DiffLine]? // both sides against the last commit
     var sidesNote = ""
     var loaded: Bool { version != nil }
+    func jump() {
+        if goTo > 0 { box.go(to: goTo); goTo = 0 }
+    }
     init(_ path: String, _ place: Place) {
         self.path = path; self.place = place
         box = CodeBox(path: path)
@@ -145,6 +149,7 @@ func matches(_ query: String, _ paths: [(path: String, low: String)]) -> [String
     var files: [OpenFile] = []
     var current: UUID?
     var error = ""
+    var missed = ""       // why a file named in a text did not open
     var query = "" { didSet { if query != oldValue { find() } } }
     var found: [String] = []
     var openFolders: Set<String> = [] { didSet { rows = tree.rows(openFolders) } }
@@ -161,6 +166,16 @@ func matches(_ query: String, _ paths: [(path: String, low: String)]) -> [String
         let f = files.first { $0.path == path && !$0.guest } ?? OpenFile(path, list.map { Place(folder: $0.root) } ?? place)
         if !files.contains(where: { $0 === f }) { files.append(f) }
         current = f.id
+    }
+    // A path as an agent wrote it: the engine knows which file of this place it means.
+    func show(_ api: API?, _ place: Place, _ path: String, _ line: Int) async {
+        struct Found: Decodable { let path: String }
+        missed = ""
+        do {
+            guard let found = try await api?.get(Found.self, "/dev/find" + API.query(place.json.merging(["path": path]) { a, _ in a })) else { return }
+            open(found.path)
+            if line > 0 { file?.compare = false; file?.goTo = line }
+        } catch { missed = error.localizedDescription }
     }
     func close(_ f: OpenFile) {
         guard let i = files.firstIndex(where: { $0 === f }) else { return }
@@ -276,6 +291,7 @@ struct FilesTab: View {
                     HStack(spacing: 12) { Hint("Not saved yet, in other folders:").fixedSize(); ForEach(others) { f in Button("\(lastPart(f.path)) in \(lastPart(f.place.folder))") { s.bring(f) }.buttonStyle(.quiet).fixedSize().help("\(f.place.folder)/\(f.path)") } }.padding(.horizontal, 14)
                 }.frame(height: 34).background(Color(t.panel2))
             }
+            Outcome(s.missed, bad: true).padding(.horizontal, 14).padding(.vertical, s.missed.isEmpty ? 0 : 8)
             if let f = s.file { open(f, s, t).id(f.id) } else { Hint("Pick a file on the left to read or change it.").padding(20) }
         }
     }
@@ -300,6 +316,7 @@ struct FilesTab: View {
                     Button("Save") { Task { if await f.save(store.api) { await s.load(store.api, place) } } }.buttonStyle(.go).disabled(!f.dirty || f.saving)
                     if differs { Choices(label: "How to show the file", options: [Choice(id: "edit", label: "Edit"), Choice(id: "compare", label: "Compare")], value: compare ? "compare" : "edit") { f.compare = $0 == "compare" } }
                     Button("Send to an agent") { hand(f, s) }.buttonStyle(.pixel)
+                    if let editor = store.editorName { Button("Open in \(editor)") { openOutside(f) }.buttonStyle(.quiet) }
                 }
                 ViewThatFits(in: .horizontal) { HStack(spacing: 12) { buttons }.fixedSize(); VStack(alignment: .leading, spacing: 8) { buttons } }
                 Outcome(f.said, bad: f.bad)
@@ -320,7 +337,7 @@ struct FilesTab: View {
                     }.frame(maxWidth: .infinity, alignment: .leading)
                 }.task { await f.sides(store.api) }
             } else if !f.note.isEmpty { Hint(f.note).padding(14) }
-            else if f.loaded { CodeHost(box: f.box, theme: t).onAppear { f.box.view.save = { [weak f] in Task { if let f, await f.save(store.api) { await s.load(store.api, place) } } } } }
+            else if f.loaded { CodeHost(box: f.box, theme: t).onAppear { f.box.view.save = { [weak f] in Task { if let f, await f.save(store.api) { await s.load(store.api, place) } } } }.task(id: f.goTo) { if f.goTo > 0, (try? await Task.sleep(for: .milliseconds(100))) != nil { f.jump() } } }
             else if !f.bad { Hint("Looking").padding(14) }
         }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         // Each time the file is shown: what changed on disk comes in, unless there is unsaved text.
@@ -331,6 +348,9 @@ struct FilesTab: View {
         await f.read(store.api, theirs: true)
         if f.conflict && f.said.hasPrefix("That file is not there") { s.close(f) }
         await s.load(store.api, place)
+    }
+    private func openOutside(_ f: OpenFile) {
+        Task { do { try await store.api?.call("POST", "/dev/openfile", (f.place.json as [String: Any]).merging(["path": f.path, "line": f.box.line] as [String: Any]) { a, _ in a }) } catch { f.said = error.localizedDescription; f.bad = true } }
     }
     private func hand(_ f: OpenFile, _ s: Shelf) {
         let picked = f.box.selected

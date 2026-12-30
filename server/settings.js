@@ -2,10 +2,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { isJob } from './ci.js';
 import { isCluster } from './cluster.js';
+import { APPS } from './devtools.js';
 import { isDir, Problem, readJson, stat, writePrivate } from './lib.js';
 import { findOption, HARNESSES, PROVIDERS } from './providers.js';
 
-const EMPTY = { provider: '', folder: '', theme: '', world: '', time: 'auto', openWith: {}, terminal: 'cli', shortcuts: [], setupDone: false,
+const EMPTY = { provider: '', folder: '', theme: '', world: '', time: 'auto', openWith: {}, terminal: 'cli', filesIn: '', shortcuts: [], setupDone: false,
   breakMinutes: 15, restMinutes: 60, permission: {}, delegate: { local: false, cheaper: true, elsewhere: false }, characters: {}, review: { skill: '', rounds: 1 }, modelsOff: [],
   groupBy: 'provider', splitRooms: true, told: null, handoff: null, reviewer: null, reviewAgain: null, compactWindow: 0, projects: {}, errand: null, awake: 'off', alerts: 'all', macAlerts: false,
   developer: { skin: '#c68642', hair: { kind: 'waves', color: '#2b1b14' }, beard: 'none', glasses: { kind: 'none', color: '#1b1626' },
@@ -42,6 +43,7 @@ const FITS = {
   time: v => TIMES.includes(v),
   openWith: v => every(v, (p, h) => Object.hasOwn(PROVIDERS, p) && (h === '' || Object.hasOwn(HARNESSES, h))),
   terminal: v => ['cli', 'here'].includes(v),
+  filesIn: v => v === '' || APPS.some(a => a.editor && a.id === v),
   // The user's own buttons in the developer room: an app by name, or a command typed into a terminal there.
   shortcuts: v => Array.isArray(v) && v.length <= 40 && v.every(x => isMap(x) && ['app', 'command'].includes(x.kind) && ['name', 'what'].every(k => typeof x[k] === 'string' && x[k].trim() && x[k].length <= 500 && !/[\x00-\x1f\x7f]/.test(x[k]))) && new Set(v.map(x => x.name)).size === v.length,
   breakMinutes: v => Number.isInteger(v) && v >= 1 && v <= 300,
@@ -68,7 +70,7 @@ const FITS = {
 };
 const WRONG = {
   provider: 'Pick a provider from the list.', folder: 'That folder does not exist. Pick another folder.', theme: 'That theme does not exist. Pick one from the list.',
-  world: 'Pick Office or Tower.', time: 'Pick a time of day from the list.', openWith: 'Pick a tool from the list.', terminal: 'Pick where terminals open.', shortcuts: 'Give each button a name of its own, and an app or a command.', splitRooms: 'Turn that on or off.', setupDone: 'That setting has a value it cannot have.',
+  world: 'Pick Office or Tower.', time: 'Pick a time of day from the list.', openWith: 'Pick a tool from the list.', terminal: 'Pick where terminals open.', filesIn: 'Pick where files open from the list.', shortcuts: 'Give each button a name of its own, and an app or a command.', splitRooms: 'Turn that on or off.', setupDone: 'That setting has a value it cannot have.',
   breakMinutes: 'Type a number of minutes from 1 to 300.', restMinutes: 'Type a number of minutes from 0 to 300.', permission: 'Pick Ask me or Auto.', delegate: 'Turn that helper setting on or off.', characters: 'Pick Character or Icon.', review: 'Pick 1 to 5 rounds.',
   groupBy: 'Pick by provider or by folder.', told: 'That text is too long. Use 4,000 characters or fewer.', handoff: 'That text is too long. Use 4,000 characters or fewer.', reviewer: 'Say how to review, in 4,000 characters or fewer.', reviewAgain: 'Say how to review again, in 4,000 characters or fewer.', compactWindow: 'Pick a size from the list.', modelsOff: 'Pick models from the list.',
   projects: 'Check what you typed: a test command is one line, and a Jenkins address is that of a job, without a name or password in it.', errand: 'Pick a model from the list.', awake: 'Pick how to keep this Mac awake from the list.', alerts: 'Pick when to be told.', macAlerts: 'Turn that on or off.', developer: 'Pick a look from the choices, and colours written like #2b1b14.',

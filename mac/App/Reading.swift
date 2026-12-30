@@ -69,16 +69,54 @@ func marks(_ items: [Item]) -> [String] {
     }
 }
 
-// `code`, **bold**, *slanted*, ~~struck out~~ and links inside a line. A link only ever leads to a web page.
-struct Part: Equatable { enum Kind { case text, code, bold, slanted, gone, link }; var kind: Kind, text: String, href = "" }
-private let inside = Find(#"`([^`\n]+)`|\*\*((?:[^*\n]|\*(?!\*))+)\*\*|\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>()"'`]*[^\s<>()"'`.,;:!?])|(?<![\w*])\*([^\s*](?:[^*\n]*[^\s*])?)\*(?![\w*])|(?<!\w)_([^\s_](?:[^_\n]*[^\s_])?)_(?!\w)|~~([^~\n]+)~~"#)
+// A web address: with http(s), or plainly one without it.
+private let rest = #"[^\s<>()"'`]*[^\s<>()"'`.,;:!?]"#
+private let address = #"https?:\/\/"# + rest + #"|(?<![\w.@/:-])(?:(?:localhost|127\.0\.0\.1|\[::1\]):\d{1,5}(?!\w)|www\.[\w-]+(?:\.[\w-]+)+(?::\d+)?)(?:[/?#](?:"# + rest + #")?)?"#
+private let whole = Find("^(?:" + address + ")$"), anywhere = try! NSRegularExpression(pattern: address)
+private func href(_ a: String) -> String { a.hasPrefix("http:") || a.hasPrefix("https:") ? a : (a.hasPrefix("www.") ? "https://" : "http://") + a }
+// Only the web addresses of a text that is shown as it is.
+func webLinks(_ s: String) -> [(NSRange, URL)] {
+    let n = s as NSString
+    return anywhere.matches(in: s, range: NSRange(location: 0, length: n.length)).compactMap { m in URL(string: href(n.substring(with: m.range))).map { (m.range, $0) } }
+}
+
+// `code`, **bold**, *slanted*, ~~struck out~~, links and files inside a line. A link only ever leads to a web page.
+struct Part: Equatable { enum Kind { case text, code, bold, slanted, gone, link, file }; var kind: Kind, text: String, href = "", line = 0 } // href: of a file, its path
+private let atLine = try! NSRegularExpression(pattern: #"(?::(\d+)(?::\d+)?|#L(\d+)(?:-L?\d+)?)$"#)
+private let notPath = Find(#"^(?i)(#|//|[a-z][a-z0-9+.-]*:)"#), pathLike = Find(#"(?i)/|\.\w*[a-z]\w*$"#), ending = Find(#"(?i)\.\w*[a-z]\w*$"#)
+// "src/a.ts:12", "a.ts#L12-L20", "file:///a.ts". Nil where it is no path.
+private func file(_ target: String) -> Part? {
+    let n = target as NSString, at = atLine.firstMatch(in: target, range: NSRange(location: 0, length: n.length))
+    var path = at.map { n.substring(to: $0.range.location) } ?? target
+    if path.hasPrefix("file://") { path.removeFirst(7) }
+    guard notPath(path) == nil, pathLike(path) != nil else { return nil }
+    return Part(kind: .file, text: target, href: path, line: at.flatMap { m in Int(n.substring(with: m.range(at: m.range(at: 1).location == NSNotFound ? 2 : 1))) } ?? 0)
+}
+private func code(_ text: String) -> Part {
+    if whole(text) != nil { return Part(kind: .link, text: text, href: href(text)) }
+    if !text.contains(where: \.isWhitespace), let f = file(text), f.href.contains("/"), ending(f.href) != nil { return f }
+    return Part(kind: .code, text: text)
+}
+private func marked(_ all: String, _ label: String, _ target: String) -> Part {
+    if whole(target) != nil { return Part(kind: .link, text: label, href: href(target)) }
+    guard var f = file(target) else { return Part(kind: .text, text: all) }
+    f.href = f.href.removingPercentEncoding ?? f.href
+    f.text = label.count > 2 && label.hasPrefix("`") && label.hasSuffix("`") ? String(label.dropFirst().dropLast()) : label
+    return f
+}
+private let inside = Find(#"`([^`\n]+)`|\*\*((?:[^*\n]|\*(?!\*))+)\*\*|\[([^\]\n]+)\]\(((?:[^\s()]|\([^\s()]*\))+)\)|("# + address + #")|(?<![\w*])\*([^\s*](?:[^*\n]*[^\s*])?)\*(?![\w*])|(?<!\w)_([^\s_](?:[^_\n]*[^\s_])?)_(?!\w)|~~([^~\n]+)~~"#)
 func inline(_ text: String) -> [Part] {
     let s = text as NSString
     var out: [Part] = [], from = 0
     for m in inside.re.matches(in: text, range: NSRange(location: 0, length: s.length)) {
         if m.range.location > from { out.append(Part(kind: .text, text: s.substring(with: NSRange(location: from, length: m.range.location - from)))) }
         let g = groups(m, s)
-        out.append(g[1].map { $0.range(of: #"^https?://[^\s<>"']+$"#, options: .regularExpression) != nil ? Part(kind: .link, text: $0, href: $0) : Part(kind: .code, text: $0) } ?? g[2].map { Part(kind: .bold, text: $0) } ?? (g[6] ?? g[7]).map { Part(kind: .slanted, text: $0) } ?? g[8].map { Part(kind: .gone, text: $0) } ?? Part(kind: .link, text: (g[3] ?? g[5])!, href: (g[4] ?? g[5])!))
+        if let c = g[1] { out.append(code(c)) }
+        else if let b = g[2] { out.append(Part(kind: .bold, text: b)) }
+        else if let label = g[3] { out.append(marked(g[0]!, label, g[4]!)) }
+        else if let a = g[5] { out.append(Part(kind: .link, text: a, href: href(a))) }
+        else if let t = g[6] ?? g[7] { out.append(Part(kind: .slanted, text: t)) }
+        else { out.append(Part(kind: .gone, text: g[8]!)) }
         from = m.range.upperBound
     }
     if from < s.length { out.append(Part(kind: .text, text: s.substring(from: from))) }

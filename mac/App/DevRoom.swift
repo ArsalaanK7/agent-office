@@ -131,7 +131,7 @@ private struct FolderGit: View {
                         if g.changed > files.count { Hint("And \(g.changed - files.count) more.") }
                     }
                 }
-                if bad.isEmpty, let commits = g?.commits, !commits.isEmpty { list("Last commits") { ForEach(commits) { c in row { Text(c.title).font(reading(15, .semibold)) } right: { "\(c.id), \(c.who), \(when(c.at))" } } } }
+                if bad.isEmpty, let commits = g?.commits, !commits.isEmpty { list("Last commits") { ForEach(commits) { c in row { Text(linked(c.title)).font(reading(15, .semibold)) } right: { "\(c.id), \(c.who), \(when(c.at))" } } } }
             }.padding(20).frame(maxWidth: .infinity, alignment: .leading)
         }
     }
@@ -166,7 +166,7 @@ private struct ToolsTab: View {
                     ForEach(own) { x in
                         HStack(spacing: 8) {
                             Button(x.name) { use(x) }.buttonStyle(.pixel(.plain, wide: true)).frame(maxWidth: 300)
-                            Text(x.what).font(.system(size: 13, design: .monospaced)).lineLimit(1).truncationMode(.middle).frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
+                            Text(linked(x.what)).font(.system(size: 13, design: .monospaced)).lineLimit(1).truncationMode(.middle).frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
                             Button("Remove") { save(own.filter { $0.name != x.name }) }.buttonStyle(.quiet).accessibilityLabel("Remove \(x.name)")
                         }.padding(8).background(Color(store.theme.bg))
                     }

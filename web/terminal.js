@@ -2,6 +2,7 @@
 // a browser keeps only six lines open. The address (#id) says which terminal is in front; the page around it sets that.
 import { Terminal } from './vendor/xterm.js';
 import { $, el, remember, setText, sync } from './dom.js';
+import { links } from './prose.js';
 import { call } from './api.js';
 
 const COLOURS = ['--bg', '--panel', '--panel2', '--ink', '--muted', '--accent', '--accentInk', '--bad'], calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -56,7 +57,12 @@ function make({ id }) {
     while (top > 0 && b.getLine(top)?.isWrapped) top--;
     for (let i = top; i === top || b.getLine(i)?.isWrapped; i++) text += (b.getLine(i)?.translateToString() ?? '').padEnd(cols); // shortcut: wide characters before an address shift it, count cells when that bothers someone
     const at = (i) => ({ x: (i % cols) + 1, y: top + 1 + Math.floor(i / cols) });
-    done([...text.matchAll(/https?:\/\/[^\s<>()"'`]*[^\s<>()"'`.,;:!?]/g)].map((m) => ({ text: m[0], range: { start: at(m.index), end: at(m.index + m[0].length - 1) }, activate: () => { const w = window.open(); if (w) { try { w.opener = null; } catch { /* the app's own window has none */ } w.location.href = m[0]; } } })));
+    let from = 0;
+    done(links(text).flatMap((p) => {
+      const i = from;
+      from += p.text.length;
+      return p.kind === 'link' ? [{ text: p.text, range: { start: at(i), end: at(from - 1) }, activate: () => { const w = window.open(); if (w) { try { w.opener = null; } catch { /* the app's own window has none */ } w.location.href = p.href; } } }] : [];
+    }));
   } });
   $('screens').append(t.box);
   return t;
