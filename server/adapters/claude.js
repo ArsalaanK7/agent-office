@@ -75,7 +75,7 @@ const usedIn = file => {
 const named = s => (/claude/i.test(s) ? s : `Claude ${s}`);
 
 const windowFor = size => size && { CLAUDE_CODE_AUTO_COMPACT_WINDOW: String(size) };
-const AGAIN = 'Click Connect once more in Settings, so chats that were already open can take a task too.';
+const AGAIN = 'In Settings, under Tools, click Disconnect Claude Code and then Connect, so chats that were already open can take a task too.';
 
 export default ctx => {
   const strangers = new Map(); // sessions started elsewhere that our hooks have spoken for: id -> { now, later, wake, pending }
