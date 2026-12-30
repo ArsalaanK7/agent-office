@@ -8,7 +8,7 @@ enum Geometry {
     enum BoxKind: String { case room, folder, shared }
     enum SignKind: String { case room, folder, name, seat, table, plus }
     struct Options {
-        var w = 0, h = 0, head = 0, tag = 0, tag2 = 0, minRoom = 0, most = 0 // most: tower, how high it may get by scrolling
+        var w = 0, h = 0, head = 0, tag = 0, tag2 = 0, name = 0, minRoom = 0, most = 0 // most: tower, how high it may get by scrolling
         var size: [String: Size] = [:]
         var seats: [(x: Int, flip: Bool)] = []
         var boss = Size(), helper = Size(), rest = Size(), meet = Size(), desk = Size(), plus = Size()
@@ -117,7 +117,7 @@ enum Geometry {
             func up(_ px: Double) -> Int { Int((px / s).rounded(.up)) }
             var o = o
             (o.w, o.h) = (Int((px / s).rounded(.down)), Int((py / s).rounded(.down)))
-            (o.head, o.tag, o.tag2, o.minRoom, o.plus) = (up(38), up(30), up(52), up(188), Size(w: up(48), h: up(38)))
+            (o.head, o.tag, o.tag2, o.name, o.minRoom, o.plus) = (up(38), up(30), up(52), up(47), up(188), Size(w: up(48), h: up(38)))
             return o
         }
     }
@@ -275,7 +275,7 @@ enum Geometry {
     static func shape(_ w: Int, _ h: Int, _ used: Int, _ over: Int, _ weight: Double = 1) -> Double {
         if w < 1 || h < 1 || over > 0 { return HUGE * Double(1 + max(over, 0) + max(0, 1 - w) + max(0, 1 - h)) }
         let ratio = Double(h) / Double(w), bare = max(0, 1 - Double(used) / Double(w * h)), tall = max(0, ratio - 0.85), flat = max(0, 0.26 - ratio)
-        return Double(w * h) * (weight * bare * bare + (0.6 + weight) * tall + max(0, ratio - 1.35) + flat)
+        return Double(w * h) * (weight * bare * bare + (0.6 + weight) * tall + 4 * max(0, ratio - 1.35) + flat)
     }
 
     // ---- Office
@@ -288,7 +288,7 @@ enum Geometry {
         func fits(_ w: Int) -> Int { max(0, over(w - AIR, each)) }
         let near = min(people.count, beside || first.isEmpty ? fits(full - sum(first) { $0.w + AIR }) : 0)
         let cols = max(1, min(fits(full), beside ? 99 : max(2, up(people.count, 2))))
-        let lines = ([first + people[..<near]] + chunks(Array(people[near...]), cols)).filter { !$0.isEmpty }.enumerated().map { i, b in Line(blocks: b, h: tallest(b), most: i > 0 ? 1 : 3, top: i > 0 ? 1 : o.tag) }
+        let lines = ([first + people[..<near]] + chunks(Array(people[near...]), cols)).filter { !$0.isEmpty }.enumerated().map { i, b in Line(blocks: b, h: tallest(b), most: i > 0 ? 1 : 3, top: i > 0 ? 1 : o.name) }
         return Desks(team: t, lines: lines, w: min(full, max(o.minRoom, lines.map { width($0.blocks.map(\.w), AIR) + 2 * AIR }.max() ?? 0)), h: sum(lines) { $0.h + $0.top })
     }
     struct Way { var teams: [Desks], rows: [Range<Int>], high: Int, wide: Double, like: Double }
@@ -314,7 +314,7 @@ enum Geometry {
         for i in fits.dropFirst() { let n = odd(ways[i]); if n < least { (best, least) = (i, n) } }
         return (ways[best], 0)
     }
-    static func deskArea(_ f: FolderSeats, _ o: Options) -> Int { sum(f.teams) { max(o.minRoom, o.boss.w + AIR) * (o.boss.h + o.tag) + ($0.helpers.count - ($0.boss ? 0 : 1)) * (o.helper.w + AIR) * (o.helper.h + 2) } }
+    static func deskArea(_ f: FolderSeats, _ o: Options) -> Int { sum(f.teams) { max(o.minRoom, o.boss.w + AIR) * (o.boss.h + o.name) + ($0.helpers.count - ($0.boss ? 0 : 1)) * (o.helper.w + AIR) * (o.helper.h + 2) } }
 
     struct FolderBox { var id: String, need: Double, cost: (Int, Int) -> Double, put: (Picture, Rect, String) -> Bool }
     // A folder's own sign is left out when the room has only one folder: then its name stands on the room's sign.
@@ -346,7 +346,7 @@ enum Geometry {
                     lineUp(out, x, y, t.w, rh, t.lines, FLOOR, o, t.team.look)
                     // The name stands right above the manager and may run on over the employees beside it.
                     let first = out.workers[from], left = center ? x : max(x, min(first.x, x + t.w - max(o.minRoom, Int((Double(t.w) * 0.7).rounded(.down)))))
-                    out.signs.append(Sign(id: t.team.id, kind: .name, center: center, x: left, y: first.y - o.tag, w: x + t.w - left, h: o.tag))
+                    out.signs.append(Sign(id: t.team.id, kind: .name, center: center, x: left, y: first.y - o.name, w: x + t.w - left, h: o.name))
                     x += t.w + AIR
                 }
                 y += rh + 2
@@ -741,8 +741,8 @@ enum Geometry {
             if points < score { best = now; score = points }
             if now.cost == nil { break } // a tower looks the same at every scale, unless a smaller one gets the break room onto one floor
         }
-        if let best { return best }
-        // Before anybody is left out, the scene gets higher than the window, and the tower also smaller again, down to `least`.
+        if let best, all || tower || (best.cost ?? 0) <= 0.4 { return best }
+        // Before anybody is left out, or sits in a badly shaped room, the scene gets higher than the window, and the tower also smaller again, down to `least`.
         let end = tower ? least : low, h = setup(end).h, half = Int((Double(h) * 1.5).rounded(.down))
         func room(_ o: inout Options) { if tower { o.most = 3 * h } else if !all { o.h = half } }
         var ways: [(s: Double, more: Int)] = []

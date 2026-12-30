@@ -1,7 +1,7 @@
 // Pure geometry for both worlds, in art pixels. No DOM, so node can test it.
 // crew = what makeSeating() in logic.js returns
 // o = { w, h      visible area; w is never exceeded
-//       head      height of a room's sign, tag of a one-line name, tag2 of a name with its folder under it
+//       head      height of a room's sign, tag of a one-line name, tag2 of a name with its folder under it, name of a manager's with what it does under it (office)
 //       minRoom   narrowest space that still fits a readable name
 //       box       { boss, helper, rest, meet, desk, plus } sizes { w, h }
 //       size      { <prop>: [w, h] }
@@ -200,7 +200,7 @@ const HUGE = 1e7;
 const shape = (w, h, used, over, weight = 1) => {
   if (w < 1 || h < 1 || over > 0) return HUGE * (1 + Math.max(over, 0) + Math.max(0, 1 - w) + Math.max(0, 1 - h));
   const bare = Math.max(0, 1 - used / (w * h)), tall = Math.max(0, h / w - 0.85), flat = Math.max(0, 0.26 - h / w);
-  return w * h * (weight * bare * bare + (0.6 + weight) * tall + Math.max(0, h / w - 1.35) + flat);
+  return w * h * (weight * bare * bare + (0.6 + weight) * tall + 4 * Math.max(0, h / w - 1.35) + flat);
 };
 
 // ---- Office
@@ -211,7 +211,7 @@ function team(t, o, full, beside) {
   const first = [...(t.boss ? seats([t.id], 'boss', boss) : []), ...(t.more ? [{ id: t.id, kind: 'plus', n: t.more, ...plus }] : [])];
   const fits = (w) => Math.max(0, Math.floor((w - AIR) / each)), near = beside || !first.length ? fits(full - sum(first, (b) => b.w + AIR)) : 0;
   const cols = Math.max(1, Math.min(fits(full), beside ? 99 : Math.max(2, Math.ceil(people.length / 2))));
-  const lines = [[...first, ...people.slice(0, near)], ...chunks(people.slice(near), cols)].filter((l) => l.length).map((blocks, i) => ({ blocks, h: tallest(blocks), most: i ? 1 : 3, top: i ? 1 : o.tag }));
+  const lines = [[...first, ...people.slice(0, near)], ...chunks(people.slice(near), cols)].filter((l) => l.length).map((blocks, i) => ({ blocks, h: tallest(blocks), most: i ? 1 : 3, top: i ? 1 : o.name }));
   return { ...t, lines, w: Math.min(full, Math.max(o.minRoom, ...lines.map((l) => width(l.blocks, AIR) + 2 * AIR))), h: sum(lines, (l) => l.h + l.top) };
 }
 // Every way to put the desks of one folder in rows of width w.
@@ -231,7 +231,7 @@ function desks(ways, h) {
   const fits = ways.filter((d) => d.high <= h), odd = (d) => Math.abs(Math.log(d.wide / (h / d.rows.length) / d.like));
   return fits.length ? fits.reduce((x, y) => (odd(y) < odd(x) ? y : x)) : { rows: null, over: Math.min(HUGE, ...ways.map((d) => d.high)) - h };
 }
-const deskArea = (f, o) => sum(f.teams, (t) => Math.max(o.minRoom, o.box.boss.w + AIR) * (o.box.boss.h + o.tag) + (t.helpers.length - (t.boss ? 0 : 1)) * (o.box.helper.w + AIR) * (o.box.helper.h + 2));
+const deskArea = (f, o) => sum(f.teams, (t) => Math.max(o.minRoom, o.box.boss.w + AIR) * (o.box.boss.h + o.name) + (t.helpers.length - (t.boss ? 0 : 1)) * (o.box.helper.w + AIR) * (o.box.helper.h + 2));
 
 // What each kind of box holds: need = about how much space it wants, cost(w, h), and put(out, box) to furnish it.
 // A folder's own sign is left out when the provider has only one folder: then its name stands on the provider's sign.
@@ -260,7 +260,7 @@ function folderBox(f, o, alone) {
           lineUp(out, { x, y, w: t.w, h: rh }, t.lines, FLOOR, o, t.look);
           // The name stands right above the manager and may run on over the employees beside it.
           const first = out.workers[from], left = center ? x : Math.max(x, Math.min(first.x, x + t.w - Math.max(o.minRoom, Math.floor(t.w * 0.7))));
-          out.signs.push({ id: t.id, kind: 'name', center, x: left, y: first.y - o.tag, w: x + t.w - left, h: o.tag });
+          out.signs.push({ id: t.id, kind: 'name', center, x: left, y: first.y - o.name, w: x + t.w - left, h: o.name });
           x += t.w + AIR;
         }
         y += rh + 2;
@@ -584,8 +584,8 @@ export function fit(world, crew, base, setup, { step = 1, all = false, last = nu
     best.top = top;
     if (now.cost === undefined) break; // a tower looks the same at every scale, unless a smaller one gets the break room onto one floor
   }
-  if (best) return best;
-  // Before anybody is left out, the scene gets higher than the window, and the tower also smaller again, down to `least`.
+  if (best && (all || tower || best.cost <= 0.4)) return best;
+  // Before anybody is left out, or sits in a badly shaped room, the scene gets higher than the window, and the tower also smaller again, down to `least`.
   const end = tower ? least : low, { h } = setup(end), room = all ? {} : tower ? { most: 3 * h } : { h: Math.floor(h * 1.5) }, ways = [];
   if (tower) for (let s = low; s >= least; s -= step) ways.push([s, { most: 3 * setup(s).h }]);
   else if (!all) ways.push([low, { h: Math.floor(h * 1.25) }], [low, room]);

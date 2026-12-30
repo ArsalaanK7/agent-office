@@ -1,10 +1,10 @@
 // What stands on the signs and where: `words` and `sign` in web/world.js with their rules in web/style.css, laid out as small pieces.
 import AppKit
 
-// A plain plate, a prop, or something drawn. `key` changes whenever the drawing does. Rects are in points from the top left of the scene.
+// A plain plate, with an edge if `border` is set, a prop, or something drawn. `key` changes whenever the drawing does. Rects are in points from the top left of the scene.
 struct Piece {
-    var rect: CGRect, back: NSColor?, prop: CGImage?, key = "", draw: ((CGContext, CGSize) -> Void)?
-    init(_ rect: CGRect, back: NSColor? = nil, prop: CGImage? = nil, key: String = "", draw: ((CGContext, CGSize) -> Void)? = nil) { (self.rect, self.back, self.prop, self.key, self.draw) = (rect, back, prop, key, draw) }
+    var rect: CGRect, back: NSColor?, border: NSColor?, prop: CGImage?, key = "", draw: ((CGContext, CGSize) -> Void)?
+    init(_ rect: CGRect, back: NSColor? = nil, border: NSColor? = nil, prop: CGImage? = nil, key: String = "", draw: ((CGContext, CGSize) -> Void)? = nil) { (self.rect, self.back, self.border, self.prop, self.key, self.draw) = (rect, back, border, prop, key, draw) }
 }
 // Something to press: a worker, a table, a button on a sign. It is also what VoiceOver sees.
 final class Spot: NSAccessibilityElement {
@@ -90,7 +90,7 @@ final class Spot: NSAccessibilityElement {
 
         if g.kind == .plus {
             guard let a else { return ([], []) }
-            add(Piece(box, back: t.panel, key: "plus \(t.muted.hash) \(box.size)") { c, size in c.setStrokeColor(t.muted.cgColor); c.stroke(CGRect(origin: .zero, size: size).insetBy(dx: 1, dy: 1), width: 2) })
+            add(Piece(box, back: t.fill, border: t.edge))
             let l = letters("+\(g.n)", t.bodyFont(), t.ink)
             add(text(l, box.midX - l.wide / 2, box.midY, box.width, t.ink))
             let who = "\(plural(g.n, "more employee")) with \(a.title)", room = roomOf(a)
@@ -154,13 +154,13 @@ final class Spot: NSAccessibilityElement {
         // A room of one provider already says whose model it is.
         let mixed = g.kind == .table || (g.kind == .name && seats.rooms.contains { r in r.provider == nil && (r.folders.count > 1 || r.folders.first?.provider == nil) && r.folders.contains { $0.teams.contains { $0.id == g.id } } })
         let maker = mixed ? who?.provider : nil, icon = maker.map { (theme.propSize(theme.markName($0)) ?? .zero).applying(CGAffineTransform(scaleX: 2, y: 2)) }
-        let font = t.bodyFont(g.kind == .name ? min(22, 1.05 * t.rem) : t.rem), l = letters(title, font, t.ink), n = letters(note, small, t.muted)
+        let font = t.bodyFont(g.kind == .name ? min(22, 1.05 * t.rem) : t.rem), l = letters(title, font, t.ink), n = letters(note, small, t.ink)
         let lead: CGFloat = out != nil || mail ? 34 : 0, high = 1.1 * font.pointSize + (g.kind == .name ? 4 : 3), noteHigh: CGFloat = 18 + (g.kind == .name ? 10 : 3)
         let side = icon.map { $0.width + 6 } ?? 0
         var wide = lead + l.wide + 14, tail = note.isEmpty ? 0 : n.wide + (g.kind == .name ? 7 : 14)
-        // A plate with the name, `mid` its middle.
-        func plate(_ x: CGFloat, _ mid: CGFloat, _ wide: CGFloat) {
-            add(Piece(CGRect(x: x, y: mid - high / 2, width: wide, height: high), back: t.panel))
+        func plate(_ x: CGFloat, _ y: CGFloat, _ wide: CGFloat, _ high: CGFloat, _ fill: NSColor) { add(Piece(CGRect(x: x, y: y, width: wide, height: high), back: fill, border: t.edge)) }
+        // The name and what stands before it, `mid` the middle of the plate.
+        func name(_ x: CGFloat, _ mid: CGFloat, _ wide: CGFloat) {
             let middle = mid - (g.kind == .name ? 1 : 0.5), base = middle + (font.ascender + font.descender) / 2
             if let out { add(flag(out, CGRect(x: x + 7, y: base + 4 - 22, width: 26, height: 22))) } else if mail { add(Self.mail(x + 7, (base + 2).rounded(), t.accent)) }
             add(text(l, x + 7 + lead, middle, wide - 14 - lead, t.ink))
@@ -169,30 +169,37 @@ final class Spot: NSAccessibilityElement {
             let over = side + wide + tail - box.width
             if over > 0 { let cut = tail == 0 ? 0 : over * 2 * tail / (2 * tail + wide); tail -= cut; wide -= over - cut }
             var x = g.center ? max(box.minX, box.midX - (side + wide + tail) / 2) : box.minX
-            if let maker, let icon { add(Piece(CGRect(x: x, y: box.midY - icon.height / 2 - 3, width: side, height: icon.height + 6), back: t.panel)); add(mark(maker, x + 6, box.midY)); x += side }
-            plate(x, box.midY, wide)
-            if tail > 7 { add(Piece(CGRect(x: x + wide, y: box.midY - noteHigh / 2, width: tail, height: noteHigh), back: t.panel)); add(text(n, x + wide, box.midY, tail - 7, t.muted)) }
+            let tag = CGFloat(m.o.tag) * CGFloat(m.s), mid = doing(g) != nil ? box.minY + tag / 2 : box.maxY - tag / 2 // right above the worker, or above what it does
+            plate(x, mid - high / 2, side + wide + (tail > 7 ? tail : 0), high, t.fill)
+            if let maker { add(mark(maker, x + 6, mid)); x += side }
+            name(x, mid, wide)
+            if tail > 7 { add(text(n, x + wide, mid, tail - 7, t.ink)) }
             return (pieces, [])
         }
-        // A sofa or a table: the name with a line of small print under it, both in the middle, at the bottom.
+        // A sofa or a table: the name with a line of small print under it, one block in the middle, at the bottom.
         wide = min(wide, box.width - side); tail = min(tail, box.width)
-        let noteTop = box.maxY - (note.isEmpty ? 0 : noteHigh), left = box.midX - (side + wide) / 2
-        if let maker, icon != nil { add(Piece(CGRect(x: left, y: noteTop - high, width: side + 1, height: high), back: t.panel)); add(mark(maker, left + 6, noteTop - high / 2)) }
-        plate(left + side, noteTop - high / 2, wide)
-        if tail > 14 { add(Piece(CGRect(x: box.midX - tail / 2, y: noteTop, width: tail, height: noteHigh), back: t.panel)); add(text(n, box.midX - tail / 2 + 7, noteTop + 9, tail - 14, t.muted)) }
+        let noteTop = box.maxY - (note.isEmpty ? 0 : noteHigh), top = note.isEmpty ? box.maxY - high : noteTop + 2 - high // the two share an edge
+        let block = max(side + wide, tail > 14 ? tail : 0), left = box.midX - (side + wide) / 2
+        plate(box.midX - block / 2, top, block, high, t.fill)
+        if let maker { add(mark(maker, left + 6, top + high / 2)) }
+        name(left + side, top + high / 2, wide)
+        if tail > 14 { plate(box.midX - block / 2, noteTop, block, noteHigh, t.fill2); add(text(n, box.midX - tail / 2 + 7, noteTop + noteHigh / 2, tail - 14, t.ink)) }
         guard g.kind == .table else { return (pieces, []) }
         let id = g.id
         return (pieces, [spot("table \(id)", .table, box, "\(title), \(note)\(mail ? ", new reply" : "")", help: review != nil ? "Show this review" : "Show the manager") { if store.review(id) != nil { store.sheet = .rounds(id) } else { store.toggle(id) } }])
     }
+    // The manager this name belongs to, when it is at its desk and says what it does.
+    private func doing(_ g: Geometry.Sign) -> Agent? { g.kind == .name && m.workers.contains { $0.id == g.id && $0.kind != .rest && $0.kind != .meet } ? store.agent(g.id).flatMap { $0.step.isEmpty ? nil : $0 } : nil }
     // What a manager at its desk is doing, in small print right under its name.
     func step(_ g: Geometry.Sign, _ scene: SceneCanvas) -> (pieces: [Piece], spot: Spot)? {
-        guard g.kind == .name, let a = store.agent(g.id), !a.step.isEmpty, m.workers.contains(where: { $0.id == g.id && $0.kind != .rest && $0.kind != .meet }) else { return nil }
-        let s = CGFloat(m.s), l = letters(a.step, NSFont.systemFont(ofSize: 14), theme.muted), most = CGFloat(g.w) * s, wide = min(l.wide + 14, most)
-        let left = CGFloat(g.x) * s, box = CGRect(x: g.center ? left + (most - wide) / 2 : left, y: CGFloat(g.y + g.h) * s - 2, width: wide, height: 18)
-        guard let words = text(l, box.minX + 7, box.midY, wide - 14, theme.muted) else { return nil }
+        guard let a = doing(g) else { return nil }
+        let s = CGFloat(m.s), l = letters(a.step, NSFont.systemFont(ofSize: 15), theme.ink), most = CGFloat(g.w) * s, wide = min(l.wide + 14, most)
+        let left = CGFloat(g.x) * s, under = (CGFloat(g.y) + CGFloat(m.o.tag) / 2) * s + (1.1 * min(22, 1.05 * theme.rem) + 4) / 2 - 2 // on the edge of the name plate
+        let box = CGRect(x: g.center ? left + (most - wide) / 2 : left, y: under, width: wide, height: 19)
+        guard let words = text(l, box.minX + 7, box.midY, wide - 14, theme.ink) else { return nil }
         let x = scene.spot("step \(a.id)"), label = "\(a.title): \(a.step). Show its plan and steps"
         (x.look, x.rect, x.label, x.help, x.act) = (.button, box, label, label, { [store] in store.toggle(a.id) })
-        return ([Piece(box, back: theme.panel), words], x)
+        return ([Piece(box, back: theme.fill2, border: theme.edge), words], x)
     }
     private func mark(_ provider: String, _ x: CGFloat, _ middle: CGFloat) -> Piece? {
         let name = theme.markName(provider)
