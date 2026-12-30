@@ -67,6 +67,7 @@ export function sizesOf(props) {
   const size = Object.fromEntries(Object.entries(props).map(([k, r]) => [k, r.slice(2)]));
   return { window: size['window.morning'], ...size };
 }
+const DIRT = 24; // the ground between the front desk's floor and the basement
 const LOBBY_FLOOR = ['plant', 'shelf']; // no beanbags at the front desk
 const DEV = ['rack', 'board', 'shelf', 'plant'], LOBBY = ['plant', 'shelf', 'cooler', 'coffee', 'vending'];
 // What a shared room always has, however small it is.
@@ -435,7 +436,7 @@ function decorate(cell, o) {
 export function tower(crew, given) {
   const o = withDeveloper(given);
   const { boss, helper, plus, desk, rest, meet } = o.box, side = o.lift + 3, full = o.w - 2 * EDGE - side, tall = Math.max(o.floor, boss.h, helper.h, rest.h + o.tag2 - o.tag, meet.h + o.tag2 - o.tag, desk.h); // names in two lines reach down into the room
-  const pitch = tall + o.head + o.tag, under = o.all ? 0 : 1, low = under * (tallest(musts('dev', o)) + o.head), street = under ? 1 : o.size.ground[1], roof = EDGE + o.size.roof[1]; // low: the least height of the basement; street: what shows below it
+  const pitch = tall + o.head + o.tag, under = o.all ? 0 : 1, low = under * (tallest(musts('dev', o)) + o.head), street = under ? 1 : o.size.ground[1], dirt = under * DIRT, roof = EDGE + o.size.roof[1]; // low: the least height of the basement; street: what shows below it
   const least = (id) => sum(musts(id, o), (p) => p.w + AIR) + AIR, rests = (floors) => floors.filter((f) => f[0].id === 'break').length;
   const breakNames = [...o.breakProps, 'window'], upstairs = breakNames.filter((k) => k !== 'snackbar'), [plant] = musts('meeting', o);
 
@@ -478,17 +479,17 @@ export function tower(crew, given) {
   };
   // Only as wide as the crew needs: some sky stays beside the tower. Wider only when that saves floors that do not fit.
   const slim = Math.min(full, Math.max(2 * o.minRoom + 1, Math.floor(full * (o.all ? 1 : 0.86))));
-  const high = (n) => street + low + (n - under) * pitch;
+  const high = (n) => street + dirt + low + (n - under) * pitch;
   let inner = slim, floors = build(inner);
   // One that scrolls is always full width, so that it does not change back and forth.
   if (high(floors.length) + roof > o.h || rests(floors) > 1 || crew.rooms.some((r) => floors.filter((f) => f[0].room === r.id).length > 1)) { const more = build(full); if (more.length < floors.length || o.most) { inner = full; floors = more; } }
 
-  const fits = high(floors.length) <= o.h, ok = fits || high(floors.length) + roof <= (o.most ?? 0), cellar = under * Math.max(low, Math.min(o.floor + o.head, fits ? o.h - street - (floors.length - under) * pitch : Infinity)), h = Math.max(o.h, high(floors.length) + (fits ? 0 : cellar - low + roof)), w = inner + side, left = Math.floor((o.w - w) / 2), ground = h - street - cellar; // the basement is as high as a floor when there is height left, or the tower scrolls anyway
+  const fits = high(floors.length) <= o.h, ok = fits || high(floors.length) + roof <= (o.most ?? 0), cellar = under * Math.max(low, Math.min(o.floor + o.head, fits ? o.h - street - dirt - (floors.length - under) * pitch : Infinity)), h = Math.max(o.h, high(floors.length) + (fits ? 0 : cellar - low + roof)), w = inner + side, left = Math.floor((o.w - w) / 2), ground = h - street - cellar - dirt; // the basement is as high as a floor when there is height left, or the tower scrolls anyway
   const out = { w: o.w, h, ground, ok, need: high(floors.length) / o.h, cost: !o.all && rests(floors) > 1 ? 1 : undefined, boxes: [], floors: {}, lifts: [], workers: [], tables: [], signs: [], props: [], cuts: {} };
   const named = new Map(); // room -> its lowest floor, which has the button to maximise it
   for (const row of floors) for (const id of new Set(row.map((c) => c.room ?? c.id))) out.floors[id] = (out.floors[id] ?? 0) + 1;
   floors.forEach((cells, n) => {
-    const below = n < under, base = below ? ground + cellar : ground - (n - under) * pitch, top = below ? ground : base - pitch, y = below ? top + o.head : base - tall;
+    const below = n < under, base = below ? ground + dirt + cellar : ground - (n - under) * pitch, top = below ? ground + dirt : base - pitch, y = below ? top + o.head : base - tall;
     out.lifts.push({ x: left + 1, y: base - o.floor, w: o.lift, h: o.floor });
     let extra = inner - width(cells, 1), x = left + side - 1;
     cells.forEach((c, i) => {
@@ -519,7 +520,7 @@ export function tower(crew, given) {
       x += c.w + 1;
     });
   });
-  out.building = { x: left, y: ground - (floors.length - under) * pitch, w, h: (floors.length - under) * pitch + cellar };
+  out.building = { x: left, y: ground - (floors.length - under) * pitch, w, h: (floors.length - under) * pitch + dirt + cellar };
   return out;
 }
 

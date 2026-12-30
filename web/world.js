@@ -98,6 +98,8 @@ export function createWorld(app) {
       for (let i = 0; i < n; i++) put('roof', start + i * rw, b.y - rh);
       if (n) for (let i = b.x; i < b.x + b.w; i++) if (i < start || i >= start + n * rw) stamp(ctx, t, [rx + (i % rw), ry + rh - ledge, 1, ledge], i, b.y - ledge, 1, ledge);
       fill(t.css['--line'], b.x, b.y, b.w, b.h);
+      const dirt = m.boxes.find((r) => r.id === 'dev'); // the ground shows through the tower, over the basement
+      if (dirt) { tile('ground', b.x, ground, b.w, gh); tile('earth', b.x, ground + gh, b.w, dirt.y - ground - gh); }
       for (const l of m.lifts) put('lift', l.x, l.y);
       for (const r of m.boxes) {
         const c = colour(r);

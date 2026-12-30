@@ -113,7 +113,7 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
     private var spots: [String: Spot] = [:], order: [Spot] = [], rects: [CGRect] = []
     private var hovered: Spot?, pressed: Spot?, byKey = false
     private(set) var focused: String?
-    private var selected: String?, wanted: String?, quacking = false
+    private var selected: String?, wanted: String?, quacking = false, duckLeaves: Timer?
     private var clock: Timer?, watching = false, paused = false
 
     init(_ store: Store) {
@@ -277,7 +277,9 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
 
         // The rare ones (see Eggs.swift). The duck goes after the workers, so a click on it is the duck's.
         var secrets: [Piece] = []
-        if let id = Eggs.duckDesk(m.workers.filter { $0.kind == .boss }.map(\.id)), let w = m.workers.first(where: { $0.id == id }) {
+        duckLeaves?.invalidate()
+        if let duck = Eggs.duckDesk(m.workers.filter { $0.kind == .boss }.map(\.id)), let w = m.workers.first(where: { $0.id == duck.id }) {
+            duckLeaves = Timer.scheduledTimer(withTimeInterval: duck.until.timeIntervalSinceNow, repeats: false) { [weak self] _ in MainActor.assumeIsolated { self?.show() } }
             let r = CGRect(x: CGFloat(w.x) * s, y: CGFloat(w.y + w.h) * s - 28, width: 30, height: 21)
             secrets.append(Eggs.duck(r))
             let x = spot("duck")
