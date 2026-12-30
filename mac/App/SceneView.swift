@@ -350,7 +350,7 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
         }
         if purring, cat.superlayer != nil { // over the cat, like the duck's balloon
             let h = Eggs.heart(CGRect(x: cat.frame.midX - 7, y: cat.frame.minY - 14, width: 14, height: 12))
-            secrets += [h, Eggs.words("Purr", CGPoint(x: h.rect.minX, y: h.rect.minY - 2), t.bodyFont(t.rem), t.ink, back: t.panel)]
+            secrets += [h, Eggs.words("Meow", CGPoint(x: h.rect.minX, y: h.rect.minY - 2), t.bodyFont(t.rem), t.ink, back: t.panel)]
         }
         let boards = m.props.filter { $0.name == "board" }, ask = Eggs.initialled(bosses, boards.count)
         if let id = ask.desk, let w = m.workers.first(where: { $0.id == id }) { // the other end of the desk from the duck
@@ -484,7 +484,7 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
     private func purr() {
         guard !purring else { return }
         purring = true; show()
-        NSAccessibility.post(element: self, notification: .announcementRequested, userInfo: [.announcement: "Purr"])
+        NSAccessibility.post(element: self, notification: .announcementRequested, userInfo: [.announcement: "Meow"])
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.purring = false; self?.show() }
     }
     // Turns the fireworks over every half second, and stops when it is no longer the date. Reduce motion keeps one still burst.
