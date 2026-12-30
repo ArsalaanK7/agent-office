@@ -522,10 +522,22 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
   // The user's own message. A review loop steps aside for it.
   async function message(id, { text: words, when = 'now' }) {
     const a = agent(id);
+    // "/btw question" is answered on the side: the chat and what it is doing stay as they are.
+    const btw = text(words, 'Type a message first.').match(/^\/btw(?:\s+([\s\S]*))?$/);
+    if (btw) return aside(a, (btw[1] || '').trim());
     words = spellOut(text(words, 'Type a message first.'), a.harness, a.where);
     await reviews.spoke(id);
     await unlock();
     return send(id, words, when);
+  }
+  async function aside(a, question) {
+    const adapter = adapters[a.harness];
+    if (!adapter.aside || a.parentId) throw new Problem('/btw works only with Claude Code chats, not their helpers.', 409);
+    if (!question) throw new Problem('Type your question after /btw.');
+    within(a.harness, a.model);
+    const answer = await adapter.aside(rawId(a), a.where, a.model, question);
+    if (!answer) throw new Problem('Claude Code did not answer. Ask again.', 502);
+    return { ok: true, answer };
   }
   async function send(id, words, when) {
     const a = agent(id), adapter = adapters[a.harness];

@@ -10,11 +10,11 @@ import { alive, childEnv, clip, ends, field, head, home, isDir, jsonLines, lastT
 const base = () => process.env.CLAUDE_CONFIG_DIR || home('.claude');
 
 // Asks Claude Code about itself. No message is sent, so this costs nothing.
-function control(bin, cwd, request, { args = [], env } = {}) {
+function control(bin, cwd, request, { args = [], env, wait = 15_000 } = {}) {
   return new Promise(ok => {
     const p = spawn(bin, ['-p', '--safe-mode', '--no-session-persistence', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', ...args], { cwd, env: childEnv({ AGENT_OFFICE_AGENT: '1', ...env }), stdio: ['pipe', 'pipe', 'ignore'] });
     const done = answer => { ok(answer); p.kill(); };
-    setTimeout(done, 15_000, null).unref();
+    setTimeout(done, wait, null).unref();
     p.stdin.on('error', () => {});
     p.on('error', () => ok(null));
     p.on('close', () => ok(null));
@@ -385,6 +385,12 @@ export default ctx => {
       launch(rec, ['--session-id', rec.id, `--name=${rec.name}`]);
       say(rec, task);
       return rec;
+    },
+
+    // Claude Code's own /btw, asked of a copy of the chat that is not saved. Gives up before the app does.
+    async aside(id, folder, model, question) {
+      const got = await control(which('claude'), folder, { subtype: 'side_question', question }, { args: ['--resume', id, ...(model ? ['--model', model] : [])], env: windowFor(ctx.compactWindow()), wait: 80_000 });
+      return got?.response || '';
     },
 
     message(id, rec, text, when) {

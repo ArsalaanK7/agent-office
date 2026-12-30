@@ -15,6 +15,7 @@ else if (name === 'claude') {
   if (args[0] === 'auth') { console.log(JSON.stringify({ loggedIn: !signedOut })); process.exitCode = signedOut ? 1 : 0; }
   else lines(m => {
     if (m.request?.subtype === 'set_permission_mode') note(`mode ${m.request.mode}`);
+    if (m.request?.subtype === 'side_question') { note('model'); return out({ type: 'control_response', response: { subtype: 'success', request_id: m.request_id, response: { response: `Aside: ${m.request.question}` } } }); }
     if (m.type === 'control_request') return out({ type: 'control_response', response: { subtype: 'success', request_id: m.request_id, response: { models: [{ value: 'default', displayName: 'Default' }, { value: 'haiku', displayName: 'Haiku 5.5' }, { value: 'opus', displayName: 'Opus 5.6' }] } } });
     if (m.type === 'user') { note('model'); out({ type: 'assistant', message: { model: 'claude-haiku', content: [{ type: 'text', text: 'Hello from claude' }] } }); out({ type: 'result', subtype: 'success', result: 'ok' }); } });
 } else if (name === 'codex') {
