@@ -211,6 +211,7 @@ struct NamePlate: View {
     var lines = 3
     @State private var name = ""
     @State private var editing = false
+    @State private var hover = false
     @FocusState private var focus: Bool
     var body: some View {
         if editing {
@@ -219,8 +220,9 @@ struct NamePlate: View {
         } else {
             let title = Text(agent.title).font(store.theme.head(17)).lineSpacing(6).multilineTextAlignment(.leading).lineLimit(lines)
             if !agent.may.rename { title.accessibilityAddTraits(.isHeader) } else { Button { start() } label: {
-                HStack(alignment: .firstTextBaseline, spacing: 8) { title; Image(systemName: "pencil").font(.system(size: 13, weight: .bold)).foregroundStyle(Color(store.theme.muted)).accessibilityHidden(true) }.contentShape(Rectangle())
-            }.buttonStyle(.plain).help("Rename").accessibilityAddTraits(.isHeader)
+                title.padding(.horizontal, 8).padding(.vertical, 4).frame(minHeight: 36).contentShape(Rectangle())
+                    .overlay(Rectangle().strokeBorder(Color(hover ? store.theme.accent : store.theme.line), lineWidth: 2))
+            }.buttonStyle(.plain).onHover { hover = $0 }.help("Rename").accessibilityAddTraits(.isHeader)
                 .onChange(of: store.editingName, initial: true) { _, now in if now { store.editingName = false; start() } } }
         }
     }
