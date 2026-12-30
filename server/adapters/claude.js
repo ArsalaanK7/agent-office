@@ -45,6 +45,18 @@ export function count(sum, r) {
   sum.seen.set(r.message.id, all);
   sum.context = context;
 }
+// Work a chat left running in the background and has not heard the end of: task id -> when it began.
+export function background(sum, r) {
+  const t = r.toolUseResult, open = sum.open ||= new Map();
+  const id = t?.backgroundTaskId || (t?.status === 'async_launched' && t.agentId) || (t && 'persistent' in t && t.taskId);
+  if (id) open.set(id, Date.parse(r.timestamp));
+  if (t?.task_id) open.delete(t.task_id); // stopped by the agent itself
+  // The news of its end. Only where Claude Code puts it: a command's output can quote one.
+  const note = [r.content, r.attachment?.prompt, r.message?.content].find(c => typeof c === 'string' && c.startsWith('<task-notification>'));
+  if (note?.includes('<status>')) open.delete(note.match(/<task-id>([^<]+)</)?.[1]);
+}
+// Whether the program running it, up since `from`, still waits for one. Whatever an earlier one started ended with it.
+const waitsOn = (file, from) => !!file && [...tally(file, /ackgroundTaskId|async_launched|"persistent"|task_id|<task-notification>/, background)?.open?.values() || []].some(at => at >= from);
 // What a chat began with. Going back in a chat, or branching off, leaves the old file behind and copies its rows into a new one.
 const roots = new Map();
 function rootOf(file) {
@@ -117,6 +129,7 @@ export default ctx => {
     // Claude gives up on a slow tool after a while; a helper may take long.
     const p = spawn(which('claude'), args, { cwd: rec.folder, env: childEnv({ AGENT_OFFICE_AGENT: '1', ...windowFor(rec.compactWindow), ...(mcp && { MCP_TOOL_TIMEOUT: String(35 * MINUTE) }) }), stdio: ['pipe', 'pipe', 'pipe'] });
     rec.waits = new Map();
+    rec.procAt = Date.now();
     let errors = '';
     rec.proc = p;
     p.stdin.on('error', () => {});
@@ -340,22 +353,24 @@ export default ctx => {
       const sessions = live(await ps()), blocked = hooksBlocked(base()), connected = !blocked && hooksOn(base());
       const pids = new Set(mine().map(r => r.proc?.pid));
       const out = [], seen = new Set(), newest = new Map(); // what a chat began with -> when its newest copy was last at work
-      const add = (agent, file, running, size) => {
+      const add = (agent, file, running, size) => { // `running`: when its program started, 0 when it has none
         seen.add(agent.id);
         const root = file && rootOf(file);
         if (root) newest.set(root, Math.max(newest.get(root) || 0, agent.updatedAt));
         const used = usedIn(file), t = (file && tail(file, summary)) || {}, stopped = t.error && ['done', 'idle'].includes(agent.status);
-        out.push({ ...agent, said: agent.said || t.said || '', mcp: agent.mcp || t.mcp, steps: t.steps, plan: file && !['done', 'idle', 'error'].includes(agent.status) ? planIn(file) : [], ...(stopped && { status: 'error', line: t.error }), used: used && { ...used, ...room(agent.model, size) } }, ...(file ? employees(agent.id.slice(7), file, running).map(e => ({ ...e, folder: e.folder || agent.folder })) : []));
+        const waiting = !!running && ['done', 'idle'].includes(agent.status) && !stopped && waitsOn(file, running);
+        out.push({ ...agent, ...(waiting && { status: 'working' }), said: agent.said || t.said || '', mcp: agent.mcp || t.mcp, steps: t.steps, plan: file && !['done', 'idle', 'error'].includes(agent.status) ? planIn(file) : [], ...(stopped && { status: 'error', line: t.error }), used: used && { ...used, ...room(agent.model, size) } }, ...(file ? employees(agent.id.slice(7), file, running).map(e => ({ ...e, folder: e.folder || agent.folder })) : []));
       };
       for (const s of sessions) {
         if (pids.has(s.pid) || s.cwd?.startsWith(ctx.aside)) continue; // ours, or the Front Desk
         const a = stranger(s, connected, blocked);
-        if (a) add(a, transcript(s.sessionId, s.cwd), true);
+        if (a) add(a, transcript(s.sessionId, s.cwd), s.startedAt || 1);
       }
       for (const rec of mine()) {
         rec.away = seen.has(`claude:${rec.id}`); // opened in a terminal or the app: that window has it now
         if (rec.away) continue;
-        add({ ...ctx.view(rec, { steer: true, close: !!rec.proc }), model: rec.modelNow || rec.model, cli: cli(rec.id) }, transcript(rec.id, rec.folder), !!rec.proc, rec.compactWindow);
+        add({ ...ctx.view(rec, { steer: true, close: !!rec.proc }), model: rec.modelNow || rec.model, cli: cli(rec.id) }, transcript(rec.id, rec.folder), rec.proc ? rec.procAt : 0, rec.compactWindow);
+        rec.waiting = !!rec.proc && waitsOn(transcript(rec.id, rec.folder), rec.procAt); // its program is not let go meanwhile
       }
       const closed = [];
       for (const { id, file, startedAt } of recent()) {

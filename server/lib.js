@@ -272,8 +272,9 @@ const tallies = new Map();
 export function tally(file, needle, add) {
   const s = stat(file);
   if (!s) return null;
-  let t = tallies.get(file);
-  if (!t || s.size < t.at) tallies.set(file, t = { at: 0, sum: {} });
+  const slot = `${needle}:${file}`;
+  let t = tallies.get(slot);
+  if (!t || s.size < t.at) tallies.set(slot, t = { at: 0, sum: {} });
   if (s.size === t.at) return t.sum;
   const fd = fs.openSync(file, 'r');
   try {
@@ -283,7 +284,7 @@ export function tally(file, needle, add) {
       const end = buf.lastIndexOf(10) + 1;
       if (!end) { if (t.at + buf.length >= s.size) break; bytes *= 2; continue; } // a row still being written waits
       for (const l of buf.toString('utf8', 0, end).split('\n')) {
-        if (l.includes(needle)) try { add(t.sum, JSON.parse(l)); } catch { /* not a row */ }
+        if (l.match(needle)) try { add(t.sum, JSON.parse(l)); } catch { /* not a row */ }
       }
       t.at += end;
     }

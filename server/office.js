@@ -244,7 +244,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
   }
   const poll = () => {
     // A rested agent keeps its place but not its program: the next message starts that again.
-    for (const rec of owned.values()) if (!rec.busy && !rec.pending.length && Date.now() - rec.updatedAt > (rec.parent ? LEAVE : RECENT)) adapters[rec.harness].release(rec);
+    for (const rec of owned.values()) if (!rec.busy && !rec.pending.length && !rec.waiting && Date.now() - rec.updatedAt > (rec.parent ? LEAVE : RECENT)) adapters[rec.harness].release(rec);
     return Promise.all(Object.values(adapters).map(look));
   };
 
