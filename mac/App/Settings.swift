@@ -191,7 +191,6 @@ private struct StaffPage: View {
                 }
             }
         }.field("Permissions", hint: "What new agents start with. You can change it for each one.")
-        awake(store.state?.awake ?? Awake(), s.awake.isEmpty ? "off" : s.awake).field("Keep this Mac awake", hint: "Only while agents work, so that they can go on while you are away.")
         VStack(alignment: .leading, spacing: 4) {
             Check(label: "Use cheaper helpers", hint: "Smaller models of the same company, in the agent's own tool.", on: d.cheaper) { help("cheaper", $0) }
             Check(label: "Use models on this Mac", hint: local ? "They cost nothing, and nothing leaves this Mac." : "No model found on this Mac. Install Ollama from ollama.com and download a model with it. It shows up here by itself.", on: d.local && local, disabled: !local) { help("local", $0) }
@@ -211,17 +210,6 @@ private struct StaffPage: View {
             Told(id: "reviewer", label: "First round, without a skill", own: s.reviewer, usual: store.state?.delegation?.reviewer ?? "", done: "Saved. New reviews use it.")
             Told(id: "reviewAgain", label: "Later rounds, after the fixes", own: s.reviewAgain, usual: store.state?.delegation?.reviewAgain ?? "", done: "Saved. The next round uses it.")
         }.field("What reviewers are asked", hint: "The changes, \u{201C}change nothing\u{201D} and how to end the reply are always added. To use a review skill for the first round, pick it under How when you start a review.")
-    }
-    private func awake(_ a: Awake, _ now: String) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Choices(label: "Keep this Mac awake", options: [Choice(id: "off", label: "No"), Choice(id: "mac", label: "With macOS"), Choice(id: "amphetamine", label: "With Amphetamine", off: a.amphetamine ? "" : "Amphetamine is not installed.")], value: now) { store.save("awake", ["awake": $0]) }
-            if now == "mac" { Hint("This Mac does not go to sleep by itself while an agent works, nor for a minute after. Its screen may turn off. Closing the lid still puts a MacBook to sleep.") }
-            if now == "amphetamine" { Hint("Agent Office starts a session in Amphetamine when an agent works and ends it a minute after. A session you started yourself is left alone. macOS asks once if Agent Office may control Amphetamine: allow it. Closing the lid still puts a MacBook to sleep, unless you allow a closed lid in Amphetamine's own settings.") }
-            if !a.amphetamine && now != "amphetamine" { Hint("Amphetamine is not installed. Get it from the App Store to use it here.") }
-            Outcome(a.why, bad: true)
-            if a.on { Hint("Awake now, \(a.by == "amphetamine" ? "with Amphetamine" : "with macOS itself").") }
-            Outcome(store, "awake")
-        }
     }
     private func help(_ key: String, _ on: Bool) { store.save("help", ["delegate": [key: on]]) }
 }
