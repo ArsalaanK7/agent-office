@@ -13,7 +13,8 @@ export async function until(what, fn, ms = 20_000) {
 }
 
 // This computer's own Claude and API variables must never reach a test.
-export const cleanEnv = extra => ({ ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CLAUDE|ANTHROPIC|OPENROUTER|OPENAI|CODEX)/.test(k))), ...extra });
+// AGENT_OFFICE_AGENT is set on chats this app starts; a test run from inside one must not look like it.
+export const cleanEnv = extra => ({ ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CLAUDE|ANTHROPIC|OPENROUTER|OPENAI|CODEX|AGENT_OFFICE)/.test(k))), ...extra });
 
 // Stands in for macOS: remembers what would have been opened, and has a Trash of its own.
 export function pretendMac(dir) {
