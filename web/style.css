@@ -109,23 +109,23 @@ canvas { image-rendering: pixelated; flex: none; }
 /* Four corners pointing out to maximise, and pointing in to go back. */
 .grow::before { content: ""; width: 18px; height: 18px; background: linear-gradient(currentColor, currentColor) 0 0 / 7px 3px, linear-gradient(currentColor, currentColor) 0 0 / 3px 7px, linear-gradient(currentColor, currentColor) 100% 0 / 7px 3px, linear-gradient(currentColor, currentColor) 100% 0 / 3px 7px, linear-gradient(currentColor, currentColor) 0 100% / 7px 3px, linear-gradient(currentColor, currentColor) 0 100% / 3px 7px, linear-gradient(currentColor, currentColor) 100% 100% / 7px 3px, linear-gradient(currentColor, currentColor) 100% 100% / 3px 7px; background-repeat: no-repeat; }
 .grow.back::before { background-position: 4px 0, 4px 0, 0 4px, 0 4px, 11px 14px, 11px 14px, 14px 11px, 14px 11px; clip-path: none; }
-/* Names stand on a small plate, so they read well on any floor. */
-.sign.name, .sign.seat, .sign.table { color: var(--ink); padding: 0; gap: 0; }
-.sign.name > *, .sign.seat > *, .sign.table > * { background: var(--panel); }
-.sign.name canvas { box-sizing: content-box; padding: 3px 0 3px 6px; }
-.sign.name span { padding: 1px 7px 3px; font-size: min(22px, 1.05rem); }
-.sign.name small { padding: 5px 7px 5px 0; color: var(--muted); flex: 0 2 auto; }
+/* Names stand on a small plate, so they read well on any floor. The plate is drawn behind the words, as one block. */
+.sign, .plus { --fill: light-dark(var(--panel), var(--bg)); --fill2: light-dark(var(--panel2), var(--panel)); --edge: light-dark(var(--line), color-mix(in srgb, var(--ink) 70%, var(--panel))); }
+.sign.name, .sign.seat, .sign.table { isolation: isolate; display: grid; grid-template-columns: auto minmax(0, auto) minmax(0, auto); align-content: center; gap: 0; padding: 0; color: var(--ink); }
+.sign.seat, .sign.table { grid-template-columns: auto minmax(0, auto); justify-content: center; align-content: end; }
+.sign.name::before, .sign.seat::before, .sign.table::before, .sign.seat::after, .sign.table::after { content: ""; grid-area: 1 / 1 / 2 / -1; align-self: stretch; z-index: -1; background: var(--fill); border: 2px solid var(--edge); }
+.sign.seat::after, .sign.table::after { grid-area: 2 / 1 / 3 / -1; margin-top: -2px; background: var(--fill2); }
+.sign:has(small[hidden])::after { display: none; }
+.sign.name canvas, .sign.table canvas { box-sizing: content-box; grid-area: 1 / 1; padding-left: 8px; }
+.sign.name span, .sign.seat span, .sign.table span { grid-area: 1 / 2; padding: 2px 8px 3px; }
+.sign.name span { font-size: min(22px, 1.05rem); }
+.sign.name small { grid-area: 1 / 3; padding-right: 8px; }
+.sign.seat span, .sign.table span { max-width: 100%; justify-self: center; }
+.sign.seat small, .sign.table small { grid-area: 2 / 1 / 3 / -1; justify-self: center; max-width: 100%; padding: 0 8px 2px; }
 .sign.center { justify-content: center; }
-.sign.seat, .sign.table { flex-direction: column; align-items: center; justify-content: flex-end; }
-.sign.seat span, .sign.table span { flex: none; max-width: 100%; padding: 1px 7px 2px; }
-.sign.seat small, .sign.table small { max-width: 100%; padding: 0 7px 3px; color: var(--muted); }
-.sign.table { display: grid; grid-template-columns: auto auto; justify-content: center; align-content: end; gap: 0; align-items: stretch; }
-.sign.table canvas { box-sizing: content-box; padding: 5px 0 5px 6px; justify-self: end; }
-.sign.table canvas:not([hidden]) ~ span { justify-self: start; }
-.sign.table span:not(canvas:not([hidden]) ~ span), .sign.table small { grid-column: 1 / -1; justify-self: center; }
 .sign.table { pointer-events: auto; cursor: pointer; }
-.sign.table:hover > * { background: var(--panel2); }
-.plus { position: absolute; min-height: 0; padding: 0; background: var(--panel); color: var(--ink); box-shadow: inset 0 0 0 2px var(--muted); }
+.sign.table:hover::before, .sign.table:hover::after { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.plus { position: absolute; min-height: 0; padding: 0; background: var(--fill); color: var(--ink); box-shadow: inset 0 0 0 2px var(--edge); }
 .worker { position: absolute; padding: 0; min-height: 0; background: none; }
 .worker:hover, .worker:active { background: none; transform: none; }
 .worker:hover .sprite { filter: brightness(1.15); }
