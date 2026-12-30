@@ -110,7 +110,7 @@ struct OfficeSettings: Decodable, Equatable {
     @L var breakMinutes = 15; @L var restMinutes = 60; @L var permission: [String: String] = [:]; var delegate: Delegate?
     @L var characters: [String: [String: String]] = [:]; var review: ReviewChoice?; @L var modelsOff: [String] = []
     @L var groupBy = ""; var splitRooms: Bool?; var told: String?; var handoff: String?; var reviewer: String?; var reviewAgain: String?; @L var compactWindow = 0; @L var awake = ""
-    @L var projects: [String: Project] = [:]; var errand: Route?; @L var alerts = ""; @L var macAlerts = false
+    @L var projects: [String: Project] = [:]; var errand: Route?; @L var alerts = ""; @L var macAlerts = false; var developerShown: Bool?
     var developer: Developer?
     @L var cat = "" // empty: ginger
 }

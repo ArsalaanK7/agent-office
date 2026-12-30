@@ -160,6 +160,7 @@ struct DeveloperEditor: View {
     var body: some View {
         let d = now
         VStack(alignment: .leading, spacing: 10) {
+            Check(label: "Show the developer in the room", on: store.settings.developerShown ?? true) { store.save("developer", ["developerShown": $0]) }
             HStack(alignment: .top, spacing: 20) {
                 VStack(spacing: 10) {
                     PersonView(look: d, theme: store.theme, space: CGSize(width: 190, height: 290)).background(Color(store.theme.panel2)).accessibilityElement().accessibilityLabel("Preview of your developer")

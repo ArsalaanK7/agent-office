@@ -291,9 +291,12 @@ export function createSettings(app) {
     note($('cast-note'), 'cast');
   }
   $('split').onchange = () => change('group', () => app.save({ splitRooms: $('split').checked }));
+  $('developer-shown').onchange = () => change('developer', () => app.save({ developerShown: $('developer-shown').checked }));
   function drawLook() {
     pets.draw(app.state.settings.cat ?? 'ginger');
     note($('pet-note'), 'pet');
+    $('developer-shown').checked = app.state.settings.developerShown !== false;
+    note($('developer-note'), 'developer');
     $('split').checked = app.state.settings.splitRooms !== false; $('split').disabled = app.state.settings.groupBy !== 'folder';
     groups.draw(app.state.settings.groupBy ?? 'provider');
     note($('group-note'), 'group');
