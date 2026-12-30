@@ -70,6 +70,14 @@ final class Spot: NSAccessibilityElement {
             for (i, p) in at.enumerated() { let (w, h) = i % 2 == 0 ? (7, 3) : (3, 7); c.fill(CGRect(x: p.0, y: 18 - p.1 - h, width: w, height: h)) }
         }
     }
+    // Changes are asked for on its pull request: a plus over a minus, as in a diff.
+    static func changes(_ colour: NSColor) -> Piece {
+        Piece(CGRect(x: 0, y: 0, width: 22, height: 22), key: "changes \(colour.hash)") { c, _ in
+            c.setFillColor(colour.cgColor); c.fill(CGRect(x: 0, y: 0, width: 22, height: 22))
+            c.setFillColor(NSColor.white.cgColor)
+            for r in [(5, 13, 12, 3), (9, 9, 4, 11), (5, 4, 12, 3)] { c.fill(CGRect(x: r.0, y: r.1, width: r.2, height: r.3)) }
+        }
+    }
     func flag(_ limit: String, _ box: CGRect) -> Piece? {
         guard let p = theme.prop("flag.\(limit)"), let s = theme.propSize("flag.\(limit)") else { return nil }
         let k = min(box.width / s.width, box.height / s.height), w = s.width * k, h = s.height * k

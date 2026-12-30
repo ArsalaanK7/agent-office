@@ -30,7 +30,7 @@ export const running = r => ['reviewing', 'fixing', 'paused'].includes(r.status)
 export function seat(agents, { now = Date.now(), sleepMinutes = 1, breakMinutes = 15, restMinutes = 60, reviews = [], sent = {}, pinned = {}, held = {} } = {}) {
   const seats = new Map(); // id -> table, for the meeting room
   // Everybody stays a little after a meeting is over, so that the room does not come and go with every short errand.
-  const recent = at => now - at <= LEAVE, sentAway = a => !pinned[a.id] && sent[a.id] >= a.updatedAt;
+  const recent = at => now - at <= LEAVE, sentAway = a => !pinned[a.id] && !a.pr && sent[a.id] >= a.updatedAt;
   const over = reviews.filter(r => !running(r) && recent(r.steps?.at(-1)?.at ?? 0));
   for (const r of [...over, ...reviews.filter(running)]) for (const id of [r.developerId, r.reviewerId]) seats.set(id, r.id);
   for (const a of agents) if (over.some(r => r.id === seats.get(a.id)) && sentAway(a)) seats.delete(a.id);
@@ -50,6 +50,7 @@ export function seat(agents, { now = Date.now(), sleepMinutes = 1, breakMinutes 
     // Pinned: it stays where the user put it, and never leaves. `held`: just unpinned, it stays there for a minute before the rules below apply again.
     // While at work it is at its desk whichever it is.
     if (pinned[a.id] || held[a.id]) return at(pinned[a.id] || held[a.id]);
+    if (a.pr) return at('desk'); // its pull request is open: it waits at its desk until that is merged or closed
     if (tooOld(a)) return [];
     // `sent`: the user moved it there. New activity is newer than that, so it goes back to its desk.
     return at(sentAway(a) || finished(a) && now - a.updatedAt >= (sleepMinutes + breakMinutes) * MINUTE ? 'break' : 'desk');
