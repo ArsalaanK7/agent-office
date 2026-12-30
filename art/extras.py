@@ -33,6 +33,22 @@ def beanbag(c,w,h):
     g=g.outlined(c['o']); g.rect(w*3//8,0,2,2,c['o'])
     for x in range(w//2,w-4): g.px(x,h//2+1+(x-w//2)//5,c['beanDark']) # the fold of the seat
     return g
+def sofa(c,w,h):
+    """A lounge sofa for two: a back, two arms, two seat cushions."""
+    g=Img(w,h); o=c['o']; y=h//2; a=w//7
+    g.box(a//2,0,w-a,y+3,o,c['bean'],1); g.rect(w//2,2,1,y-2,c['beanDark']); g.rect(a//2+2,1,w-a-4,1,c['beanLight'])
+    g.box(a-1,y,w-2*a+2,h-y-2,o,c['beanDark']); g.box(a-1,y,w//2-a+2,5,o,c['beanLight']); g.box(w//2,y,w//2-a+1,5,o,c['beanLight'])
+    for x in(0,w-a): g.box(x,y-3,a,h-y+1,o,c['bean'],1); g.rect(x+1 if not x else w-3,h-2,2,2,o)
+    return g
+def fountain(c,w,h):
+    """A small water feature: a jet that falls from a bowl into a stone basin."""
+    g=Img(w,h); o=c['o']; m=w//2; b=h//4; t=h*2//5
+    g.rect(m-1,1,2,t,c['water']); g.px(m-1,0,c['paper'])
+    for d in(-1,1):
+        for i in range(2,w//3): g.px(m+d*i-(d>0),2+(i-2)**2//3,c['water'])
+    g.box(m-2,t,4,h-t-b+2,o,c['shade']); g.box(w//5,t,w-2*(w//5),5,o,c['case'],1); g.rect(w//5+2,t+1,w-2*(w//5)-4,1,c['water'])
+    for x in(w//5+1,w-w//5-2): g.rect(x,t+5,1,h-t-b-5,c['water'])
+    g.box(0,h-b,w,b,o,c['case'],1); g.rect(2,h-b+1,w-4,2,c['water']); g.rect(4,h-b+1,3,1,c['paper']); g.rect(1,h-2,w-2,1,c['shade']); return g
 def rack(c,w,h):
     """A server rack, a light or two on every unit."""
     g=Img(w,h); o=c['o']; g.box(0,0,w,h-1,o,c['case']); g.rect(2,h-1,3,1,o); g.rect(w-5,h-1,3,1,o); g.box(2,2,w-4,h-5,o,c['glass'])
@@ -56,7 +72,7 @@ def cellar(h,brick,seam,pipe,shine,floor,line):
 def earth(soil,fleck):
     """What is around the basement."""
     g=Img(32,16,soil); [g.rect(x,y,w,1,fleck) for x,y,w in((3,2,2),(14,5,3),(25,3,1),(8,10,1),(20,12,2),(29,9,2),(2,14,1))]; return g
-BIG=dict(snackbar=(46,32),cooler=(13,33),vending=(24,37),beanbag=(27,19),rack=(22,38),bench=(42,33)); SMALL=dict(snackbar=(34,25),cooler=(11,26),vending=(18,30),beanbag=(20,14),rack=(16,29),bench=(32,25))
-TINY=dict(snackbar=(28,18),cooler=(11,20),vending=(15,21),beanbag=(16,11),rack=(12,20),bench=(24,19))
+BIG=dict(sofa=(50,23),fountain=(28,30),snackbar=(46,32),cooler=(13,33),vending=(24,37),beanbag=(27,19),rack=(22,38),bench=(42,33)); SMALL=dict(sofa=(38,18),fountain=(22,24),snackbar=(34,25),cooler=(11,26),vending=(18,30),beanbag=(20,14),rack=(16,29),bench=(32,25))
+TINY=dict(sofa=(30,14),fountain=(18,19),snackbar=(28,18),cooler=(11,20),vending=(15,21),beanbag=(16,11),rack=(12,20),bench=(24,19))
 BREAK=['snackbar','cooler','vending','beanbag','coffee','game','plant']
 def extras(size,**c): return {k:globals()[k](c,*wh) for k,wh in size.items()}
