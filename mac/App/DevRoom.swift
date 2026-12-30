@@ -147,7 +147,7 @@ private struct FolderGit: View {
     }
 }
 
-// Apps that open the folder, the user's own buttons, and which Python the folder uses.
+// Apps that open the folder, the user's own buttons, which Python the folder uses, and keeping this Mac awake.
 private struct ToolsTab: View {
     @Environment(Store.self) var store
     let place: Place
@@ -186,6 +186,7 @@ private struct ToolsTab: View {
                         if let go = p?.activate, !go.isEmpty { Button("Open a terminal with it") { terminal("\(go)\r") }.buttonStyle(.pixel) }
                     }
                 }
+                section("Keep this Mac awake") { AwakeTool() }
                 if !gone.isEmpty { Hint("Not on this Mac: \(gone.map(\.name).joined(separator: ", ")).") }
             }.padding(20).frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -203,5 +204,26 @@ private struct ToolsTab: View {
     private func add() { save(store.settings.shortcuts + [Shortcut(kind: kind, name: name.trimmingCharacters(in: .whitespaces), what: what.trimmingCharacters(in: .whitespaces))]) { name = ""; what = "" } }
     private func save(_ list: [Shortcut], _ done: @escaping () -> Void = {}) {
         Task { do { try await store.api?.call("POST", "/settings", ["shortcuts": list.map(\.json)]); done(); desk.tell("") } catch { desk.tell(error.localizedDescription, bad: true) } }
+    }
+}
+
+private struct AwakeTool: View {
+    @Environment(Store.self) var store
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Hint("For every folder. Only while agents work, so that they can go on while you are away.")
+            awake(store.state?.awake ?? Awake(), store.settings.awake.isEmpty ? "off" : store.settings.awake)
+        }
+    }
+    private func awake(_ a: Awake, _ now: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Choices(label: "Keep this Mac awake", options: [Choice(id: "off", label: "No"), Choice(id: "mac", label: "With macOS"), Choice(id: "amphetamine", label: "With Amphetamine", off: a.amphetamine ? "" : "Amphetamine is not installed.")], value: now) { store.save("awake", ["awake": $0]) }
+            if now == "mac" { Hint("This Mac does not go to sleep by itself while an agent works, nor for a minute after. Its screen may turn off. Closing the lid still puts a MacBook to sleep.") }
+            if now == "amphetamine" { Hint("Agent Office starts a session in Amphetamine when an agent works and ends it a minute after. A session you started yourself is left alone. macOS asks once if Agent Office may control Amphetamine: allow it. Closing the lid still puts a MacBook to sleep, unless you allow a closed lid in Amphetamine's own settings.") }
+            if !a.amphetamine && now != "amphetamine" { Hint("Amphetamine is not installed. Get it from the App Store to use it here.") }
+            Outcome(a.why, bad: true)
+            if a.on { Hint("Awake now, \(a.by == "amphetamine" ? "with Amphetamine" : "with macOS itself").") }
+            Outcome(store, "awake")
+        }
     }
 }

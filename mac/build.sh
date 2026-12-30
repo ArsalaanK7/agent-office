@@ -27,7 +27,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
-<key>NSAppleEventsUsageDescription</key><string>Agent Office opens an agent's chat in iTerm or Terminal when you ask it to. If you choose so in Settings, it also has Amphetamine keep this Mac awake while agents work.</string>
+<key>NSAppleEventsUsageDescription</key><string>Agent Office opens an agent's chat in iTerm or Terminal when you ask it to. If you choose so in the developer room's Tools, it also has Amphetamine keep this Mac awake while agents work.</string>
 <key>NSDesktopFolderUsageDescription</key><string>Agents you start in a folder on your Desktop need to work there.</string>
 <key>NSDocumentsFolderUsageDescription</key><string>Agents you start in a folder in Documents need to work there.</string>
 <key>NSDownloadsFolderUsageDescription</key><string>Agents you start in a folder in Downloads need to work there.</string>
