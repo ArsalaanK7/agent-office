@@ -49,7 +49,7 @@ test('Claude hands a task to a local model, and the helper asks as usual', { ski
   await office.post(`/agents/${encodeURIComponent(helper.id)}/answer`, { askId: helper.ask.id, optionId: 'y' });
   await office.when(id, 'the answer to come back', x => /permission: y/.test(x.line) && x.can.send, 30_000);
   const first = seen.find(s => /DELEGATE TASK/.test(s.t));
-  assert.match(first.all, /Delegation: split off work/);
+  assert.match(first.all, /Helpers: do the work yourself/);
   assert.deepEqual(first.tool.input_schema.properties.model.enum, ['ollama/llama3']);
   // The helper got no tool of its own.
   const opened = fs.readFileSync(calls, 'utf8').split('\n');

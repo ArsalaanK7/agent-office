@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { answer, statusOf } from './asks.js';
 import { createAwake } from './awake.js';
-import { cheapest, HANDOFF, isLocal, MOVE, noteOf, offerOf, SHARED, tierOf, TOLD, WORKTREE } from './delegation.js';
+import { cheapest, HANDOFF, isLocal, MOVE, noteOf, offerOf, SHARED, tierOf, TOLD } from './delegation.js';
 import { createDevRoom } from './devroom.js';
 import * as devtools from './devtools.js';
 import * as git from './git.js';
@@ -242,7 +242,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
   // What new agents are told: our words, which the user can change, and what agents of any maker could hand work to now.
   function telling() {
     const offer = offerOf(providers(), settings.values.delegate, '');
-    return { told: TOLD, handoff: HANDOFF, reviewer: BUILT_IN, reviewAgain: AGAIN, note: [noteOf(settings.values.delegate, offer, ''), WORKTREE].filter(Boolean).join('\n\n'), offer: providers().flatMap(p => { const models = offer.filter(m => m.provider === p.id).map(m => m.model); return models.length ? [{ id: p.id, label: p.label, models }] : []; }) };
+    return { told: TOLD, handoff: HANDOFF, reviewer: BUILT_IN, reviewAgain: AGAIN, note: [noteOf(settings.values.delegate, offer, ''), `Only when someone is at work in the same copy of a repository: ${SHARED}`].filter(Boolean).join('\n\n'), offer: providers().flatMap(p => { const models = offer.filter(m => m.provider === p.id).map(m => m.model); return models.length ? [{ id: p.id, label: p.label, models }] : []; }) };
   }
   const rootOf = where => (where && git.known(where)?.root) || '', shared = () => sharing(agents, rootOf, reviews.list);
   function state() {
@@ -399,16 +399,17 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
 
   // ---- delegation: the one tool an agent gets for handing work to another maker's model ----
   function tools(rec) {
+    const { delegate: wanted, told, handoff } = settings.values, alone = noteOf({}, [], handoff ?? HANDOFF);
     // A reviewer changes nothing and answers in a form of its own.
-    if (rec.readOnly) return null;
-    const more = mcp.all(), { delegate: wanted, told, handoff } = settings.values;
+    if (rec.readOnly) return { note: alone, mcp: null };
+    const more = mcp.all();
     // Helpers answer their manager, not the user.
-    if (rec.parent) return Object.keys(more).length ? { note: '', mcp: null, more } : null;
+    if (rec.parent) return { note: alone, mcp: null, more };
     // Small models have nothing cheaper to hand work to.
     const small = ['small', 'local'].includes(tierOf(rec.model));
     const offer = delegateUrl && !small ? offerOf(providers(), wanted, providerOf(rec.model, rec.harness)) : [];
     const root = rootOf(rec.folder), crowded = root && agents.some(a => a.id !== `${rec.harness}:${rec.id}` && !a.parentId && ['working', 'thinking', 'question', 'input', 'alert'].includes(a.status) && rootOf(a.where) === root);
-    const note = [told ?? TOLD, small ? '' : noteOf(wanted, offer, handoff ?? HANDOFF), root && WORKTREE, crowded && SHARED].filter(Boolean).join('\n\n');
+    const note = [told ?? TOLD, small ? alone : noteOf(wanted, offer, handoff ?? HANDOFF), crowded && SHARED].filter(Boolean).join('\n\n');
     if (!offer.length) return { note, mcp: null, more };
     rec.secret ||= randomBytes(32).toString('base64url');
     secrets.set(rec.secret, rec);

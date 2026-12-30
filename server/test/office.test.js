@@ -72,7 +72,7 @@ test('opening and using every screen calls no model', async () => {
   await office.post('/settings', { restMinutes: 0, permission: { opencode: 'auto' }, delegate: { local: true }, characters: { original: { anthropic: 'icon' } } });
   await office.post('/refresh');
   const s = await office.state();
-  assert.match(s.delegation.handoff, /^Delegation:/);
+  assert.match(s.delegation.handoff, /^Helpers: do the work yourself/);
   assert.match(s.delegation.note, /ollama\/llama3/);
   assert.ok(s.harnesses.every(x => typeof x.auto.note === 'string'));
   await sleep(2000);
@@ -167,7 +167,7 @@ test('an agent can only add helpers of its own, three at once, and they delegate
   await office.post('/settings', { delegate: { elsewhere: false, local: false } });
   for (const m of ['opencode/big-pickle-free', 'ollama/llama3']) assert.equal((await delegate('x', m)).status, 403, `${m} after switching it off`);
   await office.post('/settings', { delegate: { local: true } });
-  assert.match((await delegate('Say hi')).answer, /Hello from opencode on ollama\/llama3: Say hi/);
+  assert.match((await delegate('Say hi')).answer, /Hello from opencode on ollama\/llama3: [\s\S]*Say hi/);
   assert.equal(opened().at(-1), 'opencode new 0 []');
   const three = [1, 2, 3].map(() => delegate('HANG'));
   await until('three helpers', async () => (await office.state()).agents.filter(a => a.parentId === id && a.ask).length === 3);

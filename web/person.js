@@ -8,10 +8,8 @@ const near = (c, list) => { // the hue counts more than the light
   const far = (p) => { const up = (luma(p) - luma(c)) / 2; return gap(p, c.map((v) => v + up)); };
   return list.map(rgb).reduce((a, b) => (far(b) < far(a) ? b : a));
 };
-const PATTERN = { stripes: (x, y) => y % 2 === 0, checks: (x, y) => ((x >> 1) + (y >> 1)) % 2 === 0, dots: (x, y) => y % 2 === 0 && (x + y) % 4 === 0 };
 
-// What the letters of a layer are painted with, and what those of the cloth turn into where the pattern falls:
-// o outline, k eye, s skin, t its shadow, u its light, a the colour of the part, b its shade, c its light, d the second colour, e hair where it meets the skin.
+// What the letters of a layer are painted with: o outline, k eye, s skin, a the colour of the part, b the lines in it, d the second colour.
 function colours(t, look, layer) {
   const ink = rgb(t.ink), ground = t.ground && rgb(t.ground), hairy = ['hairBack', 'hair', 'beard'].includes(layer); // a theme with a ground draws lines
   const tone = (c) => (ground ? (luma(c) < 50 ? ground : Math.min(...c) > 200 ? ink : hairy ? c : times(c, Math.max(1, 160 / luma(c)))) : luma(c) <= luma(ink) ? ink : t.palette ? near(c, t.palette) : c);
@@ -19,37 +17,30 @@ function colours(t, look, layer) {
   const skin = t.skins ? near(rgb(look.skin), t.skins) : rgb(look.skin);
   const eye = ground ? (gap(ink, skin) >= gap(ground, skin) ? ink : ground) : gap(ink, skin) >= 50 ? ink : tone(pale(skin, 0.7));
   const role = (c) => {
-    const a = tone(c), b = tone(shade(a));
-    return ground ? { a, b: `${a}` === `${ink}` ? ground : ink, c: a } : { a, b: `${b}` !== `${a}` ? b : tone(times(a, 0.5)), c: tone(pale(a, 0.3)) };
+    const a = tone(c), b = ground ? (`${a}` === `${ink}` ? ground : ink) : tone(shade(a));
+    return { a, b: `${b}` !== `${a}` ? b : tone(times(a, 0.5)) };
   };
-  const m = { o: ink, k: eye, s: skin, t: ground ? skin : tone(t.shade ? shade(skin) : times(skin, 0.83, 0.76, 0.74)), u: ground ? skin : tone(pale(skin, 0.3)) };
-  if (layer === 'glasses') {
-    const c = rgb(look.glasses.color);
-    if (ground) return [{ ...m, a: gap(c, skin) >= 60 ? c : eye }];
-    const a = [c, shade(c), pale(c, 0.35), pale(c, 0.6), times(c, 0.5)].map(tone).find((k) => gap(k, skin) >= 60 && gap(k, eye) >= 36) ?? eye;
-    return [{ ...m, a, c: tone(pale(a, 0.3)) }];
-  }
+  const m = { o: ink, k: eye, s: skin };
+  if (layer === 'glasses') { const c = ground ? rgb(look.glasses.color) : tone(rgb(look.glasses.color)); return { ...m, a: gap(c, skin) >= 60 ? c : eye }; }
   if (layer === 'top' || layer === 'bottom') {
     const apart = (c, other) => (t.palette && `${c.a}` === `${other}` ? role(c.b) : c); // few colours: two of the user's may come out as one
-    const own = role(rgb(look[layer].color)), main = layer === 'bottom' ? apart(own, tone(rgb(look.top.color))) : own, second = apart(role(rgb(look[layer].second)), main.a);
-    return [{ ...m, ...main, d: second.a }, second];
+    const own = role(rgb(look[layer].color)), main = layer === 'bottom' ? apart(own, tone(rgb(look.top.color))) : own;
+    return { ...m, ...main, d: apart(role(rgb(look[layer].second)), main.a).a };
   }
-  if (layer === 'shoes') return [{ ...m, ...role(rgb(look.shoes)) }];
-  const hair = role(rgb(look.hair.color)), { a } = hair;
-  return [{ ...m, ...hair, e: ground || gap(a, skin) >= 36 ? a : t.shade || luma(a) >= 60 ? hair.b : tone(times(skin, 1.6)) }];
+  return { ...m, ...role(rgb(layer === 'shoes' ? look.shoes : look.hair.color)) };
 }
 
-// One frame: { w, h, data } with a pixel to each art unit, or { w, h, svg } for a theme of drawings.
+// One frame: { w, h, data } in the pixels of the drawing, or { w, h, svg } for Line Art.
 export function person(art, theme, look, frame = 0) {
-  const t = art.themes[theme] ?? art.themes.original, { size: [w, h], shift, parts } = art.sets[t.set], data = t.ground ? null : new Uint8ClampedArray(w * h * 4);
+  const t = art.themes[theme] ?? art.themes.original, { size: [w, h], parts } = art.sets[t.set], data = t.ground ? null : new Uint8ClampedArray(w * h * 4);
   let svg = '';
   for (const layer of art.order) {
     const kind = { hairBack: look.hair.kind, hair: look.hair.kind, beard: look.beard, glasses: look.glasses.kind, top: look.top.kind, bottom: look.bottom.kind }[layer] ?? 'all';
-    const pattern = look[layer]?.pattern, part = parts[layer][`${kind} ${pattern}`] ?? parts[layer][kind], down = art.still.includes(layer) ? 0 : shift[frame], falls = PATTERN[pattern];
+    const part = parts[layer][`${kind} ${look[layer]?.pattern}`] ?? parts[layer][kind], down = art.still.includes(layer) ? 0 : t.shift[frame];
     if (!part) continue;
-    const [m, other] = colours(t, look, layer);
+    const m = colours(t, look, layer);
     if (!data) { svg += `<g transform="translate(.5 ${down + 0.5})">${part[0].replace(/\{(.)\}/g, (_, c) => hex(m[c]))}</g>`; continue; }
-    part.forEach((row, y) => { for (let x = 0; x < w; x++) if (row[x] !== '.') data.set([...((falls?.(x, y) && other[row[x]]) || m[row[x]]), 255], ((y + down) * w + x) * 4); });
+    part.forEach((row, y) => { if (y + down < h) for (let x = 0; x < row.length; x++) if (row[x] !== '.') data.set([...m[row[x]], 255], ((y + down) * w + x) * 4); });
   }
   return data ? { w, h, data } : { w, h, svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" fill="none" stroke="${t.ink}" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">${svg}</svg>` };
 }

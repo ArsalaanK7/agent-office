@@ -2,7 +2,7 @@
 from crew import *
 from original import on_wall, tones, icon_tones
 from sky import *
-from extras import BIG, BREAK, extras
+from extras import BIG, BREAK, cellar, earth, extras
 import icons
 O='#10131f'; HULL,SHADE,DEEP='#dfe6f2','#a9b4ca','#5a6684'; GLOW,DIM='#5fe3ff','#2b7f9c'; VOID='#070a18'; WALL=38; FLOOR=46
 class Space(Crew):
@@ -144,7 +144,7 @@ def props():
         return g
     d['floorTile']=plate(hx('#4a567c'))
     for p in PROVIDERS: c=P[p][1]; d['room.'+p]=plate(mix(c,'#141a30',.6)); d['level.'+p]=level(mix(c,'#1b2340',.62),mix(c,'#ffffff',.2))
-    d['room.break']=plate(hx('#5b6a8f')); d['level.break']=level(hx('#33406a'),hx(DIM)); d['room.meeting']=plate(hx('#8792b2')); d['level.meeting']=level(hx('#46557e'),hx(GLOW)); d['room.dev']=plate(hx('#4a5f6e')); d['level.dev']=level(hx('#22404e'),hx(GLOW))
+    d['room.break']=plate(hx('#5b6a8f')); d['level.break']=level(hx('#33406a'),hx(DIM)); d['room.meeting']=plate(hx('#8792b2')); d['level.meeting']=level(hx('#46557e'),hx(GLOW)); d['room.dev']=plate(hx('#4a5f6e')); d['level.dev']=cellar(FLOOR,'#4b4a50','#38373e','#b08a4e','#dcb878',SHADE,O); d['earth']=earth('#4d5573','#646d90')
     for p in PHASES: d['skyTile.'+p]=sky(p); d['window.'+p]=on_wall(29,lambda g: window(g,p))
     g=d['ground']=Img(64,10,'#6a7394'); g.rect(0,0,64,1,'#a9b4ca'); g.rect(8,3,10,3,'#525a78'); g.rect(9,5,8,1,'#8790b0'); g.rect(38,5,14,3,'#525a78'); g.rect(39,7,12,1,'#8790b0'); g.rect(28,2,3,1,'#525a78'); g.rect(58,4,2,1,'#525a78')
     d['lift']=elevator(22,FLOOR,O,'#1f2847',HULL,DIM,GLOW,SHADE,GLOW)

@@ -123,6 +123,7 @@ final class Spot: NSAccessibilityElement {
                 if g.more > 0 || (big != nil && crowd) {
                     button(big != nil ? "Show everyone" : box.width < 400 ? "+\(g.more)" : "and \(g.more) more", big != nil ? "Show everyone" : "\(g.more) more are not shown. Show this room alone", "and \(id)", under: true, act)
                 }
+                if id == "break" && g.button { button(box.width >= 340 ? "+ Bring back" : "+", "Bring back an agent that left", "back", under: false) { store.show("history") } }
                 if id == "meeting" && g.button && box.width >= 340 && store.anyoneToReview { button("+ Review", "Start a review", "begin", under: false) { store.sheet = .review(nil) } }
             }
             var x = box.minX + 8

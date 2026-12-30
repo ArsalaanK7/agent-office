@@ -46,6 +46,16 @@ def bench(c,w,h):
     for i,j in enumerate(range(3,y-5,2)): g.rect(x+3+(i%3)*2,j,m//(2+i%2)-3,1,c['goods'][i%4] if i%2 else c['glow'])
     g.box(w-7,y-4,5,5,o,c['paper']); g.px(w-2,y-2,o); w>30 and g.box(2,y-5,4,6,o,c['goods'][1])
     g.box(2,y+3,3,h-y-3,o,c['wood']); g.box(w-m+2,y+3,m-4,h-y-4,o,c['wood']); g.rect(w-m+3,(y+h)//2+1,m-6,1,o); g.rect(w-m//2-2,y+5,3,1,c['top']); g.rect(w-m+3,h-1,2,1,o); g.rect(w-5,h-1,2,1,o); g.box(0,y,w,4,o,c['top']); return g
+def cellar(h,brick,seam,pipe,shine,floor,line):
+    """The wall of the tower's basement: bricks, a pipe under the ceiling and a bare concrete floor. Brown and grey, so that no provider's floor looks like it."""
+    g=Img(48,h,brick)
+    for j,y in enumerate(range(6,h-4,6)):
+        g.rect(0,y,48,1,seam); [g.rect(x,y+1,1,min(5,h-5-y),seam) for x in range(6*(j%2),48,12)]
+    g.rect(0,1,48,3,pipe); g.rect(0,1,48,1,shine); [g.rect(x,0,2,5,line) for x in(10,34)]
+    g.rect(0,h-4,48,1,line); g.rect(0,h-3,48,2,floor); g.rect(0,h-1,48,1,line); return g
+def earth(soil,fleck):
+    """What is around the basement."""
+    g=Img(32,16,soil); [g.rect(x,y,w,1,fleck) for x,y,w in((3,2,2),(14,5,3),(25,3,1),(8,10,1),(20,12,2),(29,9,2),(2,14,1))]; return g
 BIG=dict(snackbar=(46,32),cooler=(13,33),vending=(24,37),beanbag=(27,19),rack=(22,38),bench=(42,33)); SMALL=dict(snackbar=(34,25),cooler=(11,26),vending=(18,30),beanbag=(20,14),rack=(16,29),bench=(32,25))
 TINY=dict(snackbar=(28,18),cooler=(11,20),vending=(15,21),beanbag=(16,11),rack=(12,20),bench=(24,19))
 BREAK=['snackbar','cooler','vending','beanbag','coffee','game','plant']

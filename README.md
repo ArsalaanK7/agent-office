@@ -51,7 +51,7 @@ To use it on another Mac, copy this folder there. Your settings stay on each Mac
 
 ## Developer room
 
-The room in the office, or **Developer room** at the top:
+The room in the office (the basement in the tower), or **Developer room** at the top:
 
 - **Git**: changes, commit and pull request for the folder, in the copy (worktree) of the agent you pick. In one column or side by side.
 - **Worktrees**: every copy of the repository, its branch, who works there, and what is only there: changed files, commits not in the default branch, commits not pushed. **Remove** moves the folder to the Trash and has git forget it; the branch stays unless you tick it. Agent Office refuses while an agent is at work there, when it is locked, or when commits would be lost, and asks twice when files have changed. **Remove all finished** takes those with nothing left in them. A pull request that was squashed still counts as "not in main".
@@ -59,7 +59,7 @@ The room in the office, or **Developer room** at the top:
 - **Pull requests**: the open ones on GitHub, those that wait for your review first. Pick lines to comment on them or to ask an agent about them, or ask about the whole pull request; you choose which model answers. Comments stay on this Mac until you press **Send review**.
 - **Checks**: the project's test command, and the builds of GitHub Actions and Jenkins for the branch, with the log of a failed one.
 - **Terminal**: real shells in tabs. They keep running while the room is closed and end when Agent Office quits. Shift+Escape leaves the terminal with the keyboard. **Send to an agent** hands what you selected, or the last lines, to the agent or model you pick.
-- **Servers**: which program listens on which port, whose project it belongs to and where it was started, with a button to stop it.
+- **Servers**: which program listens on which port, whose project it belongs to and where it was started, with a button to stop it. **Ask** hands one of them, and **Ask an agent** all that are shown, to the agent or model you pick.
 - **Cluster**: what runs for the project in a Kubernetes namespace (through `kubectl`) or an Azure Container Apps environment (through `az`), with logs. It only looks; nothing here changes a cluster.
 - **Summary**: what you did on GitHub today, yesterday or in the last 7 days, in all your repositories: pull requests opened, merged, closed and reviewed, and pushes with their commits. It is made when you press **Make summary**, through your own `gh`, by fixed rules and without a model. **Copy** it, or press **Send to an agent** and then **Send** to have one do something with it; only that uses a model.
 - **Tools**: opens the folder in Finder, VS Code, PyCharm or IntelliJ IDEA, and starts Bruno, MongoDB Compass and Docker, whichever are installed. It also shows the folder's Python. **Add a button** makes your own: an app that opens the folder, or a command that runs in the terminal.
@@ -82,7 +82,7 @@ It compares letters and nothing else: no model is asked, and the same words find
 
 ## Two agents in one folder
 
-Two agents that change the same copy of a repository can overwrite each other. Agent Office warns you when that happens, and **Ask it to use its own worktree** on an agent sends it a fixed message about it. New agents started here are told about worktrees from the start.
+Two agents that change the same copy of a repository can overwrite each other. Agent Office warns you when that happens, and **Ask it to use its own worktree** on an agent sends it a fixed message about it. An agent you start while another one works in the same copy is told to make its own worktree first.
 
 ## Skills and MCP servers
 
@@ -123,9 +123,9 @@ It does not wake a Mac that sleeps, so a task scheduled for the night needs one 
 
 ## Helpers and models on this Mac
 
-Settings > Agents has three switches. **Use cheaper helpers** tells new agents to give small work to cheaper helpers. **Use models on this Mac** adds local ones: install [Ollama](https://ollama.com), download a model, and use opencode, which finds it by itself. **Use my other providers too** tells agents about every other model you have; they decide whether to use one, and whoever they pick sees the task and your code. Untick single models under Settings > Providers. The helper shows as its employee, at most three at once, with the same Ask or Auto, and it hands nothing further on. Small and local models get no helpers.
+Every agent started here is told to work alone and to start a helper only when a task really needs one, because each helper costs extra. Settings > Agents has three switches for when it does. **Use cheaper helpers** has it pick a cheaper model. **Use models on this Mac** adds local ones: install [Ollama](https://ollama.com), download a model, and use opencode, which finds it by itself. **Use my other providers too** tells agents about every other model you have; they decide whether to use one, and whoever they pick sees the task and your code. Untick single models under Settings > Providers. The helper shows as its employee, at most three at once, with the same Ask or Auto, and it hands nothing further on. Small and local models get no helpers.
 
-What agents are told, about answering you briefly and about handing on work, is under Settings > Agents, and you can change both texts.
+What agents are told is about keeping costs down: read little, answer briefly, do the work alone. It is under Settings > Agents, and you can change both texts.
 
 ## Code work
 

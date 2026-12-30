@@ -40,7 +40,9 @@ test('who sits where: every rule', () => {
     ['an error stays at its desk, then leaves', [a('m', 'error', 5), a('n', 'error', 90)], {}, { m: 'desk' }],
     ['same provider employee: no meeting', [a('m'), kid('k', 'working', 0)], {}, { m: 'desk', k: 'desk' }],
     ['another provider: a meeting, only with them', [a('m'), kid('k', 'working', 0, 'openai'), kid('s', 'working', 0)], {}, { m: 'meeting:m', k: 'meeting:m', s: 'desk' }],
-    ['finished employee: meeting over', [a('m'), kid('k', 'done', 1, 'openai')], {}, { m: 'desk', k: 'desk' }],
+    ['finished employee: they stay together a little', [a('m'), kid('k', 'done', 3, 'openai')], {}, { m: 'meeting:m', k: 'meeting:m' }],
+    ['then the meeting is over', [a('m'), kid('k', 'done', 4, 'openai')], {}, { m: 'desk' }],
+    ['sent away from a finished meeting', [a('m', 'done', 1), kid('k', 'done', 1, 'openai')], { sent: { m: now } }, { m: 'break', k: 'desk' }],
     ['employees leave after 3 minutes', [a('m'), kid('k', 'done', 4)], {}, { m: 'desk' }],
     ['a manager with busy crew has not finished', [a('m', 'idle', 90), kid('k', 'working', 0)], {}, { m: 'desk', k: 'desk' }],
     ['employees go with their manager', [a('m', 'idle', 90), kid('k', 'done', 0)], {}, {}],
@@ -48,6 +50,8 @@ test('who sits where: every rule', () => {
     ['back at its desk after new activity', [a('m', 'done', 1)], { sent: { m: now - 2 * MINUTE } }, { m: 'desk' }],
     ...['reviewing', 'fixing', 'paused'].map(s => [`review ${s}`, [a('m', 'done', 5), a('v')], { reviews: review(s) }, { m: 'meeting:r1', v: 'meeting:r1' }]),
     ...['clean', 'stopped', 'finished'].map(s => [`review ${s}`, [a('m', 'done', 20), a('v')], { reviews: review(s) }, { m: 'break', v: 'desk' }]),
+    ['a new meeting right after a review', [a('m'), a('v'), kid('k', 'working', 0, 'openai')], { reviews: [{ ...review('clean')[0], steps: [{ at: now }] }] }, { m: 'meeting:m', k: 'meeting:m', v: 'meeting:r1' }],
+    ...[[2, { m: 'meeting:r1', v: 'meeting:r1' }], [4, { m: 'break', v: 'desk' }]].map(([ago, want]) => [`review over for ${ago} minutes`, [a('m', 'done', 20), a('v')], { reviews: [{ ...review('clean')[0], steps: [{ at: now - ago * MINUTE }] }] }, want]),
   ];
   for (const [what, agents, opts, want] of cases) {
     const got = Object.fromEntries(seat(agents, { now, ...opts }).map(x => [x.id, x.table ? `${x.place}:${x.table}` : x.place]));
@@ -93,9 +97,10 @@ test('delegation: tiers, the offer and a short note', () => {
   const both = { cheaper: true, local: true };
   assert.deepEqual(offerOf(providers, { ...both, elsewhere: true }, 'anthropic').map(m => m.model).sort(), ['gpt-6', 'gpt-6-luna', 'ollama/llama3'], 'every model it could use, the choice is its own');
   const long = Array.from({ length: 8 }, (_, i) => ({ key: `opencode/some-long-model-name-${i}`, tier: 'local' }));
-  assert.ok(noteOf(both, long).split(/\s+/).length < 140);
+  assert.ok(noteOf(both, long).split(/\s+/).length < 170);
   assert.match(noteOf(both, long, 'MY WORDS'), /^MY WORDS .*some-long-model-name-7/);
-  assert.equal(noteOf({ cheaper: false, local: true }, []), '');
+  assert.match(noteOf({ cheaper: false }, []), /only when the task really needs it/, 'said to everyone');
+  assert.equal(noteOf({ cheaper: false }, [], ''), '', 'unless the user took the text away');
   assert.doesNotMatch(noteOf(both, []), /delegate tool/);
 });
 

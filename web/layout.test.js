@@ -126,11 +126,16 @@ for (const [name, world] of Object.entries({ office, tower })) {
 test('office: a room that empties stays, so that the others do not move', () => {
   const t = themes[0], at = (list, last) => fit(office, makeSeating()(list, PROVIDERS), t.scale, setup(t, false, 1440, 833), { step: 0.5, last });
   const list = ['p0', 'p1', 'p0', 'p1'].map((provider, i) => ({ id: 'a' + i, provider, folder: 'f', project: 'f', status: 'working', place: 'desk', startedAt: i }));
-  const rooms = (m) => m.boxes.filter((b) => b.kind !== 'folder').map(({ id, x, y, w, h }) => ({ id, x, y, w, h }));
+  const rooms = (m) => m.boxes.filter((b) => b.kind !== 'folder').map(({ id, x, y, w, h }) => ({ id, x, y, w, h })).sort((a, b) => (a.id < b.id ? -1 : 1));
   const first = at(list), one = at(list.filter((a) => a.provider === 'p0'), first);
   assert.deepEqual(rooms(one), rooms(first));
   assert.deepEqual(rooms(at(list, one)), rooms(first));
-  assert.ok(!at([...list.filter((a) => a.provider === 'p0'), { ...list[0], id: 'n', provider: 'p2' }], one).boxes.some((b) => b.id === 'p1'), 'a new room drops the empty one');
+  const next = rooms(at([...list.filter((a) => a.provider === 'p0'), { ...list[0], id: 'n', provider: 'p2' }], one));
+  assert.deepEqual(next.map((b) => (b.id === 'p2' ? { ...b, id: 'p1' } : b)).sort((a, b) => (a.id < b.id ? -1 : 1)), rooms(first), 'a new room takes the place of the empty one');
+  // One that finds no empty place takes a part of another, and the agents' rooms stay.
+  const met = rooms(at(list.map((a, i) => (i ? a : { ...a, place: 'meeting', table: 'a0' })), first)), theirs = (l) => l.filter((b) => b.id[0] === 'p');
+  assert.ok(met.some((b) => b.id === 'meeting'));
+  assert.deepEqual(theirs(met), theirs(rooms(first)));
 });
 
 test('office: boxes of many shapes that fill the floor, never a row of tall columns', () => {

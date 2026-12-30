@@ -17,6 +17,7 @@ test('text: paragraphs, headings, lists, code and tables, and anything odd stays
 
 test('text: links only lead to web pages', () => {
   assert.deepEqual(inline('see `a*b` and **this**, [docs](https://x.dev/a) or https://y.dev/b.').map((p) => [p.kind, p.text]), [['text', 'see '], ['code', 'a*b'], ['text', ' and '], ['bold', 'this'], ['text', ', '], ['link', 'docs'], ['text', ' or '], ['link', 'https://y.dev/b'], ['text', '.']]);
+  assert.deepEqual(inline('on `http://localhost:3000` now').map((p) => [p.kind, p.href]), [['text', undefined], ['link', 'http://localhost:3000'], ['text', undefined]]);
   assert.ok(inline('[x](javascript:alert(1)) [y](file:///etc)').every((p) => p.kind === 'text'));
 });
 

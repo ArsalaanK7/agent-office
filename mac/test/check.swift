@@ -7,7 +7,7 @@ struct Input: Decodable {
     var providers: [String], cases: [Case]
 }
 func flat(_ m: Geometry.Picture) -> [String: Any] {
-    var d: [String: Any] = ["s": m.s, "w": m.w, "h": m.h, "ok": m.ok, "need": m.need, "cost": m.cost ?? -1, "kept": m.kept, "wall": m.o.wall]
+    var d: [String: Any] = ["s": m.s, "w": m.w, "h": m.h, "ground": m.ground, "ok": m.ok, "need": m.need, "cost": m.cost ?? -1, "kept": m.kept, "wall": m.o.wall]
     d["building"] = m.building.w > 0 ? [m.building.x, m.building.y, m.building.w, m.building.h] : []
     d["boxes"] = m.boxes.map { [$0.id, $0.kind.rawValue, $0.room ?? "", $0.provider ?? "", $0.alone, $0.floor, $0.first, $0.x, $0.y, $0.w, $0.h] as [Any] }
     d["workers"] = m.workers.map { [$0.id, $0.kind.rawValue, $0.flip, $0.x, $0.y, $0.w, $0.h] as [Any] }

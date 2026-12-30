@@ -43,7 +43,7 @@ const setup = (t, isTower, px, py) => (s) => {
 };
 const box = (b) => [b.x, b.y, b.w, b.h];
 const flat = (m) => ({
-  s: m.s, w: m.w, h: m.h, ok: m.ok, need: m.need, cost: m.cost ?? -1, kept: !!m.kept, wall: m.o.wall ?? 0, building: m.building ? box(m.building) : [],
+  s: m.s, w: m.w, h: m.h, ground: m.ground ?? 0, ok: m.ok, need: m.need, cost: m.cost ?? -1, kept: !!m.kept, wall: m.o.wall ?? 0, building: m.building ? box(m.building) : [],
   boxes: m.boxes.map((b) => [b.id, b.kind, b.room ?? '', b.provider ?? '', !!b.alone, b.floor ?? 0, !!b.first, ...box(b)]),
   workers: m.workers.map((w) => [w.id, w.kind, !!w.flip, ...box(w)]), tables: m.tables.map((t) => [t.id, ...box(t)]), props: m.props.map((p) => [p.name, ...box(p)]), lifts: (m.lifts ?? []).map(box),
   signs: m.signs.map((g) => [g.id, g.kind, g.room ?? '', g.provider ?? '', g.name ?? '', g.inner ?? '', g.text ?? '', g.more ?? 0, !!g.bare, g.button !== false, !!g.center, g.n ?? 0, ...box(g)]),

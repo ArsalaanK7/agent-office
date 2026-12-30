@@ -45,7 +45,7 @@ export function inline(text) {
   let from = 0;
   for (const m of text.matchAll(find)) {
     if (m.index > from) out.push({ kind: 'text', text: text.slice(from, m.index) });
-    out.push(m[1] ? { kind: 'code', text: m[1] } : m[2] ? { kind: 'bold', text: m[2] } : m[6] ?? m[7] ? { kind: 'slanted', text: m[6] ?? m[7] } : m[8] ? { kind: 'gone', text: m[8] } : { kind: 'link', text: m[3] ?? m[5], href: m[4] ?? m[5] });
+    out.push(m[1] ? (/^https?:\/\/[^\s<>"']+$/.test(m[1]) ? { kind: 'link', text: m[1], href: m[1] } : { kind: 'code', text: m[1] }) : m[2] ? { kind: 'bold', text: m[2] } : m[6] ?? m[7] ? { kind: 'slanted', text: m[6] ?? m[7] } : m[8] ? { kind: 'gone', text: m[8] } : { kind: 'link', text: m[3] ?? m[5], href: m[4] ?? m[5] });
     from = m.index + m[0].length;
   }
   if (from < text.length) out.push({ kind: 'text', text: text.slice(from) });

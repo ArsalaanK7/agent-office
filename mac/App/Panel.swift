@@ -227,7 +227,7 @@ private struct AgentsPage: View {
             HStack { Text(all.isEmpty ? "Nobody is here yet." : shown == 0 ? "No agents match. Clear the search or the filters." : picking ? "Pick who to remove." : shown == all.count ? plural(shown, "agent") : "\(shown) of \(plural(all.count, "agent"))"); Spacer(); if !bosses.isEmpty { if !picking && store.anyoneToReview { Button("Start a review") { store.sheet = .review(nil) }.buttonStyle(.quiet) }; Button(picking ? "Cancel" : "Remove several") { picking.toggle(); picked = [] }.buttonStyle(.quiet) } }
             Outcome(store, "removed")
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 18) {
+                LazyVStack(alignment: .leading, spacing: 26) {
                     if !picking {
                         let need = all.filter { $0.waits && matches($0) }
                         if !need.isEmpty { section("Needs you", t.accent) { ForEach(need) { Row(agent: $0, pinned: true) } } }
@@ -241,14 +241,22 @@ private struct AgentsPage: View {
                             }
                         }
                     }
+                    if !picking && find.isEmpty && byProvider.isEmpty && byHarness.isEmpty { section("Left the office", t.muted) { LeftLately() } }
                 }.padding(.vertical, 4)
-            }
+            }.padding(.horizontal, -18) // the headings run from edge to edge
             if picking { Button(picked.isEmpty ? "Remove" : "Remove \(plural(picked.count, "agent"))") { store.sheet = .remove(Array(picked)); picking = false }.buttonStyle(.pixel(.go, wide: true)).disabled(picked.isEmpty) }
         }.padding(18).frame(maxHeight: .infinity, alignment: .top)
     }
     private func kids(_ a: Agent, _ all: [Agent]) -> [Agent] { all.filter { $0.parentId == a.id && matches($0) } }
     private func section<C: View>(_ title: String, _ colour: NSColor, @ViewBuilder _ c: () -> C) -> some View {
-        VStack(alignment: .leading, spacing: 4) { Text(title.uppercased()).font(store.theme.head(13)).padding(.leading, 12).padding(.vertical, 2).overlay(alignment: .leading) { Color(colour).frame(width: 6) }.accessibilityAddTraits(.isHeader).padding(.bottom, 4); c() }
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 10) {
+                Color(colour).frame(width: 18, height: 4)
+                Text(title).font(store.theme.head(14)).lineLimit(1).layoutPriority(1).accessibilityAddTraits(.isHeader)
+                Color(colour).frame(maxWidth: .infinity).frame(height: 4)
+            }
+            VStack(alignment: .leading, spacing: 4) { c() }.padding(.horizontal, 18)
+        }
     }
     @ViewBuilder private func boss(_ a: Agent, _ all: [Agent]) -> some View {
         let on = opened == a.id, free = !a.isBusy && !a.asks
@@ -302,10 +310,51 @@ private struct Row: View {
 }
 
 // ---- every chat on this Mac, from every tool, newest first
+private struct Past: Decodable, Identifiable, Equatable { let id: String; @L var provider: String; @L var label: String; @L var via: String; @L var name: String; var folder: String?; @L var project: String; @L var updatedAt: Double; @L var removed: Bool }
+private struct PastPage: Decodable { let items: [Past]; let before: String? }
+// One chat that is not in the office, and the two ways back in. `say` gets how that went, `came` that it is back.
+private struct PastRow: View {
+    @Environment(Store.self) var store
+    let x: Past, say: (String, Bool) -> Void, came: () -> Void
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 2) { Text(x.name.isEmpty ? "Chat without a title" : x.name).lineLimit(1); Hint([x.removed ? "Removed" : "", x.project, x.label, when(x.updatedAt)].filter { !$0.isEmpty }.joined(separator: ", ")) }
+                Spacer(minLength: 8)
+                MarkView(provider: x.provider).help("via \(x.via)")
+            }
+            HStack(spacing: 10) { Button("Bring back") { bring(task: false) }.buttonStyle(.pixel(.plain, small: true)).accessibilityLabel("Bring back \(x.name)"); Button("Give it a task") { bring(task: true) }.buttonStyle(.quiet).accessibilityLabel("Give \(x.name) a task") }
+        }.padding(.vertical, 10).padding(.horizontal, 8).overlay(alignment: .bottom) { Color(store.theme.panel2).frame(height: 2) }
+    }
+    private func bring(task: Bool) {
+        say("Bringing back \(x.name)", false)
+        Task {
+            do {
+                try await store.api?.call("POST", "/history/\(API.part(x.id))/activate")
+                came()
+                say(task ? "" : "\(x.name) is in the break room, ready for a task.", false)
+                if task { store.goWhenHere(x.id) }
+            } catch { say(error.localizedDescription, true) }
+        }
+    }
+}
+// Those who left most lately, at the end of the Agents page. All others are in History.
+private struct LeftLately: View {
+    @Environment(Store.self) var store
+    @State private var items: [Past] = []
+    @State private var note = (text: "", bad: false)
+    var body: some View {
+        let gone = items.filter { x in !x.removed && store.agent(x.id) == nil }.prefix(5)
+        VStack(alignment: .leading, spacing: 4) {
+            Outcome(note.text, bad: note.bad)
+            if gone.isEmpty { Hint("Nobody has left.") }
+            ForEach(gone) { x in PastRow(x: x, say: { note = ($0, $1) }, came: { items.removeAll { $0.id == x.id } }) }
+            Button("Show every chat") { store.show("history") }.buttonStyle(.quiet)
+        }.task(id: store.agents.filter { $0.parentId == nil }.map(\.id)) { if let page = try? await store.api?.get(PastPage.self, "/history"), !Task.isCancelled { items = page.items } }
+    }
+}
 private struct HistoryPage: View {
     @Environment(Store.self) var store
-    private struct Past: Decodable, Identifiable, Equatable { let id: String; @L var provider: String; @L var label: String; @L var via: String; @L var name: String; var folder: String?; @L var project: String; @L var updatedAt: Double; @L var removed: Bool }
-    private struct Page: Decodable { let items: [Past]; let before: String? }
     @State private var find = ""
     @State private var provider = ""
     @State private var folder = ""
@@ -329,14 +378,7 @@ private struct HistoryPage: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     ForEach(known) { x in
-                        VStack(alignment: .leading, spacing: 6) {
-                            HStack(alignment: .top) {
-                                VStack(alignment: .leading, spacing: 2) { Text(x.name.isEmpty ? "Chat without a title" : x.name).lineLimit(1); Hint([x.removed ? "Removed" : "", x.project, x.label, when(x.updatedAt)].filter { !$0.isEmpty }.joined(separator: ", ")) }
-                                Spacer(minLength: 8)
-                                MarkView(provider: x.provider).help("via \(x.via)")
-                            }
-                            HStack(spacing: 10) { Button("Bring back") { bring(x, task: false) }.buttonStyle(.pixel(.plain, small: true)).accessibilityLabel("Bring back \(x.name)"); Button("Give it a task") { bring(x, task: true) }.buttonStyle(.quiet).accessibilityLabel("Give \(x.name) a task") }
-                        }.padding(.vertical, 10).padding(.horizontal, 8).overlay(alignment: .bottom) { Color(store.theme.panel2).frame(height: 2) }
+                        PastRow(x: x, say: { note = ($0, $1) }, came: { items?.removeAll { $0.id == x.id } })
                             .onAppear { if x.id == known.last?.id { Task { await load(next: true) } } }
                     }
                 }
@@ -351,24 +393,13 @@ private struct HistoryPage: View {
         var q: [String: String] = [:]
         for (k, v) in [("q", find.trimmingCharacters(in: .whitespaces)), ("provider", provider), ("folder", folder), ("before", next ? before ?? "" : "")] where !v.isEmpty { q[k] = v }
         do {
-            let page = try await api.get(Page.self, "/history" + API.query(q))
+            let page = try await api.get(PastPage.self, "/history" + API.query(q))
             guard !Task.isCancelled else { return }
             items = next ? (items ?? []) + page.items : page.items
             before = page.before
             for x in page.items { if let f = x.folder, !f.isEmpty { folders[f] = x.project.isEmpty ? lastPart(f) : x.project } }
             if note.bad { note = ("", false) }
         } catch { if !Task.isCancelled { note = (error.localizedDescription, true) } }
-    }
-    private func bring(_ x: Past, task: Bool) {
-        note = ("Bringing back \(x.name)", false)
-        Task {
-            do {
-                try await store.api?.call("POST", "/history/\(API.part(x.id))/activate")
-                items?.removeAll { $0.id == x.id }
-                note = task ? ("", false) : ("\(x.name) is in the break room, ready for a task.", false)
-                if task { store.goWhenHere(x.id) }
-            } catch { note = (error.localizedDescription, true) }
-        }
     }
 }
 

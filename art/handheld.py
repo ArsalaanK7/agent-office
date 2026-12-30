@@ -2,7 +2,7 @@
 from pocket import *
 from crew import PHASES, badges
 from sky import *
-from extras import SMALL, BREAK, extras
+from extras import SMALL, BREAK, cellar, earth, extras
 import icons, random
 A,B,C,E='#08200f','#1f4f2a','#9cc653','#dcf0a4'; WALL=32; FLOOR=36
 THINGS=dict(vest=E,vestBand=A,tools=B,alert=A,alertInk=E,ink=A,white=E,case=C,glass=A,line=C,dim=B,yellow=E,alarm=E,lit=E,tick=A,cross=A,zed=A,smoke=A,smoke2=B,wood=B,woodLight=C,sofa=E,sofaBack=C)
@@ -92,6 +92,7 @@ def props():
         d['room.'+p]=pattern([r.replace('.','o') for r in rows],{'#':E,'o':C})
         n=len(rows); g=d['level.'+p]=Img(n,FLOOR,C); g.tile(d['room.'+p],0,0,n,FLOOR-4); g.rect(0,FLOOR-4,n,1,A); g.rect(0,FLOOR-3,n,2,B); g.rect(0,FLOOR-1,n,1,A)
         for i in range(3,n,8): g.rect(i,FLOOR-3,1,2,A)
+    d['level.dev']=cellar(FLOOR,C,E,B,B,B,A); d['earth']=earth(A,B)
     g=d['wallTile']=Img(8,WALL,C)
     for j in range(0,WALL-4,8): g.rect(0,j+7,8,1,B); g.rect(7 if j%16 else 3,j,1,7,B)
     g.rect(0,WALL-5,8,5,B); g.rect(0,WALL-5,8,1,A); g.rect(0,WALL-1,8,1,A)

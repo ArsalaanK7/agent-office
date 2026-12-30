@@ -49,6 +49,15 @@ function make({ id }) {
     if (e.type === 'keydown') { e.preventDefault(); $('tabs').querySelector('[aria-selected=true]')?.focus(); }
     return false;
   });
+  // Addresses that a program printed. A long one can run on over several lines.
+  term.registerLinkProvider({ provideLinks(y, done) {
+    const b = term.buffer.active, cols = term.cols;
+    let top = y - 1, text = '';
+    while (top > 0 && b.getLine(top)?.isWrapped) top--;
+    for (let i = top; i === top || b.getLine(i)?.isWrapped; i++) text += (b.getLine(i)?.translateToString() ?? '').padEnd(cols); // shortcut: wide characters before an address shift it, count cells when that bothers someone
+    const at = (i) => ({ x: (i % cols) + 1, y: top + 1 + Math.floor(i / cols) });
+    done([...text.matchAll(/https?:\/\/[^\s<>()"'`]*[^\s<>()"'`.,;:!?]/g)].map((m) => ({ text: m[0], range: { start: at(m.index), end: at(m.index + m[0].length - 1) }, activate: () => { const w = window.open(); if (w) { try { w.opener = null; } catch { /* the app's own window has none */ } w.location.href = m[0]; } } })));
+  } });
   $('screens').append(t.box);
   return t;
 }

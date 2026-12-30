@@ -1,7 +1,7 @@
 """The approved look: front view in the office, side view in the tower."""
 from crew import *
 from sky import *
-from extras import BIG, BREAK, extras
+from extras import BIG, BREAK, cellar, earth, extras
 import icons
 class Original(Crew):
     def front(s,p,kind,look,st,f):
@@ -137,7 +137,7 @@ def props():
     r=d['room.break']=Img(12,12,'#cba873'); r.rect(6,0,6,6,'#d9b98a'); r.rect(0,6,6,6,'#d9b98a')
     d['level.break']=level(hx('#5c3d30'),hx('#b98f72'))
     r=d['room.meeting']=Img(12,12,'#a3b1b4'); r.rect(6,0,6,6,'#adbabd'); r.rect(0,6,6,6,'#adbabd'); d['level.meeting']=level(hx('#4c5f68'),hx('#9fb4ba'))
-    r=d['room.dev']=Img(12,12,'#5d6a80'); r.rect(6,0,6,6,'#66748b'); r.rect(0,6,6,6,'#66748b'); d['level.dev']=level(hx('#2f3a52'),hx('#7f8fb0'))
+    r=d['room.dev']=Img(12,12,'#5d6a80'); r.rect(6,0,6,6,'#66748b'); r.rect(0,6,6,6,'#66748b'); d['level.dev']=cellar(FLOOR,'#5a4f48','#463c37','#a8683f','#d08a58','#8f98a6',O); d['earth']=earth('#2a1d1a','#402d27')
     for p in PHASES: d['skyTile.'+p]=sky(p); d['window.'+p]=on_wall(30,lambda g: window(g,p))
     g=d['ground']=Img(16,8,'#0f1022'); g.rect(0,0,16,1,'#3a3f70'); g.rect(0,1,16,2,'#1b1d38'); g.rect(15,1,1,2,'#0f1022')
     d['lift']=elevator(22,FLOOR,O,'#2a2d45','#6d7390','#8f98a6','#c3cad4','#5d6472','#ffd23f')

@@ -11,7 +11,7 @@ ROW=lambda f,row: f.replace('#',row).replace('*',row.split('.')[0]) # a sheet ho
 THEMES=[m.THEME for m in(original,retro,handheld,space,library,neon,lineart)]; N=len(STATES)
 def rows_of(crew): return [f'{p}.{k}.{i}' for p in PROVIDERS for k in KINDS for i in [*range(crew.looks),'mcp']]+['desk.boss']
 def office_of(crew): return [r for r in rows_of(crew) if r.split('.')[1] in('boss','helper')] # who sits on a sofa or at a table looks the same in both worlds, and is only in the tower's sheet
-NEED=['wallTile','floorTile','ground','lift','roof','door','clock','board','shelf','plant','coffee','game','snackbar','cooler','vending','beanbag','rack','bench','table','art','front']+[f'{a}.{p}' for a in('room','level') for p in PROVIDERS+['break','meeting','dev']]+[f'{a}.{p}' for a in('skyTile','window') for p in PHASES]+['badge.'+h for h in BADGE]+['mark.'+p for p in PROVIDERS]+['say.question','say.input','say.done','say.idle','flag.usage','flag.context']
+NEED=['wallTile','floorTile','ground','earth','lift','roof','door','clock','board','shelf','plant','coffee','game','snackbar','cooler','vending','beanbag','rack','bench','table','art','front']+[f'{a}.{p}' for a in('room','level') for p in PROVIDERS+['break','meeting','dev']]+[f'{a}.{p}' for a in('skyTile','window') for p in PHASES]+['badge.'+h for h in BADGE]+['mark.'+p for p in PROVIDERS]+['say.question','say.input','say.done','say.idle','flag.usage','flag.context']
 CSS=['--bg','--panel','--panel2','--ink','--muted','--line','--accent','--accentInk','--good','--bad']
 
 def parts(row): p=row.split('.'); return p[0],p[1],p[2] if p[2:]==['mcp'] else int(p[2]) if len(p)>2 else 0

@@ -6,7 +6,7 @@ from original import on_wall
 from sky import BODY, body, lights, cloud
 import functools, random
 import icons
-from extras import BIG, BREAK, extras
+from extras import BIG, BREAK, cellar, earth, extras
 INK,WALNUT,BARK,OAK,PINE,PAPER,VELLUM,SKIN,BRASS,NIGHT,HAZE='#241c1a','#3f2c24','#6b4530','#935f3c','#c4935c','#f4e9d0','#d3bf96','#efc49c','#e3b24e','#1c2333','#bcd6e6'
 TINT=dict(anthropic=('#dc8452','#6f3d30'),openai=('#74b08c','#2e5446'),google=('#74a2d4','#304b76'),xai=('#ab8dc8','#53416a'),open=('#8799b0','#323d4d'),other=('#a9a193','#4d4842'),desk=(BRASS,OAK)); HOODIE='#4a5a70'
 GREEN,LEAF=TINT['openai'][1],TINT['openai'][0]; SLATE,STONE=TINT['open'][0],TINT['other'][0]
@@ -231,6 +231,7 @@ def props():
     g=d['wallTile']=Img(24,WALL,VELLUM); g.rect(0,0,24,2,BARK); g.rect(0,2,24,1,INK); g.rect(0,31,24,1,INK); g.rect(0,32,24,1,PINE); g.rect(0,33,24,8,OAK); g.rect(0,33,1,8,BARK); g.rect(0,40,24,1,BARK); g.rect(0,41,24,1,INK)
     g=d['floorTile']=Img(32,16,BARK); g.rect(0,7,32,1,WALNUT); g.rect(0,15,32,1,WALNUT); g.rect(8,0,1,7,WALNUT); g.rect(24,8,1,7,WALNUT)
     for p,k in WEAVE.items(): c={'meeting':STONE,'break':VELLUM,'dev':HOODIE}.get(p) or TINT[p][1]; g=d['room.'+p]=Img(16,8,c); g.rect(3,2,3,1,k); g.rect(11,6,3,1,k); d['level.'+p]=level(c) # carpets, seen from above
+    d['level.dev']=cellar(FLOOR,TINT['other'][1],WALNUT,OAK,PINE,STONE,INK); d['earth']=earth(WALNUT,BARK)
     for p in PHASES: d['skyTile.'+p]=sky(p); d['window.'+p]=on_wall(26,lambda g: window(g,p),WALL)
     g=d['ground']=Img(48,10,STONE); g.rect(0,0,48,1,INK); g.rect(0,4,48,1,TINT['other'][1]); g.rect(0,5,48,5,TINT['other'][1]); g.rect(12,1,1,3,TINT['other'][1]); g.rect(36,1,1,3,TINT['other'][1])
     d['lift']=elevator(22,FLOOR,INK,WALNUT,OAK,PINE,PAPER,BARK,PAPER) # panelled wood

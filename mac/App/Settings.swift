@@ -196,7 +196,7 @@ private struct StaffPage: View {
             Check(label: "Use models on this Mac", hint: local ? "They cost nothing, and nothing leaves this Mac." : "No model found on this Mac. Install Ollama from ollama.com and download a model with it. It shows up here by itself.", on: d.local && local, disabled: !local) { help("local", $0) }
             Check(label: "Use my other providers too", hint: "They choose by themselves\(offer.isEmpty ? "" : " among: \(offer.map { "\($0.label) (\($0.models.count))" }.joined(separator: ", "))"). Whoever they pick sees the task and your code. Untick single models under Providers.", on: d.elsewhere) { help("elsewhere", $0) }
             Outcome(store, "help")
-        }.field("Helpers", hint: "Agents you start here can hand suitable work to helpers.")
+        }.field("Helpers", hint: "Helpers cost extra, so agents you start here are told to use one only when a task really needs it.")
         VStack(alignment: .leading, spacing: 8) {
             Drop(label: "Auto-compact window", options: [0, 200_000, 400_000, 600_000, 800_000, 1_000_000].map { (String($0), $0 == 0 ? "Let the tool decide" : "\(count(Double($0))) tokens") }, value: String(s.compactWindow)) { store.save("compact", ["compactWindow": Int($0) ?? 0], done: "Saved. New agents get it.") }.frame(maxWidth: 340)
             Outcome(store, "compact")

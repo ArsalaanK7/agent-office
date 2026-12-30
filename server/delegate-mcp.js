@@ -7,7 +7,7 @@ const { AGENT_OFFICE_URL: url, AGENT_OFFICE_SECRET: secret, AGENT_OFFICE_MODELS:
 const out = m => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', ...m }) + '\n');
 const TOOL = {
   name: 'delegate',
-  description: `Hand one self-contained task to a helper in this folder and wait for its answer. Models: ${models}.`,
+  description: `Hand one self-contained task to a helper in this folder and wait for its answer. It costs extra, so only for work that really needs it. Models: ${models}.`,
   inputSchema: { type: 'object', properties: { task: { type: 'string', description: 'Everything the helper needs to know' }, model: { type: 'string', enum: models.split(', ') } }, required: ['task', 'model'] },
 };
 

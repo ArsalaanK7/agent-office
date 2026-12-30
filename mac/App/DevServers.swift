@@ -27,6 +27,7 @@ struct ServersTab: View {
                 HStack(alignment: .firstTextBaseline, spacing: 18) {
                     Text(items == nil ? (error.isEmpty ? "Looking" : "") : "Programs on this Mac that wait for connections").font(reading(16))
                     Spacer(minLength: 0)
+                    if !all.isEmpty { Button("Ask an agent") { ask(here + yours + (others || here.isEmpty && yours.isEmpty ? rest : [])) }.buttonStyle(.quiet).help("Ask about all the programs shown here") }
                     Button("Look again") { Task { await read() } }.buttonStyle(.quiet)
                 }
                 Outcome(error, bad: true)
@@ -49,6 +50,12 @@ struct ServersTab: View {
             if now != items { items = now }
             error = ""
         } catch { if !Task.isCancelled { self.error = error.localizedDescription } }
+    }
+    // Opens the usual sheet; an agent gets it only when the user presses Send there.
+    private func ask(_ list: [Listener]) {
+        let text = list.map { x in ["Port \(x.port): \(x.name)", "process \(x.pid)", x.folder.isEmpty ? "" : "folder \(x.folder)", x.from.isEmpty ? "" : "started in \(x.from)", x.open ? "other computers can reach it" : "", "command: \(x.command)"].filter { !$0.isEmpty }.joined(separator: "\n  ") }.joined(separator: "\n\n")
+        let one = list.count == 1 ? list.first : nil
+        store.sheet = .hand(Hand(title: one.map { "Ask about port \($0.port)" } ?? "Ask about these programs", text: text, say: "What \(one == nil ? "are these programs" : "is this program") doing, and do I still need \(one == nil ? "them" : "it")? Only look: do not stop or change anything.", folder: one.map(\.folder).flatMap { $0.isEmpty ? nil : $0 } ?? place.folder))
     }
     private func stop(_ x: Listener, force: Bool = false) {
         asking = ""; notes[x.id] = nil
@@ -76,6 +83,7 @@ struct ServersTab: View {
                     Hint(x.stop.isEmpty ? x.why : "")
                 }.fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
                 Button("Open") { if let url = URL(string: "http://localhost:\(x.port)") { NSWorkspace.shared.open(url) } }.buttonStyle(.pixel(.plain, small: true)).accessibilityLabel("Open port \(x.port) in the browser")
+                Button("Ask") { ask([x]) }.buttonStyle(.pixel(.plain, small: true)).help("Ask an agent about it").accessibilityLabel("Ask an agent about \(x.name) on port \(x.port)")
                 if !x.stop.isEmpty && asking != x.id { Button("Stop") { asking = x.id }.buttonStyle(.pixel(.plain, small: true)).accessibilityLabel("Stop \(x.name) on port \(x.port)") }
             }
             if asking == x.id {

@@ -29,17 +29,12 @@ export function offerOf(providers, { local, elsewhere }, own) {
   return out.filter((m, i) => out.findIndex(x => x.model === m.model) === i);
 }
 
-// How every agent is asked to answer. The user can change both texts in Settings.
-export const TOLD = `Your last message is shown in a small box the user glances at. Keep it under 80 words, in Markdown, in this order, and leave out what does not apply:
-- **Status:** one line, done, blocked or in progress, and the result.
-- **Needs you:** each question or decision the user has to answer.
-- **Next:** the next step.
-Do not retell your steps. Give detail only when asked.`;
-export const HANDOFF = `Delegation: split off work that does not need your full context or judgement, and check what comes back. Give small, mechanical work to the cheapest suitable helper, and choose the helper yourself.`;
+// What agents are told is about keeping costs down and nothing else. The user can change both texts in Settings.
+export const TOLD = `Keep costs down: read only what the task needs, do not repeat work, and stop when it is done. Your last message is shown in a small box, so keep it under 80 words, in Markdown: the result first, then anything the user has to answer. Do not retell your steps. Give detail only when asked.`;
+export const HANDOFF = `Helpers: do the work yourself. A subagent starts from nothing, reads everything again and costs extra. Start one only when the task really needs it: the user or a skill you were given asks for it, or a large part stands on its own and a cheaper model can do it for clearly less. Never start one to search, to read a few files, for a small edit or for a second look at your own work. Start one at a time, and say exactly what to do and what to return.`;
 
 // Two agents in one copy of a repository overwrite each other. The app only warns; making a worktree is the agent's own business.
-export const WORKTREE = `Worktrees: other agents may work in this repository at the same time. Before you change files here, look with "git worktree list" and "git status". If someone else is at work in this copy, or it holds changes that are not yours, make a git worktree of your own on a new branch, do all your work there, and name both in your last message.`;
-export const SHARED = 'Another agent is working in this copy of the repository right now, so start with a worktree of your own.';
+export const SHARED = 'Another agent is working in this copy of the repository right now. Before you change files, make a git worktree of your own on a new branch, do all your work there, and name both in your last message.';
 export const MOVE = `Another agent is working in this same copy of the repository, so the two of you can overwrite each other. Make a git worktree of your own on a new branch, bring only your own changes along, and go on there. Leave the other agent's changes as they are. If you cannot tell whose a change is, stop and ask me.`;
 
 // The model an errand of the app's own goes to unless the user picked one: small, and the cheapest kind of small first.
@@ -51,13 +46,13 @@ export function cheapest(providers) {
   return all.sort((a, b) => rank(a) - rank(b))[0] || null;
 }
 
+// Every agent gets `words`, also one without a cheaper helper or another model to turn to: its own tool may still offer it subagents.
 export function noteOf({ cheaper }, offer = [], words = HANDOFF) {
-  if (!cheaper && !offer.length) return '';
   const by = new Map();
   for (const m of offer) by.set(m.provider, [...(by.get(m.provider) || []), `${m.key} (${m.tier === 'local' ? 'on this Mac, free' : m.tier})`]);
   return [
     words,
-    cheaper && 'For helpers from your own model maker, use your own subagent tool with a cheaper model.',
-    offer.length && `You also have these models through the delegate tool, which takes a task and one model. Decide yourself whether to use any, and which: ${[...by.values()].flat().join(', ')}.`,
+    cheaper && 'If you do need a helper from your own model maker, use your own subagent tool with a cheaper model.',
+    offer.length && `If another model suits that part better, the delegate tool takes a task and one of these: ${[...by.values()].flat().join(', ')}.`,
   ].filter(Boolean).join(' ');
 }

@@ -109,15 +109,15 @@ function add(out, b, o) {
 function tile(items, w, h, cost, last, most = LINES) {
   const nx = Math.max(1, Math.min(most, Math.round((w + GAP) / STEP[0]))), ny = Math.max(1, Math.min(most, Math.round((h + GAP) / STEP[1]))), memo = new Map();
   const line = (i, n, full) => Math.round((i * (full + GAP)) / n), size = (k, n, full) => Math.floor((k * (full + GAP)) / n) - GAP;
-  const sums = [0];
-  for (const it of items) sums.push(sums.at(-1) + it.need);
-  const one = (i, a, b) => ({ cost: cost(items[i], size(a, nx, w), size(b, ny, h)) });
+  const sums = [0], byId = new Map(items.map((it) => [it.id, it])), solid = items.filter((it) => !it.empty);
+  for (const it of solid) sums.push(sums.at(-1) + it.need);
+  const one = (it, a, b) => ({ id: it.id, cost: cost(it, size(a, nx, w), size(b, ny, h)) });
   const solve = (i, j, a, b) => {
     const key = ((i * 64 + j) * 512 + a) * 512 + b;
     let best = memo.get(key);
     if (best) return best;
     best = { cost: Infinity };
-    if (j - i === 1) best = one(i, a, b);
+    if (j - i === 1) best = one(solid[i], a, b);
     else if (size(a, nx, w) * size(b, ny, h) > 0.5 * (sums[j] - sums[i])) {
       const all = sums[j] - sums[i], share = (k) => (sums[k] - sums[i]) / all;
       let ks = Array.from({ length: j - i - 1 }, (_, n) => i + 1 + n);
@@ -130,7 +130,7 @@ function tile(items, w, h, cost, last, most = LINES) {
           const p = down ? solve(i, k, a, at) : solve(i, k, at, b);
           if (p.cost >= Math.min(best.cost, HUGE)) continue; // what does not fit is not worth a closer look
           const q = down ? solve(k, j, a, b - at) : solve(k, j, a - at, b);
-          if (p.cost + q.cost < best.cost) best = { cost: p.cost + q.cost, k, down, at, n, p, q };
+          if (p.cost + q.cost < best.cost) best = { cost: p.cost + q.cost, down, at, n, p, q };
         }
       }
     }
@@ -138,35 +138,60 @@ function tile(items, w, h, cost, last, most = LINES) {
     return best;
   };
   // The cuts on screen stay while they are nearly as good as the best ones. One gives way a little where a box has outgrown its place.
-  const again = (t, i, j, a, b) => {
-    if (j - i === 1) return one(i, a, b);
+  const again = (t, a, b) => {
+    if (t.id !== undefined) return one(byId.get(t.id), a, b);
     const n = t.down ? b : a, was = Math.round((t.at * n) / t.n);
     let best = { cost: Infinity };
-    for (const d of [0, 1, -1, 2, -2]) {
+    for (const d of [0, 1, -1]) {
       const at = was + d;
       if (at < 1 || at >= n) continue;
-      const p = t.down ? again(t.p, i, t.k, a, at) : again(t.p, i, t.k, at, b), q = p.cost >= HUGE ? p : t.down ? again(t.q, t.k, j, a, b - at) : again(t.q, t.k, j, a - at, b), cost = p.cost + q.cost;
-      if (cost < best.cost) best = { cost, k: t.k, down: t.down, at, n, p, q };
+      const p = t.down ? again(t.p, a, at) : again(t.p, at, b), q = p.cost >= HUGE ? p : t.down ? again(t.q, a, b - at) : again(t.q, a - at, b), cost = p.cost + q.cost;
+      if (cost < best.cost) best = { cost, down: t.down, at, n, p, q };
       if (best.cost < HUGE) break;
     }
     return best;
   };
-  let tree = solve(0, items.length, nx, ny), kept = false;
-  if (last) { const old = again(last, 0, items.length, nx, ny); if (old.cost < tree.cost + 0.3 * w * h) { tree = old; kept = true; } }
+  // Those cuts with one more box in them, which takes the place of an empty one or part of the place of another, wherever that
+  // costs least, so that the others stay where they are.
+  const add = (t, it) => {
+    const own = { id: it.id }, here = t ? leaves(t) : [], put = (id, what) => change(t, (l) => (l.id === id ? what(l) : l));
+    let best = { cost: HUGE };
+    const attempt = (next) => { const { cost } = again(next, nx, ny); if (cost < best.cost) best = { cost, next }; };
+    for (const id of here) if (byId.get(id).empty) attempt(put(id, () => own));
+    if (!best.next) for (const id of here) for (const down of [false, true]) for (const at of [2, 3, 1]) attempt(put(id, (l) => ({ down, at, n: 4, p: l, q: own })));
+    return best;
+  };
+  // Those cuts with the boxes that are here now, or null. Who left gives its place to its neighbour. If one has outgrown its
+  // place by far, that one moves.
+  const follow = (t) => {
+    t = change(t, (l) => (byId.has(l.id) ? l : null));
+    for (const it of solid) if (!t || !leaves(t).includes(it.id)) { t = add(t, it).next; if (!t) return null; }
+    if (again(t, nx, ny).cost < HUGE) return t;
+    return solid.map((it) => add(change(t, (l) => (l.id === it.id ? null : l)), it)).reduce((x, y) => (y.cost < x.cost ? y : x)).next ?? null;
+  };
+  let tree = solve(0, solid.length, nx, ny), kept = false;
+  const old = last && follow(last);
+  if (old) { const now = again(old, nx, ny); if (now.cost < tree.cost + 0.6 * w * h) { tree = now; kept = true; } }
   if (tree.cost >= HUGE) return { cost: tree.cost };
   // The item with `corner` ends up bottom left: a cut that holds it swaps its halves if need be. Sizes, so costs, stay the same.
-  const corner = items.findIndex((it) => it.corner);
-  const rects = [], put = (t, i, j, a0, b0, a1, b1) => {
-    if (j - i === 1) rects[i] = { x: line(a0, nx, w), y: line(b0, ny, h), w: line(a1, nx, w) - GAP - line(a0, nx, w), h: line(b1, ny, h) - GAP - line(b0, ny, h) };
-    else {
-      const has = corner >= i && corner < j, swap = has && (corner < t.k) === t.down, from = t.down ? b0 : a0, to = t.down ? b1 : a1, mid = swap ? to - t.at : from + t.at;
-      const [pa, pz] = swap ? [mid, to] : [from, mid], [qa, qz] = swap ? [from, mid] : [mid, to];
-      if (t.down) { put(t.p, i, t.k, a0, pa, a1, pz); put(t.q, t.k, j, a0, qa, a1, qz); }
-      else { put(t.p, i, t.k, pa, b0, pz, b1); put(t.q, t.k, j, qa, b0, qz, b1); }
-    }
+  const corner = items.find((it) => it.corner)?.id;
+  const rects = new Map(), put = (t, a0, b0, a1, b1) => {
+    if (t.id !== undefined) return rects.set(t.id, { x: line(a0, nx, w), y: line(b0, ny, h), w: line(a1, nx, w) - GAP - line(a0, nx, w), h: line(b1, ny, h) - GAP - line(b0, ny, h) });
+    const first = leaves(t.p).includes(corner), swap = (first || leaves(t.q).includes(corner)) && first === t.down, from = t.down ? b0 : a0, to = t.down ? b1 : a1, mid = swap ? to - t.at : from + t.at;
+    const [pa, pz] = swap ? [mid, to] : [from, mid], [qa, qz] = swap ? [from, mid] : [mid, to];
+    if (t.down) { put(t.p, a0, pa, a1, pz); put(t.q, a0, qa, a1, qz); }
+    else { put(t.p, pa, b0, pz, b1); put(t.q, qa, b0, qz, b1); }
   };
-  put(tree, 0, items.length, 0, 0, nx, ny);
+  put(tree, 0, 0, nx, ny);
   return { cost: tree.cost, tree, rects, kept };
+}
+// A tree of cuts: a box { id }, or { down, at, n, p, q }, cut after `at` of its n lines with p before the cut and q after it.
+const leaves = (t) => (t.id !== undefined ? [t.id] : [...leaves(t.p), ...leaves(t.q)]);
+// Every box of the tree turned into what f says, null to take it out.
+function change(t, f) {
+  if (t.id !== undefined) return f(t);
+  const p = change(t.p, f), q = change(t.q, f);
+  return p && q ? { ...t, p, q } : p ?? q;
 }
 const HUGE = 1e7;
 // Bare floor and awkward shapes cost, and a box that is too small costs more than anything else.
@@ -243,8 +268,8 @@ function folderBox(f, o, alone) {
   };
 }
 function providerBox(r, o) {
-  const alone = r.folders.length === 1, boxes = r.folders.map((f) => folderBox(f, o, alone)), memo = new Map(), names = boxes.map((b) => b.id).join('|');
-  const last = o.last?.[r.id]?.names === names ? o.last[r.id].tree : null, side = alone ? 1 : PAD;
+  const alone = r.folders.length === 1, boxes = r.folders.map((f) => folderBox(f, o, alone)), memo = new Map();
+  const last = o.last?.[r.id]?.tree, side = alone ? 1 : PAD;
   const fill = (w, h) => {
     const key = w * 4096 + h;
     if (!memo.has(key)) memo.set(key, w - 2 * side < o.minRoom || h < o.head + o.box.boss.h ? { cost: HUGE * (100 + Math.max(0, o.minRoom - w) + Math.max(0, o.box.boss.h - h)) } : tile(boxes, w - 2 * side, h - o.head - side, (b, a, c) => b.cost(a, c), last));
@@ -258,8 +283,8 @@ function providerBox(r, o) {
       out.boxes.push({ id: r.id, kind: 'room', provider: r.provider, ...b });
       out.signs.push({ id: r.id, kind: 'room', room: r.id, provider: r.provider, name: r.name, inner: alone ? r.folders[0].provider : null, more: r.more ?? 0, text: alone ? r.folders[0].name : '', x: b.x, y: b.y, w: b.w, h: o.head });
       if (!rects) return false;
-      out.cuts[r.id] = { names, tree };
-      return boxes.map((f, i) => f.put(out, { ...rects[i], x: rects[i].x + b.x + side, y: rects[i].y + b.y + o.head }, r.id)).every(Boolean);
+      out.cuts[r.id] = { tree };
+      return boxes.map((f) => { const at = rects.get(f.id); return f.put(out, { ...at, x: at.x + b.x + side, y: at.y + b.y + o.head }, r.id); }).every(Boolean);
     },
   };
 }
@@ -349,20 +374,17 @@ const roomy = (line, w, o) => {
 const sofas = (rest, o) => seats(rest.flatMap((f) => f.people), 'rest', { w: Math.max(o.box.rest.w, Math.min(o.minRoom, o.box.rest.w + 14)), h: o.tag2 + o.box.rest.h });
 const moreOf = (rest) => sum(rest, (f) => f.more ?? 0);
 
-// A room that just emptied stays as bare floor, so that the others do not move. It goes when the picture is cut anew
-// anyway: a new room, another scale or window.
-function held(items, o) {
-  const was = o.last?.top?.rooms, now = new Map(items.map((i) => [i.id, i]));
-  if (o.all || !was || items.some((i) => !was.some((r) => r.id === i.id))) return items;
-  return was.map((r) => now.get(r.id) ?? emptyBox(r, o));
-}
+// A room that emptied stays as bare floor, so that the others do not move. It goes when a new room takes its place, when there
+// is no space for it any more, or when the picture is cut anew.
+const held = (items, o) => [...items, ...(o.all ? [] : o.last?.top?.rooms ?? []).filter((r) => !items.some((i) => i.id === r.id)).map((r) => emptyBox(r, o))];
 function emptyBox({ id, provider, name }, o) {
   const box = sharedBox(id, [], ['plant', 'shelf'], 0, o, 0.35);
-  return { ...box, provider, name, put(out, b) { const ok = box.put(out, b); Object.assign(out.boxes.at(-1), { provider }); Object.assign(out.signs.at(-1), { provider, name, button: false }); return ok; } };
+  return { ...box, provider, name, empty: true, put(out, b) { const ok = box.put(out, b); Object.assign(out.boxes.at(-1), { provider }); Object.assign(out.signs.at(-1), { provider, name, button: false }); return ok; } };
 }
 
 export function office(crew, o) {
-  const out = arrange(crew, o);
+  let out = arrange(crew, o);
+  if (!out.ok && out.empties) out = arrange(crew, { ...o, last: { ...o.last, top: { ...o.last.top, rooms: [] } } });
   return out.ok || !o.last ? out : arrange(crew, { ...o, last: null });
 }
 function arrange(crew, given) {
@@ -372,13 +394,14 @@ function arrange(crew, given) {
     ...(o.all ? [] : [sharedBox('dev', [], DEV, 0, o, 0.6), sharedBox('desk', seats(['desk'], 'desk', o.box.desk), ['plant', 'shelf'], 0, o, 0.8)]),
     ...(o.all && !crew.rest.length ? [] : [sharedBox('break', sofas(crew.rest, o), [...new Set([...o.breakProps, 'shelf'])], moreOf(crew.rest), o, 0.35)]),
   ];
-  const items = held(own, o), w = o.w - 2 * EDGE, h = o.h - o.wall - 2 * EDGE, need = sum(items, (i) => i.need), names = items.map((i) => i.id).join('|');
-  const out = { w: o.w, h: o.h, ok: false, need: need / (w * h), boxes: [], workers: [], tables: [], signs: [], props: o.wall ? wallProps(o) : [], cuts: {} };
+  const items = held(own, o), w = o.w - 2 * EDGE, h = o.h - o.wall - 2 * EDGE, need = sum(own, (i) => i.need);
+  const out = { w: o.w, h: o.h, ok: false, empties: items.length > own.length, need: need / (w * h), boxes: [], workers: [], tables: [], signs: [], props: o.wall ? wallProps(o) : [], cuts: {} };
   if (h < 1 || need > 1.05 * w * h) return out;
-  const { cost, tree, rects, kept } = tile(items, w, h, (it, a, b) => it.cost(a, b), o.last?.top?.names === names ? o.last.top.tree : null, 20);
+  const { cost, tree, rects, kept } = tile(items, w, h, (it, a, b) => it.cost(a, b), o.last?.top?.tree, 20);
   if (cost >= HUGE) return out;
-  out.cuts.top = { names, tree, rooms: items.map(({ id, provider, name }) => ({ id, provider, name })) };
-  out.ok = items.map((it, i) => it.put(out, { ...rects[i], x: rects[i].x + EDGE, y: rects[i].y + o.wall + EDGE })).every(Boolean);
+  const here = items.filter((it) => rects.has(it.id)); // not an empty one that a new room took the place of
+  out.cuts.top = { tree, rooms: here.map(({ id, provider, name }) => ({ id, provider, name })) };
+  out.ok = here.map((it) => { const at = rects.get(it.id); return it.put(out, { ...at, x: at.x + EDGE, y: at.y + o.wall + EDGE }); }).every(Boolean);
   out.cost = cost / (w * h); out.kept = kept;
   return out;
 }
@@ -401,13 +424,14 @@ function decorate(cell, o) {
   return fits.map((p, i) => { const g = Math.floor(space / (fits.length - i + 1)); space -= g; x += g; const at = { ...p, x }; x += p.w; return at; });
 }
 
-// Floors from the ground up, each a row of cells. A folder is one cell with its teams in a line: the manager at the left,
+// Floors from the bottom up, each a row of cells. The lowest is the basement, under the street: the developer room.
+// A folder is one cell with its teams in a line: the manager at the left,
 // its employees to its right. Folders of one provider share a floor as long as they fit.
 export function tower(crew, given) {
   const o = withDeveloper(given);
   const { boss, helper, plus, desk, rest, meet } = o.box, side = o.lift + 3, full = o.w - 2 * EDGE - side, tall = Math.max(o.floor, boss.h, helper.h, rest.h + o.tag2 - o.tag, meet.h + o.tag2 - o.tag, desk.h); // names in two lines reach down into the room
-  const pitch = tall + o.head + o.tag, street = o.size.ground[1], roof = EDGE + o.size.roof[1];
-  const least = (id) => sum(musts(id, o), (p) => p.w + AIR) + AIR, deskW = desk.w + least('desk') + 3 * AIR, devW = Math.max(o.minRoom, least('dev') + o.size.rack[0] + AIR), breakW = Math.max(o.minRoom, least('break') + rest.w + AIR);
+  const pitch = tall + o.head + o.tag, under = o.all ? 0 : 1, low = under * (tallest(musts('dev', o)) + o.head), street = under ? 1 : o.size.ground[1], roof = EDGE + o.size.roof[1]; // low: the least height of the basement; street: what shows below it
+  const least = (id) => sum(musts(id, o), (p) => p.w + AIR) + AIR, deskW = desk.w + least('desk') + 3 * AIR, breakW = Math.max(o.minRoom, least('break') + rest.w + AIR);
   const breakNames = [...o.breakProps, 'window'], upstairs = breakNames.filter((k) => k !== 'snackbar'), [plant] = musts('meeting', o);
 
   const teamCells = (t, inner) => { // a team too long for a floor goes on upstairs
@@ -418,13 +442,12 @@ export function tower(crew, given) {
   };
   const build = (inner) => {
     const floors = [], couch = sofas(crew.rest, o), perSofa = (w) => Math.max(0, Math.floor((w - AIR) / ((couch[0]?.w ?? rest.w) + AIR)));
-    // On the ground: the front desk, then the developer room and the break room as far as they fit. The rest goes upstairs.
-    const front = Math.min(inner, Math.max(deskW, o.minRoom)), dev = { id: 'dev', kind: 'shared', w: devW, blocks: musts('dev', o), names: DEV }, low = !o.all && front + devW + 2 <= inner && (front + devW + breakW + 2 <= inner || front + breakW + 1 > inner);
-    const beside = inner - front - 1 - (low ? devW + 1 : 0), wide = !o.all && beside >= breakW, first = wide ? beside : inner, [bar, green] = musts('break', o), here = perSofa(first - least('break') + AIR);
-    if (!o.all) floors.push([{ id: 'desk', kind: 'shared', w: front, blocks: seats(['desk'], 'desk', desk) }, ...(low ? [dev] : [])]);
-    if (!o.all || couch.length) { const cell = { id: 'break', kind: 'shared', w: first, blocks: [bar, ...couch.slice(0, here), green], names: breakNames }; if (wide) floors[0].push(cell); else floors.push([cell]); }
+    // At street level: the front desk, and the break room if it fits. The rest goes upstairs.
+    const front = Math.min(inner, Math.max(deskW, o.minRoom)), beside = inner - front - 1, wide = !o.all && beside >= breakW, first = wide ? beside : inner, [bar, green] = musts('break', o), here = perSofa(first - least('break') + AIR);
+    if (under) floors.push([{ id: 'dev', kind: 'shared', w: inner, text: 'Basement', blocks: musts('dev', o), names: DEV }], [{ id: 'desk', kind: 'shared', w: front, blocks: seats(['desk'], 'desk', desk) }]);
+    if (!o.all || couch.length) { const cell = { id: 'break', kind: 'shared', w: first, blocks: [bar, ...couch.slice(0, here), green], names: breakNames }; if (wide) floors[1].push(cell); else floors.push([cell]); }
     for (const some of chunks(couch.slice(here), Math.max(1, perSofa(inner)))) floors.push([{ id: 'break', kind: 'shared', w: inner, blocks: some, names: upstairs }]);
-    const meets = pack([...(o.all || low ? [] : [dev]), ...crew.meetings.map((m) => { const t = meeting(m, o); return { ...t, id: 'meeting', table: m.id, kind: 'shared', meeting: t, w: Math.min(inner, Math.max(t.w + 2 * AIR, o.minRoom)) }; })], inner, 1);
+    const meets = pack(crew.meetings.map((m) => { const t = meeting(m, o); return { ...t, id: 'meeting', table: m.id, kind: 'shared', meeting: t, w: Math.min(inner, Math.max(t.w + 2 * AIR, o.minRoom)) }; }), inner, 1);
     if (crew.meetings.length) { // its plant stands beside a table or, where no floor has room for it, on one of its own
       const green = plant.w + 2 * AIR, row = meets.find((r) => r.at(-1).meeting && width(r, 1) + green <= inner);
       if (row) { row.at(-1).w += green; row.at(-1).plant = true; } else meets.push([{ id: 'meeting', kind: 'shared', w: inner, blocks: [plant], names: ['plant', 'shelf'] }]);
@@ -449,17 +472,17 @@ export function tower(crew, given) {
     return floors;
   };
   // Only as wide as the crew needs: some sky stays beside the tower. Wider only when that saves floors that do not fit.
-  const slim = Math.min(full, Math.max(2 * o.minRoom + 1, deskW + devW + breakW + 2 <= full ? deskW + devW + breakW + 2 : 0, Math.floor(full * (o.all ? 1 : 0.86))));
-  const high = (n) => street + n * pitch;
+  const slim = Math.min(full, Math.max(2 * o.minRoom + 1, Math.floor(full * (o.all ? 1 : 0.86))));
+  const high = (n) => street + low + (n - under) * pitch;
   let inner = slim, floors = build(inner);
   if (high(floors.length) + roof > o.h || crew.rooms.some((r) => floors.filter((f) => f[0].room === r.id).length > 1)) { const more = build(full); if (more.length < floors.length) { inner = full; floors = more; } }
 
-  const ok = high(floors.length) <= o.h, h = Math.max(o.h, high(floors.length) + (ok ? 0 : roof)), w = inner + side, left = Math.floor((o.w - w) / 2), ground = h - street;
-  const out = { w: o.w, h, ok, need: high(floors.length) / o.h, boxes: [], floors: {}, lifts: [], workers: [], tables: [], signs: [], props: [], cuts: {} };
+  const ok = high(floors.length) <= o.h, h = Math.max(o.h, high(floors.length) + (ok ? 0 : roof)), w = inner + side, left = Math.floor((o.w - w) / 2), cellar = under * Math.max(low, Math.min(o.floor + o.head, o.h - street - (floors.length - under) * pitch)), ground = h - street - cellar; // as high as a floor when there is height left
+  const out = { w: o.w, h, ground, ok, need: high(floors.length) / o.h, boxes: [], floors: {}, lifts: [], workers: [], tables: [], signs: [], props: [], cuts: {} };
   const named = new Map(); // room -> its lowest floor, which has the button to maximise it
   for (const row of floors) for (const id of new Set(row.map((c) => c.room ?? c.id))) out.floors[id] = (out.floors[id] ?? 0) + 1;
   floors.forEach((cells, n) => {
-    const base = ground - n * pitch, y = base - tall, top = y - o.tag - o.head;
+    const below = n < under, base = below ? ground + cellar : ground - (n - under) * pitch, top = below ? ground : base - pitch, y = below ? top + o.head : base - tall;
     out.lifts.push({ x: left + 1, y: base - o.floor, w: o.lift, h: o.floor });
     let extra = inner - width(cells, 1), x = left + side - 1;
     cells.forEach((c, i) => {
@@ -468,14 +491,14 @@ export function tower(crew, given) {
       const { id, kind, provider } = c, room = c.room ?? id, next = cells[i + 1], last = !next || (next.room ?? next.id) !== room, start = cells[i - 1]?.room !== room; // start: its first box on this floor
       if (!named.has(room)) named.set(room, n);
       const first = last && named.get(room) === n;
-      out.boxes.push({ id, kind, room: c.room, provider, x, y: top, w: c.w, h: tall + o.tag + o.head, floor: y, first: !i });
+      out.boxes.push({ id, kind, room: c.room, provider, x, y: top, w: c.w, h: base - top, floor: y, first: !i });
       out.signs.push({ id: kind === 'folder' && (start || first) ? room : id, kind: kind === 'folder' && !start && !first ? 'folder' : 'room', room: c.room, provider, name: c.name, inner: provider, text: c.text ?? '', bare: kind === 'folder' && !start, button: first, more: first ? crew.rooms.find((r) => r.id === room)?.more ?? (id === 'break' ? moreOf(crew.rest) : id === 'meeting' ? crew.tables ?? 0 : 0) : 0, x, y: top, w: c.w, h: o.head });
       if (c.meeting) {
         const green = c.plant ? plant.w + 2 * AIR : 0;
         c.meeting.put(out, x, base - c.meeting.h, c.w - green);
         if (green) out.props.push({ ...plant, x: x + c.w - green + AIR, y: base - plant.h });
       }
-      else if (c.names) { for (const b of furnish(roomy(c.blocks, c.w, o), c.names, o, 0, c.w, o.floor, 3, new Set(c.blocks.map((b) => b.name).filter((k) => ONE.includes(k))))) add(out, { ...b, x: x + b.x, y: WALL.includes(b.name) ? base - o.floor : base - b.h }, o); }
+      else if (c.names) { for (const b of furnish(roomy(c.blocks, c.w, o), c.names, o, 0, c.w, below ? base - y : o.floor, below ? 6 : 3, new Set(c.blocks.map((b) => b.name).filter((k) => ONE.includes(k))))) add(out, { ...b, x: x + b.x, y: !WALL.includes(b.name) ? base - b.h : below ? y : base - o.floor }, o); }
       else {
         let at = x;
         for (const t of c.teams ?? [{ blocks: c.blocks, w: Math.min(c.w, desk.w + 2 * AIR) }]) {
@@ -490,7 +513,7 @@ export function tower(crew, given) {
       x += c.w + 1;
     });
   });
-  out.building = { x: left, y: ground - floors.length * pitch, w, h: floors.length * pitch };
+  out.building = { x: left, y: ground - (floors.length - under) * pitch, w, h: (floors.length - under) * pitch + cellar };
   return out;
 }
 
@@ -536,16 +559,16 @@ function squeeze(crew, gone, o, floors) {
 // smallest scale is too large, first the wall goes, then people are left out by the rules above, and only then the scene
 // grows past the window. setup(scale) gives `o`. The scale in use is kept until the next one up fits with room to spare.
 export function fit(world, crew, base, setup, { step = 1, all = false, last = null } = {}) {
-  const { w: desk } = setup(base).box.boss, high = Math.min(Math.round(base * 1.5), Math.floor(240 / desk)), low = Math.min(base, Math.ceil(90 / desk / step) * step); // a manager's desk is 90 to 240 pixels wide
+  const { lift, box: { boss: { w: desk } } } = setup(base), high = Math.min(Math.round(base * 1.5), Math.floor(240 / desk)), low = Math.min(base, Math.ceil((lift ? 80 : 90) / desk / step) * step); // a manager's desk is 90 to 240 pixels wide, or 80 in the tower, where floors on floors need the height
   const lay = (s, who, more) => { const o = { ...setup(s), all, last: last?.s === s ? last.cuts : null, ...more }; return { s, o, crew: who, ...world(who, o) }; };
-  const wide = (o) => o.w >= 4 * (EDGE + PAD) + (o.lift ?? 0) + Math.max(o.minRoom, crew.meetings.length && o.size.table[0], ...Object.values(o.box).map((b) => b.w));
+  const wide = (o) => o.w >= 4 * (EDGE + PAD) + (o.lift ?? 0) + Math.max(o.minRoom, crew.meetings.length && o.size.table[0], o.lift && !all ? sum(musts('dev', withDeveloper(o)), (p) => p.w + AIR) : 0, ...Object.values(o.box).map((b) => b.w)); // the basement is one room
   let best = null, score = Infinity;
   for (let s = high; s >= low && (!best || s >= best.top * 0.6); s -= step) {
     const o = setup(s);
     if (!wide(o) || (last && s > last.s && !lay(s, crew, { h: Math.floor(o.h * 0.9) }).ok)) continue;
     const now = lay(s, crew);
     if (!now.ok) continue;
-    const top = best?.top ?? s, points = (now.cost ?? 0) + 1 - s / top - (now.kept ? 0.35 : 0);
+    const top = best?.top ?? s, points = (now.cost ?? 0) + 1 - s / top - (now.kept ? 0.5 : 0);
     if (points < score) { best = now; score = points; }
     best.top = top;
     if (now.cost === undefined) break; // the tower looks the same at every scale

@@ -78,7 +78,7 @@ func inline(_ text: String) -> [Part] {
     for m in inside.re.matches(in: text, range: NSRange(location: 0, length: s.length)) {
         if m.range.location > from { out.append(Part(kind: .text, text: s.substring(with: NSRange(location: from, length: m.range.location - from)))) }
         let g = groups(m, s)
-        out.append(g[1].map { Part(kind: .code, text: $0) } ?? g[2].map { Part(kind: .bold, text: $0) } ?? (g[6] ?? g[7]).map { Part(kind: .slanted, text: $0) } ?? g[8].map { Part(kind: .gone, text: $0) } ?? Part(kind: .link, text: (g[3] ?? g[5])!, href: (g[4] ?? g[5])!))
+        out.append(g[1].map { $0.range(of: #"^https?://[^\s<>"']+$"#, options: .regularExpression) != nil ? Part(kind: .link, text: $0, href: $0) : Part(kind: .code, text: $0) } ?? g[2].map { Part(kind: .bold, text: $0) } ?? (g[6] ?? g[7]).map { Part(kind: .slanted, text: $0) } ?? g[8].map { Part(kind: .gone, text: $0) } ?? Part(kind: .link, text: (g[3] ?? g[5])!, href: (g[4] ?? g[5])!))
         from = m.range.upperBound
     }
     if from < s.length { out.append(Part(kind: .text, text: s.substring(from: from))) }

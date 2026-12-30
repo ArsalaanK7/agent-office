@@ -4,7 +4,7 @@ from crew import PHASES, badges
 import icons, random
 from original import on_wall
 from sky import *
-from extras import SMALL, BREAK, extras
+from extras import SMALL, BREAK, cellar, earth, extras
 INK,W,PAPER,SAND='#2c3148','#ffffff','#fff6dc','#f4dfae'; WOOD,LIGHT,DEEP='#e0a060','#f6cc8c','#b06a3c'; RED,YEL,GRN,LEAF,BLU,PINK='#e0503c','#fcd048','#48b068','#8cd880','#6cb0ec','#f49cb8'
 WALL=36; FLOOR=40
 FAMILY={'anthropic':('#e04a34',['#f59a4a','#fbbf7c','#c9713a','#f2c04e']),'openai':('#ffffff',['#4cc498','#8be0b8','#2f9a86','#5cc4c8']),'google':('#dcf2ff',['#4a8ce8','#86baf4','#3468c0','#58c0e0']),
@@ -90,6 +90,7 @@ def props():
         a,b=FLOORS[p]; d['room.'+p]=r=tiled(rows,a,b); g=d['level.'+p]=Img(len(rows[0]),FLOOR,a); n=g.w; g.tile(r,0,0,n,FLOOR-12)
         g.rect(0,FLOOR-12,n,8,b); g.rect(0,FLOOR-12,n,1,mix(MAIN.get(p,DEEP),W,.35)); g.rect(0,FLOOR-4,n,1,INK); g.rect(0,FLOOR-3,n,2,LIGHT); g.rect(0,FLOOR-1,n,1,INK)
         for i in range(4,n,8): g.rect(i,FLOOR-11,1,7,a)
+    d['level.dev']=cellar(FLOOR,'#e2d8cc','#cbbdac',WOOD,WOOD,'#b4b8c4',INK); d['earth']=earth('#b98a62','#9f7450')
     g=d['wallTile']=Img(8,WALL,PAPER); g.rect(3,0,2,WALL,SAND); g.rect(0,0,8,3,'#8cc8e4'); g.rect(0,3,8,1,INK); g.rect(0,WALL-5,8,1,INK); g.rect(0,WALL-4,8,3,LIGHT); g.rect(0,WALL-1,8,1,INK)
     g=d['floorTile']=Img(16,16,'#f8dca4')
     for i,y in enumerate((0,8)): g.rect(0,y+7,16,1,'#e2ba78'); g.rect(4+8*i,y,1,7,'#e2ba78')

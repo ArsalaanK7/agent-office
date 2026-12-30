@@ -40,7 +40,7 @@ let SHARED = ["desk": "Front desk", "break": "Break room", "meeting": "Meeting r
         func light(_ r: CGRect) { if let l = t.file.phases?[phase]?.light, l.count == 4, l[3] > 0 { fill(NSColor(srgbRed: l[0] / 255, green: l[1] / 255, blue: l[2] / 255, alpha: l[3]), r) } }
 
         if isTower {
-            let b = m.building, gh = size("ground").h, ground = high - gh
+            let b = m.building, gh = size("ground").h, ground = m.ground
             let name = t.phased("skyTile", phase)
             if let sky = t.prop(name) {
                 let s = size(name), k = up(m.w, s.w) // k: one sky, so that there is one moon
@@ -49,6 +49,9 @@ let SHARED = ["desk": "Front desk", "break": "Break room", "meeting": "Meeting r
                 c.draw(sky, in: box(0, ground - s.h * k, s.w * k, s.h * k))
                 c.interpolationQuality = .none
             }
+            tile("ground", 0, ground, m.w, gh)
+            tile("earth", 0, ground + gh, m.w, high - ground - gh) // around the basement
+            light(box(0, ground, m.w, high - ground))
             // Whole pieces of roof in the middle; only the ledge runs on to the edges, so no water tank is cut in half.
             let r = size("roof"), n = b.w / max(1, r.w), start = b.x + (b.w - n * r.w) / 2, end = start + n * r.w
             if n == 0 { tile("roof", b.x, b.y - r.h, b.w, r.h) } else if let roof = t.prop("roof") {
@@ -68,9 +71,7 @@ let SHARED = ["desk": "Front desk", "break": "Break room", "meeting": "Meeting r
                 tile("level." + tileOf(r), r.x, r.y + r.h - m.o.floor, r.w, m.o.floor)
             }
             things()
-            tile("ground", 0, ground, m.w, gh)
             light(box(b.x, b.y, b.w, b.h))
-            light(box(0, ground, m.w, gh))
             for r in m.boxes {
                 let l = colour(r)
                 fill(l.dark, box(r.x, r.y, r.w, head))
@@ -86,7 +87,7 @@ let SHARED = ["desk": "Front desk", "break": "Break room", "meeting": "Meeting r
             for b in m.boxes where b.kind != .folder || !b.alone {
                 let l = colour(b)
                 fill(l.dark, box(b.x, b.y, b.w, b.kind == .folder ? tag + 1 : head))
-                frame(l.main, b)
+                frame(b.kind == .folder ? l.main.blended(withFraction: 0.5, of: l.dark) ?? l.main : l.main, b) // the same hue as the room around it, only quieter
             }
         }
         for p in m.props where p.name == "window" { put(t.phased("window", phase), p.x, p.y) }

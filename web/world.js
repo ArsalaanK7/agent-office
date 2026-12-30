@@ -71,11 +71,14 @@ export function createWorld(app) {
     const light = (x, y, w, h) => { const l = t.phases?.[phase]?.light; if (l) fill(`rgba(${l.join()})`, x, y, w, h); };
 
     if (m.isTower) {
-      const [sx, sy, sw, sh] = t.props[phased(t, 'skyTile', phase)], gh = t.props.ground[3], { building: b } = m, ground = m.h - gh, k = Math.ceil(m.w / sw); // k: one sky, so that there is one moon
+      const [sx, sy, sw, sh] = t.props[phased(t, 'skyTile', phase)], gh = t.props.ground[3], { building: b, ground } = m, k = Math.ceil(m.w / sw); // k: one sky, so that there is one moon
       stamp(ctx, t, [sx, sy, sw, 1], 0, 0, sw * k, ground); // the sky above the tile, from its top row
       ctx.imageSmoothingEnabled = fine > 1; // only the sky is ever enlarged
       stamp(ctx, t, [sx, sy, sw, sh], 0, ground - sh * k, sw * k, sh * k);
       ctx.imageSmoothingEnabled = false;
+      tile('ground', 0, ground, m.w, gh);
+      tile('earth', 0, ground + gh, m.w, m.h - ground - gh); // around the basement
+      light(0, ground, m.w, m.h - ground);
       // Whole pieces of roof in the middle; only the ledge runs on to the edges, so no water tank is cut in half.
       const [rx, ry, rw, rh] = t.props.roof, n = Math.floor(b.w / rw), start = b.x + Math.floor((b.w - n * rw) / 2), ledge = ledgeOf(t);
       if (!n) tile('roof', b.x, b.y - rh, b.w, rh);
@@ -89,9 +92,7 @@ export function createWorld(app) {
         tile('level.' + tileOf(r), r.x, r.y + r.h - floor, r.w, floor);
       }
       things();
-      tile('ground', 0, ground, m.w, gh);
       light(b.x, b.y, b.w, b.h);
-      light(0, ground, m.w, gh);
       for (const r of m.boxes) {
         const c = colour(r);
         fill(c.dark, r.x, r.y, r.w, head);
@@ -109,7 +110,7 @@ export function createWorld(app) {
       light(0, 0, m.w, m.h);
       for (const b of m.boxes) {
         const c = colour(b);
-        if (b.kind === 'folder') { if (!b.alone) { fill(c.dark, b.x, b.y, b.w, tag + 1); frame(c.main, b); } continue; }
+        if (b.kind === 'folder') { if (!b.alone) { fill(c.dark, b.x, b.y, b.w, tag + 1); frame(`color-mix(in srgb, ${c.main} 50%, ${c.dark})`, b); } continue; } // the same hue as the room around it, only quieter
         fill(c.dark, b.x, b.y, b.w, head);
         frame(c.main, b);
       }
@@ -136,7 +137,7 @@ export function createWorld(app) {
     if (g.kind === 'plus') return el('button', { type: 'button', className: 'plus' });
     if (g.kind === 'table') return el('button', { type: 'button', className: 'sign' }, el('canvas'), el('b'), el('span'), el('small'));
     const n = el('div', { className: 'sign' }, el('canvas'), el('b'), el('span'), el('small'));
-    if (g.kind === 'room') n.append(el('button', { type: 'button', className: 'begin', onclick: () => app.reviews.open() }), el('button', { type: 'button', className: 'and' }), el('button', { type: 'button', className: 'grow' }));
+    if (g.kind === 'room') n.append(el('button', { type: 'button', className: 'begin' }), el('button', { type: 'button', className: 'and' }), el('button', { type: 'button', className: 'grow' }));
     return n;
   };
   function sign(n, g, m) {
@@ -168,8 +169,10 @@ export function createWorld(app) {
     const [, , , , begin, and, grow] = n.children, crowd = room !== 'desk' && room !== 'dev' && g.button !== false && (big || app.seats.rooms.length || room !== 'break' || app.seats.rest.length);
     and.hidden = !g.more && !(big && crowd); setText(and, big ? 'Show everyone' : g.w * m.s < 400 ? `+${g.more}` : `and ${g.more} more`); and.title = big ? '' : `${g.more} more are not shown. Show this room alone`;
     grow.hidden = !crowd || (room === 'break' && !app.seats.rest.length);
-    begin.hidden = room !== 'meeting' || g.button === false || g.w * m.s < 340 || !app.reviews.any();
-    setText(begin, '+ Review'); begin.title = 'Start a review'; begin.setAttribute('aria-label', 'Start a review');
+    const rests = room === 'break', begins = rests ? 'Bring back an agent that left' : 'Start a review';
+    begin.hidden = g.button === false || !(rests || (room === 'meeting' && g.w * m.s >= 340 && app.reviews.any()));
+    setText(begin, !rests ? '+ Review' : g.w * m.s < 340 ? '+' : '+ Bring back'); begin.title = begins; begin.setAttribute('aria-label', begins);
+    begin.onclick = () => (rests ? app.panel.show('history') : app.reviews.open());
     const label = big ? 'Back to everyone' : `Show only ${g.name || roomName(room)}, with everyone in it`;
     grow.title = label; grow.setAttribute('aria-label', label); grow.classList.toggle('back', !!big);
     and.onclick = grow.onclick = () => maximise(room);
@@ -258,7 +261,7 @@ export function createWorld(app) {
       if (w.kind === 'developer') {
         at(n, w, m.s);
         if (!art) return;
-        const { size, fine = 1 } = art.sets[(art.themes[app.theme.id] ?? art.themes.original).set], [pw, ph] = size.map((v) => (v / fine) * m.s), c = n.firstChild.style; // as large as the agents' own pixels
+        const { set, fine } = art.themes[app.theme.id] ?? art.themes.original, [pw, ph] = art.sets[set].size.map((v) => (v / fine) * m.s), c = n.firstChild.style;
         c.width = pw + 'px'; c.height = ph + 'px'; c.left = Math.floor((w.w * m.s - pw) / 2) + 'px';
         return pose();
       }

@@ -107,7 +107,7 @@ test('Codex: takes the note and the delegate tool, and "auto" is accepted and sw
     let a = await when(id, 'it to finish', x => x.can.send);
     assert.deepEqual([a.status === 'error', a.permission], [false, 'auto']);
     const sent = JSON.stringify(model.last);
-    assert.match(sent, /Delegation: split off work/);
+    assert.match(sent, /Helpers: do the work yourself/);
     assert.match(sent, /delegate/);
     assert.ok((model.last.tools || []).some(t => /office/.test(JSON.stringify(t))), JSON.stringify(model.last.tools?.map(t => t.name || t.type)));
     await office.permission(id, { mode: 'ask' });

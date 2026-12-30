@@ -5,28 +5,28 @@ import SwiftUI
 
 @MainActor enum Person {
     struct Art: Decodable {
-        struct Style: Decodable { let set: String, ink: String; let ground: String?, palette: [String]?, skins: [String]?, shade: [String: String]? }
-        struct Drawings: Decodable { let size: [Int]; let fine: Int?; let shift: [Int]; let parts: [String: [String: [String]]] }
+        struct Style: Decodable { let set: String, ink: String, fine: Int, shift: [Int]; let ground: String?, palette: [String]?, skins: [String]?, shade: [String: String]? }
+        struct Drawings: Decodable { let size: [Int]; let parts: [String: [String: [String]]] }
         let order: [String], still: [String]; let themes: [String: Style]; let sets: [String: Drawings]
     }
     static let art: Art? = (try? Data(contentsOf: Bundle.main.resourceURL!.appendingPathComponent("web/developer.json"))).flatMap { try? JSONDecoder().decode(Art.self, from: $0) }
     private static var kept: [String: [CGImage]] = [:]
 
     // `second` is used by the pattern, or by a detail the art draws in it.
-    static func usesSecond(_ layer: String, _ c: Developer.Cloth) -> Bool { c.pattern != "plain" || art?.sets["crew"]?.parts[layer]?[c.kind]?.contains { $0.contains("d") } == true }
+    static func usesSecond(_ layer: String, _ c: Developer.Cloth) -> Bool { c.pattern != "plain" || art?.sets["pixel"]?.parts[layer]?[c.kind]?.contains { $0.contains("d") } == true }
 
     private static func style(_ theme: String) -> (Art, Art.Style, Art.Drawings)? {
         guard let art, let t = art.themes[theme] ?? art.themes["original"], let s = art.sets[t.set] else { return nil }
         return (art, t, s)
     }
-    // How large the person is in art units, the pixels the agents are made of.
-    static func size(_ theme: String) -> CGSize { style(theme).map { CGSize(width: Double($0.2.size[0]) / Double($0.2.fine ?? 1), height: Double($0.2.size[1]) / Double($0.2.fine ?? 1)) } ?? .zero }
-    // `pixels`: screen pixels to an art unit, for a theme of drawings. The others have one pixel to a unit.
+    // How large the person is in art units, the pixels the agents are made of. Its own are finer.
+    static func size(_ theme: String) -> CGSize { style(theme).map { CGSize(width: Double($0.2.size[0]) / Double($0.1.fine), height: Double($0.2.size[1]) / Double($0.1.fine)) } ?? .zero }
+    // `pixels`: screen pixels to an art unit, for Line Art, which is drawn in lines.
     static func frames(_ d: Developer, _ theme: String, pixels: CGFloat) -> [CGImage] {
         guard let (art, t, s) = style(theme) else { return [] }
         let key = "\(theme) \(t.ground == nil ? 1 : pixels) \(d)"
         if let f = kept[key] { return f }
-        let made = s.shift.compactMap { t.ground == nil ? paint(art, t, s, d, $0) : trace(art, t, s, d, $0, pixels / CGFloat(s.fine ?? 1)) }
+        let made = t.shift.compactMap { t.ground == nil ? paint(art, t, s, d, $0) : trace(art, t, s, d, $0, pixels / CGFloat(t.fine)) }
         if kept.count > 40 { kept = [:] } // a colour picker goes through many
         kept[key] = made
         return made
@@ -50,9 +50,8 @@ import SwiftUI
     }
     private static func far(_ p: RGB, _ c: RGB) -> Double { let up = (luma(p) - luma(c)) / 2; return gap(p, c.map { Double($0) + up }) }
 
-    // What the letters of a layer are painted with, and what those of the cloth turn into where the pattern falls:
-    // o outline, k eye, s skin, t its shadow, u its light, a the colour of the part, b its shade, c its light, d the second colour, e hair where it meets the skin.
-    private static func colours(_ t: Art.Style, _ d: Developer, _ layer: String) -> (main: [Character: RGB], other: [Character: RGB]) {
+    // What the letters of a layer are painted with: o outline, k eye, s skin, a the colour of the part, b the lines in it, d the second colour.
+    private static func colours(_ t: Art.Style, _ d: Developer, _ layer: String) -> [Character: RGB] {
         let ink = rgb(t.ink), ground = t.ground.map(rgb), hairy = ["hairBack", "hair", "beard"].contains(layer) // a theme with a ground draws lines
         func tone(_ c: RGB) -> RGB {
             if let ground { return luma(c) < 50 ? ground : c.min()! > 200 ? ink : hairy ? c : times(c, max(1, 160 / luma(c))) }
@@ -62,58 +61,40 @@ import SwiftUI
         let skin = t.skins.map { near(rgb(d.skin), $0) } ?? rgb(d.skin)
         let eye = ground.map { gap(ink, skin) >= gap($0, skin) ? ink : $0 } ?? (gap(ink, skin) >= 50 ? ink : tone(pale(skin, 0.7)))
         func role(_ c: RGB) -> [Character: RGB] {
-            let a = tone(c), b = tone(shade(a))
-            if let ground { return ["a": a, "b": a == ink ? ground : ink, "c": a] }
-            return ["a": a, "b": b != a ? b : tone(times(a, 0.5)), "c": tone(pale(a, 0.3))]
+            let a = tone(c), b = ground.map { a == ink ? $0 : ink } ?? tone(shade(a))
+            return ["a": a, "b": b != a ? b : tone(times(a, 0.5))]
         }
-        var m: [Character: RGB] = ["o": ink, "k": eye, "s": skin, "t": ground != nil ? skin : tone(t.shade != nil ? shade(skin) : times(skin, 0.83, 0.76, 0.74)), "u": ground != nil ? skin : tone(pale(skin, 0.3))]
-        func add(_ c: [Character: RGB]) { m.merge(c) { $1 } }
+        let m: [Character: RGB] = ["o": ink, "k": eye, "s": skin]
+        func with(_ c: [Character: RGB]) -> [Character: RGB] { m.merging(c) { $1 } }
         switch layer {
         case "glasses":
-            let c = rgb(d.glasses.color)
-            if ground != nil { m["a"] = gap(c, skin) >= 60 ? c : eye; break }
-            let a = [c, shade(c), pale(c, 0.35), pale(c, 0.6), times(c, 0.5)].map(tone).first { gap($0, skin) >= 60 && gap($0, eye) >= 36 } ?? eye
-            add(["a": a, "c": tone(pale(a, 0.3))])
+            let own = rgb(d.glasses.color), c = ground == nil ? tone(own) : own
+            return with(["a": gap(c, skin) >= 60 ? c : eye])
         case "top", "bottom":
             func apart(_ c: [Character: RGB], _ other: RGB?) -> [Character: RGB] { t.palette != nil && c["a"] == other ? role(c["b"]!) : c } // few colours: two of the user's may come out as one
-            let cloth = layer == "top" ? d.top : d.bottom, own = role(rgb(cloth.color)), main = layer == "bottom" ? apart(own, tone(rgb(d.top.color))) : own, second = apart(role(rgb(cloth.second)), main["a"])
-            add(main)
-            m["d"] = second["a"]
-            return (m, second)
-        case "shoes": add(role(rgb(d.shoes)))
-        default:
-            add(role(rgb(d.hair.color)))
-            let a = m["a"]!
-            m["e"] = ground != nil || gap(a, skin) >= 36 ? a : t.shade != nil || luma(a) >= 60 ? m["b"] : tone(times(skin, 1.6))
-        }
-        return (m, [:])
-    }
-    private static func falls(_ pattern: String, _ x: Int, _ y: Int) -> Bool {
-        switch pattern {
-        case "stripes": y % 2 == 0
-        case "checks": (x / 2 + y / 2) % 2 == 0
-        case "dots": y % 2 == 0 && (x + y) % 4 == 0
-        default: false
+            let cloth = layer == "top" ? d.top : d.bottom, own = role(rgb(cloth.color)), main = layer == "bottom" ? apart(own, tone(rgb(d.top.color))) : own
+            return with(main).merging(["d": apart(role(rgb(cloth.second)), main["a"])["a"]!]) { $1 }
+        default: return with(role(rgb(layer == "shoes" ? d.shoes : d.hair.color)))
         }
     }
 
     // ---- drawing
-    private static func layers(_ art: Art, _ s: Art.Drawings, _ d: Developer, _ down: Int) -> [(layer: String, pattern: String, part: [String], down: Int)] {
+    private static func layers(_ art: Art, _ s: Art.Drawings, _ d: Developer, _ down: Int) -> [(layer: String, part: [String], down: Int)] {
         art.order.compactMap { layer in
             let cloth = layer == "top" ? d.top : layer == "bottom" ? d.bottom : nil, pattern = cloth?.pattern ?? "plain"
             let kind = switch layer { case "hair", "hairBack": d.hair.kind; case "beard": d.beard; case "glasses": d.glasses.kind; default: cloth?.kind ?? "all" }
             guard let kinds = s.parts[layer], let part = kinds["\(kind) \(pattern)"] ?? kinds[kind] else { return nil }
-            return (layer, pattern, part, art.still.contains(layer) ? 0 : down)
+            return (layer, part, art.still.contains(layer) ? 0 : down)
         }
     }
     private static func paint(_ art: Art, _ t: Art.Style, _ s: Art.Drawings, _ d: Developer, _ shift: Int) -> CGImage? {
         let w = s.size[0], h = s.size[1]
         var pixels = [UInt8](repeating: 0, count: w * h * 4)
-        for (layer, pattern, part, down) in layers(art, s, d, shift) {
-            let (main, other) = colours(t, d, layer)
+        for (layer, part, down) in layers(art, s, d, shift) {
+            let colours = colours(t, d, layer)
             for (y, row) in part.enumerated() where y + down < h {
                 for (x, ch) in row.enumerated() {
-                    guard ch != ".", let c = (falls(pattern, x, y) ? other[ch] : nil) ?? main[ch] else { continue }
+                    guard ch != ".", let c = colours[ch] else { continue }
                     let i = ((y + down) * w + x) * 4
                     for k in 0..<3 { pixels[i + k] = UInt8(c[k]) }
                     pixels[i + 3] = 255
@@ -125,8 +106,8 @@ import SwiftUI
     }
     // Line Art: the parts are drawings with letters in place of colours.
     private static func trace(_ art: Art, _ t: Art.Style, _ s: Art.Drawings, _ d: Developer, _ shift: Int, _ scale: CGFloat) -> CGImage? {
-        let w = s.size[0], h = s.size[1], body = layers(art, s, d, shift).map { layer, _, part, down in
-            "<g transform=\"translate(.5 \(Double(down) + 0.5))\">\(colours(t, d, layer).main.reduce(part[0]) { $0.replacingOccurrences(of: "{\($1.key)}", with: hex($1.value)) })</g>"
+        let w = s.size[0], h = s.size[1], body = layers(art, s, d, shift).map { layer, part, down in
+            "<g transform=\"translate(.5 \(Double(down) + 0.5))\">\(colours(t, d, layer).reduce(part[0]) { $0.replacingOccurrences(of: "{\($1.key)}", with: hex($1.value)) })</g>"
         }.joined()
         let svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"\(w)\" height=\"\(h)\" viewBox=\"0 0 \(w) \(h)\" fill=\"none\" stroke=\"\(t.ink)\" stroke-width=\"1.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\(body)</svg>"
         return NSImage(data: Data(svg.utf8)).flatMap { Theme.trace($0, CGRect(x: 0, y: 0, width: w, height: h), scale) }

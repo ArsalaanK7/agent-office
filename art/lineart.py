@@ -228,6 +228,10 @@ def props():
         dots(P('room.'+p,8,8,BG),row,1); g=P('level.'+p,8,FLOOR//F,BG); [dots(g,row,y) for y in(5,13,21,29)]; g.rect(0,FLOOR-10,24,1,DIM); g.rect(0,FLOOR-1,24,1,INK)
     g=P('wallTile',8,WALL//F,BG); g.rect(0,WALL-8,24,1,DIM); g.rect(0,WALL-1,24,1,INK); dots(P('floorTile',8,8,BG),'.#......',1)
     for p in PHASES: d['skyTile.'+p]=sky(p); window(P('window.'+p,25,WALL//F),p)
+    g=d['level.dev']=Pen(24*F,FLOOR,BG) # the basement: bricks and a pipe
+    for j,y in enumerate(range(30,FLOOR-10,18)): g.rect(0,y,72,1,DIM); [g.rect(x,y,1,min(18,FLOOR-10-y),DIM) for x in range(18*(j%2),72,36)]
+    g.rect(0,6,72,1,INK); g.rect(0,15,72,1,INK); g.box(30,3,8,16); g.rect(0,FLOOR-10,72,1,INK); g.rect(0,FLOOR-1,72,1,INK)
+    dots(P('earth',8,8,BG),'#...#...',3)
     g=P('ground',16,8,BG); g.rect(0,0,48,1,INK); g.go(6,10,22,10,c=DIM); g.go(30,16,40,16,c=DIM)
     g=P('lift',LIFT//F,FLOOR//F,BG); g.box(3,30,54,120); g.box(7,35,46,115); g.go(30,35,30,149); g.path([(22,20),(38,20),(30,10)],INK); g.go(24,88,24,98); g.go(36,88,36,98)
     g=P('roof',64,22); g.box(0,55,192,11); g.box(18,18,34,37); g.box(14,11,42,8); g.box(84,38,50,17); g.go(90,44,128,44); g.go(164,4,164,55); g.go(152,12,176,12); g.go(156,20,172,20)

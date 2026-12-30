@@ -37,7 +37,7 @@ const SKINS = ['#f7d7c4', '#f0c2a0', '#e0ac69', '#c68642', '#a86f3d', '#8d5524',
 
 test('every theme draws the developer, at the size the room keeps and in step with its agents', () => {
   for (const id of themes) {
-    const { workers } = read(`themes/${id}/theme.json`), { size, fine = 1, shift } = art.sets[art.themes[id].set];
+    const { workers } = read(`themes/${id}/theme.json`), { set, fine, shift } = art.themes[id], { size } = art.sets[set];
     assert.ok(size[0] / fine <= Math.ceil(workers.boss.h * 3 / 5) && size[1] / fine <= Math.ceil(workers.boss.h * 4 / 5), `${id}: larger than its place`);
     assert.equal(shift.length, workers.frames, id);
     assert.notEqual(drawn(id, usual, 0), drawn(id, usual, shift.length - 1), `${id}: stands still`);
@@ -67,7 +67,8 @@ test('the skin tone changes the face, hands and bare legs in every theme, and ey
       assert.deepEqual(cell(l, 'top', 's'), skin, `${at}: hands`);
       assert.ok(far(cell(l, 'head', 'k'), skin) >= 45, `${at}: eyes`);
       for (const color of ['#1b1626', '#f6f2e4', '#a8463c', l.skin]) for (const kind of ['round', 'square', 'browline']) assert.ok(far(cell({ ...l, glasses: { kind, color } }, 'glasses', 'a'), skin) >= 45, `${at}: ${kind} glasses in ${color}`);
-      for (const color of ['#1b1626', l.skin]) for (const beard of ['goatee', 'full']) assert.notDeepEqual(cell({ ...l, beard, hair: { kind: 'crop', color } }, 'beard', 'e'), skin, `${at}: ${beard} beard in ${color}`);
+      if (far(rgb(l.skin), [27, 22, 38]) >= 90) assert.ok(cell({ ...l, glasses: { kind: 'square', color: '#18151a' } }, 'glasses', 'a').every(v => v < 75), `${at}: black glasses are not dark`);
+      for (const beard of ['goatee', 'full']) assert.notDeepEqual(cell({ ...l, beard }, 'beard', 'o'), skin, `${at}: ${beard} beard`); // its outline, whatever colour the hair has
     }
   }
 });

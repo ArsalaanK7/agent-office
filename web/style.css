@@ -336,9 +336,11 @@ form footer { flex: none; display: grid; gap: 10px; padding: 14px 18px; border-t
 .filters select { flex: 1; min-width: 150px; padding-left: 10px; padding-right: 34px; font-size: 22px; }
 #pick-some { margin: -8px -8px -8px 0; }
 #review-new { flex: none; }
-.scroll { flex: 1; min-height: 0; overflow: auto; margin: 0 -8px; padding: 4px 8px; }
-#list { display: grid; gap: 22px; align-content: start; }
-#list h3 { border-left: 6px solid var(--group); padding: 2px 0 2px 12px; margin-bottom: 8px; text-transform: uppercase; }
+.scroll { flex: 1; min-height: 0; overflow: auto; margin: 0 -18px; padding: 4px 18px; }
+#list { display: grid; gap: 26px; align-content: start; }
+#list h3 { display: flex; align-items: center; gap: 10px; margin: 0 -18px 8px; } /* from edge to edge, with the name in the line */
+#list h3::before, #list h3::after { content: ""; flex: 1; height: 4px; background: var(--group); }
+#list h3::before { flex: none; width: 18px; }
 h4 { margin: 8px 0 2px 8px; font: 400 16px/1.4 var(--text); color: var(--muted); }
 #list ul { display: grid; gap: 4px; }
 #list .crew { margin: 0 0 10px 22px; padding-left: 10px; border-left: 3px solid var(--panel2); }
