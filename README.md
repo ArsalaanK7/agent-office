@@ -112,7 +112,7 @@ Settings > Agents says when you want one (needs me or is done, needs me, never) 
 
 Under **Start** in the New agent form (Mac app), pick **At a time**, or **When Claude Code resets** if your plan has run out. That starts one minute after the limit resets. It waits for the short limit (5 hours for Claude Code), or for the weekly or monthly one where a plan has no shorter one, and is offered for every tool that says when. A task with a time can repeat every day, on weekdays or every week. Everything is checked when you schedule it and again when it starts.
 
-Scheduled tasks are listed above the form, with **Start now** and **Remove**. If this Mac slept or Agent Office was closed at the time, the task starts once, as soon as both are back. One that could not start says why. A single one then waits for you, a repeating one goes on at its next time. Scheduling itself uses no model; the agent you scheduled does.
+Scheduled tasks are listed above the form, with **Start now**, **Edit** and **Remove**. Edit puts the task back in the form, where everything about it can be changed. If this Mac slept or Agent Office was closed at the time, the task starts once, as soon as both are back. One that could not start says why. A single one then waits for you, a repeating one goes on at its next time. Scheduling itself uses no model; the agent you scheduled does.
 
 ## Keep this Mac awake
 

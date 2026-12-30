@@ -34,6 +34,15 @@ struct Tabs: View {
 // What was picked in the form. It outlives the page, so that a look at another tab forgets nothing.
 @MainActor @Observable private final class DeskForm {
     static let one = DeskForm()
+    var editing: String?; var text = "" // the scheduled task in the form, and what is typed in it
+    private var put: (() -> Void)?
+    // What was in the form waits while a scheduled task is in it.
+    func keep() {
+        guard editing == nil else { return }
+        let a = name, b = route, c = folder, d = mode, e = window, f = effort, g = worktree, h = start, i = at, j = every, k = sized
+        put = { [unowned self] in (name, route, folder, mode, window, effort, worktree, start, at, every, sized) = (a, b, c, d, e, f, g, h, i, j, k) }
+    }
+    func back() { put?(); put = nil; editing = nil; text = "" }
     var name = ""; var route: Route?; var folder = FolderPick.unset; var mode: String?; var window = 0; var effort = ""; var worktree = false
     var start = "now" // or "at" a time, or the plan's limit that has to reset first
     var at = Date(); var every = ""
@@ -57,8 +66,8 @@ private struct FrontDesk: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    Scheduled()
-                    Heading("What should a new agent do?")
+                    Scheduled(edit: edit)
+                    if form.editing != nil { HStack(spacing: 12) { Heading("Edit the scheduled task"); Spacer(); Button("Cancel", action: done).buttonStyle(.quiet) } } else { Heading("What should a new agent do?") }
                     WriteBox(label: "Task", placeholder: "Describe the task. The more it knows, the better it works.", text: $task, lines: 8...18, folder: folderPath, focused: $focus, send: send)
                     ModelPicker(route: form.route) { form.route = $0.route }.field("Model")
                     if !note.isEmpty { VStack(alignment: .leading, spacing: 8) { Outcome(note, bad: true); Button("Open Settings") { store.sheet = .settings("providers") }.buttonStyle(.pixel) } }
@@ -76,12 +85,12 @@ private struct FrontDesk: View {
             }
             VStack(alignment: .leading, spacing: 8) {
                 if let due { due > Date().timeIntervalSince1970 * 1000 ? Outcome("Starts \(comes(due))\(repeats.isEmpty ? "" : ", then every \(["weekdays": "weekday"][repeats] ?? repeats)").") : Outcome("That time has passed. Pick a later one.", bad: true) }
-                HStack(spacing: 14) { Button(due == nil ? "Start agent" : "Schedule", action: send).buttonStyle(.go).disabled(sending); Hint("Command+Return") }
+                HStack(spacing: 14) { Button(form.editing != nil ? "Save changes" : due == nil ? "Start agent" : "Schedule", action: send).buttonStyle(.go).disabled(sending); Hint("Command+Return") }
                 Outcome(status.text, bad: status.bad)
             }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 18).padding(.vertical, 14).overlay(alignment: .top) { Color(store.theme.panel2).frame(height: 2) }
         }
-        .onAppear { task = store.prefs["task", ""]; defaults(); given(); soon() }.onChange(of: store.formCalls) { _, _ in soon() }
-        .onChange(of: task) { _, now in store.prefs["task", ""] = now; if !now.isEmpty { status = ("", false) } }
+        .onAppear { task = form.editing == nil ? store.prefs["task", ""] : form.text; defaults(); given(); soon() }.onChange(of: store.formCalls) { _, _ in soon() }
+        .onChange(of: task) { _, now in if form.editing == nil { store.prefs["task", ""] = now } else { form.text = now }; if !now.isEmpty { status = ("", false) } }
         .onChange(of: limits.map(\.id)) { _, now in if form.start != "at" && !now.contains(form.start) { form.start = "now" } } // it has reset, or another tool was picked
         .onChange(of: store.state?.settings) { _, _ in defaults() }.onChange(of: store.state?.providers) { _, _ in defaults() }
         .onChange(of: store.formGiven?.task) { _, _ in given() }.onChange(of: store.formGiven?.route) { _, _ in given() }
@@ -95,7 +104,7 @@ private struct FrontDesk: View {
     private var repeats: String { form.start == "at" ? form.every : "" }
     private var startField: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Drop(label: "Start", options: [("now", "Now")] + limits.map { ($0.id, "When \(store.harness(form.route?.harness)?.label ?? "") resets (\($0.label))\($0.id == form.start ? "" : ", \(comes($0.resets))")") } + [("at", "At a time")], value: form.start) { v in
+            Drop(label: "Start", options: (form.editing == nil ? [("now", "Now")] : []) + limits.map { ($0.id, "When \(store.harness(form.route?.harness)?.label ?? "") resets (\($0.label))\($0.id == form.start ? "" : ", \(comes($0.resets))")") } + [("at", "At a time")], value: form.start) { v in
                 if v == "at" && form.at < Date() { form.at = Calendar.current.nextDate(after: Date(), matching: DateComponents(minute: 0), matchingPolicy: .nextTime) ?? form.at }
                 form.start = v; status = ("", false)
             }
@@ -109,7 +118,7 @@ private struct FrontDesk: View {
     private var folderPath: String? { if case .path(let p) = form.folder { p } else { nil } }
     // The defaults fill in what the user has not picked, and follow Settings until then.
     private func defaults() {
-        guard let s = store.state else { return }
+        guard form.editing == nil, let s = store.state else { return }
         let p = store.provider(s.settings.provider), key = "\(s.settings.provider) \(p?.route?.id ?? "") \(p?.isReady ?? false) \(s.settings.folder)"
         guard key != form.started else { return }
         form.started = key
@@ -121,11 +130,30 @@ private struct FrontDesk: View {
     private func given() {
         guard let g = store.formGiven else { return }
         store.formGiven = nil
+        if form.editing != nil { done() }
         if !g.task.isEmpty { task = [task.trimmingCharacters(in: .whitespacesAndNewlines), g.task].reduce(into: [String]()) { if !$1.isEmpty && !$0.contains($1) { $0.append($1) } }.joined(separator: "\n\n") }
         form.folder = g.folder.map { .path($0) } ?? .none
         if let r = g.route, let s = store.state, modelEntries(s, store.order, using: [r]).contains(where: { $0.id == r.id }) { form.route = r }
         soon()
     }
+    // All of it, which the list does not hold.
+    private struct Planned: Decodable { @L var provider: String; @L var harness: String; @L var account: String; @L var model: String; var folder: String?; @L var task: String; @L var name: String; @L var permission: String; var compactWindow: Int?; var effort: String?; @L var worktree: Bool; @L var at: Double; @L var every: String }
+    private func edit(_ id: String) {
+        guard let api = store.api else { return }
+        store.notes["later"] = nil
+        Task {
+            do {
+                let x = try await api.get(Planned.self, "/later/\(API.part(id))")
+                form.keep(); form.editing = id
+                form.route = Route(provider: x.provider, harness: x.harness, account: x.account, model: x.model); form.sized = form.route
+                form.folder = x.folder.map { .path($0) } ?? .none
+                form.name = x.name; form.mode = x.permission; form.window = x.compactWindow ?? 0; form.effort = x.effort ?? ""; form.worktree = x.worktree
+                form.start = "at"; form.at = Date(timeIntervalSince1970: x.at / 1000); form.every = x.every
+                form.text = x.task; task = x.task; status = ("", false); soon()
+            } catch { store.notes["later"] = (error.localizedDescription, true) }
+        }
+    }
+    private func done() { form.back(); task = store.prefs["task", ""]; status = ("", false); defaults() }
     private func problem() -> String {
         guard let s = store.state else { return "" }
         if !s.providers.contains(where: \.isReady) { return "Nothing on this Mac can start agents yet. Open Settings to see what is missing." }
@@ -148,10 +176,15 @@ private struct FrontDesk: View {
         if !form.effort.isEmpty { body["effort"] = form.effort }
         let due = due
         if let due { body["at"] = due.rounded(); body["every"] = repeats }
-        sending = true; status = (due == nil ? "Starting" : "Scheduling", false)
+        let editing = form.editing
+        sending = true; status = (editing != nil ? "Saving" : due == nil ? "Starting" : "Scheduling", false)
         Task {
             do {
-                let s = try await api.post(Started.self, due == nil ? "/agents" : "/later", body)
+                let s = try await api.post(Started.self, editing.map { "/later/\(API.part($0))/edit" } ?? (due == nil ? "/agents" : "/later"), body)
+                if let editing { // unless it was cancelled meanwhile
+                    if form.editing == editing { done(); store.notes["later"] = ("Saved.", false) }
+                    sending = false; return
+                }
                 if task.trimmingCharacters(in: .whitespacesAndNewlines) == text { task = ""; form.name = "" }
                 form.mode = nil; form.worktree = false; form.start = "now"; form.every = ""
                 if let due { status = ("Scheduled. It starts \(comes(due)).", false) } else { status = ("Started. It walks in now.", false); store.goWhenHere(s.id) }
@@ -164,6 +197,7 @@ private struct FrontDesk: View {
 // What starts later, in one line on top of the form. It opens by itself when something did not start.
 private struct Scheduled: View {
     @Environment(Store.self) var store
+    let edit: (String) -> Void
     private struct Begun: Decodable { @L var id: String }
     @State private var open = false
     var body: some View {
@@ -184,6 +218,7 @@ private struct Scheduled: View {
             Outcome(x.error.isEmpty || over ? x.error : "Last time: \(x.error)", bad: true)
             HStack(spacing: 12) {
                 Button(x.starting ? "Starting" : "Start now") { act(x, "now") }.buttonStyle(.pixel(.plain, small: true)).accessibilityLabel("Start \(title) now")
+                Button("Edit") { edit(x.id) }.buttonStyle(.quiet).accessibilityLabel("Edit \(title)")
                 Button("Remove") { act(x, "remove") }.buttonStyle(.quiet).accessibilityLabel("Remove \(title)")
             }.disabled(x.starting)
         }.padding(.leading, 17)
