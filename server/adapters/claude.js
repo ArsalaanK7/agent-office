@@ -279,7 +279,7 @@ export default ctx => {
   function settle(x, waiting) {
     for (const p of waiting ? [] : x.pending.filter(p => Date.now() - p.since > 3000)) p.drop();
   }
-  const told = texts => `The user sent this from Agent Office:\n\n${texts.join('\n\n')}`;
+  const told = texts => `${FROM}${texts.join('\n\n')}`;
 
   // Answers one hook call. `closed` fires when Claude no longer waits for it.
   function hook({ mode, session_id: id, agent_id, hook_event_name: event, tool_name, tool_input }, closed) {
@@ -546,6 +546,16 @@ export function summary(rows) {
 const planChanges = rows => summary(rows).changes;
 
 const noise = /^\s*<(command-|local-command|task-notification|bash-|user-memory|teammate)/;
+// What heads a message the hooks carried into a chat started elsewhere.
+const FROM = 'The user sent this from Agent Office:\n\n';
+// Claude Code does not write a message sent in the middle of a turn as the user's own row.
+function midTurn({ type, attachment: a, message }) {
+  if (a?.type === 'hook_additional_context') return [a.content].flat().filter(t => t?.startsWith(FROM)).map(t => t.slice(FROM.length));
+  if (a?.type === 'queued_command' && a.commandMode === 'prompt' && (a.origin?.kind || 'human') === 'human') return [a.prompt].flat().map(b => (typeof b === 'string' ? b : b.text || ''));
+  // At the end of a turn, or to wake a resting chat: it arrives as the error of a Stop hook.
+  const woke = type === 'user' && typeof message?.content === 'string' && message.content.match(/hook blocking error from command "[^"]*": The user sent this from Agent Office:\n\n([\s\S]*?)\n<\/system-reminder>/);
+  return woke ? [woke[1]] : [];
+}
 export function chat(rows) {
   const items = [], results = new Map();
   for (const r of rows) {
@@ -560,7 +570,9 @@ export function chat(rows) {
       text = String(text).replace(/<system-reminder>[\s\S]*?<\/system-reminder>/g, '').trim();
       if (text && !noise.test(text)) items.push({ id: `${r._at ?? n}.${i++}`, who, text: text.slice(0, 100_000), detail, at });
     };
-    if (r.type === 'user' && !r.isMeta) {
+    const sent = r.isSidechain ? [] : midTurn(r);
+    if (sent.length) for (const text of sent) push('you', text);
+    else if (r.type === 'user' && !r.isMeta) {
       for (const b of typeof c === 'string' ? [{ type: 'text', text: c }] : c || []) if (b.type === 'text') push('you', b.text);
     } else if (r.type === 'assistant') {
       for (const b of c || []) {

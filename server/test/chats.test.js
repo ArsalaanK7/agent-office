@@ -7,7 +7,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { after, test } from 'node:test';
 import { antigravityTurn } from '../adapters/antigravity.js';
-import claude, { claudeTurn } from '../adapters/claude.js';
+import claude, { chat, claudeTurn } from '../adapters/claude.js';
 import codex from '../adapters/codex.js';
 import copilot, { copilotTurn } from '../adapters/copilot.js';
 import { grokTurn } from '../adapters/grok.js';
@@ -138,4 +138,17 @@ test('who speaks in the other tools', () => {
   assert.deepEqual(opencodeTurn([m('assistant', 30), m('user', 20, { text: 'x' }), m('user', 5, { text: 'y' })]), { asked: 20, end: 30, mine: true });
   assert.deepEqual(opencodeTurn([m('assistant', 50), m('synthetic', 40), m('assistant', 30), m('user', 20, { text: 'x' })]), { asked: 20, end: 30, mine: false });
   assert.equal(opencodeTurn([m('compaction', 9)]), null);
+});
+
+test('claude: a message sent in the middle of a turn is in the chat', () => {
+  const from = 'The user sent this from Agent Office:\n\n';
+  const attached = attachment => ({ type: 'attachment', attachment });
+  const rows = [
+    attached({ type: 'queued_command', commandMode: 'prompt', prompt: 'Steered' }),
+    attached({ type: 'queued_command', commandMode: 'prompt', origin: { kind: 'peer' }, prompt: 'Another agent' }),
+    attached({ type: 'hook_additional_context', content: [`${from}By hook`] }),
+    attached({ type: 'hook_additional_context', content: ['Some other hook'] }),
+    you(1, `<task-notification>\n<summary>Stop hook feedback</summary>\n</task-notification>\n<system-reminder>\nStop hook blocking error from command "Stop": ${from}At the end\n</system-reminder>`),
+  ];
+  assert.deepEqual(chat(rows).map(i => [i.who, i.text]), [['you', 'Steered'], ['you', 'By hook'], ['you', 'At the end']]);
 });
