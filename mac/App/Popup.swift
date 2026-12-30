@@ -19,6 +19,7 @@ struct Popup: View {
             let about = VStack(alignment: .leading, spacing: 6) {
                 NamePlate(agent: a).id(a.id)
                 HStack(spacing: 10) { StatusChip(agent: a); if let l = a.limit { PropView(name: "flag.\(l)") } }
+                if a.pr == "changes" { ChangesChip() }
                 HStack(spacing: 8) { MarkView(provider: a.provider, harness: a.harness); Hint(a.runs).lineLimit(1).help(a.runs) }
                 Hint([a.project, a.git.map { "on \($0.branch)" } ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")).lineLimit(1).help(a.folder ?? "")
                 if !a.shares.isEmpty { Hint("In the same copy as \(a.shares.compactMap { store.agent($0)?.title }.formatted(.list(type: .and)))").lineLimit(2).help("They can overwrite each other's changes.") }
@@ -87,7 +88,10 @@ struct Popup: View {
     }
     // Pins where the agent is now: the desk or the break room.
     @ViewBuilder private func pin(_ a: Agent) -> some View {
-        if ["desk", "break"].contains(a.place) {
+        if !a.pr.isEmpty && a.pinned.isEmpty && a.place == "desk" { // the engine keeps it there; there is nothing to unpin
+            Image(systemName: "pin.fill").font(.system(size: 17, weight: .semibold)).foregroundStyle(Color(store.theme.muted)).frame(width: 30, height: 34)
+                .help("At its desk until the pull request is merged").accessibilityLabel("Pinned until the pull request is merged")
+        } else if ["desk", "break"].contains(a.place) {
             let on = !a.pinned.isEmpty, room = (on ? a.pinned : a.place) == "break" ? "break room" : "desk"
             Button { Task { await store.run(a.id, "pin", ["to": on ? "" : a.place], done: on ? "Unpinned." : "Pinned to the \(room).") } } label: {
                 Image(systemName: on ? "pin.fill" : "pin").font(.system(size: 17, weight: .semibold)).foregroundStyle(on ? Color.yellow : Color(store.theme.ink)).frame(width: 30, height: 34)
@@ -97,13 +101,17 @@ struct Popup: View {
     // Only a manager at its desk with nothing going on, its employees included.
     private func canRest(_ a: Agent) -> Bool {
         let free = { (x: Agent) in !x.isBusy && !x.asks }
-        return a.parentId == nil && !a.gone && a.pinned.isEmpty && a.place == "desk" && free(a) && !store.agents.contains { $0.parentId == a.id && !free($0) }
+        return a.parentId == nil && !a.gone && a.pinned.isEmpty && a.pr.isEmpty && a.place == "desk" && free(a) && !store.agents.contains { $0.parentId == a.id && !free($0) }
     }
 }
 struct StatusChip: View {
     @Environment(Store.self) var store
     let agent: Agent
     var body: some View { let t = store.theme!; Text(agent.gone ? "Gone" : agent.statusText).font(t.body()).padding(.horizontal, 10).padding(.vertical, 5).foregroundStyle(Color(agent.waits ? t.accentInk : t.ink)).background(Color(agent.waits ? t.accent : t.panel2)) }
+}
+struct ChangesChip: View {
+    @Environment(Store.self) var store
+    var body: some View { let t = store.theme!; Text("Changes requested").font(t.body()).padding(.horizontal, 10).padding(.vertical, 5).foregroundStyle(Color(t.accentInk)).background(Color(t.accent)) }
 }
 // A line that opens.
 struct Fold<Content: View>: View {

@@ -75,15 +75,15 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
   const save = () => writePrivate(file('owned.json'), JSON.stringify([...owned.values()].map(
     r => Object.fromEntries(['id', 'harness', 'account', 'model', 'folder', 'name', 'line', 'startedAt', 'updatedAt', 'permission', 'parent', 'role', 'readOnly', 'locked', 'compactWindow', 'effort'].map(k => [k, r[k]])))));
   let soon = null;
-  const merges = pulls.watchMerges(() => { if (!closed) onChange(); });
+  const prs = pulls.watchPulls(() => { if (!closed) onChange(); }, { read: () => readJson(file('pulls.json'), {}), write: v => writePrivate(file('pulls.json'), JSON.stringify(v)) });
   const ctx = {
     // The auto-compact window of agents that were not given one of their own. 0: the tool decides.
     compactWindow: () => settings.values.compactWindow,
     dir, owned, save, trash: files => mac.trash(files), index, tools,
     kept: id => kept[id] || 0,
     // How long a finished chat stays in the office.
-    // A pinned one stays for good, and one just unpinned stays for a minute. `id` may be `tool:`, for a list that takes one window for all its chats.
-    window: id => (settings.values.restMinutes && !Object.keys({ ...pinned, ...heldPlaces() }).some(p => (id.endsWith(':') ? p.startsWith(id) : p === id)) ? (settings.values.sleepMinutes + settings.values.breakMinutes + settings.values.restMinutes) * MINUTE : Infinity),
+    // A pinned one, or one with an open pull request, stays for good, and one just unpinned stays for a minute. `id` may be `tool:`, for a list that takes one window for all its chats.
+    window: id => (settings.values.restMinutes && ![...Object.keys({ ...pinned, ...heldPlaces() }), ...prs.open()].some(p => (id.endsWith(':') ? p.startsWith(id) : p === id)) ? (settings.values.sleepMinutes + settings.values.breakMinutes + settings.values.restMinutes) * MINUTE : Infinity),
     privateJson(name, value) { const f = file(`mcp/${name}.json`); writePrivate(f, JSON.stringify(value)); return f; },
     // An empty folder, for the moments a tool must start somewhere but should find nothing. Chats in it are never shown.
     aside: file('empty'),
@@ -144,7 +144,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
       ...a, name: names[a.id] || a.name, named: !!names[a.id], ...placeOf(a.where),
       modelLabel: labels.get(a.model) || a.model, level: levelOf(a.model, labels.get(a.model)),
       git: g ? { branch: g.branch, changed: g.changed, ahead: g.ahead, behind: g.behind } : null,
-      merged: merges.of(a.id),
+      merged: prs.merged(a.id), pr: prs.state(a.id),
       review: of?.id || null, reviewOf: of?.reviewerId === a.id ? of.id : null,
     };
   }
@@ -196,7 +196,8 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
     if (closed) return;
     awake.tick(agents.some(a => ['working', 'thinking'].includes(a.status)));
     onChange();
-    for (const a of agents) { const g = a.where && !isPrivate(a.where) && git.known(a.where); if (g) merges.see(a.id, g.root, g.branch); }
+    // Also without git: a remembered pull request is asked about after its worktree is gone, from the main copy.
+    for (const a of agents) { const g = a.where && !isPrivate(a.where) && git.known(a.where); prs.see(a.id, g?.main || g?.root, g?.branch, atWork(a)); }
     // git is read on the side, at most every few seconds per folder, so a big repository holds nothing up.
     for (const folder of new Set(agents.map(a => a.where).filter(f => f && !isPrivate(f)))) {
       const before = JSON.stringify(git.known(folder));
