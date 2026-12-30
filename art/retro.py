@@ -112,5 +112,5 @@ def props():
 THEME=dict(id='retro',name='8-Bit',scale=6,tileColours=4,
     css={'--bg':'#cdeafa','--panel':'#fffdf4','--panel2':'#f1efe0','--ink':INK,'--muted':'#565e78','--line':INK,'--accent':'#2f62c4','--accentInk':W,'--good':'#1a7442','--bad':'#b82c2c'},
     fonts=dict(head="'Press Start 2P', monospace",body="VT323, monospace",bodySize=22),provider={p:dict(main=MAIN[p],dark=STRIP[p]) for p in MAIN},fps=3,icon=dict(n=29,style=icons.Flat(INK,{p:(c,MAIN[p],W,MAIN[p]) for p,c in dict(anthropic='#f07c44',openai='#4cc498',google='#4a8ce8',xai='#9a74e4',open='#6c7f9e',other='#a4aec0').items()})),
-    office=dict(wall=WALL,wallProps=['window','art','board','door','clock','shelf']),tower=dict(floor=FLOOR,lift=20),breakProps=BREAK,
+    office=dict(wall=WALL,wallProps=['window','art','board','door','art','clock','shelf']),tower=dict(floor=FLOOR,lift=20),breakProps=BREAK,
     crew=Pocket(INK,['#ffe2c4','#fccca0','#eab080','#d09464','#b47848','#9a6040'],FAMILY,THINGS,{'#b8602c':'#c06a34','#d9b25c':'#f0c050','#a3a2ad':'#b8b8c4','#7a4a2c':'#90583a'}),props=props,phases=lights(.8))

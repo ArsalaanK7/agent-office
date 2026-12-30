@@ -180,4 +180,4 @@ def props():
 THEME=dict(id='neon',name='Night Arcade',scale=4,
     css={'--bg':NIGHT,'--panel':'#191130','--panel2':'#261a45','--ink':'#f4ecff','--muted':'#c0b2e2','--line':'#4a3a7a','--accent':CYAN,'--accentInk':'#04201f','--good':'#7dffb0','--bad':'#ff8fa6'},
     fonts=dict(head="'Press Start 2P', monospace",body="VT323, monospace",bodySize=22),provider=tones(Neon()),icon=dict(style=icons.Tube(O,icon_tones(Neon())),n=27),fps=4,
-    office=dict(wall=WALL,wallProps=['window','art','board','door','clock','shelf']),tower=dict(floor=FLOOR,lift=22),breakProps=BREAK,crew=Neon(),props=props,phases=lights(.7))
+    office=dict(wall=WALL,wallProps=['window','art','board','door','art','clock','shelf']),tower=dict(floor=FLOOR,lift=22),breakProps=BREAK,crew=Neon(),props=props,phases=lights(.7))

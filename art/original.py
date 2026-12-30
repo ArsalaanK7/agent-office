@@ -164,5 +164,5 @@ def icon_tones(crew): return {p:(crew.lamp(p),c[1] if p!='open' else c[0],mix(cr
 THEME=dict(id='original',name='Original',scale=4,
     css={'--bg':'#14162e','--panel':'#262b42','--panel2':'#2f3550','--ink':'#f6f2e4','--muted':'#b9bdd6','--line':'#1b1626','--accent':'#ffd23f','--accentInk':'#1b1626','--good':'#6fe0a0','--bad':'#ff9a8f'},
     fonts=dict(head="'Press Start 2P', monospace",body="VT323, monospace",bodySize=22),provider=tones(Original()),icon=dict(style=icons.Flat(O,icon_tones(Original())),n=27),fps=4,
-    office=dict(wall=WALL,wallProps=['window','art','board','door','clock','shelf']),tower=dict(floor=FLOOR,lift=22),breakProps=BREAK,
+    office=dict(wall=WALL,wallProps=['window','art','board','door','art','clock','shelf']),tower=dict(floor=FLOOR,lift=22),breakProps=BREAK,
     crew=Original(),props=props,phases=lights())

@@ -34,7 +34,15 @@ let SHARED = ["desk": "Front desk", "break": "Break room", "meeting": "Meeting r
             let (x, y, w, h) = (CGFloat(b.x), CGFloat(b.y), CGFloat(b.w), CGFloat(b.h))
             for r in [at(x, y, w, thin), at(x, y + h - thin, w, thin), at(x, y, thin, h), at(x + w - thin, y, thin, h)] { fill(colour, r) }
         }
-        func things() { for p in m.props where p.name != "window" { put(p.name, p.x, p.y) } }
+        let frames = m.props.filter { $0.name == "art" }, hill = Eggs.hillFrame(frames.count), inside = t.prop("art").map(Eggs.solid) ?? .zero
+        func things() {
+            for p in m.props where p.name != "window" { put(p.name, p.x, p.y) }
+            for (i, p) in frames.enumerated() { // our own pictures, inside the theme's frame
+                let s = size("art"), whole = box(p.x, p.y, s.w, s.h)
+                let r = CGRect(x: whole.minX + inside.minX * whole.width, y: whole.minY + inside.minY * whole.height, width: inside.width * whole.width, height: inside.height * whole.height).insetBy(dx: 2, dy: 2)
+                if !r.isNull && !r.isEmpty { Eggs.painting(c, r, p.x / 7 + p.y / 5, hill: i == hill) }
+            }
+        }
         // The light of the hour lies over rooms and furniture. The sky and the windows are painted for the hour already, and signs
         // and workers are drawn after it, so what the user reads never changes.
         func light(_ r: CGRect) { if let l = t.file.phases?[phase]?.light, l.count == 4, l[3] > 0 { fill(NSColor(srgbRed: l[0] / 255, green: l[1] / 255, blue: l[2] / 255, alpha: l[3]), r) } }

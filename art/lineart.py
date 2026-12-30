@@ -257,5 +257,5 @@ READ="ui-monospace, Menlo, monospace"
 THEME=dict(id='lineart',name='Line Art',scale=4,
     css={'--bg':BG,'--panel':'#161c19','--panel2':'#232c27','--ink':INK,'--muted':'#bccaba','--line':'#56645a','--accent':'#9cf0a6','--accentInk':BG,'--good':'#9cf0a6','--bad':'#ffa398'},
     fonts=dict(head=READ,body=READ,bodySize=15),provider={p:dict(main=a,dark='#161c19') for p,a in ACCENT.items()},fps=2,icon=dict(n=37,style=Outline(BG,{p:(a,a,a) for p,a in ACCENT.items()}),frames=(0,10),fps=1),
-    office=dict(wall=WALL,wallProps=['window','art','board','door','clock','shelf']),tower=dict(floor=FLOOR,lift=LIFT),breakProps=BREAK,
+    office=dict(wall=WALL,wallProps=['window','art','board','door','art','clock','shelf']),tower=dict(floor=FLOOR,lift=LIFT),breakProps=BREAK,
     crew=LineArt(),props=props,phases={p:dict(light=[0,0,0,0]) for p in PHASES})

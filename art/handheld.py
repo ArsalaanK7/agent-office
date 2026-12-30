@@ -106,6 +106,6 @@ CREW=Pocket(A,[E,E,C,C,C,C],GREEN,THINGS,{'#b8602c':C,'#d9b25c':E,'#a3a2ad':C,'#
 THEME=dict(id='handheld',name='Handheld',scale=5,maxColours=4,
     css={'--bg':C,'--panel':E,'--panel2':C,'--ink':A,'--muted':B,'--line':A,'--accent':A,'--accentInk':E,'--good':B,'--bad':A},
     fonts=dict(head="'Press Start 2P', monospace",body="VT323, monospace",bodySize=22),provider={p:dict(main=A,dark=E) for p in GREEN},fps=3,icon=dict(n=29,style=icons.Flat(A,{**{p:(E,C,C,B) for p in GREEN},'open':(C,B,E,B)})),
-    office=dict(wall=WALL,wallProps=['window','art','board','door','clock','shelf']),tower=dict(floor=FLOOR,lift=18),breakProps=BREAK,
+    office=dict(wall=WALL,wallProps=['window','art','board','door','art','clock','shelf']),tower=dict(floor=FLOOR,lift=18),breakProps=BREAK,
     # the hour shows in the patterns: a light on top would make a fifth green
     crew=CREW,props=props,phases={p:dict(light=[0,0,0,0]) for p in PHASES})

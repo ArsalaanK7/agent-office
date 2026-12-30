@@ -257,4 +257,4 @@ THEME=dict(id='library',name='The Library',scale=4,maxColours=24,
     css={'--bg':INK,'--panel':WALNUT,'--panel2':BARK,'--ink':PAPER,'--muted':VELLUM,'--line':INK,'--accent':BRASS,'--accentInk':INK,'--good':LEAF,'--bad':TINT['anthropic'][0]},
     fonts=dict(head="'Pixelify Sans', monospace",body="VT323, monospace",bodySize=22),provider={p:dict(main=a,dark=b if p!='desk' else BARK) for p,(a,b) in TINT.items()},fps=4,
     icon=dict(n=27,style=icons.Flat(INK,{p:(a,b if p!='open' else HOODIE,PAPER) for p,(a,b) in TINT.items()})),
-    office=dict(wall=WALL,wallProps=['window','art','board','door','clock','shelf']),tower=dict(floor=FLOOR,lift=22),breakProps=BREAK,crew=Library(),props=props,phases=lights())
+    office=dict(wall=WALL,wallProps=['window','art','board','door','art','clock','shelf']),tower=dict(floor=FLOOR,lift=22),breakProps=BREAK,crew=Library(),props=props,phases=lights())

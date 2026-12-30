@@ -40,6 +40,46 @@ import AppKit
             } }
         }
     }
+    // Blocky paintings of our own for the picture frames: sunset, night, a mushroom, a little house.
+    private static let paintings = [
+        ["ppppppppppp", "pppooooopppp", "ppooyyyoopp", "ooooyyyoooo", "bbbbyyybbbb", "bbbbbbbbbbb", "dbbdddbbbdd"],
+        ["nnnnnnnnnnn", "nnwwnnnnnwn", "nnwwnnnnnnn", "nnnnnnsnnnn", "nnnnnsssnnn", "nnsnsssssnn", "ggggggggggg"],
+        ["ccccccccccc", "cccrrrrrccc", "ccrwrrrwrcc", "crrrrwrrrrc", "ccccwwwcccc", "ccccwkwcccc", "ggggggggggg"],
+        ["ccccccccccc", "cccccrccwwc", "ccccrrrcccc", "cccrrrrrccc", "cccwkwwwccc", "cccwwwtwccc", "ggggggtgggg"],
+    ]
+    private static let hill = ["ccccccccccc", "cwwccccccc", "ccccccwwwcc", "cccccccccc", "cccgggccccc", "ggggggggccg", "lllggggglll", "llllllllll"]
+    private static let paint: [Character: UInt32] = ["p": 0x7b4a8c, "o": 0xf08a3c, "y": 0xffe066, "b": 0x2f6db5, "d": 0x1f4a80, "n": 0x14183c, "w": 0xf4f4f4, "s": 0x6d7390, "g": 0x4ea83a, "l": 0x7cc84a, "c": 0x6fb7ee, "r": 0xd23b3b, "k": 0x2a1d14, "t": 0x8a5a2b]
+    // Which frame has the green hill this hour: about one hour in four has one.
+    static func hillFrame(_ frames: Int) -> Int? { frames == 0 || roll(6) % 4 != 0 ? nil : Int(roll(7) % UInt64(frames)) }
+    static func painting(_ c: CGContext, _ r: CGRect, _ i: Int, hill isHill: Bool) {
+        let rows = isHill ? hill : paintings[i % paintings.count], wide = rows.map(\.count).max()!
+        for (y, row) in rows.enumerated() {
+            let cells = Array(row)
+            for x in 0..<wide {
+                let v = paint[cells[min(x, cells.count - 1)]]!
+                c.setFillColor(red: CGFloat(v >> 16) / 255, green: CGFloat(v >> 8 & 255) / 255, blue: CGFloat(v & 255) / 255, alpha: 1)
+                c.fill(CGRect(x: r.minX + CGFloat(x) * r.width / CGFloat(wide), y: r.maxY - CGFloat(y + 1) * r.height / CGFloat(rows.count), width: r.width / CGFloat(wide), height: r.height / CGFloat(rows.count)))
+            }
+        }
+    }
+    // The part of a picture that is not see-through, in fractions of it, from the bottom left.
+    static func solid(_ image: CGImage) -> CGRect {
+        let w = image.width, h = image.height
+        var px = [UInt8](repeating: 0, count: w * h * 4)
+        px.withUnsafeMutableBytes { CGContext(data: $0.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h)) }
+        var (x0, y0, x1, y1) = (w, h, 0, 0)
+        for y in 0..<h { for x in 0..<w where px[(y * w + x) * 4 + 3] > 0 { (x0, y0, x1, y1) = (min(x0, x), min(y0, y), max(x1, x + 1), max(y1, y + 1)) } }
+        return x1 > x0 ? CGRect(x: CGFloat(x0) / CGFloat(w), y: CGFloat(h - y1) / CGFloat(h), width: CGFloat(x1 - x0) / CGFloat(w), height: CGFloat(y1 - y0) / CGFloat(h)) : .zero
+    }
+    // The front desk's PC shows an old green-hill desktop: about one hour in ten.
+    static var desktop: Bool { roll(8) % 10 == 0 }
+    static func wallpaper(_ r: CGRect) -> Piece {
+        Piece(r, key: "desktop \(r.width)") { c, size in
+            painting(c, CGRect(origin: .zero, size: size), 0, hill: true)
+            c.setFillColor(red: 0.14, green: 0.36, blue: 0.86, alpha: 1); c.fill(CGRect(x: 0, y: 0, width: size.width, height: size.height / 7)) // the task bar
+            c.setFillColor(red: 0.24, green: 0.62, blue: 0.2, alpha: 1); c.fill(CGRect(x: 0, y: 0, width: size.width / 4, height: size.height / 7)) // and its start button
+        }
+    }
     static func duck(_ r: CGRect) -> Piece {
         let rows = ["....yyy...", "...yykyoo.", "...yyyy...", "y...yy....", "yyyyyyyy..", ".yyyyyyy..", "..yyyyy..."]
         return Piece(r, key: "duck \(r.width)") { c, size in

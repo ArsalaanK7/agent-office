@@ -99,7 +99,7 @@ private final class Figure {
 
 final class SceneCanvas: NSView, NSViewToolTipOwner {
     private struct Plan: Equatable { var theme: String, tower: Bool, size: CGSize, step: Double, big: String?, crew: Seats; func sameplace(_ o: Plan) -> Bool { theme == o.theme && tower == o.tower && size == o.size && step == o.step && big == o.big } }
-    private struct Art: Equatable { var theme: String, phase: String, s: Double, w: Int, h: Int, wall: Int, boxes: [Geometry.Box], props: [Geometry.Thing] }
+    private struct Art: Equatable { var theme: String, phase: String, s: Double, w: Int, h: Int, wall: Int, boxes: [Geometry.Box], props: [Geometry.Thing], hill: Int? }
     private final class Job: @unchecked Sendable { var picture: Geometry.Picture?; let done = DispatchSemaphore(value: 0) }
 
     let store: Store
@@ -292,6 +292,10 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
         if Eggs.sweeping, let w = m.workers.first(where: { $0.kind == .desk }) { // beside her head
             secrets.append(Eggs.minesweeper(CGRect(x: CGFloat(w.x) * s + 48, y: CGFloat(w.y) * s - 4, width: 56, height: 41)))
         }
+        // Its screen is at 27, 23 of the desk's 48 by 48 picture, which stands 4 in and 3 up. Other themes draw another desk.
+        if Eggs.desktop, t.id == "original", store.world == "tower", let w = m.workers.first(where: { $0.kind == .desk }) {
+            secrets.append(Eggs.wallpaper(CGRect(x: CGFloat(w.x) * s + 31 * s, y: CGFloat(w.y + w.h) * s - 28 * s, width: 13 * s, height: 9 * s)))
+        }
         plates.show(atTable + secrets, backing, sharp: sharp)
 
         // What each manager is doing hangs over its head, in front of the cloud that says it thinks.
@@ -328,7 +332,7 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in self?.quacking = false; self?.show() }
     }
     private func paint(_ m: Geometry.Picture, _ t: Theme) {
-        let now = Art(theme: t.id, phase: store.phase, s: m.s, w: m.w, h: m.h, wall: m.o.wall, boxes: m.boxes, props: m.props)
+        let now = Art(theme: t.id, phase: store.phase, s: m.s, w: m.w, h: m.h, wall: m.o.wall, boxes: m.boxes, props: m.props, hill: Eggs.hillFrame(m.props.filter { $0.name == "art" }.count))
         for l in [ground, before] { l.frame = stage.bounds; l.magnificationFilter = t.fine > 1 ? .linear : .nearest; l.minificationFilter = l.magnificationFilter }
         guard now != art else { return }
         // When only the hour changed, the old picture fades out over the new one.
