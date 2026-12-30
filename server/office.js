@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -124,7 +125,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
     const provider = providerOf(a.model, a.harness, infos[a.harness]?.models?.find(m => m.id === a.model)?.label);
     return {
       account: '', parentId: null, model: '', line: '', mcp: '', ask: null, why: '', owned: false, permission: null, ...a, steps: a.steps || [], plan: a.plan || [],
-      said: replyOf(a), ...(a.status === 'error' && { said: a.line, limit: limitOf(a.line) }), // what stopped it is the last word
+      said: a.items ? a.said : replyOf(a), ...(a.status === 'error' && { said: a.line, limit: limitOf(a.line) }), // what stopped it is the last word
       role: a.role || 'Manager', name: a.name || 'New chat', where: a.folder || '',
       can: { steer: false, queue: false, send: false, answer: false, stop: false, open: false, permission: false, rename: true, ...a.can, readOnly: LOCKS.includes(a.harness) && !!(a.owned || a.closed) },
       cli: { label: a.cli?.label || '', command: a.cli?.command || '' }, cliArgs: a.cli?.args,
@@ -192,7 +193,8 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
   }
   function arrange() {
     const gone = new Set(hidden.map(h => h.id));
-    agents = withHats(Object.keys(adapters).flatMap(id => last[id] || []).filter(a => !gone.has(a.id) && !gone.has(a.parentId)));
+    for (const [id, a] of asides) if (a.status !== 'working' && Date.now() - a.updatedAt > LEAVE) asides.delete(id);
+    agents = withHats([...Object.keys(adapters).flatMap(id => last[id] || []), ...[...asides.values()].map(dress)].filter(a => !gone.has(a.id) && !gone.has(a.parentId)));
     if (closed) return;
     awake.tick(agents.some(a => ['working', 'thinking'].includes(a.status)));
     onChange();
@@ -224,7 +226,8 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
       }
     } catch (e) { console.error(e); } finally { ticking = false; }
   }
-  const logOf = async (a, before) => adapters[a.harness].log?.(rawId(a), before) || { items: [], before: null };
+  const asides = new Map(); // "/btw" questions, each shown as a helper of the chat it was asked about
+  const logOf = async (a, before) => (asides.has(a.id) ? { items: asides.get(a.id).items, before: null } : adapters[a.harness].log?.(rawId(a), before) || { items: [], before: null });
   // What an agent said in a turn that began after `since`, once that turn is over. null while it is not.
   async function turnOver(id, since) {
     const a = agents.find(x => x.id === id);
@@ -535,9 +538,18 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
     if (!adapter.aside || a.parentId) throw new Problem('/btw works only with Claude Code chats, not their helpers.', 409);
     if (!question) throw new Problem('Type your question after /btw.');
     within(a.harness, a.model);
-    const answer = await adapter.aside(rawId(a), a.where, a.model, question);
-    if (!answer) throw new Problem('Claude Code did not answer. Ask again.', 502);
-    return { ok: true, answer };
+    const now = Date.now(), id = `${a.id}/btw-${randomUUID()}`, say = (who, words) => ({ id: `${who}.0`, who, text: words, detail: '', at: Date.now() });
+    const helper = { id, parentId: a.id, harness: a.harness, model: a.model, role: '/btw', name: clip(question, 80), folder: a.where, status: 'working', line: clip(question, 160), said: '',
+      startedAt: now, updatedAt: now, can: { rename: false }, why: 'This answers one side question. It takes no messages.', items: [say('you', question)] };
+    asides.set(id, helper);
+    arrange();
+    // Not awaited: the answer is read on the helper.
+    adapter.aside(rawId(a), a.where, a.model, question).then(answer => {
+      if (!answer) throw new Error('Claude Code did not answer. Ask again.');
+      helper.items.push(say('agent', answer));
+      Object.assign(helper, { status: 'done', line: clip(answer, 160), said: answer });
+    }).catch(e => Object.assign(helper, { status: 'error', line: clip(e.message, 160) })).finally(() => { helper.updatedAt = Date.now(); if (!closed) arrange(); });
+    return { ok: true, note: 'Asked. Click its /btw helper to read the answer.' };
   }
   async function send(id, words, when) {
     const a = agent(id), adapter = adapters[a.harness];

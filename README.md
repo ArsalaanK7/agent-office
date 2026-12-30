@@ -47,7 +47,7 @@ To use it on another Mac, copy this folder there. Your settings stay on each Mac
 | Antigravity | Untested | Sign-in and model list are real, the rest is pretend | No. Open the chat |
 | Aider, Goose, Amp and others | Untested | No | No |
 
-Type `/btw your question` to a Claude Code agent to ask it something on the side. It answers from the chat so far, using no tools; the agent is not interrupted and the chat does not keep it. It uses a little of your plan.
+Type `/btw your question` to a Claude Code agent to ask it something on the side. A `/btw` helper appears beside it; click the helper to read the answer. It leaves 20 seconds after answering, like any helper. It answers from the chat so far, using no tools; the agent is not interrupted and the chat does not keep it. It uses a little of your plan.
 
 "Open in" on an agent has its tool's command line, its tool's app and a plain terminal in its folder. The first two wait until an agent started here is done. Settings > Tools says whether terminals open in your terminal app (iTerm, or Terminal if you do not have it) or inside Agent Office. Settings > Providers can send a provider's agents to another tool, for example Gemini agents to opencode: that tool cannot show the old chat, so it starts a new one in the same folder. macOS asks once if it may control your terminal app. The Claude and ChatGPT apps open the very chat. The opencode and Antigravity apps cannot be told which chat to open, so they open and you pick it from their list.
 

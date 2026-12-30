@@ -101,7 +101,11 @@ test('auto answers by fixed rules, and only the rest asks', async () => {
 test('/btw asks a Claude chat on the side, and nothing is sent to the agent', async () => {
   const { id } = await office.post('/agents', { provider: 'anthropic', harness: 'claude', account: '', model: 'opus', folder: work, task: 'Build it' });
   const before = await office.when(id, 'it to finish', x => x.can.send);
-  assert.equal((await office.post(`/agents/${id}/message`, { text: '/btw why this way?' })).answer, 'Aside: why this way?');
+  await office.post(`/agents/${id}/message`, { text: '/btw why this way?' });
+  const helper = (await office.state()).agents.find(x => x.parentId === id);
+  assert.ok(helper);
+  await office.when(helper.id, 'the answer', x => x.status === 'done' && x.said === 'Aside: why this way?');
+  assert.equal((await get(`/agents/${encodeURIComponent(helper.id)}/log`)).items.at(-1).text, 'Aside: why this way?');
   assert.equal((await office.agent(id)).updatedAt, before.updatedAt);
   await assert.rejects(office.post(`/agents/${id}/message`, { text: '/btw' }), /question/);
 });
