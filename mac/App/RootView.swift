@@ -68,8 +68,8 @@ private struct World: View {
         _ = store.sceneMoved
         let width = min(540, size.width - 28), most = size.height - 28, h = min(height, most)
         let at = place(store.frameOf(id) ?? CGRect(x: 0, y: 14, width: 0, height: 0), CGSize(width: width, height: h), CGRect(x: 14, y: 14, width: size.width - 28, height: most))
-        return ScrollView { Popup(id: id).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 } }
-            .scrollBounceBehavior(.basedOnSize).frame(width: width, height: max(h, 60)).background(Color(store.theme.panel)).border(Color(store.theme.ink), width: 3).overlay(Rectangle().stroke(Color(store.theme.line), lineWidth: 4).padding(-2))
+        return ScrollView { Popup(id: id).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }.keepsScroll(id) }
+            .id(id).scrollBounceBehavior(.basedOnSize).frame(width: width, height: max(h, 60)).background(Color(store.theme.panel)).border(Color(store.theme.ink), width: 3).overlay(Rectangle().stroke(Color(store.theme.line), lineWidth: 4).padding(-2))
             .background(ClickAway { [store] in let n = store.opens; return { if store.selected == id && store.opens == n { store.selected = nil } } })
             .offset(x: at.x, y: at.y).accessibilityElement(children: .contain).accessibilityAddTraits(.isModal)
     }

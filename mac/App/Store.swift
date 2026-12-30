@@ -18,6 +18,7 @@ struct TerminalOrder: Equatable { var id = UUID(); var folder: String?; var agen
     var time = "auto"
     var hour = Calendar.current.component(.hour, from: Date())
     var selected: String?       // whose pop-up is open
+    @ObservationIgnored var scrolls: [String: CGFloat] = [:] // how far the pop-ups were scrolled
     var chat: String?           // whose chat fills the scene
     var dev: Place?             // the developer room, when it is open
     var terminalOrder: TerminalOrder? // a terminal someone asked for; the developer room opens it

@@ -33,7 +33,7 @@ struct Popup: View {
             if context && hasUsage(a) { ContextFacts(agent: a) }
             if a.asks { TalkBox(agent: a) }
             if !a.plan.isEmpty || !a.step.isEmpty { Progress(agent: a, open: $plan) }
-            if !said.isEmpty { LastResponse(text: said, place: store.place(of: a)) }
+            if !said.isEmpty { LastResponse(text: said, place: store.place(of: a), key: "\(a.id) \(said)").id("\(a.id) \(said)") }
             if !a.shares.isEmpty {
                 Framed(label: "Same copy") {
                     Text("\(a.shares.compactMap { store.agent($0)?.title }.formatted(.list(type: .and))) \(a.shares.count == 1 ? "is" : "are") also working in this copy of \(a.project), so they can overwrite each other.").font(reading(16)).fixedSize(horizontal: false, vertical: true)
@@ -137,10 +137,10 @@ private struct Progress: View {
     }
 }
 private struct LastResponse: View {
-    let text: String, place: Place?
+    let text: String, place: Place?, key: String
     @State private var height: CGFloat = 0
     var body: some View {
-        Framed(label: "Last response") { ScrollView { Prose(text, place: place).frame(maxWidth: .infinity, alignment: .leading).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 } }.scrollBounceBehavior(.basedOnSize).frame(height: min(max(height, 20), 230)) }
+        Framed(label: "Last response") { ScrollView { Prose(text, place: place).frame(maxWidth: .infinity, alignment: .leading).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }.keepsScroll(key) }.scrollBounceBehavior(.basedOnSize).frame(height: min(max(height, 20), 230)) }
     }
 }
 private struct ContextButton: View {
@@ -165,6 +165,43 @@ private struct ContextFacts: View {
         VStack(alignment: .leading, spacing: 4) {
             ForEach(contextLines(agent.used) + (all.isEmpty ? [] : ["Used in all: \(all)"]), id: \.self) { Hint($0) }
             Button("Change the auto-compact window") { store.sheet = .settings("defaults") }.buttonStyle(.quiet)
+        }
+    }
+}
+// Put on what is in a ScrollView: it comes back where it was left.
+extension View {
+    func keepsScroll(_ key: String) -> some View { background(ScrollKeeper(key: key)) }
+}
+private struct ScrollKeeper: NSViewRepresentable {
+    @Environment(Store.self) var store
+    let key: String
+    func makeNSView(context: Context) -> Keeper { Keeper(store, key) }
+    func updateNSView(_ v: Keeper, context: Context) {}
+    final class Keeper: NSView {
+        private let store: Store, key: String
+        private var watch: NSObjectProtocol?
+        private var restore: Task<Void, Never>?
+        init(_ store: Store, _ key: String) { self.store = store; self.key = key; super.init(frame: .zero) }
+        required init?(coder: NSCoder) { fatalError() }
+        override func viewDidMoveToWindow() {
+            restore?.cancel(); watch.map(NotificationCenter.default.removeObserver); watch = nil
+            guard window != nil else { return }
+            restore = Task { @MainActor [weak self] in
+                let y = self.flatMap { $0.store.scrolls[$0.key] } ?? 0
+                // What is in it gets its height a little later.
+                for _ in 0..<10 {
+                    try? await Task.sleep(for: .milliseconds(30))
+                    guard !Task.isCancelled, let s = self?.enclosingScrollView else { return }
+                    if (s.documentView?.frame.height ?? 0) - s.contentView.bounds.height >= y { break }
+                }
+                guard let self, let s = enclosingScrollView else { return }
+                let clip = s.contentView
+                clip.scroll(to: NSPoint(x: 0, y: min(y, max(0, (s.documentView?.frame.height ?? 0) - clip.bounds.height)))); s.reflectScrolledClipView(clip)
+                clip.postsBoundsChangedNotifications = true
+                watch = NotificationCenter.default.addObserver(forName: NSView.boundsDidChangeNotification, object: clip, queue: nil) { [store, key, weak clip] _ in
+                    MainActor.assumeIsolated { if let clip { store.scrolls[key] = clip.bounds.minY } }
+                }
+            }
         }
     }
 }

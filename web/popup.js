@@ -8,6 +8,8 @@ import { clean } from './review.js';
 export function createPopup(app) {
   const box = $('popup'), { talk } = app;
   let agent = null, stopping = false;
+  const scrolls = new Map(); // agent id -> how far its pop-up and last response were scrolled, and which response
+  const keep = () => { if (agent && !box.hidden) scrolls.set(agent.id, { box: box.scrollTop, last: last.scrollTop, said: last.dataset.text }); };
 
   const face = el('span', { className: 'face' }, el('span', { className: 'sprite' })), name = talk.nameplate('popup-name'), chip = el('span', { className: 'chip' }), out = el('canvas');
   const icon = el('canvas'), via = el('span'), where = el('p', { className: 'where' }), last = el('div', { className: 'prose', tabIndex: 0 }), says = framed('Last response', last), body = el('div', { className: 'body' });
@@ -106,6 +108,7 @@ export function createPopup(app) {
 
   return {
     open(id) {
+      keep();
       agent = app.agent(id);
       if (!agent) return;
       stopping = false;
@@ -114,13 +117,15 @@ export function createPopup(app) {
       document.body.classList.add('talking');
       act.draw(null);
       update();
-      box.scrollTop = 0;
       const node = app.worldView.node(id);
       node?.scrollIntoView({ block: innerWidth <= 640 ? 'start' : 'nearest' });
       position();
       if (!act.focus()) box.focus({ preventScroll: true });
+      const was = scrolls.get(id);
+      box.scrollTop = was?.box ?? 0;
+      last.scrollTop = was?.said === last.dataset.text ? was.last : 0; // a new response starts at its top
     },
-    close() { agent = null; act.draw(null); box.hidden = true; document.body.classList.remove('talking'); },
+    close() { keep(); agent = null; act.draw(null); box.hidden = true; document.body.classList.remove('talking'); },
     update, rename: () => name.edit(), place: position,
   };
 }
