@@ -40,7 +40,7 @@ export function createWorld(app) {
     const size = sizesOf(t.props), W = t.workers, dims = ({ w, h }) => ({ w, h });
     const m = fit(isTower ? tower : office, crew, t.scale, (s) => ({
       w: Math.floor(view.clientWidth / s), h: Math.floor(view.clientHeight / s),
-      head: Math.ceil(38 / s), tag: Math.ceil(30 / s), tag2: Math.ceil(52 / s), minRoom: Math.ceil(188 / s), size, seats: t.meeting.seats,
+      head: Math.ceil(38 / s), tag: Math.ceil(30 / s), tag2: Math.ceil(52 / s), name: Math.ceil(47 / s), minRoom: Math.ceil(188 / s), size, seats: t.meeting.seats,
       box: { boss: dims(W.boss), helper: dims(W.helper), rest: dims(W.rest), meet: dims(W.meet), desk: { w: Math.max(size.front[0], W.boss.w + 4), h: W.boss.h + 3 }, plus: { w: Math.ceil(48 / s), h: Math.ceil(38 / s) } },
       ...(isTower ? t.tower : t.office),
     }), { step, all: !!big, last: last?.where === where ? last : null });

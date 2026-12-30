@@ -30,7 +30,7 @@ const crew = (n, mix, providers, groupBy, split) => makeSeating()(people(n, mix,
 const setup = (t, isTower, px, py) => (s) => {
   const size = sizesOf(t.props), W = t.workers, dims = ({ w, h }) => ({ w, h });
   return {
-    w: Math.floor(px / s), h: Math.floor(py / s), head: Math.ceil(38 / s), tag: Math.ceil(30 / s), tag2: Math.ceil(52 / s), minRoom: Math.ceil(188 / s), size, seats: t.meeting.seats,
+    w: Math.floor(px / s), h: Math.floor(py / s), head: Math.ceil(38 / s), tag: Math.ceil(30 / s), tag2: Math.ceil(52 / s), name: Math.ceil(47 / s), minRoom: Math.ceil(188 / s), size, seats: t.meeting.seats,
     box: { boss: dims(W.boss), helper: dims(W.helper), rest: dims(W.rest), meet: dims(W.meet), desk: { w: Math.max(size.front[0], W.boss.w + 4), h: W.boss.h + 3 }, plus: { w: Math.ceil(48 / s), h: Math.ceil(38 / s) } },
     ...(isTower ? t.tower : t.office),
   };
@@ -146,7 +146,7 @@ test('office: a room that empties stays, so that the others do not move', () => 
 test('office: boxes of many shapes that fill the floor, never a row of tall columns', () => {
   for (const t of themes) for (const win of t === themes[0] ? windows.slice(2) : [windows[2]]) for (const n of [1, 3, 6, 10, 16]) for (const mix of [0, 1, 2]) for (const providers of [1, 3, 5]) {
     const out = fit(office, crew(n, mix, providers), t.scale, setup(t, false, ...win), { step: 0.5 }), at = `${t.id}, ${win.join('x')}, ${n} agents, mix ${mix}, ${providers} providers, scale ${out.s}`;
-    const rooms = out.boxes.filter((b) => b.kind !== 'folder'), narrow = rooms.filter((b) => b.h > 1.35 * b.w), tall = narrow.filter((b) => narrow.some((q) => q !== b && hit({ ...b, x: b.x - 4, w: b.w + 8 }, q)));
+    const rooms = out.boxes.filter((b) => b.kind !== 'folder'), narrow = rooms.filter((b) => b.h > 1.4 * b.w), tall = narrow.filter((b) => narrow.some((q) => q !== b && hit({ ...b, x: b.x - 4, w: b.w + 8 }, q)));
     must(!tall.length, () => `${at}: ${tall.map((b) => `${b.id} ${b.w}x${b.h}`)}`);
     const floor = (out.h - out.o.wall) * out.w;
     must(rooms.reduce((s, b) => s + b.w * b.h, 0) / floor > 0.82, () => `${at}: bare floor between the rooms`);

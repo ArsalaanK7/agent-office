@@ -111,7 +111,7 @@ canvas { image-rendering: pixelated; flex: none; }
 .grow.back::before { background-position: 4px 0, 4px 0, 0 4px, 0 4px, 11px 14px, 11px 14px, 14px 11px, 14px 11px; clip-path: none; }
 /* Names stand on a small plate, so they read well on any floor. The plate is drawn behind the words, as one block. */
 .sign, .plus { --fill: light-dark(var(--panel), var(--bg)); --fill2: light-dark(var(--panel2), var(--panel)); --edge: light-dark(var(--line), color-mix(in srgb, var(--ink) 70%, var(--panel))); }
-.sign.name, .sign.seat, .sign.table { isolation: isolate; display: grid; grid-template-columns: auto minmax(0, auto) minmax(0, auto); align-content: center; gap: 0; padding: 0; color: var(--ink); }
+.sign.name, .sign.seat, .sign.table { isolation: isolate; display: grid; grid-template-columns: auto minmax(0, auto) minmax(0, auto); align-content: end; gap: 0; padding: 0 0 2px; color: var(--ink); }
 .sign.seat, .sign.table { grid-template-columns: auto minmax(0, auto); justify-content: center; align-content: end; }
 .sign.name::before, .sign.seat::before, .sign.table::before, .sign.seat::after, .sign.table::after { content: ""; grid-area: 1 / 1 / 2 / -1; align-self: stretch; z-index: -1; background: var(--fill); border: 2px solid var(--edge); }
 .sign.seat::after, .sign.table::after { grid-area: 2 / 1 / 3 / -1; margin-top: -2px; background: var(--fill2); }

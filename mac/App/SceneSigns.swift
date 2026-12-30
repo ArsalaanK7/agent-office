@@ -169,10 +169,11 @@ final class Spot: NSAccessibilityElement {
             let over = side + wide + tail - box.width
             if over > 0 { let cut = tail == 0 ? 0 : over * 2 * tail / (2 * tail + wide); tail -= cut; wide -= over - cut }
             var x = g.center ? max(box.minX, box.midX - (side + wide + tail) / 2) : box.minX
-            plate(x, box.midY - high / 2, side + wide + (tail > 7 ? tail : 0), high, t.fill)
-            if let maker { add(mark(maker, x + 6, box.midY)); x += side }
-            name(x, box.midY, wide)
-            if tail > 7 { add(text(n, x + wide, box.midY, tail - 7, t.ink)) }
+            let tag = CGFloat(m.o.tag) * CGFloat(m.s), mid = doing(g) != nil ? box.minY + tag / 2 : box.maxY - tag / 2 // right above the worker, or above what it does
+            plate(x, mid - high / 2, side + wide + (tail > 7 ? tail : 0), high, t.fill)
+            if let maker { add(mark(maker, x + 6, mid)); x += side }
+            name(x, mid, wide)
+            if tail > 7 { add(text(n, x + wide, mid, tail - 7, t.ink)) }
             return (pieces, [])
         }
         // A sofa or a table: the name with a line of small print under it, one block in the middle, at the bottom.
@@ -187,11 +188,13 @@ final class Spot: NSAccessibilityElement {
         let id = g.id
         return (pieces, [spot("table \(id)", .table, box, "\(title), \(note)\(mail ? ", new reply" : "")", help: review != nil ? "Show this review" : "Show the manager") { if store.review(id) != nil { store.sheet = .rounds(id) } else { store.toggle(id) } }])
     }
+    // The manager this name belongs to, when it is at its desk and says what it does.
+    private func doing(_ g: Geometry.Sign) -> Agent? { g.kind == .name && m.workers.contains { $0.id == g.id && $0.kind != .rest && $0.kind != .meet } ? store.agent(g.id).flatMap { $0.step.isEmpty ? nil : $0 } : nil }
     // What a manager at its desk is doing, in small print right under its name.
     func step(_ g: Geometry.Sign, _ scene: SceneCanvas) -> (pieces: [Piece], spot: Spot)? {
-        guard g.kind == .name, let a = store.agent(g.id), !a.step.isEmpty, m.workers.contains(where: { $0.id == g.id && $0.kind != .rest && $0.kind != .meet }) else { return nil }
+        guard let a = doing(g) else { return nil }
         let s = CGFloat(m.s), l = letters(a.step, NSFont.systemFont(ofSize: 15), theme.ink), most = CGFloat(g.w) * s, wide = min(l.wide + 14, most)
-        let left = CGFloat(g.x) * s, under = (CGFloat(g.y) + CGFloat(g.h) / 2) * s + (1.1 * min(22, 1.05 * theme.rem) + 4) / 2 - 2 // on the edge of the name plate
+        let left = CGFloat(g.x) * s, under = (CGFloat(g.y) + CGFloat(m.o.tag) / 2) * s + (1.1 * min(22, 1.05 * theme.rem) + 4) / 2 - 2 // on the edge of the name plate
         let box = CGRect(x: g.center ? left + (most - wide) / 2 : left, y: under, width: wide, height: 19)
         guard let words = text(l, box.minX + 7, box.midY, wide - 14, theme.ink) else { return nil }
         let x = scene.spot("step \(a.id)"), label = "\(a.title): \(a.step). Show its plan and steps"
