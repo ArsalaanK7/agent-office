@@ -17,7 +17,8 @@ export function createPicker({ name, search, items, pick, foot }) {
 
   function draw() {
     const words = input.value.toLowerCase().split(/\s+/).filter(Boolean);
-    shown = items().filter((x) => words.every((w) => `${x.label} ${x.quiet} ${x.group}`.toLowerCase().includes(w)));
+    // The account id too, so "ollama" finds local models whose text only says how much RAM they need.
+    shown = items().filter((x) => words.every((w) => `${x.label} ${x.quiet} ${x.group} ${x.account ?? ''}`.toLowerCase().includes(w)));
     list.replaceChildren();
     let group = null;
     shown.forEach((x, i) => {
