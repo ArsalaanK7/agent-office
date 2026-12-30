@@ -239,7 +239,7 @@ final class SpriteLayer: CALayer {
         guard s.frames.count > 1, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
         let act = CAKeyframeAnimation(keyPath: "contents")
         act.values = s.frames; act.calculationMode = .discrete; act.duration = Double(s.frames.count) / s.fps; act.repeatCount = .infinity; act.isRemovedOnCompletion = false
-        act.timeOffset = CACurrentMediaTime().truncatingRemainder(dividingBy: act.duration) // everyone in step, also when a picture is swapped
+        act.timeOffset = picture.convertTime(CACurrentMediaTime(), from: nil).truncatingRemainder(dividingBy: act.duration) // everyone in step, also when a picture is swapped or the scene stood still for a while
         picture.add(act, forKey: "act")
     }
 }

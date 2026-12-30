@@ -8,9 +8,9 @@ const SHARED = { desk: 'Front desk', break: 'Break room', meeting: 'Meeting room
 
 // Draws the scene on a canvas at art size, blown up by CSS, and puts the workers on top as buttons.
 export function createWorld(app) {
-  const view = $('world'), scene = $('scene'), canvas = $('canvas'), before = $('before'), signs = $('signs'), workers = $('workers'), step = devicePixelRatio >= 2 ? 0.5 : 1;
+  const view = $('world'), scene = $('scene'), canvas = $('canvas'), before = $('before'), signs = $('signs'), workers = $('workers');
   const flags = {}, flagged = (t, kind) => (flags[t.id + kind] ??= `url(${flag(document.createElement('canvas'), t, kind).toDataURL()})`);
-  let drawn = '', last = null, phase = '', big = null, planned = '';
+  let drawn = '', last = null, phase = '', big = null, planned = '', high = 0, rooms = ''; // high: how high the view was, rooms: what stood where in the picture on the canvas
 
   let letters = null; // the font of the signs on the desks
   fetch('plate.json').then((r) => (r.ok ? r.json() : null)).then((j) => { letters = j; render(); });
@@ -42,8 +42,9 @@ export function createWorld(app) {
 
   // Laying out takes a moment, so it is only done when someone came, went, moved, or the window changed.
   function layout() {
-    const { theme: t, seats } = app, isTower = app.world === 'tower', where = [t.id, app.world, view.clientWidth, view.clientHeight, big].join();
+    const { theme: t, seats } = app, isTower = app.world === 'tower', step = devicePixelRatio >= 2 ? 0.5 : 1;
     if (big && !only(seats, big)) big = null;
+    const where = [t.id, app.world, view.clientWidth, view.clientHeight, step, big].join();
     const crew = big ? only(seats, big) : seats, key = where + JSON.stringify(crew, (k, v) => (k === 'load' ? undefined : v));
     if (key === planned) return last;
     planned = key;
@@ -246,27 +247,27 @@ export function createWorld(app) {
     if (!app.theme || !app.state || !view.clientWidth) return;
     const m = layout(), t = app.theme;
     // In the tower new floors go on top, so hold the view by its distance from the ground.
-    const keep = m.isTower && last?.isTower ? scene.offsetHeight - view.scrollTop : null;
-    const key = JSON.stringify([t.id, app.phase, m.s, m.w, m.h, m.boxes, m.props]);
-    if (key !== drawn) {
+    const tall = view.clientHeight, keep = m.isTower && last?.isTower ? Math.max(0, scene.offsetHeight - view.scrollTop - Math.max(tall, high)) : null; // a view that just got lower still starts at the same top
+    const place = JSON.stringify([t.id, m.s, m.w, m.h, m.boxes, m.props]), key = app.phase + place, fresh = key !== drawn;
+    if (fresh) {
       // When only the hour changed, the old picture fades out over the new one.
-      if (phase && phase !== app.phase && last && last.s === m.s && canvas.width) {
+      before.classList.remove('gone');
+      if (phase && phase !== app.phase && place === rooms) {
         before.width = canvas.width; before.height = canvas.height;
         before.getContext('2d').drawImage(canvas, 0, 0);
         before.style.width = canvas.style.width; before.style.height = canvas.style.height;
-        before.classList.remove('gone');
         void before.offsetWidth;
         before.classList.add('gone');
       }
       phase = app.phase;
-      drawn = key;
+      drawn = key; rooms = place;
       draw(m);
       canvas.style.width = scene.style.width = m.w * m.s + 'px';
       canvas.style.height = scene.style.height = m.h * m.s + 'px';
-      if (keep !== null) view.scrollTop = scene.offsetHeight - keep;
-      else if (m.isTower) view.scrollTop = scene.offsetHeight;
-      else if (last?.isTower) view.scrollTop = 0;
+      if (keep === null) { if (m.isTower) view.scrollTop = scene.offsetHeight; else if (last?.isTower) view.scrollTop = 0; }
     }
+    if (keep !== null && (fresh || tall !== high)) view.scrollTop = scene.offsetHeight - keep - tall;
+    high = tall;
     last = m;
     const twins = {}; // a room over several floors has a sign on each
     for (const g of m.signs) { const k = `${g.kind} ${g.id}`; twins[k] = (twins[k] ?? 0) + 1; g.key = `${k} ${twins[k]}`; }
