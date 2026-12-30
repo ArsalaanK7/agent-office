@@ -29,12 +29,12 @@ test('who sits where: every rule', () => {
   const review = status => [{ id: 'r1', developerId: 'm', reviewerId: 'v', status }];
   const cases = [
     ['a working manager has a desk', [a('m')], {}, { m: 'desk' }],
-    ['finished stays at its desk for a while', [a('m', 'done', 14)], {}, { m: 'desk' }],
-    ['then the break room', [a('m', 'done', 15)], {}, { m: 'break' }],
-    ['the wait can be changed', [a('m', 'done', 1)], { breakMinutes: 1 }, { m: 'break' }],
-    ['until the rest time', [a('m', 'idle', 75)], {}, { m: 'break' }],
-    ['then it leaves', [a('m', 'idle', 76)], {}, {}],
-    ['15 minutes of rest', [a('m', 'idle', 31)], { restMinutes: 15 }, {}],
+    ['finished stays at its desk for a while', [a('m', 'done', 15)], {}, { m: 'desk' }],
+    ['then the break room', [a('m', 'done', 16)], {}, { m: 'break' }],
+    ['the wait can be changed', [a('m', 'done', 2)], { breakMinutes: 1 }, { m: 'break' }],
+    ['until the rest time', [a('m', 'idle', 76)], {}, { m: 'break' }],
+    ['then it leaves', [a('m', 'idle', 77)], {}, {}],
+    ['15 minutes of rest', [a('m', 'idle', 32)], { restMinutes: 15 }, {}],
     ['always', [a('m', 'idle', 60 * 24 * 30)], { restMinutes: 0 }, { m: 'break' }],
     ['one that asks never leaves', [a('m', 'question', 999), a('n', 'alert', 999), a('i', 'input', 999)], {}, { m: 'desk', n: 'desk', i: 'desk' }],
     ['an error stays at its desk, then leaves', [a('m', 'error', 5), a('n', 'error', 90)], {}, { m: 'desk' }],

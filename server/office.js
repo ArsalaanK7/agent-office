@@ -3,13 +3,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { answer, statusOf } from './asks.js';
 import { createAwake } from './awake.js';
-import { cheapest, HANDOFF, isLocal, MOVE, noteOf, offerOf, SHARED, tierOf, TOLD } from './delegation.js';
+import { APART, cheapest, HANDOFF, isLocal, MOVE, noteOf, offerOf, SHARED, tierOf, TOLD } from './delegation.js';
 import { createDevRoom } from './devroom.js';
 import * as devtools from './devtools.js';
 import * as git from './git.js';
 import { createHistory, pageOf } from './history.js';
 import { createLater } from './later.js';
-import { clip, createIndex, home, isDir, lastWords, LEAVE, limitOf, MINUTE, plain, Problem, readJson, RECENT, useLoginPath, writePrivate } from './lib.js';
+import { clip, createIndex, home, isDir, lastWords, LEAVE, limitOf, DOZE, MINUTE, plain, Problem, readJson, RECENT, useLoginPath, writePrivate } from './lib.js';
 import * as realMac from './mac.js';
 import { createMcp } from './mcp.js';
 import { atWork, running, seat, sharing, withHats } from './place.js';
@@ -64,7 +64,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
 
   // ---- what every adapter gets ----
   const save = () => writePrivate(file('owned.json'), JSON.stringify([...owned.values()].map(
-    r => Object.fromEntries(['id', 'harness', 'account', 'model', 'folder', 'name', 'line', 'startedAt', 'updatedAt', 'permission', 'parent', 'role', 'readOnly', 'locked', 'compactWindow'].map(k => [k, r[k]])))));
+    r => Object.fromEntries(['id', 'harness', 'account', 'model', 'folder', 'name', 'line', 'startedAt', 'updatedAt', 'permission', 'parent', 'role', 'readOnly', 'locked', 'compactWindow', 'effort'].map(k => [k, r[k]])))));
   let soon = null;
   const ctx = {
     // The auto-compact window of agents that were not given one of their own. 0: the tool decides.
@@ -73,7 +73,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
     kept: id => kept[id] || 0,
     // How long a finished chat stays in the office.
     // A pinned one stays for good. `id` may be `tool:`, for a list that takes one window for all its chats.
-    window: id => (settings.values.restMinutes && !Object.keys(pinned).some(p => (id.endsWith(':') ? p.startsWith(id) : p === id)) ? (settings.values.breakMinutes + settings.values.restMinutes) * MINUTE : Infinity),
+    window: id => (settings.values.restMinutes && !Object.keys(pinned).some(p => (id.endsWith(':') ? p.startsWith(id) : p === id)) ? DOZE + (settings.values.breakMinutes + settings.values.restMinutes) * MINUTE : Infinity),
     privateJson(name, value) { const f = file(`mcp/${name}.json`); writePrivate(f, JSON.stringify(value)); return f; },
     // An empty folder, for the moments a tool must start somewhere but should find nothing. Chats in it are never shown.
     aside: file('empty'),
@@ -93,7 +93,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
       Object.assign(rec, { busy: false, error, updatedAt: now, finishedAt: now }, error && { line: error });
       save();
     },
-    rested: at => (Date.now() - at < MINUTE ? 'done' : 'idle'),
+    rested: at => (Date.now() - at < DOZE ? 'done' : 'idle'),
     view: (rec, { steer = false, close = false } = {}) => ({
       id: `${rec.harness}:${rec.id}`, harness: rec.harness, account: rec.account, model: rec.model, name: rec.name, folder: rec.folder, owned: true,
       status: rec.pending.length ? statusOf(rec.pending[0].ask) : rec.error ? 'error' : rec.busy ? rec.phase : ctx.rested(rec.finishedAt),
@@ -294,7 +294,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
 
   const MODES = ['ask', 'auto'];
   // Everything that stands in the way of a start, found before anything is made. Asked for a scheduled one too.
-  function checked({ provider, folder, task, harness, account, model, name, permission, compactWindow }, words) {
+  function checked({ provider, folder, task, harness, account, model, name, permission, compactWindow, worktree, effort }, words) {
     provider ||= settings.values.provider;
     if (!provider) throw new Problem('Choose which kind of agent to start, or set a default in Settings.');
     const p = providers().find(x => x.id === provider);
@@ -313,18 +313,19 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
     permission ||= settings.values.permission[option.harness] || 'auto';
     if (!MODES.includes(permission)) throw new Problem('Pick Ask me or Auto.');
     if (compactWindow !== undefined && !WINDOWS.includes(compactWindow)) throw new Problem('Pick an auto-compact window from the list.');
-    return { provider, folder, task, option, model, given, permission, compactWindow };
+    if (effort !== undefined && !/^[a-z]{1,12}$/.test(effort)) throw new Problem('Pick an effort from the list.');
+    return { provider, folder, task, option, model, given, permission, compactWindow, effort, worktree: !!worktree && folder !== null };
   }
   // `words` says what the agent is sent for a given tool, when that differs from the task shown. `more` is set on its record.
   async function start(body, words, more = {}) {
-    const { provider, folder, task, option, model, given, permission, compactWindow } = checked(body, words);
-    const sent = words ? task : spellOut(task, option.harness, folder || '');
+    const { provider, folder, task, option, model, given, permission, compactWindow, effort, worktree } = checked(body, words);
+    const spelled = words ? task : spellOut(task, option.harness, folder || ''), sent = worktree ? `${spelled}\n\n${APART}` : spelled;
     const own = folder === null && file(`folders/${randomBytes(6).toString('hex')}`);
     if (own) fs.mkdirSync(own, { recursive: true, mode: 0o700 });
     if (!own) await git.summary(fs.realpathSync(folder)); // so that it can be told about worktrees, and about who else is there
     let rec;
     try {
-      rec = await adapters[option.harness].start({ folder: own || fs.realpathSync(folder), task: sent, model, account: option.account, name: given || clip(task, 60), extra: { permission, ...(compactWindow !== undefined && { compactWindow }), ...more } });
+      rec = await adapters[option.harness].start({ folder: own || fs.realpathSync(folder), task: sent, model, account: option.account, name: given || clip(task, 60), extra: { permission, ...(compactWindow !== undefined && { compactWindow }), ...(effort && { effort }), ...more } });
     } catch (e) {
       if (own) fs.rmdirSync(own);
       throw e;
@@ -557,8 +558,8 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
     await mac.openLink(link, adapter.app.arrived && (() => adapter.app.arrived(rawId(a))));
     return { ok: true };
   }
-  // The auto-compact windows a model can be given, none where its tool has no such setting.
-  const windows = async ({ harness = '', model = '' }) => { const most = await adapters[harness]?.windowOf?.(model) || 0; return { items: WINDOWS.filter(n => n && n <= most) }; };
+  // The auto-compact windows and efforts a model can be given, none where its tool has no such setting.
+  const windows = async ({ harness = '', model = '' }) => { const most = await adapters[harness]?.windowOf?.(model) || 0; return { items: WINDOWS.filter(n => n && n <= most), efforts: await adapters[harness]?.efforts?.(model) || [] }; };
 
   // ---- leaving the office, the history, and coming back ----
   const saveHidden = () => { hidden = hidden.slice(0, 5000); writePrivate(file('hidden.json'), JSON.stringify(hidden)); };
@@ -629,7 +630,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
       hidden = hidden.filter(x => x !== was);
       saveHidden();
     }
-    const rested = Date.now() - settings.values.breakMinutes * MINUTE;
+    const rested = Date.now() - DOZE - settings.values.breakMinutes * MINUTE;
     let rec = owned.get(id);
     if (!rec) {
       keep(id);

@@ -34,7 +34,7 @@ struct Tabs: View {
 // What was picked in the form. It outlives the page, so that a look at another tab forgets nothing.
 @MainActor @Observable private final class DeskForm {
     static let one = DeskForm()
-    var name = ""; var route: Route?; var folder = FolderPick.unset; var mode: String?; var window = 0
+    var name = ""; var route: Route?; var folder = FolderPick.unset; var mode: String?; var window = 0; var effort = ""; var worktree = false
     var start = "now" // or "at" a time, or the plan's limit that has to reset first
     var at = Date(); var every = ""
     @ObservationIgnored var started: String?; @ObservationIgnored var sized: Route? // the defaults that were filled in, and the model `window` belongs to
@@ -43,10 +43,11 @@ struct Tabs: View {
 private struct FrontDesk: View {
     @Environment(Store.self) var store
     private struct Started: Decodable { let id: String }
-    private struct Windows: Decodable { let items: [Int] }
+    private struct Windows: Decodable { let items: [Int]; let efforts: [String] }
     @State private var task = ""
     @Bindable private var form = DeskForm.one
     @State private var windows: [Int] = []
+    @State private var efforts: [String] = []
     @State private var status = (text: "", bad: false)
     @State private var sending = false
     @FocusState private var focus: Bool
@@ -62,8 +63,10 @@ private struct FrontDesk: View {
                     ModelPicker(route: form.route) { form.route = $0.route }.field("Model")
                     if !note.isEmpty { VStack(alignment: .leading, spacing: 8) { Outcome(note, bad: true); Button("Open Settings") { store.sheet = .settings("providers") }.buttonStyle(.pixel) } }
                     FolderPicker(value: form.folder) { form.folder = $0; status = ("", false) }.field("Folder")
+                    if folderPath != nil { Check(label: "Use a worktree", hint: "It works in its own copy of the repository, on a new branch. For git folders.", on: form.worktree) { form.worktree = $0 } }
                     startField.field("Start")
                     LineField(label: "Name", placeholder: "Else it is named after its task", text: $form.name).field("Name", hint: "If you like")
+                    if !efforts.isEmpty { Drop(label: "Effort", options: [("", "Let the tool decide")] + efforts.map { ($0, $0) }, value: form.effort) { form.effort = $0 }.field("Effort") }
                     if !windows.isEmpty {
                         let usual = store.settings.compactWindow
                         Drop(label: "Auto-compact window", options: [("0", usual > 0 ? "As in Settings, \(count(Double(usual)))" : "Let the tool decide")] + windows.map { (String($0), "\(count(Double($0))) tokens") }, value: String(form.window)) { form.window = Int($0) ?? 0 }.field("Auto-compact window")
@@ -82,7 +85,7 @@ private struct FrontDesk: View {
         .onChange(of: limits.map(\.id)) { _, now in if form.start != "at" && !now.contains(form.start) { form.start = "now" } } // it has reset, or another tool was picked
         .onChange(of: store.state?.settings) { _, _ in defaults() }.onChange(of: store.state?.providers) { _, _ in defaults() }
         .onChange(of: store.formGiven?.task) { _, _ in given() }.onChange(of: store.formGiven?.route) { _, _ in given() }
-        .task(id: form.route) { windows = []; if form.sized != form.route { form.window = 0; form.sized = form.route }; if let r = form.route, let w = try? await store.api?.get(Windows.self, "/windows" + API.query(["harness": r.harness, "model": r.model])), !Task.isCancelled { windows = w.items } }
+        .task(id: form.route) { windows = []; efforts = []; if form.sized != form.route { form.window = 0; form.effort = ""; form.sized = form.route }; if let r = form.route, let w = try? await store.api?.get(Windows.self, "/windows" + API.query(["harness": r.harness, "model": r.model])), !Task.isCancelled { windows = w.items; efforts = w.efforts } }
     }
     // After the click or key that asked for it, which would take the cursor away again.
     private func soon() { Task { try? await Task.sleep(for: .milliseconds(80)); focus = true } }
@@ -138,9 +141,11 @@ private struct FrontDesk: View {
         let h = store.harness(r.harness), able = h?.auto?.available ?? true
         var body: [String: Any] = ["provider": r.provider, "harness": r.harness, "account": r.account, "task": text, "permission": able ? form.mode ?? store.settings.permission[r.harness] ?? "auto" : "ask"]
         body["folder"] = folderPath ?? NSNull()
+        if form.worktree && folderPath != nil { body["worktree"] = true }
         if !r.model.isEmpty { body["model"] = r.model }
         if !called.isEmpty { body["name"] = String(called.prefix(80)) }
         if form.window > 0 { body["compactWindow"] = form.window }
+        if !form.effort.isEmpty { body["effort"] = form.effort }
         let due = due
         if let due { body["at"] = due.rounded(); body["every"] = repeats }
         sending = true; status = (due == nil ? "Starting" : "Scheduling", false)
@@ -148,7 +153,7 @@ private struct FrontDesk: View {
             do {
                 let s = try await api.post(Started.self, due == nil ? "/agents" : "/later", body)
                 if task.trimmingCharacters(in: .whitespacesAndNewlines) == text { task = ""; form.name = "" }
-                form.mode = nil; form.start = "now"; form.every = ""
+                form.mode = nil; form.worktree = false; form.start = "now"; form.every = ""
                 if let due { status = ("Scheduled. It starts \(comes(due)).", false) } else { status = ("Started. It walks in now.", false); store.goWhenHere(s.id) }
             } catch { status = (error.localizedDescription, true) }
             sending = false
