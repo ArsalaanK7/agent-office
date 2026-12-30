@@ -70,7 +70,32 @@ private struct World: View {
         let at = place(store.frameOf(id) ?? CGRect(x: 0, y: 14, width: 0, height: 0), CGSize(width: width, height: h), CGRect(x: 14, y: 14, width: size.width - 28, height: most))
         return ScrollView { Popup(id: id).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 } }
             .scrollBounceBehavior(.basedOnSize).frame(width: width, height: max(h, 60)).background(Color(store.theme.panel)).border(Color(store.theme.ink), width: 3).overlay(Rectangle().stroke(Color(store.theme.line), lineWidth: 4).padding(-2))
+            .background(ClickAway { [store] in let n = store.opens; return { if store.selected == id && store.opens == n { store.selected = nil } } })
             .offset(x: at.x, y: at.y).accessibilityElement(children: .contain).accessibilityAddTraits(.isModal)
+    }
+}
+// A click elsewhere in the window: `pressed` is called when the mouse goes down outside this view, and what it returns when it
+// is up again and the click has done what it does, so that whoever opened something else with it is not undone.
+private struct ClickAway: NSViewRepresentable {
+    let pressed: () -> () -> Void
+    func makeNSView(context: Context) -> Ground { Ground() }
+    func updateNSView(_ v: Ground, context: Context) { v.pressed = pressed }
+    final class Ground: NSView {
+        var pressed: (() -> () -> Void)?
+        private var monitor: Any?, then: (() -> Void)?
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if let monitor { NSEvent.removeMonitor(monitor) }
+            monitor = window == nil ? nil : NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp]) { [weak self] e in self?.saw(e); return e }
+        }
+        private func saw(_ e: NSEvent) {
+            if e.type == .leftMouseUp { return finish() }
+            guard let window, e.window === window, window.isKeyWindow, window.childWindows?.contains(where: \.isVisible) != true, // not the click that only wakes the window or closes a list
+                  let content = window.contentView, content.bounds.contains(content.convert(e.locationInWindow, from: nil)), !bounds.contains(convert(e.locationInWindow, from: nil)) else { then = nil; return }
+            then = pressed?()
+            RunLoop.main.perform { [weak self] in if NSEvent.pressedMouseButtons & 1 == 0 { self?.finish() } } // a text field keeps the end of the click to itself
+        }
+        private func finish() { guard let act = then else { return }; then = nil; DispatchQueue.main.async(execute: act) }
     }
 }
 // Where a box of `size` goes next to `anchor` without covering it, if there is room.

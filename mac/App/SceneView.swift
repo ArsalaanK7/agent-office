@@ -63,12 +63,27 @@ extension CALayer {
 // A worker at its desk, on a sofa or at a table, with what belongs to it.
 private final class Figure {
     let layer = CALayer(), body = SpriteLayer(), over = CALayer()
-    var sprite: Sprite?, bright: Sprite?
+    var sprite: Sprite?, bright: Sprite?, dull: Sprite?, asleep = false
     init() { layer.addSublayer(body); layer.addSublayer(over) }
     func show(lit: Bool, sharp: Bool) {
-        guard let s = sprite else { return }
+        guard var s = sprite else { return }
+        if !asleep { dull = nil } else {
+            if dull?.key != s.key + " dull" { dull = Sprite(frames: s.frames.map(Self.dulled), fps: s.fps, size: s.size, rect: s.rect, flip: s.flip, key: s.key + " dull") }
+            s = dull!
+        }
         if !lit { bright = nil } else if bright?.key != s.key + " lit" { bright = Sprite(frames: s.frames.map(Self.lit), fps: s.fps, size: s.size, rect: s.rect, flip: s.flip, key: s.key + " lit") }
         body.show(bright ?? s, sharp: sharp)
+    }
+    // Most of the colour and some of the light gone.
+    private static func dulled(_ image: CGImage) -> CGImage {
+        guard let c = CGContext(data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return image }
+        let r = CGRect(x: 0, y: 0, width: image.width, height: image.height)
+        c.interpolationQuality = .none
+        c.draw(image, in: r)
+        c.setBlendMode(.saturation); c.setFillColor(CGColor(gray: 0.5, alpha: 0.65)); c.fill(r)
+        c.setBlendMode(.sourceAtop); c.setFillColor(CGColor(gray: 0, alpha: 0.3)); c.fill(r)
+        c.setBlendMode(.destinationIn); c.draw(image, in: r) // the fills also covered what was see-through
+        return c.makeImage() ?? image
     }
     // 1.15 times as bright, for whoever the mouse is on.
     private static func lit(_ image: CGImage) -> CGImage {
@@ -332,6 +347,7 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
         let sprite = t.sprite(who, scale: s, backing: backing), x = spot("worker \(w.id)")
         f.layer.frame = box
         f.sprite = sprite
+        f.asleep = who.status == "idle" && w.kind != .rest // duller outside the break room, as in web/world.js
         f.body.bounds = CGRect(origin: .zero, size: sprite.size)
         f.body.position = CGPoint(x: (desk ? 4 * s : 0) + sprite.size.width / 2, y: box.height - (desk ? 3 * s : 0) - sprite.size.height / 2)
         f.show(lit: hovered === x, sharp: t.fine == 1)

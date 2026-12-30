@@ -30,6 +30,7 @@ struct TerminalOrder: Equatable { var id = UUID(); var folder: String?; var agen
     var drafts: [String: String] = [:]
     var formGiven: (task: String, folder: String?, route: Route?)? // for the front desk's form, from an agent that cannot take the work
     var formCalls = 0
+    @ObservationIgnored private(set) var opens = 0 // how often a pop-up was asked for, also for who has it open already
     var narrow = false // too narrow for the panel beside a pop-up, a chat or the developer room
     private var covered: Bool { selected != nil || chat != nil || dev != nil }
     var panelShows: Bool { panelOpen && !(narrow && covered) }
@@ -175,7 +176,7 @@ struct TerminalOrder: Equatable { var id = UUID(); var folder: String?; var agen
     }
 
     // ---- moving around
-    func open(_ id: String) { if selected != id && sent[id]?.kind != .sending { sent[id] = nil }; chat = nil; dev = nil; selected = id; editingName = false; ingest() }
+    func open(_ id: String) { opens += 1; if selected != id && sent[id]?.kind != .sending { sent[id] = nil }; chat = nil; dev = nil; selected = id; editingName = false; ingest() }
     func toggle(_ id: String) { if selected == id { selected = nil } else { open(id) } }
     // From a list or a button, where the worker may be out of sight. While a chat is open, that is where the next one opens.
     func go(_ id: String) { if chat != nil { openChat(id) } else { reveal(id); open(id) } }

@@ -102,7 +102,7 @@ final class Spot: NSAccessibilityElement {
         let review = g.kind == .table ? store.review(g.id) : nil, who = review.flatMap { store.agent($0.developerId) } ?? a
 
         if g.kind == .room || g.kind == .folder {
-            let room = g.kind == .room, ink = t.inkOn(SceneArt.colour(t, g.provider, g.id).dark), id = g.room ?? g.id, middle = box.midY
+            let room = g.kind == .room, own = SceneArt.colour(t, g.provider, g.id), ink = t.inkOn(store.world == "tower" ? own.main : own.dark), id = g.room ?? g.id, middle = box.midY
             let maker = !g.text.isEmpty ? nil : g.kind == .folder ? g.provider : g.name != nil ? g.inner : nil
             let head = room && !g.bare ? (g.name ?? roomName(g.id)).uppercased() : "", words = room && (g.more > 0 || (g.name != nil && g.inner != nil)) && box.width < 300 && !g.bare ? "" : inside
             var spots: [Spot] = [], right = room ? box.maxX : box.maxX - 8

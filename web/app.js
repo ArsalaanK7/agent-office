@@ -14,7 +14,7 @@ import { drawPlans } from './usage.js';
 
 const api = await import(new URLSearchParams(location.search).has('mock') ? './mock.js' : './api.js');
 const arrange = makeSeating();
-let byId = new Map(), notice = 'Looking for agents.', latest = null, expectedHere = null, expectedReview = null, read = '', readShares = '';
+let byId = new Map(), notice = 'Looking for agents.', latest = null, expectedHere = null, expectedReview = null, read = '', readShares = '', opens = 0; // opens: how often a pop-up was asked for
 const expected = new Map(); // agent id -> until when: tasks on their way to someone who was resting
 let looks = {};
 try { looks = JSON.parse(remember('looks')) ?? {}; } catch { /* a fresh start */ }
@@ -37,6 +37,7 @@ const app = {
   provider: (id) => app.state.providers.find((p) => p.id === id),
   toggle: (id) => (app.selected === id ? app.close() : app.open(id)),
   open(id) {
+    opens++;
     app.selected = id;
     render();
     app.popup.open(id);
@@ -49,12 +50,12 @@ const app = {
     app.worldView.node(id)?.scrollIntoView({ block: 'center' });
     app.open(id);
   },
-  close() {
-    const node = app.worldView.node(app.selected);
+  close(back = true) { // back: the keyboard goes on from the worker it belonged to
+    const node = back && app.worldView.node(app.selected);
     app.selected = null;
     app.popup.close();
     render();
-    node?.focus({ preventScroll: true });
+    if (node) node.focus({ preventScroll: true });
   },
   // Someone just started: open its pop-up as soon as it walks in.
   goWhenHere(id) {
@@ -159,6 +160,10 @@ addEventListener('keydown', (e) => {
   for (const d of document.querySelectorAll('dialog[open]')) d.close();
   app.newAgent.open();
 }, true);
+// A click elsewhere closes the pop-up, after it did what it does: it may have opened another one.
+let away = null;
+addEventListener('pointerdown', (e) => { away = e.button || !app.selected || e.target.closest?.('#popup, dialog, [popover]') || document.querySelector(':popover-open') ? null : [app.selected, opens]; }, true);
+addEventListener('pointerup', () => { const was = away; away = null; if (was) setTimeout(() => { if (app.selected === was[0] && opens === was[1]) app.close(false); }); });
 // Escape takes one step back: the panel on a small screen, then the pop-up, the chat, the maximised room.
 addEventListener('keydown', (e) => {
   if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || document.querySelector(':popover-open, dialog[open]')) return;

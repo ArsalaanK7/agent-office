@@ -97,9 +97,9 @@ export function createWorld(app) {
       things();
       light(b.x, b.y, b.w, b.h);
       for (const r of m.boxes) {
-        const c = colour(r);
-        fill(c.dark, r.x, r.y, r.w, head);
-        fill(c.main, r.x, r.y, r.w, thin);
+        fill(colour(r).main, r.x, r.y, r.w, head); // a solid bar, so that it stands out from the wall and the names below it
+        fill(t.css['--line'], r.x, r.y, r.w, 1);
+        fill(t.css['--line'], r.x, r.y + head - 1, r.w, 1);
         if (!r.first) fill(t.css['--line'], r.x - 1, r.y, 1, r.h);
       }
     } else {
@@ -166,7 +166,7 @@ export function createWorld(app) {
     const mixed = g.kind === 'table' || (g.kind === 'name' && app.seats.rooms.some((r) => !r.provider && (r.folders.length > 1 || !r.folders[0].provider) && r.folders.some((f) => f.teams.some((x) => x.id === g.id))));
     const maker = g.kind === 'folder' || g.kind === 'room' ? !g.text && (g.kind === 'folder' ? g.provider : g.name && g.inner) : mixed && who?.provider;
     if (maker) mark(icon, t, maker); else icon.hidden = true;
-    n.style.color = g.kind === 'room' || g.kind === 'folder' ? inkOn(colour(g).dark, t) : '';
+    n.style.color = g.kind === 'room' || g.kind === 'folder' ? inkOn(m.isTower ? colour(g).main : colour(g).dark, t) : '';
     if (g.kind === 'table') { n.onclick = () => (app.review(g.id) ? app.reviews.show(g.id) : app.toggle(g.id)); n.title = app.review(g.id) ? 'Show this review' : 'Show the manager'; }
     if (g.kind !== 'room') return;
     const [, , , , begin, and, grow] = n.children, crowd = room !== 'desk' && room !== 'dev' && g.button !== false && (big || app.seats.rooms.length || room !== 'break' || app.seats.rest.length);
@@ -201,6 +201,8 @@ export function createWorld(app) {
       if (out) n.style.setProperty('--flag', flagged(t, a.limit));
       n.classList.toggle('still', !isBusy(a) && !asks(a));
     }
+    // Asleep outside the break room: duller, so that nobody takes them for being at work.
+    n.classList.toggle('asleep', who.status === 'idle' && w.kind !== 'rest');
     if (n.title !== label) { n.title = label; n.setAttribute('aria-label', label); }
     paint(n.firstChild, t, { ...who, world: app.world, scale: s });
     // Seen from the other side of the table a character is mirrored, but what its bubble says must not be.

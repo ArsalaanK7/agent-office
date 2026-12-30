@@ -73,9 +73,9 @@ let SHARED = ["desk": "Front desk", "break": "Break room", "meeting": "Meeting r
             things()
             light(box(b.x, b.y, b.w, b.h))
             for r in m.boxes {
-                let l = colour(r)
-                fill(l.dark, box(r.x, r.y, r.w, head))
-                fill(l.main, at(CGFloat(r.x), CGFloat(r.y), CGFloat(r.w), thin))
+                fill(colour(r).main, box(r.x, r.y, r.w, head)) // a solid bar, so that it stands out from the wall and the names below it
+                fill(t.line, box(r.x, r.y, r.w, 1))
+                fill(t.line, box(r.x, r.y + head - 1, r.w, 1))
                 if !r.first { fill(t.line, box(r.x - 1, r.y, 1, r.h)) }
             }
         } else {

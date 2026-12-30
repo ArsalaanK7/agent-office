@@ -49,7 +49,7 @@ function furnish(blocks, names, o, look, w, high, most = 99, seen = new Set()) {
   let free = w - sum(blocks, (b) => b.w + AIR) - AIR;
   for (let i = 0; i < names.length * 3 && extras.length < most; i++) {
     // One of each. More of the same only where the floor would otherwise be bare.
-    if (i >= names.length && free / (blocks.length + extras.length + 1) < o.box.boss.w * 0.9) break;
+    if (i >= names.length && free / (blocks.length + extras.length + 1) < o.box.boss.w * 0.6) break;
     const name = names[(look + i) % names.length], s = o.size[name];
     if (!s || s[1] > high || s[0] + AIR > free || name === extras.at(-1)?.name || seen.has(name)) continue;
     if (ONE.includes(name)) seen.add(name);
@@ -67,7 +67,7 @@ export function sizesOf(props) {
   const size = Object.fromEntries(Object.entries(props).map(([k, r]) => [k, r.slice(2)]));
   return { window: size['window.morning'], ...size };
 }
-const DEV = ['rack', 'board', 'shelf', 'plant'];
+const DEV = ['rack', 'board', 'shelf', 'plant'], LOBBY = ['plant', 'shelf', 'cooler', 'beanbag', 'coffee', 'board', 'vending'];
 // What a shared room always has, however small it is.
 const MUST = { break: ['snackbar', 'plant'], dev: ['bench', 'developer', 'plant'], desk: ['plant'], meeting: ['plant'] };
 const musts = (id, o) => (MUST[id] ?? ['plant']).map((name) => ({ name, w: o.size[name][0], h: o.size[name][1] }));
@@ -77,13 +77,13 @@ const seats = (ids, kind, box) => ids.map((id) => ({ id, kind, ...box }));
 
 // Stands lines of workers and furniture in a room, spread over its height. A tall room gets extra lines of furniture.
 // `top` is space kept above a line for the names of its people.
-function lineUp(out, room, lines, names, o, look, airy = 0.45) {
+function lineUp(out, room, lines, names, o, look) {
   const seen = new Set(lines.flatMap((l) => l.blocks).map((b) => b.name).filter((k) => ONE.includes(k))), rows = [];
   const put = (blocks, high, most, top = 0) => { const row = furnish(blocks, names, o, look + rows.length, room.w, high, most, seen); if (row.length) rows.push({ row, h: tallest(row) + top }); return tallest(row) + top; };
   let high = room.h - sum(lines, (l) => put(l.blocks, l.h, l.most, l.top));
   // Plants alone only make a line where nothing else fits.
   const more = (list) => {
-    const h = Math.max(0, ...list.map((k) => o.size[k]?.[1] ?? 0).filter((n) => n + airy * o.box.boss.h <= high));
+    const h = Math.max(0, ...list.map((k) => o.size[k]?.[1] ?? 0).filter((n) => n + 0.15 * o.box.boss.h <= high));
     return h && put([], h);
   };
   for (let used; (used = more(names.filter((k) => k !== 'plant')) || (rows.length === lines.length && more(['plant'])));) high -= used;
@@ -321,7 +321,7 @@ function meetingBox(meetings, more = 0, o) {
       if (!rows || over > 0) return false;
       let y = b.y + o.head, spare = b.h - o.head - PAD - high;
       const before = out.props.length;
-      lineUp(out, { x: b.x + PAD, y, w: b.w - 2 * PAD, h: spare }, [], ['board', 'shelf', 'plant'], o, 0, 0.6); // furniture behind the tables, if there is a lot of floor
+      lineUp(out, { x: b.x + PAD, y, w: b.w - 2 * PAD, h: spare }, [], ['board', 'shelf', 'plant'], o, 0); // furniture behind the tables, if there is a lot of floor
       if (out.props.length > before) { y += spare; spare = 0; }
       rows.forEach((row, i) => {
         const g = Math.floor(spare / (rows.length + 1 - i)), people = row.filter((t) => !t.name), wide = Math.floor((b.w - 2 * PAD - 2 * AIR * (row.length - 1) - sum(row, (t) => (t.name ? t.w : 0))) / people.length);
@@ -358,10 +358,10 @@ function sharedBox(id, blocks, names, more, o, weight) {
         const [desk] = blocks, [plant] = must, floor = r.y + h, aside = desk.w + AIR, beside = aside + plant.w + 2 * AIR <= w;
         add(out, { ...desk, x: r.x, y: floor - desk.h }, o);
         for (const p of furnish(beside ? must : [], names, o, 0, w - aside, h)) add(out, { ...p, x: r.x + aside + p.x, y: floor - p.h }, o);
-        lineUp(out, { ...r, h: h - desk.h }, beside ? [] : [{ blocks: must, h: plant.h }], names, o, 0, 0.6);
+        lineUp(out, { ...r, h: h - desk.h }, beside ? [] : [{ blocks: must, h: plant.h }], names, o, 0);
       } else {
         const rows = lines(w), spare = h - sum(rows, tallest);
-        lineUp(out, r, rows.map((l, i) => ({ blocks: roomy(l, w, o), h: Math.max(tallest(l), i ? 0 : Math.min(wish, tallest(l) + spare)) })), names, o, 0, 0.6);
+        lineUp(out, r, rows.map((l, i) => ({ blocks: roomy(l, w, o), h: Math.max(tallest(l), i ? 0 : Math.min(wish, tallest(l) + spare)) })), names, o, 0);
       }
       return true;
     },
@@ -392,7 +392,7 @@ function arrange(crew, given) {
   const o = withDeveloper(given), own = [
     ...crew.rooms.map((r) => providerBox(r, o)),
     ...(crew.meetings.length ? [meetingBox(crew.meetings, crew.tables, o)] : []),
-    ...(o.all ? [] : [sharedBox('dev', [], DEV, 0, o, 0.6), sharedBox('desk', seats(['desk'], 'desk', o.box.desk), ['plant', 'shelf'], 0, o, 0.8)]),
+    ...(o.all ? [] : [sharedBox('dev', [], DEV, 0, o, 0.6), sharedBox('desk', seats(['desk'], 'desk', o.box.desk), LOBBY, 0, o, 0.8)]),
     ...(o.all && !crew.rest.length ? [] : [sharedBox('break', sofas(crew.rest, o), [...new Set([...o.breakProps, 'shelf'])], moreOf(crew.rest), o, 0.35)]),
   ];
   const items = held(own, o), w = o.w - 2 * EDGE, h = o.h - o.wall - 2 * EDGE, need = sum(own, (i) => i.need);
@@ -418,9 +418,11 @@ function wallProps(o) {
 function decorate(cell, o) {
   const has = (list) => list.map((name) => ({ name, w: o.size[name]?.[0] ?? 0, h: o.size[name]?.[1] ?? 0 })).filter((p) => p.w && p.h <= o.floor);
   const pick = (list, n) => { const all = has(list); return all.length ? all[(cell.look + n) % all.length] : null; };
-  const extras = [...(cell.must ? musts('desk', o) : []), pick(WALL, 0), cell.look % 3 ? pick(['plant'], 0) : pick(['shelf', 'plant'], cell.look >> 2), pick(WALL, 1)].filter(Boolean), fits = [];
-  for (const p of extras) if (sum([...fits, p], (q) => q.w + (cell.must ? 2 : 3) * AIR) <= cell.free && !(cell.must && fits.some((q) => q.name === p.name))) fits.push(p);
-  fits.sort((p, q) => WALL.includes(q.name) - WALL.includes(p.name)); // what stands on the floor goes to the far end
+  // By threes, something on the wall, something on the floor and something on the wall, as often as the space asks for it.
+  const sets = Math.max(1, Math.min(4, Math.floor(cell.free / (3.5 * o.box.boss.w)))), some = (n) => [pick(WALL, 2 * n), (cell.look + n) % 3 ? pick(['plant'], 0) : pick(['shelf', 'plant'], cell.look >> 2), pick(WALL, 2 * n + 1)];
+  const extras = [...(cell.must ? musts('desk', o) : []), ...Array.from({ length: sets }, (_, n) => some(n)).flat()].filter(Boolean), fits = [];
+  for (const p of extras) if (sum([...fits, p], (q) => q.w + (cell.must ? 2 : 3) * AIR) <= cell.free && !fits.some((q) => q.name === p.name && (cell.must || ONE.includes(p.name)))) fits.push(p);
+  if (sets === 1) fits.sort((p, q) => WALL.includes(q.name) - WALL.includes(p.name)); // what stands on the floor goes to the far end
   let space = cell.free - sum(fits, (p) => p.w), x = cell.w - cell.free;
   return fits.map((p, i) => { const g = Math.floor(space / (fits.length - i + 1)); space -= g; x += g; const at = { ...p, x }; x += p.w; return at; });
 }
@@ -445,7 +447,7 @@ export function tower(crew, given) {
     const floors = [], couch = sofas(crew.rest, o), perSofa = (w) => Math.max(0, Math.floor((w - AIR) / ((couch[0]?.w ?? rest.w) + AIR)));
     // At street level: the front desk, and the break room if it fits. The rest goes upstairs.
     const front = Math.min(inner, Math.max(deskW, o.minRoom)), beside = inner - front - 1, wide = !o.all && beside >= breakW, first = wide ? beside : inner, [bar, green] = musts('break', o), here = perSofa(first - least('break') + AIR);
-    if (under) floors.push([{ id: 'dev', kind: 'shared', w: inner, text: 'Basement', blocks: musts('dev', o), names: DEV }], [{ id: 'desk', kind: 'shared', w: front, blocks: seats(['desk'], 'desk', desk) }]);
+    if (under) floors.push([{ id: 'dev', kind: 'shared', w: inner, blocks: musts('dev', o), names: DEV }], [{ id: 'desk', kind: 'shared', w: front, blocks: seats(['desk'], 'desk', desk) }]);
     if (!o.all || couch.length) { const cell = { id: 'break', kind: 'shared', w: first, blocks: [bar, ...couch.slice(0, here), green], names: breakNames }; if (wide) floors[1].push(cell); else floors.push([cell]); }
     for (const some of chunks(couch.slice(here), Math.max(1, perSofa(inner)))) floors.push([{ id: 'break', kind: 'shared', w: inner, blocks: some, names: upstairs }]);
     const meets = pack(crew.meetings.map((m) => { const t = meeting(m, o); return { ...t, id: 'meeting', table: m.id, kind: 'shared', meeting: t, w: Math.min(inner, Math.max(t.w + 2 * AIR, o.minRoom)) }; }), inner, 1);
@@ -500,7 +502,7 @@ export function tower(crew, given) {
         c.meeting.put(out, x, base - c.meeting.h, c.w - green);
         if (green) out.props.push({ ...plant, x: x + c.w - green + AIR, y: base - plant.h });
       }
-      else if (c.names) { for (const b of furnish(roomy(c.blocks, c.w, o), c.names, o, 0, c.w, below ? base - y : o.floor, below ? 6 : 3, new Set(c.blocks.map((b) => b.name).filter((k) => ONE.includes(k))))) add(out, { ...b, x: x + b.x, y: !WALL.includes(b.name) ? base - b.h : below ? y : base - o.floor }, o); }
+      else if (c.names) { for (const b of furnish(roomy(c.blocks, c.w, o), c.names, o, 0, c.w, below ? base - y : o.floor, 6, new Set(c.blocks.map((b) => b.name).filter((k) => ONE.includes(k))))) add(out, { ...b, x: x + b.x, y: !WALL.includes(b.name) ? base - b.h : below ? y : base - o.floor }, o); }
       else {
         let at = x;
         for (const t of c.teams ?? [{ blocks: c.blocks, w: Math.min(c.w, desk.w + 2 * AIR) }]) {
