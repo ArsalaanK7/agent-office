@@ -534,6 +534,7 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
                     over.append(Eggs.screen(CGRect(x: w.flip ? box.width - x - q.width * s : x, y: (q.minY - pose.y) * s, width: q.width * s, height: q.height * s), merged: merged))
                 }
             }
+            if a.pr == "changes" && a.parentId == nil { over.append(SceneSigns.changes(t.bad)) }
             if on { over.append(Piece(CGRect(x: 0, y: box.height, width: box.width, height: 5), back: t.accent)) }
         } else if let p = t.prop("front"), let size = t.propSize("front") { // the receptionist sits behind the counter
             over.append(Piece(CGRect(x: 0, y: box.height - size.height * s, width: size.width * s, height: size.height * s), prop: p))

@@ -353,9 +353,10 @@ private struct Row: View {
                 if let picked { Image(systemName: picked ? "checkmark.square.fill" : "square").font(.system(size: 20)).foregroundStyle(Color(picked ? t.accent : t.ink)) }
                 SpriteView(who: store.who(a, kind: resting ? "rest" : nil, status: resting ? "idle" : nil), height: 44).frame(width: 48)
                 VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 8) { if store.isUnread(a) { Image(systemName: "envelope.fill").font(.system(size: 13)).foregroundStyle(Color(t.accent)).accessibilityLabel("New reply") }; Text(a.title).lineLimit(1); if !a.pinned.isEmpty { Image(systemName: "pin.fill").font(.system(size: 13)).foregroundStyle(Color(t.muted)).accessibilityLabel("Pinned") } }
+                    HStack(spacing: 8) { if store.isUnread(a) { Image(systemName: "envelope.fill").font(.system(size: 13)).foregroundStyle(Color(t.accent)).accessibilityLabel("New reply") }; Text(a.title).lineLimit(1); if !a.pinned.isEmpty || !a.pr.isEmpty { Image(systemName: "pin.fill").font(.system(size: 13)).foregroundStyle(Color(t.muted)).accessibilityLabel("Pinned") } }
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Text(a.statusText).font(reading(14)).padding(.horizontal, a.waits ? 6 : 0).foregroundStyle(Color(a.waits ? t.accentInk : t.ink)).background(Color(a.waits ? t.accent : .clear)).fixedSize()
+                        if a.pr == "changes" { Text("Changes requested").font(reading(14)).padding(.horizontal, 6).foregroundStyle(Color(t.accentInk)).background(Color(t.accent)).fixedSize() }
                         if !pinned { Text(says).font(reading(14)).foregroundStyle(Color(t.muted)).lineLimit(1) }
                     }
                     if pinned && !says.isEmpty { Text(says).font(reading(14)).foregroundStyle(Color(t.muted)).lineLimit(2).multilineTextAlignment(.leading) }
