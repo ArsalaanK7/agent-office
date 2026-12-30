@@ -200,7 +200,7 @@ final class Spot: NSAccessibilityElement {
     private func doing(_ g: Geometry.Sign) -> Agent? { g.kind == .name && m.workers.contains { $0.id == g.id && $0.kind != .rest && $0.kind != .meet } ? store.agent(g.id).flatMap { $0.step.isEmpty ? nil : $0 } : nil }
     // A helper's desk in the tower has smaller print than its manager's.
     private func small(_ a: Agent?) -> Bool { a?.parentId != nil && store.world == "tower" }
-    private func nameSize(_ a: Agent?) -> CGFloat { small(a) ? (0.8 * theme.rem).rounded() : min(22, 1.05 * theme.rem) }
+    private func nameSize(_ a: Agent?) -> CGFloat { a?.parentId != nil ? (0.8 * theme.rem).rounded() : min(22, 1.05 * theme.rem) } // a helper's title is smaller in every room, so it fits its desk
     // What a manager at its desk is doing, in small print right under its name.
     func step(_ g: Geometry.Sign, _ scene: SceneCanvas) -> (pieces: [Piece], spot: Spot)? {
         guard let a = doing(g) else { return nil }
