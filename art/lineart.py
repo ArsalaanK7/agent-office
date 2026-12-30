@@ -4,7 +4,7 @@ from px import *
 from crew import FIRST, PHASES, PEOPLE, badges, kin
 from extras import BREAK
 from sky import BODY
-import icons, math, random
+import math, random
 from types import SimpleNamespace
 BG,INK,DIM='#0f1412','#eef4ea','#36423b'; F=3; WALL,FLOOR,LIFT=36*F,50*F,20*F; FAR=143
 ACCENT=dict(anthropic='#ff9a62',openai='#5fe0a0',google='#7db8ff',xai='#cf9bff',open='#9db4d6',other='#e2cf7a',desk='#62dede')
@@ -146,6 +146,7 @@ class LineArt:
         """The bubbles for who sits on the right: mirrored, with the sign the right way."""
         d={}
         for st in('question','input','done','idle'): g=Pen(42,39); s.bubble(g,1,1,st,0,INK,True); d['say.'+st]=g
+        for st in('thinking','question','input','alert','done','idle','error'): g=Pen(42,39); s.bubble(g,1,1,st,0,INK); d['legend.'+st]=g
         return d
     # ---- furniture and views
     def screen(s,g,x,y,w,h,st,f,a):
@@ -255,13 +256,9 @@ def props():
     g=P('bench',42,33); g.box(30,0,64,46,INK,BG,2); [g.go(38+x,9+i*8,38+x+n,9+i*8,w=2) for i,(x,n) in enumerate(((0,26),(8,32),(8,18),(0,34)))]; g.go(62,46,62,56,w=3); g.go(48,56,76,56,w=2); g.box(104,42,13,15); g.go(8,65,8,98); g.box(74,64,46,34); g.go(74,81,119,81); g.go(92,72,102,72,w=2); g.go(92,89,102,89,w=2); g.box(0,58,126,7)
     g=P('table',64,13); g.box(9,17,174,22); g.box(0,11,192,7,INK,BG,1); g.box(90,1,12,11)
     g=P('front',50,14); g.box(4,14,142,28); g.box(0,7,150,8,INK,BG,1); g.box(55,21,40,12,INK,ACCENT['desk']); g.path([(118,7),(118,3),(132,3),(132,7)],BG); return d
-class Outline(icons.Flat):
-    """Only the outline of a mark in the accent, its inside empty."""
-    def body(s,p,x,y,m,face): return s.tones[p][0] if any(q not in m for q in((x+1,y),(x-1,y),(x,y+1),(x,y-1))) or face and face(x,y)=='left' and (x+y)%2 else BG
-    def dot(s,p): return s.tones[p][0]
 READ="ui-monospace, Menlo, monospace"
 THEME=dict(id='lineart',name='Line Art',scale=4,
     css={'--bg':BG,'--panel':'#161c19','--panel2':'#232c27','--ink':INK,'--muted':'#bccaba','--line':'#56645a','--accent':'#9cf0a6','--accentInk':BG,'--good':'#9cf0a6','--bad':'#ffa398'},
-    fonts=dict(head=READ,body=READ,bodySize=15),provider={p:dict(main=a,dark='#161c19') for p,a in ACCENT.items()},fps=2,icon=dict(n=37,style=Outline(BG,{p:(a,a,a) for p,a in ACCENT.items()}),frames=(0,10),fps=1),
+    fonts=dict(head=READ,body=READ,bodySize=15),provider={p:dict(main=a,dark='#161c19') for p,a in ACCENT.items()},fps=2,
     office=dict(wall=WALL,wallProps=['window','art','board','door','art','clock','shelf']),tower=dict(floor=FLOOR,lift=LIFT),breakProps=BREAK,
     crew=LineArt(),props=props,phases={p:dict(light=[0,0,0,0]) for p in PHASES})

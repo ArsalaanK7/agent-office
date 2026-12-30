@@ -123,7 +123,7 @@ private struct ProvidersPage: View {
     private func one(_ p: Provider) -> some View {
         let now = picks[p.id] ?? store.route(of: p.id), why = store.state.flatMap { readRoute($0, now)?.why } ?? "", ready = p.options.filter { $0.ready && !$0.models.isEmpty }
         return HStack(alignment: .top, spacing: 16) {
-            SpriteView(who: Who(provider: p.id, icon: store.asIcon(p.id)), height: 60).frame(width: 64)
+            SpriteView(who: Who(provider: p.id), height: 60).frame(width: 64)
             VStack(alignment: .leading, spacing: 10) {
                 Heading(p.label + (store.settings.provider == p.id ? ", your default" : ""))
                 ModelPicker(name: "Model for \(p.label)", route: now, recent: false, only: p.id) { x in
@@ -298,7 +298,7 @@ private struct LookPage: View {
     @Environment(Store.self) var store
     @State private var each = false
     var body: some View {
-        let s = store.settings, providers = store.state?.providers ?? [], cast = { (p: String) in store.asIcon(p) ? "icon" : "person" }, kinds = [Choice(id: "person", label: "Character"), Choice(id: "icon", label: "Icon")]
+        let s = store.settings
         ThemeCards(columns: 2).field("Theme")
         Choices(label: "World", options: [Choice(id: "office", label: "Office"), Choice(id: "tower", label: "Tower")], value: store.world) { store.setWorld($0) }.field("World")
         VStack(alignment: .leading, spacing: 8) {
@@ -311,15 +311,8 @@ private struct LookPage: View {
             Choices(label: "Pet cat", options: [Choice(id: "ginger", label: "Ginger"), Choice(id: "calico", label: "Calico"), Choice(id: "grey", label: "Grey and white")], value: store.settings.cat.isEmpty ? "ginger" : store.settings.cat) { store.save("pet", ["cat": $0]) }
             Outcome(store, "pet")
         }.field("Pet cat", hint: "It lives in the developer room.")
-        VStack(alignment: .leading, spacing: 10) {
-            let first = providers.first.map { cast($0.id) } ?? ""
-            HStack { Text("Everyone"); Spacer(); Choices(label: "Everyone", options: kinds, value: providers.allSatisfy { cast($0.id) == first } ? first : "") { set(providers.map(\.id), $0) } }
-            Fold("One by one", open: $each) { ForEach(providers) { p in HStack(spacing: 14) { SpriteView(who: Who(provider: p.id, icon: store.asIcon(p.id)), height: 60).frame(width: 64); Text(p.label); Spacer(); Choices(label: p.label, options: kinds, value: cast(p.id)) { set([p.id], $0) } } } }
-            Outcome(store, "cast")
-        }.field("Characters", hint: "This is for the \(store.theme.file.name) theme. An icon turns into a question mark, an exclamation mark or a tick when that is what matters.")
         Outcome(store, "look")
     }
-    private func set(_ ids: [String], _ kind: String) { store.save("cast", ["characters": [store.theme.id: Dictionary(uniqueKeysWithValues: ids.map { ($0, kind) })]]) }
 }
 
 private let limitsHint = "Empty is off. A warning tells you. At a stop, Agent Office starts no agent and sends no message on that plan; what is already running goes on. Plans are read every 5 minutes. Today counts from midnight, while Agent Office runs."

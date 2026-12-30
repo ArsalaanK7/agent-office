@@ -75,8 +75,7 @@ struct TerminalOrder: Equatable { var id = UUID(); var folder: String?; var agen
     func provider(_ id: String?) -> Provider? { state?.providers.first { $0.id == id } }
     func review(_ id: String?) -> Review? { state?.reviews.first { $0.id == id } }
     func look(_ id: String) -> Int { looks[id] ?? 0 }
-    func asIcon(_ provider: String) -> Bool { settings.characters[theme.id]?[provider] == "icon" }
-    func who(_ a: Agent, kind: String? = nil, status: String? = nil) -> Who { Who(provider: a.provider, kind: kind ?? (a.parentId == nil ? "boss" : "helper"), look: look(a.id), status: status ?? a.status, world: world, icon: asIcon(a.provider), mcp: !a.mcp.isEmpty) }
+    func who(_ a: Agent, kind: String? = nil, status: String? = nil) -> Who { Who(provider: a.provider, kind: kind ?? (a.parentId == nil ? "boss" : "helper"), look: look(a.id), status: status ?? a.status, world: world, mcp: !a.mcp.isEmpty) }
     func isUnread(_ a: Agent) -> Bool { a.parentId == nil && !a.isBusy && !a.line.isEmpty && replies[a.id] != a.line }
     // Someone who left while the user was looking stays readable.
     func current(_ a: Agent) -> Agent {

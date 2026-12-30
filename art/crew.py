@@ -35,7 +35,7 @@ BADGE={'claude':[".......x.","......xxx",".....xxx.","....xxx..","...xxx...","..
 'opencode':["..x...x..","..x...x..","xxxxxxxxx","xxxxxxxxx",".xxxxxxx.","..xxxxx..","....x....","....x....","....xxx.."],
 'copilot':["..xx.xx..",".x..x..x.",".x..x..x.","xxxx.xxxx","x.......x","x..x.x..x","x..x.x..x","xx.....xx","..xxxxx.."],
 'other':["...x.x...",".xxxxxxx.",".xxxxxxx.","xxx...xxx",".xx...xx.","xxx...xxx",".xxxxxxx.",".xxxxxxx.","...x.x..."]}
-# The marks of icons.py at the size of a badge: whose model it is
+# Each maker's mark at the size of a badge: whose model it is
 TINYMARK={'anthropic':["....x....",".x..x..x.","..x.x.x..","...xxx...","xxxxxxxxx","...xxx...","..x.x.x..",".x..x..x.","....x...."],
 'openai':["...xxx...",".xxx.xxx.","xx.x.x.xx","x..x.x..x","xxx...xxx","x..x.x..x","xx.x.x.xx",".xxx.xxx.","...xxx..."],
 'google':["....x....","....x....","...xxx...","..xxxxx..","xxxxxxxxx","..xxxxx..","...xxx...","....x....","....x...."],
@@ -352,6 +352,7 @@ class Crew:
         """The page mirrors who sits on the right, which turns these signs around. The props are the same bubbles, mirrored, with the sign the right way."""
         d={}
         for st in('question','input','done','idle'): g=Img(48,48); s.bubble(g,2,2,st,0,True); x,y,r,b=g.bounds(); d['say.'+st]=g.crop(x,y,r-x,b-y)
+        for st in('thinking','question','input','alert','done','idle','error'): g=Img(48,48); s.bubble(g,2,2,st,0); x,y,r,b=g.bounds(); d['legend.'+st]=g.crop(x,y,r-x,b-y)
         return d
     def clerk(s,st,f):
         """The receptionist in side view, on a high stool at a screen. The counter is the separate prop `front`, drawn over the legs."""

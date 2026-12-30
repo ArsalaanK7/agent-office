@@ -1,6 +1,6 @@
 import { $, choices, el, fill, isMac, modal, setText, sync, tabs } from './dom.js';
 import { PHASES, count, isReady, modelEntries, optionId, plural } from './logic.js';
-import { asIcon, badge, dress, loadFonts, loadTheme, paint, themeList } from './theme.js';
+import { badge, dress, loadFonts, loadTheme, paint, themeList } from './theme.js';
 import { createFolderPicker, createModelPicker } from './picker.js';
 import { connectNote, permissionOptions } from './talk.js';
 
@@ -284,25 +284,6 @@ export function createSettings(app) {
   $('developer-who').append(whos.node);
   fill($('time'), [['auto', "Follow this Mac's clock"], ...Object.entries(PHASES)]);
   $('time').onchange = () => app.setTime($('time').value);
-  // A character or an icon, for each provider in the theme that is on.
-  const pickAll = choices('Everyone', [{ id: 'person', label: 'Character' }, { id: 'icon', label: 'Icon' }], (as) => cast(app.state.providers.map((p) => p.id), as));
-  $('cast-all').append(pickAll.node);
-  const cast = (ids, as) => { const now = app.state.settings.characters ?? {}, { id } = app.theme; change('cast', () => app.save({ characters: { ...now, [id]: { ...now[id], ...Object.fromEntries(ids.map((p) => [p, as])) } } })); };
-  function drawCast() {
-    const t = app.theme, { settings, providers } = app.state, as = (p) => (settings.characters?.[t.id]?.[p.id] === 'icon' ? 'icon' : 'person');
-    setText($('cast-for'), `This is for the ${t.name} theme. An icon turns into a question mark, an exclamation mark or a tick when that is what matters.`);
-    pickAll.draw(providers.every((p) => as(p) === as(providers[0])) ? as(providers[0]) : '');
-    sync($('cast'), providers, (p) => p.id, (p) => {
-      const row = choices(p.label, [{ id: 'person', label: 'Character' }, { id: 'icon', label: 'Icon' }], (v) => cast([p.id], v)), n = el('li', {}, el('span', { className: 'face' }, el('span', { className: 'sprite' })), el('b'), row.node);
-      n.draw = row.draw;
-      return n;
-    }, (n, p) => {
-      paint(n.firstChild, t, { provider: p.id, kind: 'boss', status: 'working', scale: Math.max(1, Math.round(60 / t.workers.boss.h)), icon: asIcon(t, settings, p.id) });
-      setText(n.children[1], p.label);
-      n.draw(as(p));
-    });
-    note($('cast-note'), 'cast');
-  }
   $('split').onchange = () => change('group', () => app.save({ splitRooms: $('split').checked }));
   $('developer-shown').onchange = () => change('developer', () => app.save({ developerShown: $('developer-shown').checked }));
   function drawLook() {

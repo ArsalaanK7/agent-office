@@ -165,7 +165,6 @@ h2 input { margin: -6px 0; }
 #legend { margin: 8px 0; }
 #legend-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
 #legend-list li { display: flex; align-items: center; gap: 10px; }
-#legend-list b { font-weight: 400; color: var(--ink); }
 .chip { flex: none; padding: 7px 10px; line-height: 1; white-space: nowrap; background: var(--panel2); }
 .chip.hot { background: var(--accent); color: var(--accentInk); }
 .close { width: 44px; padding: 0; margin: -8px -8px 0 0; background: none; flex: none; display: grid; place-items: center; }
@@ -490,14 +489,10 @@ dialog header .close { margin: 0 -10px 0 0; }
 #settings-pages > div { display: grid; gap: 30px; grid-template-columns: minmax(0, 1fr); }
 #settings-pages select { max-width: 420px; }
 #setup-again { justify-self: start; }
-#modes, #cast { display: grid; gap: 10px; }
+#modes { display: grid; gap: 10px; }
 #modes li { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 6px 0; }
 #modes .who { grid-column: 2; }
 #modes p { grid-column: 2 / -1; }
-#cast li, #cast-all { display: grid; grid-template-columns: 70px minmax(0, 1fr) auto; gap: 14px; align-items: center; }
-#cast-all b, #cast b { font-weight: 400; }
-#cast-all b { grid-column: 1 / 3; }
-#cast-all { padding-bottom: 10px; border-bottom: 2px solid var(--panel2); }
 .rows { display: grid; gap: 30px; }
 .rows > section { display: flex; gap: 20px; align-items: flex-start; }
 #providers .rows > section + section, #not-ready { border-top: 2px solid var(--panel2); padding-top: 26px; }

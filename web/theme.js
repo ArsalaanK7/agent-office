@@ -20,8 +20,7 @@ export function loadTheme(id) {
     const t = await json(`themes/${id}/theme.json`);
     const file = (name) => image(`themes/${id}/${name}`);
     // The character sheets are not loaded here: CSS fetches and decodes only the ones someone on screen is cut from.
-    const [props, icons] = await Promise.all([file('props.png'), file(t.icons.image)]);
-    return { ...t, iconImage: icons, propImage: props };
+    return { ...t, propImage: await file('props.png') };
   })().catch((e) => { cache.delete(id); throw e; }));
   return cache.get(id);
 }
@@ -60,22 +59,18 @@ const contrast = (a, b) => { const [x, y] = [light(a), light(b)].sort((p, q) => 
 // The theme colour that reads best on `back`: signs sit on provider colours, which differ per theme.
 export const inkOn = (back, t) => ['--ink', '--bg', '--panel', '--accentInk'].map((k) => t.css[k]).sort((a, b) => contrast(b, back) - contrast(a, back))[0];
 
-// Whether the user wants to see this provider as its icon instead of a character. Per theme, in Settings.
-export const asIcon = (t, settings, provider) => settings?.characters?.[t.id]?.[provider] === 'icon';
-
 // Shows one worker in `node`, a .window or .face with a .sprite in it, cut from the sheet and animated by CSS. It gets the
 // size of the character at `scale`; an icon stands in the same space, so that nothing around it moves.
-export function paint(node, t, { provider, kind, look = 0, status, world = 'office', scale, flip = false, icon = false, mcp = false }) {
-  const S = icon ? t.icons : t.workers, W = t.workers, [w, h] = S.cell, body = W[kind];
+export function paint(node, t, { provider, kind, look = 0, status, world = 'office', scale, flip = false, mcp = false }) {
+  const W = t.workers, [w, h] = W.cell, body = W[kind];
   // People on a sofa or at a table look the same in both worlds, so they are only in the tower's sheet.
-  const view = kind === 'rest' || kind === 'meet' ? 'tower' : world, rows = icon ? S.rows : (view === 'office' && W.officeRows) || W.rows;
-  const at = (p) => { if (icon) return rows.indexOf(p); let i = mcp ? rows.indexOf(`${p}.${kind}.mcp`) : -1; if (i < 0) i = rows.indexOf(`${p}.${kind}.${look % W.looks}`); return i < 0 ? rows.indexOf(`${p}.${kind}`) : i; };
-  const row = Math.max(0, at(provider) < 0 ? at('other') : at(provider)), state = Math.max(0, S.states.indexOf(status));
-  // Icons are whole or, on a sharp screen, half steps of the art size; employees get smaller ones, and at a table they float above it.
-  const fine = devicePixelRatio >= 2 ? 2 : 1, k = icon ? Math.max(1, Math.floor(Math.min((body.w * scale) / w, (body.h * scale) / h, scale * (kind === 'helper' ? 1 : 1.5)) * fine) / fine) : scale, lift = kind === 'meet' ? t.props.table[3] * scale : 0;
+  const view = kind === 'rest' || kind === 'meet' ? 'tower' : world, rows = (view === 'office' && W.officeRows) || W.rows;
+  const at = (p) => { let i = mcp ? rows.indexOf(`${p}.${kind}.mcp`) : -1; if (i < 0) i = rows.indexOf(`${p}.${kind}.${look % W.looks}`); return i < 0 ? rows.indexOf(`${p}.${kind}`) : i; };
+  const row = Math.max(0, at(provider) < 0 ? at('other') : at(provider)), state = Math.max(0, W.states.indexOf(status));
+  const lift = kind === 'meet' ? t.props.table[3] * scale : 0;
   // Each provider has its own sheet, holding its rows in the order of the full list. A file name with # is one person.
-  const owner = (r) => r.split('.')[0], file = W[`${view}Image`], mine = icon ? rows : file.includes('#') ? [rows[row]] : rows.filter((r) => owner(r) === owner(rows[row]));
-  const image = icon ? t.iconImage.src : `themes/${t.id}/${file.replace('*', owner(rows[row])).replace('#', rows[row])}`;
+  const owner = (r) => r.split('.')[0], file = W[`${view}Image`], mine = file.includes('#') ? [rows[row]] : rows.filter((r) => owner(r) === owner(rows[row]));
+  const image = `themes/${t.id}/${file.replace('*', owner(rows[row])).replace('#', rows[row])}`;
   const sprite = node.firstChild, css = sprite.style, src = `url("${image}")`;
   if (css.backgroundImage !== src) css.backgroundImage = src;
   node.style.width = body.w * scale + 'px';

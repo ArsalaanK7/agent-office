@@ -74,7 +74,7 @@ test('opening and using every screen calls no model', async () => {
   await office.post('/settings', { projects: { [work]: { test: 'cat a.txt' } } });
   await office.post('/dev/test', { agent: OLD });
   assert.equal((await until('the tests', async () => { const { run } = await get(`/dev/tests?folder=${encodeURIComponent(work)}`); return run.endedAt && run; })).output, 'a\n');
-  await office.post('/settings', { restMinutes: 0, permission: { opencode: 'auto' }, delegate: { local: true }, characters: { original: { anthropic: 'icon' } } });
+  await office.post('/settings', { restMinutes: 0, permission: { opencode: 'auto' }, delegate: { local: true } });
   await office.post('/refresh');
   const s = await office.state();
   assert.match(s.delegation.handoff, /^Helpers: do the work yourself/);

@@ -1,7 +1,7 @@
 import { $, button, el, setText, sync } from './dom.js';
 import { statusOf, contextLines, contextUsed, isBusy, asks, plural, runs, usedText, waits } from './logic.js';
 import { place } from './layout.js';
-import { asIcon, flag, mark, paint } from './theme.js';
+import { flag, mark, paint } from './theme.js';
 import { framed, prose } from './talk.js';
 import { clean } from './review.js';
 
@@ -55,7 +55,7 @@ export function createPopup(app) {
   function update() {
     if (!agent) return;
     const a = agent = talk.current(agent), t = app.theme, kind = a.parentId ? 'helper' : 'boss', scale = Math.max(1, Math.round(88 / t.workers[kind].h));
-    paint(face, t, { provider: a.provider, kind, look: app.look(a.id), status: a.status, world: app.world, scale, icon: asIcon(t, app.state.settings, a.provider), mcp: !!a.mcp });
+    paint(face, t, { provider: a.provider, kind, look: app.look(a.id), status: a.status, world: app.world, scale, mcp: !!a.mcp });
     name.draw(a);
     mark(icon, t, a.provider);
     setText(via, runs(a));

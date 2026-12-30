@@ -3,7 +3,7 @@
 // ?mock=claude1, claude3, claude10 or any other number: a Mac with only Claude. ?mock=empty: the same Mac, nobody at work.
 // ?mock=work: Claude Code plus Copilot CLI. ?mock=firstrun: nothing chosen yet. ?mock=40: that many agents over every provider.
 // ?mock=full: 120 agents. Add &solo for a Mac with only Claude Code, &down to lose the server, &lost for a default that
-// stopped working, &nogh for a Mac without gh, &nomodels for one without local models, &icons to start with icons,
+// stopped working, &nogh for a Mac without gh, &nomodels for one without local models, 
 // &time=night (dawn, morning, afternoon, dusk, evening, latenight) for the hour.
 // ?mock=claude10 has a resting agent that can take a task (notes) and one that cannot (photo-sorter).
 // Any text with the word "fail" in it is refused, to see how errors look.
@@ -28,7 +28,6 @@ const state = {
     sleepMinutes: 1, breakMinutes: 15, restMinutes: 60, permission: {}, review: { skill: '', rounds: 1 }, delegate: { local: !query.has('nomodels') && dev, cheaper: true, elsewhere: false },
     groupBy: query.get('group') ?? 'provider', told: null, handoff: null, splitRooms: query.get('split') !== 'no', developerShown: true, compactWindow: 0, modelsOff: [],
     developer: { who: 'person', skin: '#c68642', hair: { kind: 'waves', color: '#2b1b14' }, beard: 'none', glasses: { kind: 'none', color: '#1b1626' }, top: { kind: 'hoodie', color: '#2f7d73', second: '#f6f2e4' }, bottom: { kind: 'jeans', color: '#3d5a8c', second: '#e0a43a' }, shoes: '#f6f2e4' },
-    characters: query.has('icons') ? Object.fromEntries(['original', 'retro', 'handheld', 'space', 'library', 'neon', 'lineart'].map((t) => [t, Object.fromEntries(data.providers.map((p) => [p.id, 'icon']))])) : {},
   },
 };
 state.recentModels = bare ? [] : [{ provider: 'anthropic', harness: 'claude', account: '', model: 'sonnet' }, { provider: 'open', harness: 'opencode', account: 'ollama', model: 'qwen-coder' }];

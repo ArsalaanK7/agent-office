@@ -2,7 +2,6 @@
 from crew import *
 from sky import *
 from extras import BIG, BREAK, cellar, earth, extras
-import icons
 class Original(Crew):
     def front(s,p,kind,look,st,f):
         g=Img(48,48); big=kind=='boss'; L=s.look(p,look); O,WOOD,WD,WL=s.O,s.WOOD,s.WD,s.WL; c,d=s.lamp(p),s.P[p][1]
@@ -160,9 +159,8 @@ def level(wall,trim):
     g.rect(0,y-8,42,8,mix(wall,O,.35)); g.rect(0,y-8,42,1,trim); g.rect(24,0,1,2,O)
     g.rect(0,y,42,1,'#b98f72'); g.rect(0,y+1,42,1,'#8a6a55'); g.rect(0,y+2,42,1,O); return g
 def tones(crew,deep=.72): return {p:dict(main=hexs(crew.lamp(p)),dark=hexs(mix(c[1],crew.O,deep))) for p,c in crew.P.items()}
-def icon_tones(crew): return {p:(crew.lamp(p),c[1] if p!='open' else c[0],mix(crew.lamp(p),'#ffffff',.55)) for p,c in crew.P.items()}
 THEME=dict(id='original',name='Original',scale=4,
     css={'--bg':'#14162e','--panel':'#262b42','--panel2':'#2f3550','--ink':'#f6f2e4','--muted':'#b9bdd6','--line':'#1b1626','--accent':'#ffd23f','--accentInk':'#1b1626','--good':'#6fe0a0','--bad':'#ff9a8f'},
-    fonts=dict(head="'Press Start 2P', monospace",body="VT323, monospace",bodySize=22),provider=tones(Original()),icon=dict(style=icons.Flat(O,icon_tones(Original())),n=27),fps=4,
+    fonts=dict(head="'Press Start 2P', monospace",body="VT323, monospace",bodySize=22),provider=tones(Original()),fps=4,
     office=dict(wall=WALL,wallProps=['window','art','board','door','art','clock','shelf']),tower=dict(floor=FLOOR,lift=22),breakProps=BREAK,
     crew=Original(),props=props,phases=lights())

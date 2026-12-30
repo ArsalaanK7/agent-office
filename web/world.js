@@ -2,7 +2,7 @@ import { $, el, setText, sync } from './dom.js';
 import { fit, office, sizesOf, tower } from './layout.js';
 import { asks, describe, isBusy, only, plural, teamsOf, titleOf } from './logic.js';
 import { person } from './person.js';
-import { asIcon, flag, inkOn, ledgeOf, mark, paint, phased, plate, prop, stamp } from './theme.js';
+import { flag, inkOn, ledgeOf, mark, paint, phased, plate, prop, stamp } from './theme.js';
 
 const SHARED = { desk: 'Front desk', break: 'Break room', meeting: 'Meeting room', dev: 'Developer room' };
 
@@ -210,7 +210,7 @@ export function createWorld(app) {
       label = 'Front desk. Start a new agent';
     } else {
       const a = agent = app.agent(w.id);
-      who = { provider: a.provider, kind: w.kind, look: app.look(a.id), flip: w.flip, status: w.kind === 'rest' ? 'idle' : a.status, icon: asIcon(t, app.state.settings, a.provider), mcp: !!a.mcp };
+      who = { provider: a.provider, kind: w.kind, look: app.look(a.id), flip: w.flip, status: w.kind === 'rest' ? 'idle' : a.status, mcp: !!a.mcp };
       label = describe(a) + (a.mcp ? `, using ${a.mcp} (MCP)` : '') + (app.unread(a) ? ', new reply' : '');
       n.setAttribute('aria-pressed', String(app.selected === a.id));
       n.classList.toggle('calls', asks(a));
@@ -225,14 +225,14 @@ export function createWorld(app) {
     if (n.title !== label) { n.title = label; n.setAttribute('aria-label', label); }
     paint(n.firstChild, t, { ...who, world: app.world, scale: s });
     // Seen from the other side of the table a character is mirrored, but what its bubble says must not be.
-    const say = w.flip && !who.icon && t.props[`say.${who.status}`] && `say.${who.status}`;
+    const say = w.flip && t.props[`say.${who.status}`] && `say.${who.status}`;
     if (w.kind === 'meet') {
       const bubble = n.querySelector('.say') ?? n.appendChild(el('canvas', { className: 'say' })), { say: at, y } = t.workers.meet;
       bubble.hidden = !say;
       if (say) { prop(bubble, t, say, s); bubble.style.left = (w.w - at.x - at.w) * s + 'px'; bubble.style.top = (at.y - y) * s + 'px'; }
     } else n.querySelector('.say')?.remove();
     // What level of model it runs on. Helpers in the hard hat are only a picture of their manager's work.
-    const body = t.workers[w.kind], area = agent?.level && letters && !who.icon && !agent.hat && !agent.id.endsWith('/mcp') && ((app.world === 'tower' && body.towerPlate) || body.plate);
+    const body = t.workers[w.kind], area = agent?.level && letters && !agent.hat && !agent.id.endsWith('/mcp') && ((app.world === 'tower' && body.towerPlate) || body.plate);
     let tab = n.querySelector('.plate');
     if (area) {
       tab ??= n.appendChild(el('canvas', { className: `plate` }));

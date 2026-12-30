@@ -162,7 +162,6 @@ theme.json { id, name, scale, css:{ --bg --panel --panel2 --ink --muted --line -
             rows:["<provider>.<boss|helper|rest|meet>.<look>"..., "desk.boss"], officeRows:[the boss and helper rows and "desk.boss"], states:["working","thinking","question","input","alert","done","idle","error"],
             boss:{x,y,w,h}, helper, rest, meet:{x,y,w,h, say:{x,y,w,h}} },
   meeting:{ seats:[[x, facesLeft], six of them] },
-  icons:{ image, cell:[w,h], frames, fps, rows:[<provider>...], states:[same eight] },
   props:{ <name>:[x,y,w,h] }, phases:{ <phase>:{ light:[r,g,b,a] } },
   office:{ wall, wallProps, breakProps }, tower:{ floor, lift, breakProps } }
 ```
@@ -170,7 +169,6 @@ theme.json { id, name, scale, css:{ --bg --panel --panel2 --ink --muted --line -
 Seats: `x` runs from the table's left edge to the visible `meet` box; the first n are used, more than six people get another table, and the table is drawn in front of them. Left-facing seats are mirrored, so their bubble is covered with the prop `say.question`, `say.input`, `say.done` or `say.idle`, at x = meet.w - say.x - say.w from the visible box and y = say.y in the cell.
 - **The Library. NEW.** Books and quills: writing desks with open books, quills and inkwells, tall shelves, a rolling ladder, card drawers, reading lamps; the tower is a tall old library. It replaces the fantasy guild, which looked like AI art. Restraint is the point: one small shared palette (24 colours at most), one light direction, one pixel density, clean readable shapes, nothing ornamental without a use, no crystal balls, shields, stained glass, glow or noisy textures.
 - **`open` characters** wear a dark blue-grey hoodie (about #4a5a70), not pink. Rooms to match. CHANGED.
-- **Icons. NEW.** Drawn in each theme's own style. Use simple pixel versions of the marks people know these tools by (Claude's spark, OpenAI's knot, Gemini's four-point star, Grok's slashed ring), only to identify them; for `open` and `other` design our own. Make `art/preview/icons.png` with every icon in every state and theme, large enough for the user to review.
 - **Everyone different**: at least 8 looks per provider and role, no twins, same clear provider sign on all.
 
 

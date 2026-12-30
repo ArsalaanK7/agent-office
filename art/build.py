@@ -6,13 +6,13 @@ from concurrent.futures import ProcessPoolExecutor
 from px import *
 from crew import STATES, KINDS, PROVIDERS, PHASES, LOOKS, BADGE
 from extras import DECOR
-import handheld, icon, icons, library, lineart, neon, original, retro, space
+import handheld, icon, library, lineart, neon, original, retro, space
 HERE=pathlib.Path(__file__).resolve().parent; OUT=HERE.parent/'web'/'themes'; PREVIEW=HERE/'preview'
 ROW=lambda f,row: f.replace('#',row).replace('*',row.split('.')[0]) # a sheet holds all of a provider, or with # one person
 THEMES=[m.THEME for m in(original,retro,handheld,space,library,neon,lineart)]; N=len(STATES)
 def rows_of(crew): return [f'{p}.{k}.{i}' for p in PROVIDERS for k in KINDS for i in [*range(crew.looks),'mcp']]+['desk.boss']
 def office_of(crew): return [r for r in rows_of(crew) if r.split('.')[1] in('boss','helper')] # who sits on a sofa or at a table looks the same in both worlds, and is only in the tower's sheet
-NEED=['wallTile','floorTile','ground','earth','lift','roof','door','clock','board','shelf','plant','coffee','game','snackbar','cooler','vending','beanbag','sofa','fountain','rack','bench','aquarium','lamp','cactus','pingpong','table','art','front']+[f'{a}.{p}' for a in('room','level') for p in PROVIDERS+['break','meeting','dev']]+[f'{a}.{p}' for a in('skyTile','window') for p in PHASES]+['badge.'+h for h in BADGE]+['mark.'+p for p in PROVIDERS]+['say.question','say.input','say.done','say.idle','flag.usage','flag.context']
+NEED=['legend.'+s for s in('thinking','question','input','alert','done','idle','error')]+['wallTile','floorTile','ground','earth','lift','roof','door','clock','board','shelf','plant','coffee','game','snackbar','cooler','vending','beanbag','sofa','fountain','rack','bench','aquarium','lamp','cactus','pingpong','table','art','front']+[f'{a}.{p}' for a in('room','level') for p in PROVIDERS+['break','meeting','dev']]+[f'{a}.{p}' for a in('skyTile','window') for p in PHASES]+['badge.'+h for h in BADGE]+['mark.'+p for p in PROVIDERS]+['say.question','say.input','say.done','say.idle','flag.usage','flag.context']
 CSS=['--bg','--panel','--panel2','--ink','--muted','--line','--accent','--accentInk','--good','--bad']
 
 def parts(row): p=row.split('.'); return p[0],p[1],p[2] if p[2:]==['mcp'] else int(p[2]) if len(p)>2 else 0
@@ -75,10 +75,9 @@ def build(t):
     else:
         people=['people/office.#.svg','people/tower.#.svg']; (d/'people').mkdir()
         for a,name in zip((office,tower),people): [(d/ROW(name,row)).write_text(lineart.vector(cells,*crew.cell)) for row,cells in a.parts.items()]
-    cw=t['icon']['n']+3; icons.sheet(**t['icon']).save(d/'icons.png')
     j={k:t[k] for k in('id','name','scale','css','fonts','provider','phases')}
     j['workers']=dict(cell=list(crew.cell),frames=crew.frames,fps=t['fps'],looks=crew.looks,officeImage=people[0],towerImage=people[1],rows=rows_of(crew),officeRows=office_of(crew),states=STATES,**{k:box([office,tower],crew,k) for k in KINDS}); j['workers']['meet']['say']=dict(zip('xywh',(*crew.SAY,*at['say.done'][2:])))
-    j['icons']=dict(image='icons.png',cell=[cw,cw],frames=len(t['icon'].get('frames',range(icons.FRAMES))),fps=t['icon'].get('fps',icons.FPS),rows=PROVIDERS,states=STATES); j['meeting']=dict(seats=[[x*f,left] for x,left in seats(at['table'][2]//f,j['workers']['meet']['w']//f)])
+    j['meeting']=dict(seats=[[x*f,left] for x,left in seats(at['table'][2]//f,j['workers']['meet']['w']//f)])
     j['props']=at; j['office']={**t['office'],'breakProps':t['breakProps']+DECOR}; j['tower']={**t['tower'],'breakProps':t['breakProps']}
     j=scaled(j,1/f)
     for name,(x,y,pw,ph) in crew.PLATE.items(): # from the pose's box, like the overlay that goes there
@@ -116,12 +115,6 @@ def check(t,office,tower,props):
     for k in KINDS: b=w[k]; ok(b['x']>=0 and b['y']>=0 and b['x']+b['w']<=cw and b['y']+b['h']<=ch,f'{k} box leaves the cell')
     for k in KINDS:
         for q in [w[k].get('plate')]+([w[k].get('towerPlate')] if k in('boss','helper') else []): ok(q and q[2]>=15 and q[3]>=7,f'{k} has no room for the level plate')
-    ic=j['icons']; ok(size('icons.png')==(ic['cell'][0]*ic['frames']*N,ic['cell'][1]*len(PROVIDERS)) and ic['states']==STATES,'icons.png has the wrong size')
-    marks=icons.sheet(**t['icon']); c=ic['cell'][0]; first={(p,st):marks.crop(i*ic['frames']*c,y*c,c,c) for y,p in enumerate(PROVIDERS) for i,st in enumerate(STATES)}
-    for p in PROVIDERS:
-        for i,st in enumerate(STATES):
-            for q in STATES[:i]: ok(differ(first[p,st],first[p,q])>=40,f'icon {p}: {st} and {q} look the same when still')
-        for q in PROVIDERS[:PROVIDERS.index(p)]: ok(differ(first[p,'working'],first[q,'working'])>=60,f'the marks of {p} and {q} look alike')
     P=j['props']; pw,ph=size('props.png'); get=lambda k: props.crop(*P[k])
     for name in NEED: ok(name in P,f'prop {name} is missing')
     for name,(x,y,a,b) in P.items(): ok(x>=0 and y>=0 and a>0 and b>0 and x+a<=pw and y+b<=ph and get(name).bounds(),f'prop {name} is empty or outside the image')
@@ -320,23 +313,8 @@ def write(g,x,y,text,c,k=1):
         for i,q in enumerate(FONT.get(ch,'')):
             if q=='x': g.rect(x+i%4*k,y+i//4*k,k,k,c)
         x+=(5 if ch!=' ' else 3)*k
-def review():
-    """icons.png: every mark in every state and theme on its own room; below them the ring, the cloud and the prompt as they move."""
-    names=dict(anthropic='Claude',openai='OpenAI',google='Gemini',xai='Grok',open='Open',other='Other'); blocks=[]; P,Q,L,K=34,44,46,len(STATES)+1; rest=icons.WAY.index(0)
-    strips=[('ring',0,'working',range(0,2*K,2)),('cloud',1,'thinking',(rest,14,15,0,2,4,6,8,9)),('prompt',2,'input',(rest,14,15,0,2,4,6,8,9))]
-    for t in THEMES:
-        n=t['icon']['n']; c=n+3; a=icons.sheet(t['icon']['style'],n); props=t['props'](); g=Img(L+K*Q,34+9*P+8,'#24262e'); write(g,2,4,t['name'],'#ffffff',2)
-        for i,h in enumerate(['mark']+STATES): write(g,L+i*Q+(Q-5*len(h))//2,20,h,'#aeb4c4')
-        rows=[(names[p],p,[(STATES.index('done'),rest)]+[(i,0) for i in range(N)]) for p in PROVIDERS]+[(h,PROVIDERS[q],[(STATES.index(st),f%icons.FRAMES) for f in fs]) for h,q,st,fs in strips]
-        for r,(h,p,cells) in enumerate(rows):
-            y=28+r*P+6*(r>=len(PROVIDERS)); write(g,2,y+P//2-2,h,'#aeb4c4'); g.tile(props['room.'+p],L,y,K*Q,P)
-            for i,(s,f) in enumerate(cells): g.blit(a.crop((s*icons.FRAMES+f)*c,PROVIDERS.index(p)*c,c,c),L+i*Q+(Q-c)//2,y+(P-c)//2)
-        blocks.append(g)
-    w,h=blocks[0].w+10,blocks[0].h+8; g=Img(2*w+10,-(-len(blocks)//2)*h+8,'#24262e')
-    for i,b in enumerate(blocks): g.paste(b,10+i%2*w,8+i//2*h)
-    g.save(PREVIEW/'icons.png',3)
 if __name__=='__main__':
     picked=[t['id'] for t in THEMES if t['id'] in sys.argv[1:] or len(sys.argv)==1]; OUT.mkdir(parents=True,exist_ok=True); icon.save(HERE.parent/'mac'/'icon.png')
     with ProcessPoolExecutor() as pool:
         for line in pool.map(make,picked): print(line,flush=True)
-    (OUT/'index.json').write_text(json.dumps([{k:t[k] for k in('id','name')} for t in THEMES],indent=1)+'\n'); review()
+    (OUT/'index.json').write_text(json.dumps([{k:t[k] for k in('id','name')} for t in THEMES],indent=1)+'\n')

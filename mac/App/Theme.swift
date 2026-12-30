@@ -9,7 +9,6 @@ struct ThemeFile: Decodable {
     struct Pair: Decodable { let main: String, dark: String }
     struct Phase: Decodable { let light: [CGFloat] }
     struct Workers: Decodable { let cell: [CGFloat]; let frames: Int; let fps: Double; let looks: Int; let officeImage: String, towerImage: String; let rows: [String]; let officeRows: [String]?; let states: [String]; let boss: Pose, helper: Pose, rest: Pose, meet: Pose }
-    struct Icons: Decodable { let image: String; let cell: [CGFloat]; let frames: Int; let fps: Double; let rows: [String]; let states: [String] }
     struct Meeting: Decodable { let seats: [[CGFloat]] }
     struct Office: Decodable { let wall: CGFloat; let wallProps: [String]; let breakProps: [String] }
     struct Tower: Decodable { let floor: CGFloat; let lift: CGFloat; let breakProps: [String] }
@@ -21,7 +20,6 @@ struct ThemeFile: Decodable {
     let provider: [String: Pair]
     let phases: [String: Phase]?
     let workers: Workers
-    let icons: Icons
     let meeting: Meeting
     let props: [String: [CGFloat]]
     let office: Office
@@ -45,7 +43,7 @@ extension NSColor {
 
 // One worker, ready to show: its frames, the size of the space it stands in at this scale, and where in it the picture goes (from the top left).
 struct Sprite { let frames: [CGImage]; let fps: Double; let size: CGSize; let rect: CGRect; let flip: Bool; let key: String }
-struct Who: Equatable { var provider: String; var kind = "boss"; var look = 0; var status = "working"; var world = "office"; var flip = false; var icon = false; var mcp = false }
+struct Who: Equatable { var provider: String; var kind = "boss"; var look = 0; var status = "working"; var world = "office"; var flip = false; var mcp = false }
 
 @MainActor final class Theme {
     static let folder = Bundle.main.resourceURL!.appendingPathComponent("web/themes")
@@ -132,28 +130,23 @@ struct Who: Equatable { var provider: String; var kind = "boss"; var look = 0; v
     // The same rules as `paint` in web/theme.js. `backing`: screen pixels to a point.
     func sprite(_ who: Who, scale: CGFloat, backing: CGFloat = 2) -> Sprite {
         let w = file.workers, body = pose(who.kind), size = CGSize(width: body.w * scale, height: body.h * scale)
-        let cell = who.icon ? file.icons.cell : w.cell, states = who.icon ? file.icons.states : w.states, n = who.icon ? file.icons.frames : w.frames
+        let cell = w.cell, states = w.states, n = w.frames
         // People on a sofa or at a table look the same in both worlds, so they are only in the tower's sheet.
-        let view = who.kind == "rest" || who.kind == "meet" ? "tower" : who.world, rows = who.icon ? file.icons.rows : (view == "office" ? w.officeRows : nil) ?? w.rows
+        let view = who.kind == "rest" || who.kind == "meet" ? "tower" : who.world, rows = (view == "office" ? w.officeRows : nil) ?? w.rows
         func at(_ p: String) -> Int? {
-            if who.icon { return rows.firstIndex(of: p) }
             return (who.mcp ? rows.firstIndex(of: "\(p).\(who.kind).mcp") : nil) ?? rows.firstIndex(of: "\(p).\(who.kind).\(who.look % w.looks)") ?? rows.firstIndex(of: "\(p).\(who.kind)")
         }
         let row = at(who.provider) ?? at("other") ?? 0, state = states.firstIndex(of: who.status) ?? 0
-        let k = who.icon ? max(1, floor(min(size.width / cell[0], size.height / cell[1], scale * (who.kind == "helper" ? 1 : 1.5)) * backing) / backing) : scale
-        let lift = who.kind == "meet" ? (propSize("table")?.height ?? 0) * scale : 0
-        let rect = who.icon ? CGRect(x: floor((size.width - cell[0] * k) / 2), y: size.height - cell[1] * k - lift, width: cell[0] * k, height: cell[1] * k) : CGRect(origin: .zero, size: size)
         let owner = String(rows[row].prefix { $0 != "." }), pattern = view == "tower" ? w.towerImage : w.officeImage
-        let single = pattern.contains("#"), name = who.icon ? file.icons.image : pattern.replacingOccurrences(of: "*", with: owner).replacingOccurrences(of: "#", with: rows[row])
-        let line = who.icon ? row : single ? 0 : rows[..<row].filter { $0.hasPrefix(owner + ".") }.count
-        // An icon is the whole cell, a person only the part of it that shows.
-        let part = who.icon ? CGRect(x: 0, y: 0, width: cell[0], height: cell[1]) : CGRect(x: body.x, y: body.y, width: body.w, height: body.h)
+        let single = pattern.contains("#"), name = pattern.replacingOccurrences(of: "*", with: owner).replacingOccurrences(of: "#", with: rows[row])
+        let line = single ? 0 : rows[..<row].filter { $0.hasPrefix(owner + ".") }.count
+        let part = CGRect(x: body.x, y: body.y, width: body.w, height: body.h)
         let key = "\(id) \(name) \(line) \(state) \(part) \(name.hasSuffix(".svg") ? "\(scale * backing)" : "")"
         if sprites[key] == nil {
             let boxes = (0..<n).map { CGRect(x: CGFloat(state * n + $0) * cell[0] + part.minX, y: CGFloat(line) * cell[1] + part.minY, width: part.width, height: part.height) }
             sprites[key] = autoreleasepool { cells(name, boxes, across: cell[0] * CGFloat(n * states.count), pixels: scale * backing) } // a sheet is large: let go of it before the next one
         }
-        return Sprite(frames: sprites[key]!, fps: who.icon ? file.icons.fps : w.fps, size: size, rect: rect, flip: who.flip && !who.icon, key: "\(key) \(rect) \(who.flip)") // the dulled and lit copies are kept by this key, so it changes with the size too
+        return Sprite(frames: sprites[key]!, fps: w.fps, size: size, rect: CGRect(origin: .zero, size: size), flip: who.flip, key: "\(key) \(size) \(who.flip)") // the dulled and lit copies are kept by this key, so it changes with the size too
     }
     private func cells(_ name: String, _ boxes: [CGRect], across: CGFloat, pixels: CGFloat) -> [CGImage] {
         let url = Self.folder.appendingPathComponent("\(id)/\(name)")

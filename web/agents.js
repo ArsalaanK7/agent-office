@@ -1,14 +1,10 @@
 import { $, button, el, fill, modal, setText, sync } from './dom.js';
 import { STATUS, statusOf, asks, isBusy, plural, roll, runs, titleOf, waits } from './logic.js';
-import { asIcon, mark, paint } from './theme.js';
+import { mark, paint, prop } from './theme.js';
 import { clean, roundsOf } from './review.js';
 
 const TRASH = ['claude', 'copilot']; // their chats are files, so they can be put back; the other tools delete for good
-// The legend of the status icons: each sample is the real sprite of the theme, so it always matches the art.
-const LEGEND = [
-  ['working', 'The mark with a ring running round it.'], ['thinking', 'A cloud.'], ['question', 'A question mark.'], ['input', 'A prompt.'],
-  ['alert', 'An exclamation mark.'], ['done', 'A tick.'], ['idle', 'Zs: asleep at its desk.'], ['error', 'A cross.'],
-];
+const LEGEND = ['thinking', 'question', 'input', 'alert', 'done', 'idle', 'error']; // what can stand above a sprite
 const list = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
 
 // The Agents page: everyone by provider and folder, who needs the user on top, and the ways to give a task, rename and remove.
@@ -41,7 +37,7 @@ export function createAgents(app) {
     }
     const main = line.firstChild, [, pic, who, icon] = main.children, [state, says] = who.lastChild.children, t = app.theme, boss = app.agent(a.parentId);
     const resting = a.place === 'break', pose = resting ? 'rest' : boss ? 'helper' : 'boss';
-    paint(pic, t, { provider: a.provider, kind: pose, look: app.look(a.id), status: resting ? 'idle' : a.status, world: app.world, scale: 1, icon: asIcon(t, app.state.settings, a.provider), mcp: !!a.mcp });
+    paint(pic, t, { provider: a.provider, kind: pose, look: app.look(a.id), status: resting ? 'idle' : a.status, world: app.world, scale: 1, mcp: !!a.mcp });
     pic.style.width = Math.max(t.workers.boss.w, t.workers.rest.w) + 'px';
     setText(who.firstChild, titleOf(a));
     who.classList.toggle('unread', app.unread(a));
@@ -66,11 +62,7 @@ export function createAgents(app) {
   function drawLegend() {
     const list = $('legend-list');
     if (list.childElementCount || !app.theme) return;
-    for (const [status, says] of LEGEND) {
-      const face = el('span', { className: 'face' }, el('span', { className: 'sprite' }));
-      paint(face, app.theme, { provider: 'other', kind: 'boss', status, scale: 2, icon: true });
-      list.append(el('li', {}, face, el('span', {}, el('b', {}, STATUS[status]), ' ', says)));
-    }
+    for (const status of LEGEND) list.append(el('li', {}, prop(el('canvas', { 'aria-hidden': 'true' }), app.theme, `legend.${status}`, 2), el('span', {}, STATUS[status])));
   }
 
   function draw() {

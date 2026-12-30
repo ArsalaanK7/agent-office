@@ -1,8 +1,7 @@
 """Night Arcade: jackets with neon stripes, glowing cabinets, a wet street at midnight."""
 from crew import *
-from original import on_wall, tones, icon_tones
+from original import on_wall, tones
 from sky import *
-import icons
 from extras import BIG, BREAK, cellar, earth, extras
 O='#07050e'; CASE,EDGE,LOW='#2a1f4a','#43326f','#1a1230'; PINK,CYAN,GOLD,LIME='#ff4fb0','#28f0e4','#ffd23f','#7dff8a'; NIGHT='#0c0818'; WALL=40; FLOOR=46
 class Neon(Crew):
@@ -179,5 +178,5 @@ def props():
     return d
 THEME=dict(id='neon',name='Night Arcade',scale=4,
     css={'--bg':NIGHT,'--panel':'#191130','--panel2':'#261a45','--ink':'#f4ecff','--muted':'#c0b2e2','--line':'#4a3a7a','--accent':CYAN,'--accentInk':'#04201f','--good':'#7dffb0','--bad':'#ff8fa6'},
-    fonts=dict(head="'Press Start 2P', monospace",body="VT323, monospace",bodySize=22),provider=tones(Neon()),icon=dict(style=icons.Tube(O,icon_tones(Neon())),n=27),fps=4,
+    fonts=dict(head="'Press Start 2P', monospace",body="VT323, monospace",bodySize=22),provider=tones(Neon()),fps=4,
     office=dict(wall=WALL,wallProps=['window','art','board','door','art','clock','shelf']),tower=dict(floor=FLOOR,lift=22),breakProps=BREAK,crew=Neon(),props=props,phases=lights(.7))

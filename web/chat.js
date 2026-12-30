@@ -1,6 +1,6 @@
 import { $, el, setText, sync, when } from './dom.js';
 import { statusOf, isBusy, plural, runs, titleOf, usedText, waits } from './logic.js';
-import { asIcon, mark, paint } from './theme.js';
+import { mark, paint } from './theme.js';
 import { prose } from './talk.js';
 
 // Puts a freshly read last page behind what was read before, without a gap or anything twice.
@@ -113,7 +113,7 @@ export function createChat(app) {
   function update() {
     if (!agent) return;
     const a = agent = talk.current(agent), t = app.theme, scale = Math.max(1, Math.round(60 / t.workers.boss.h));
-    paint(face, t, { provider: a.provider, kind: a.parentId ? 'helper' : 'boss', look: app.look(a.id), status: a.status, world: app.world, scale, icon: asIcon(t, app.state.settings, a.provider), mcp: !!a.mcp });
+    paint(face, t, { provider: a.provider, kind: a.parentId ? 'helper' : 'boss', look: app.look(a.id), status: a.status, world: app.world, scale, mcp: !!a.mcp });
     name.draw(a);
     mark(icon, t, a.provider);
     setText(via, runs(a));

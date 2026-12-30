@@ -5,7 +5,6 @@ from crew import SKIN as SKINS
 from original import on_wall
 from sky import BODY, body, lights, cloud
 import functools, random
-import icons
 from extras import BIG, BREAK, cellar, earth, extras
 INK,WALNUT,BARK,OAK,PINE,PAPER,VELLUM,SKIN,BRASS,NIGHT,HAZE='#241c1a','#3f2c24','#6b4530','#935f3c','#c4935c','#f4e9d0','#d3bf96','#efc49c','#e3b24e','#1c2333','#bcd6e6'
 TINT=dict(anthropic=('#dc8452','#6f3d30'),openai=('#74b08c','#2e5446'),google=('#74a2d4','#304b76'),xai=('#ab8dc8','#53416a'),open=('#8799b0','#323d4d'),other=('#a9a193','#4d4842'),desk=(BRASS,OAK)); HOODIE='#4a5a70'
@@ -256,5 +255,4 @@ def props():
 THEME=dict(id='library',name='The Library',scale=4,maxColours=24,
     css={'--bg':INK,'--panel':WALNUT,'--panel2':BARK,'--ink':PAPER,'--muted':VELLUM,'--line':INK,'--accent':BRASS,'--accentInk':INK,'--good':LEAF,'--bad':TINT['anthropic'][0]},
     fonts=dict(head="'Pixelify Sans', monospace",body="VT323, monospace",bodySize=22),provider={p:dict(main=a,dark=b if p!='desk' else BARK) for p,(a,b) in TINT.items()},fps=4,
-    icon=dict(n=27,style=icons.Flat(INK,{p:(a,b if p!='open' else HOODIE,PAPER) for p,(a,b) in TINT.items()})),
     office=dict(wall=WALL,wallProps=['window','art','board','door','art','clock','shelf']),tower=dict(floor=FLOOR,lift=22),breakProps=BREAK,crew=Library(),props=props,phases=lights())

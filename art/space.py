@@ -1,9 +1,8 @@
 """Space Station: packs on their backs, floating screens, a station standing on a moon."""
 from crew import *
-from original import on_wall, tones, icon_tones
+from original import on_wall, tones
 from sky import *
 from extras import BIG, BREAK, cellar, earth, extras
-import icons
 O='#10131f'; HULL,SHADE,DEEP='#dfe6f2','#a9b4ca','#5a6684'; GLOW,DIM='#5fe3ff','#2b7f9c'; VOID='#070a18'; WALL=38; FLOOR=46
 class Space(Crew):
     O=O; PANTS,BOOTS=['#c3ccdf','#aab8d0','#d8d4cc','#b4b0cc'],'#5a6684'; SOFA=('#5a5fb0','#7f86da','#3b3f80',HULL); SMOKE=('#9aa5bd','#5a6684')
@@ -164,5 +163,5 @@ def props():
     return d
 THEME=dict(id='space',name='Space Station',scale=4,
     css={'--bg':VOID,'--panel':'#141b33','--panel2':'#1f2a49','--ink':'#e8f1ff','--muted':'#a9b8d8','--line':'#3b4a78','--accent':GLOW,'--accentInk':'#06202b','--good':'#7df0a8','--bad':'#ff9b93'},
-    fonts=dict(head="'Press Start 2P', monospace",body="VT323, monospace",bodySize=22),provider=tones(Space()),icon=dict(style=icons.Beam(O,icon_tones(Space())),n=27),fps=4,
+    fonts=dict(head="'Press Start 2P', monospace",body="VT323, monospace",bodySize=22),provider=tones(Space()),fps=4,
     office=dict(wall=WALL,wallProps=['window','art','board','door','art','clock','shelf']),tower=dict(floor=FLOOR,lift=22),breakProps=BREAK,crew=Space(),props=props,phases=lights(.7))
