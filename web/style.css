@@ -118,9 +118,9 @@ canvas { image-rendering: pixelated; flex: none; }
 .sign:has(small[hidden])::after { display: none; }
 .sign.name canvas, .sign.table canvas { box-sizing: content-box; grid-area: 1 / 1; padding-left: 8px; }
 .sign.name span, .sign.seat span, .sign.table span { grid-area: 1 / 2; padding: 2px 8px 3px; }
-.sign.name span { font-size: min(22px, 1.05rem); }
+.sign.name span { max-width: 276px; font-size: min(22px, 1.05rem); }
 .sign.name small { grid-area: 1 / 3; padding-right: 8px; }
-.sign.seat span, .sign.table span { max-width: 100%; justify-self: center; }
+.sign.seat span, .sign.table span { max-width: min(276px, 100%); justify-self: center; }
 .sign.seat small, .sign.table small { grid-area: 2 / 1 / 3 / -1; justify-self: center; max-width: 100%; padding: 0 8px 2px; }
 .sign.center { justify-content: center; }
 .sign.table { pointer-events: auto; cursor: pointer; }
