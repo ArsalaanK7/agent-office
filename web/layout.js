@@ -490,7 +490,7 @@ export function tower(crew, given) {
   for (const row of floors) for (const id of new Set(row.map((c) => c.room ?? c.id))) out.floors[id] = (out.floors[id] ?? 0) + 1;
   floors.forEach((cells, n) => {
     const below = n < under, base = below ? ground + dirt + cellar : ground - (n - under) * pitch, top = below ? ground + dirt : base - pitch, y = below ? top + o.head : base - tall;
-    out.lifts.push({ x: left + 1, y: base - o.floor, w: o.lift, h: o.floor });
+    if (!below) out.lifts.push({ x: left + 1, y: base - o.floor, w: o.lift, h: o.floor + (n === under ? ground + dirt + cellar - base : 0) }); // the front desk's shaft runs down through the dirt to the basement
     let extra = inner - width(cells, 1), x = left + side - 1;
     cells.forEach((c, i) => {
       const grow = Math.floor(extra / (cells.length - i));
