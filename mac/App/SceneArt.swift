@@ -107,7 +107,16 @@ let SHARED = ["desk": "Front desk", "break": "Break room", "meeting": "Meeting r
                 frame(b.kind == .folder ? l.main.blended(withFraction: 0.5, of: l.dark) ?? l.main : l.main, b) // the same hue as the room around it, only quieter
             }
         }
-        for p in m.props where p.name == "window" { put(t.phased("window", phase), p.x, p.y) }
+        // Every other window shows the view mirrored, so neighbours do not look out on the same sky.
+        // shortcut: two views only (the painted one and its mirror image), upgrade: paint more window variants per theme in art/*.py
+        for (i, p) in m.props.filter({ $0.name == "window" }).enumerated() {
+            guard let img = t.prop(t.phased("window", phase)) else { continue }
+            let s = size(t.phased("window", phase)), r = box(p.x, p.y, s.w, s.h)
+            c.saveGState()
+            if i % 2 == 1 { c.translateBy(x: r.midX, y: 0); c.scaleBy(x: -1, y: 1); c.translateBy(x: -r.midX, y: 0) }
+            c.draw(img, in: r)
+            c.restoreGState()
+        }
         return c.makeImage()
     }
     private func up(_ a: Int, _ b: Int) -> Int { Geometry.up(a, max(1, b)) }
