@@ -1,14 +1,14 @@
 """The developer room's person: one drawing, made for Line Art, in the user's colours.
-Two sets of parts: `line` for Line Art itself, and `pixel` for all other themes, the same drawing in pixels a half or a third as large as the agents' own.
+Three sets of parts: `line` for Line Art, `crew` for the themes made with crew.py and `pocket` for the small people of pocket.py, in the agents' own pixels.
 Writes web/developer.json and art/preview/developer.png (drawn here by the same rules the app follows)."""
 import json, pathlib
 from types import SimpleNamespace
-from px import Img, hx, hexs, mix
+from px import Img, hx, hexs
 from lineart import BG, F, INK, LineArt, Pen
 import handheld, library, lineart, neon, original, retro, space
 MAKERS=[m.THEME for m in(original,retro,handheld,space,library,neon,lineart)]
 HAIRS=['waves','curls','crop','buzz','bob','long','bun','none']; PATTERNS=['plain','stripes','checks','dots']
-ORDER=['hairBack','bottom','shoes','top','head','beard','hair','glasses']
+ORDER=['hairBack','bottom','shoes','boots','top','gear','head','beard','hair','glasses']
 CUT=dict(curls='curly',crop='short',none='bald')
 
 # ---- the drawing, 78 by 108. Roles: o outline, k eye, s skin, a the colour of the part, b the lines in it, d the second colour.
@@ -26,14 +26,404 @@ def svg(strokes):
     g=Pen(78,108); play(g,strokes); t=''.join(g.parts[0])
     for c,k in LINES.items(): t=t.replace(c,'{'+k+'}')
     return t
-WIDE,HIGH=52,70
-def pixels(strokes):
-    """The drawing as rows of letters, a dot where there is nothing."""
-    g=Pen(WIDE,HIGH)
-    for pts,fill,ink,close,soft,w in strokes:
-        q=[(x*WIDE/78,y*HIGH/108) for x,y in pts]; thin=fill and max(y for _,y in q)-min(y for _,y in q)<2 # no room for an outline
-        g.path(q,fill,fill if thin else ink,close,soft,max(1,round(w*WIDE/78)))
-    return [''.join(LETTER[c] if c[3] else '.' for c in r).rstrip('.') for r in g.b]
+# ---- the themes in pixels: parts drawn by hand at the agents' own size, one letter a pixel. {part: (first row, rows)}.
+# Roles as above, and t skin shadow, u skin light, c light on the part, e hair where it meets the skin.
+# A part that is the same on both sides is drawn as its left half with the middle column.
+CREW_HALF=dict(
+ head=(3,"""
+.........oooo
+.......oouuss
+......ousssss
+.....osssssss
+.....osssssss
+.....osssssss
+.....osssssss
+....ossssksss
+....otsssksss
+.....osssssst
+.....osssssss
+......ossssss
+.......osssss
+.......otssss
+........ooooo"""),
+ square=(9,"""
+.......aaaaa.
+.......auuuaa
+.......au.ua.
+.......aaaaa."""),
+ round=(9,"""
+........aaa..
+.......auuuaa
+.......au.ua.
+........aaa.."""),
+ browline=(9,"""
+......aaaaaaa
+......aau.uaa
+.......au.uaa
+........aaa.."""),
+ goatee=(14,"""
+..........aaa
+..........att
+..........oaa
+...........oo"""),
+ full=(11,"""
+......a......
+......a......
+......aa.....
+......aaaaaaa
+......aaaaatt
+.......aaaaaa
+........aaaaa
+.........oooo"""),
+ hoodie=(16,"""
+.....ooa.....
+.....oaaa....
+....oaabbbbtt
+...oaaaaabbbt
+...oaboaaadbb
+...oaaoaaadaa
+...oaaoaaadaa
+...oaaobbbbbb
+...obbobaaaaa
+...ossobaaaaa
+....ooobbbbbb"""),
+ shirt=(16,"""
+.............
+.............
+.......ooccss
+....ooaacccss
+...oaaaaaccsb
+...oaboaaaccd
+...oaaoaaaabd
+...oaaoaddabd
+...oaaoaaaabd
+...obboaaaabd
+...ossobbbbbb"""),
+ sweater=(16,"""
+.............
+.............
+.......oobbss
+....ooaaaabbb
+...oaaaaaaaaa
+...oaboaaaaaa
+...oaaoaaaaaa
+...oaaoaaaaaa
+...oaaoaaaaaa
+...obbobababa
+...ossobababa"""),
+ jeans=(27,"""
+......oaaaaad
+......oaaaaab
+......oaaaaoo
+......obaaao.
+......obaaao.
+......occcco."""),
+ slacks=(27,"""
+......obbbbdd
+......oaaaaaa
+.......oaabaa
+.......oabaoo
+.......oabao.
+.......oabao."""),
+ skirt=(27,"""
+......obbbbbb
+.....oaabaaab
+....oaabaaaab
+....obbbbbbbb
+........ossoo
+........ostoo"""),
+ shoes=(32,"""
+.............
+.....oaccaaao
+.....oooooooo"""))
+CREW_HAIR=dict(
+ waves=(0,"""
+.......ooo....oooo.......
+.....ooaaaoooaaaaaoo.....
+....oaaaccaaaaaaccaaoo...
+..ooaaacaaaaccaaaacaaao..
+.oaaaaacaaacaaaaaaacaaao.
+.oaccaaaaaacaaaccaaaaaao.
+..oacaaaccaaaaacaaaccaao.
+.oaacaaacaaaaaacaaacaaao.
+.oaaao....ao.......oaaaao
+..oao...............oaao.
+.oaao...............ocao.
+.oaco...............oao..
+..oo.................o..."""),
+ curls=(0,"""
+.........................
+.......oo..oooo..oo......
+.....ooaaooaaaaooaaoo....
+....oaccaaaccaaaccaaao...
+...oacaaacacaacacaaacao..
+..oaaaaccaaaccaaaccaaaao.
+..oaccacaacaacacaacaccao.
+...oacaaaccaaaaaccaaacao.
+..oaaaao.aao.oaao.oaaaao.
+..oacao.............ocao.
+...oao...............oao.
+....o.................o.."""),
+ crop=(2,"""
+.........ooooooo.........
+.......ooaaaaaaaoo.......
+......oaaccaaaaaaao......
+.....oaacaaaaaaaaaao.....
+.....oaaaaaaaaaaaaao.....
+.....oaaaaaaaaaaaaao.....
+.....oaaaaa....aaaao.....
+.....oaa..........ao.....
+.....oa............o....."""),
+ buzz=(3,"""
+.........ooooooo.........
+.......ooababababoo......
+......oabababababao......
+.....oabababababababo....
+.....oaabababababaaao....
+.....oaa.........aao.....
+.....oa...........ao....."""),
+ bob=(2,"""
+.........ooooooo.........
+.......ooaaaaaaaoo.......
+.....ooaaccaaaaaaaoo.....
+....oaaacaaaaaaaaaaao....
+....oaaaaaaaaaaaaaaao....
+....oaaaaaaaaaaaaaaao....
+....oaaaaaaaaaaaaaaao....
+....oaaaa.........aaao...
+....oaa............aao...
+...oaaa............aaao..
+...oaca............acao..
+...oaca............acao..
+...oaaa............aaao..
+...oaaao..........oaaao..
+....ooo............ooo..."""),
+ long=(2,"""
+.........ooooooo.........
+.......ooaaaaaaaoo.......
+.....ooaaccaaaaaaaoo.....
+....oaaacaaaabaaaaaao....
+....oaaaaaaaabaaaaaao....
+....oaaaaaaabaaaaaaao....
+....oaaaaaaba..aaaaao....
+....oaaaaaa.......aaao...
+....oaaa...........aaao..
+....oaa.............aao..
+....oaa.............aao.."""),
+ bun=(0,"""
+..........ooooo..........
+.........oaccaao.........
+.........oacaaao.........
+.........obbbbbo.........
+.......ooaaaaaaaoo.......
+......oaaccaaaaaaao......
+.....oaacaaaaaaaaaao.....
+.....oaaaaaaaaaaaaao.....
+.....oaaaaaaa..aaaao.....
+.....oaaaa.......aao.....
+.....oaa...........o.....
+.....oa.................."""))
+CREW_BACK=dict(
+ curls=(8,"""
+..oaaaao...........oaaao.
+..oacaao...........oacao.
+..oaaaao...........oaaao.
+...oooo.............ooo.."""),
+ long=(12,"""
+...oaaaaaaaaaaaaaaaaaao..
+...oaaaaaaaaaaaaaaaaaao..
+..oaacaaaaaaaaaaaaacaao..
+..oaacaaaaaaaaaaaaacaao..
+..oaacaaaaaaaaaaaaacaao..
+..oaaaaaaaaaaaaaaaaaaao..
+..oaacaaaaaaaaaaaaacaao..
+..oaacaaaaaaaaaaaaacaao..
+..oaaaaaaaaaaaaaaaaaaao..
+..oabaaaaaaaaaaaaaaabao..
+...ooooooooooooooooooo..."""))
+# the small people: flat, and the same face a size smaller
+POCKET_HALF=dict(
+ head=(2,"""
+.......ooo
+.....oosss
+....ouusss
+...ossssss
+..osssksss
+..osssksss
+...ossssss
+...ossssss
+...ossssss
+....osssss
+.....ooooo"""),
+ square=(5,"""
+....aaaaa.
+....auuuaa
+....au.ua.
+....aaaaa."""),
+ round=(5,"""
+.....aaa..
+....auuuaa
+....au.ua.
+.....aaa.."""),
+ browline=(5,"""
+...aaaaaaa
+....auuuaa
+....au.ua.
+.....aaa.."""),
+ goatee=(10,"""
+.......aaa
+.......att
+.......aaa
+........oo"""),
+ full=(8,"""
+...a......
+...aa.....
+....aaaaaa
+....aaaaat
+.....aaaaa
+......oooo"""),
+ hoodie=(13,"""
+....oaabss
+...oaaaabb
+..oaboadaa
+..oaaoadaa
+..oaaoabbb
+..ossoaaaa
+...ooooooo"""),
+ shirt=(13,"""
+....oocdss
+...oaaacdd
+..oaboaaab
+..oaaoaaab
+..oaaoaaab
+..ossoaaab
+...ooooooo"""),
+ sweater=(13,"""
+....oobbss
+...oaaaabb
+..oaboaaaa
+..oaaoaaaa
+..oaaoaaaa
+..ossobaba
+...ooooooo"""),
+ jeans=(20,"""
+....oaaaad
+....oaaaao
+....oaaao.
+....occco."""),
+ slacks=(20,"""
+....obbbdd
+....oabaaa
+.....oabao
+.....oabao"""),
+ skirt=(20,"""
+....oaaaaa
+...oaabaaa
+..obbbbbbb
+......osso"""),
+ shoes=(24,"""
+...oacaaao
+...ooooooo"""))
+POCKET_HAIR=dict(
+ waves=(0,"""
+.....ooo..ooo......
+...ooaaaooaaaoo....
+..oaccaaaaaaccaoo..
+.oaacaaaccaaaacaao.
+oacaao.aa..caacaaao
+oaaao.........oaaao
+.oaco.........ocao.
+.oo.............oo.
+..o.............o.."""),
+ curls=(0,"""
+.....oo.ooo.oo.....
+...ooaaoaaaoaaoo...
+..oaccaaccaaccaao..
+.oacaacacaacacacao.
+oaaaao.ac..oacaaaao
+oaco...........ocao
+.oo.............oo."""),
+ crop=(0,"""
+
+.......ooooo.......
+.....ooaaaaaoo.....
+....oaccaaaaaao....
+...oaaaa....aaao...
+...oa.........ao..."""),
+ buzz=(1,"""
+.......ooooo.......
+.....oobababoo.....
+....oabababababo...
+...oabaa....aabao..
+...oa.........ao..."""),
+ bob=(0,"""
+
+.......ooooo.......
+.....ooaaaaaoo.....
+....oaccaaaaaao....
+..ooaaaaaa..aaaoo..
+..oaa.........aao..
+..oaa.........aao..
+..oaa.........aao..
+..oaa.........aao..
+..oca.........aco..
+..oaa.........aao..
+...oo.........oo..."""),
+ long=(0,"""
+
+.......ooooo.......
+.....ooaaaaaoo.....
+....oaccaaaaaao....
+..ooaaaaaa..aaaoo..
+..oaa.........aao..
+..oaa.........aao..
+..oaa.........aao..
+..oaa.........aao..
+..oaa.........aao..
+..oaa.........aao.."""),
+ bun=(0,"""
+.......ooooo.......
+.......obbbo.......
+.....ooaaaaaoo.....
+....oaccaaaaaao....
+...oaaaaa...aaao...
+...oa.........ao..."""))
+POCKET_BACK=dict(
+ curls=(5,"""
+.oaaao.......oaaao.
+.oacao.......oacao.
+..ooo.........ooo.."""),
+ long=(10,"""
+..oaaaaaaaaaaaaao..
+..oacaaaaaaaaacao..
+..oacaaaaaaaaacao..
+..oaaaaaaaaaaaaao..
+..oacaaaaaaaaacao..
+..oaaaaaaaaaaaaao..
+..oaaaaaaaaaaaaao..
+...ooooooooooooo..."""))
+# what a theme adds to him, in its own colours (themes[...]['gear']): a layer over the top and one over the shoes
+GEAR=dict(space=dict(gear=(23,"""
+..............1111
+..............1231
+..............1111"""),boots=(32,"""
+.......11111.11111""")),
+ neon=dict(gear=(20,"""
+....1...............2
+....1...............2
+....1...............2
+....1...............2""")))
+def pad(y,rows,w,h): assert all(len(r)<=w for r in rows),rows; p=['.'*w]*h; p[y:y+len(rows)]=[r.ljust(w,'.') for r in rows]; return p
+def drawn(w,h,half,hair,back,gear={}):
+    """The parts of one set as full rows. Hair and beard that touch skin become `e`, so they stay apart from it."""
+    part=lambda d,mirror=False: pad(d[0],[r+r[-2::-1] if mirror else r for r in d[1][1:].split('\n')],w,h)
+    m={k:part(v,True) for k,v in half.items()}; head=m['head']
+    def edge(p):
+        skin=lambda i,j: 0<=j<h and 0<=i<w and p[j][i]=='.' and head[j][i] in 'stuk'
+        return [''.join('e' if c=='a' and any(skin(i+a,j+b) for a,b in((1,0),(-1,0),(0,1),(0,-1))) else c for i,c in enumerate(r)) for j,r in enumerate(p)]
+    dress=lambda kinds: {k:m[k] for k in kinds}; extra=lambda l: {t:part(g[l]) for t,g in gear.items() if l in g}
+    return dict(hairBack={k:part(v) for k,v in back.items()},bottom=dress(('jeans','slacks','skirt')),shoes=dict(all=m['shoes']),boots=extra('boots'),gear=extra('gear'),top=dress(('hoodie','shirt','sweater')),head=dict(all=head),
+        beard={k:edge(m[k]) for k in('goatee','full')},hair={k:edge(part(v)) for k,v in hair.items()},glasses=dress(('round','square','browline')))
 def line():
     def hair(kind,layer):
         def draw(g):
@@ -87,44 +477,56 @@ def line():
 # ---- the colours, by the same rules as mac/App/Person.swift and web/world.js
 C,L,Z,Q=handheld.A,handheld.B,handheld.C,handheld.E
 # fine: how many of its pixels make one art unit. shift: how far down the upper body is in each of the theme's frames.
-THEME={m['id']:dict(set='pixel',fine=2,shift=[0,0,1,1],ink=getattr(m['crew'],'O',None)) for m in MAKERS}
-small=dict(set='pixel',fine=3,shift=[0,1])
+THEME={m['id']:dict(set='crew',fine=1,shift=[0,0,1,1],ink=getattr(m['crew'],'O',None)) for m in MAKERS}
+small=dict(set='pocket',fine=1,shift=[0,1])
 THEME['retro']=dict(small,ink=retro.INK); THEME['handheld']=dict(small,ink=C,palette=[C,L,Z,Q],skins=[L,Z,Q],shade={C:L,L:Z,Z:L,Q:Z}); THEME['lineart']=dict(set='line',fine=F,shift=[0,2],ink=INK,ground=BG)
+THEME['space']['gear']={'1':space.HULL,'2':'#ff5a4d','3':space.GLOW}; THEME['neon']['gear']={'1':neon.PINK,'2':neon.CYAN}
 THEME['library'].update(palette=[hexs(c) for c in library.PALETTE],skins=[library.SKIN,library.PINE,library.OAK,library.BARK])
 WHITE=hx('#ffffff'); HAIRY=('hairBack','hair','beard')
 def luma(c): return (3*c[0]+4*c[1]+2*c[2])/9
 def gap(a,b): return (sum(k*(p-q)**2 for k,p,q in zip((3,4,2),a,b))/9)**.5
 def times(c,*k): return tuple(min(255,round(v*f)) for v,f in zip(c,k))+(255,)
+def pale(c,t): return tuple(int(v+(255-v)*t+.5) for v in c[:3])+(255,) # rounds as the app does
 def near(c,pal): return min(map(hx,pal),key=lambda p: gap(p,[v+(luma(p)-luma(c))/2 for v in c])) # the hue counts more than the light
 def colours(t,ch,layer):
-    """What the letters of a layer are painted with."""
+    """What the letters of a layer are painted with, and what those of the cloth turn into where the pattern falls."""
+    if layer in('gear','boots'): return {k:hx(v) for k,v in t['gear'].items()},{}
     ink=hx(t['ink']); line='ground' in t; ground=hx(t.get('ground'))
     def tone(c):
         if line: return ground if luma(c)<50 else ink if min(c[:3])>200 else c if layer in HAIRY else times(c,*[max(1,160/luma(c))]*3)
         return ink if luma(c)<=luma(ink) else near(c,t['palette']) if 'palette' in t else c
-    def shade(c): k=t.get('shade',{}).get(hexs(c)); return hx(k) if k else mix(c,WHITE,.2) if luma(c)<60 else times(c,.7,.7,.7)
+    def shade(c): k=t.get('shade',{}).get(hexs(c)); return hx(k) if k else pale(c,.2) if luma(c)<60 else times(c,.7,.7,.7)
     skin=hx(ch['skin']); skin=near(skin,t['skins']) if 'skins' in t else skin
-    eye=max(ink,ground,key=lambda c: gap(c,skin)) if line else ink if gap(ink,skin)>=50 else tone(mix(skin,WHITE,.7))
+    eye=max(ink,ground,key=lambda c: gap(c,skin)) if line else ink if gap(ink,skin)>=50 else tone(pale(skin,.7))
     def role(c):
-        a=tone(c)
-        if line: return dict(a=a,b=ground if a==ink else ink)
-        b=tone(shade(a)); return dict(a=a,b=b if b!=a else tone(times(a,.5,.5,.5)))
+        a=tone(c); b=tone(shade(a))
+        return dict(a=a,b=ground if a==ink else ink) if line else dict(a=a,b=b if b!=a else tone(times(a,.5,.5,.5)),c=tone(pale(a,.3)))
     m=dict(o=ink,k=eye,s=skin)
-    if layer=='glasses': c=hx(ch['glasses']['color']); c=c if line else tone(c); return {**m,'a':c if gap(c,skin)>=60 else eye}
+    if not line: m.update(t=tone(shade(skin) if 'shade' in t else times(skin,.83,.76,.74)),u=tone(pale(skin,.3)))
+    if layer=='glasses':
+        c=hx(ch['glasses']['color']); fits=lambda c: gap(c,skin)>=60
+        if line: return {**m,'a':c if gap(c,skin)>=60 else eye},{}
+        a=next(filter(fits,map(tone,(c,shade(c),pale(c,.35),pale(c,.6),times(c,.5,.5,.5)))),eye); return {**m,'a':a,'c':tone(pale(a,.3))},{}
     if layer in('top','bottom'):
         apart=lambda c,other: role(c['b']) if 'palette' in t and c['a']==other else c # few colours: two of the user's may come out as one
-        main=role(hx(ch[layer]['color'])); main=apart(main,tone(hx(ch['top']['color']))) if layer=='bottom' else main
-        return {**m,**main,'d':apart(role(hx(ch[layer]['second'])),main['a'])['a']}
-    return {**m,**role(hx(ch['shoes'] if layer=='shoes' else ch['hair']['color']))}
+        main=role(hx(ch[layer]['color'])); main=apart(main,tone(hx(ch['top']['color']))) if layer=='bottom' else main; second=apart(role(hx(ch[layer]['second'])),main['a'])
+        return {**m,**main,'d':second['a']},second
+    if layer=='shoes': return {**m,**role(hx(ch['shoes']))},{}
+    m.update(role(hx(ch['hair']['color']))); a=m['a']
+    if not line: m['e']=a if gap(a,skin)>=36 else m['b']
+    return m,{}
+PATTERN=dict(stripes=lambda x,y: y%2==0,checks=lambda x,y: (x//2+y//2)%2==0,dots=lambda x,y: y%2==0 and (x+y)%4==0)
 def compose(data,theme,ch,frame=0):
     t=data['themes'][theme]; s=data['sets'][t['set']]; line=t['set']=='line'; g=(Pen if line else Img)(*s['size'])
-    kinds=dict(hairBack=ch['hair']['kind'],hair=ch['hair']['kind'],beard=ch['beard'],glasses=ch['glasses']['kind'],top=ch['top']['kind'],bottom=ch['bottom']['kind'])
+    kinds=dict(hairBack=ch['hair']['kind'],hair=ch['hair']['kind'],beard=ch['beard'],glasses=ch['glasses']['kind'],top=ch['top']['kind'],bottom=ch['bottom']['kind'],gear=theme,boots=theme)
     for l in data['order']:
-        kind=kinds.get(l,'all'); parts=s['parts'][l]; part=parts.get(f"{kind} {ch[l]['pattern']}" if l in('top','bottom') else kind) or parts.get(kind); down=0 if l in data['still'] else t['shift'][frame]
+        kind=kinds.get(l,'all'); pattern=ch[l]['pattern'] if l in('top','bottom') else 'plain'; parts=s['parts'].get(l,{}); part=parts.get(f'{kind} {pattern}') or parts.get(kind); down=0 if l in data['still'] else t['shift'][frame]
         if not part: continue
-        m=colours(t,ch,l)
+        m,other=colours(t,ch,l)
         if line: play(g,part,{c:hexs(m[k]) for c,k in LINES.items() if k in m},down); continue
-        for y,r in enumerate(part): [g.px(x,y+down,m[c]) for x,c in enumerate(r) if c!='.']
+        for y,r in enumerate(part):
+            for x,c in enumerate(r):
+                if c!='.': g.px(x,y+down,other.get(c,m[c]) if pattern!='plain' and PATTERN[pattern](x,y) else m[c])
     return g
 
 # ---- the preview: people of every theme with the developer beside them, all skins, and clothes
@@ -136,22 +538,21 @@ def looks():
     yield [look(hair=dict(kind=k,color=c),skin=SKINS[i]) for k,c,i in zip(HAIRS,hair,(3,5,0,1,0,3,2,4))]
     yield [look(skin=k,hair=dict(kind='crop',color='#1b1626'),bottom='skirt') for k in SKINS]+[look(skin=k,hair=dict(kind='buzz',color='#1b1626' if i%2 else '#5a3822'),beard=('none','full','goatee')[i%3],glasses=('round','square','browline')[i%3]) for i,k in enumerate(SKINS)]
     yield [look(hair='crop',top=cloth(t,c,p),bottom=cloth(b,'#3d5a8c',q,'#e0a43a')) for t,c in(('hoodie','#a8463c'),('shirt','#e0a43a'),('sweater','#7a4b7d')) for b,p,q in(('jeans','plain','plain'),('slacks','stripes','plain'),('skirt','checks','dots'),('jeans','dots','stripes'))]+[look(hair='crop',top=cloth(t,c,d='#3d5a8c'),bottom=cloth(b,c),shoes=c) for t,b,c in(('hoodie','slacks','#2e2b38'),('shirt','skirt','#2e2b38'),('shirt','slacks','#f6f2e4'),('sweater','jeans','#f6f2e4'))]
-def grown(g,k): r=Img(g.w*k,g.h*k); r.b=[[c for c in q for _ in range(k)] for q in g.b for _ in range(k)]; return r
 def sheet(data,path):
-    """Every theme in the pixels of its own developer, 450 by 127 art units of it."""
-    rows=[]
-    for m in MAKERS:
-        t=data['themes'][m['id']]; f=t['fine']; k=f//getattr(m['crew'],'fine',1); g=Img(450*f,126*f); g.tile(grown(m['props']()['room.dev'],k),0,0,g.w,g.h); cw,ch=(v*k for v in m['crew'].cell); x=0
-        for p,kind,i in(('anthropic','boss',0),('openai','boss',4),('other','boss',3),('open','rest',1)): g.blit(grown(m['crew'].draw(p,kind,i,*(('idle',0,'tower') if kind=='rest' else ('working',0,'office'))),k),x,50*f-ch); x+=cw+f
-        w,h=data['sets'][t['set']]['size']
+    """Every theme in its own pixels, 450 by 127 art units of it, all shown three times as large."""
+    out=Img(1350,7*381,'#808080')
+    for n,m in enumerate(MAKERS):
+        f=getattr(m['crew'],'fine',1); g=Img(450*f,126*f); g.tile(m['props']()['room.dev'],0,0,g.w,g.h); cw,ch=m['crew'].cell; x=0
+        for p,kind,i in(('anthropic','boss',0),('openai','boss',4),('other','boss',3),('open','rest',1)): g.blit(m['crew'].draw(p,kind,i,*(('idle',0,'tower') if kind=='rest' else ('working',0,'office'))),x,50*f-ch); x+=cw+f
+        w,h=data['sets'][data['themes'][m['id']]['set']]['size']
         for j,row in enumerate(looks()):
             for i,c in enumerate(row): g.blit(compose(data,m['id'],c),(0 if j else x)+i*(w+2*f)+f,(50+j*38)*f-h)
-        rows+=[r+[hx('#808080')]*(450*F-g.w) for r in g.b]+[[hx('#808080')]*450*F]*F
-    out=Img(450*F,len(rows)); out.b=rows; out.save(path)
+        for y,r in enumerate(g.b):
+            for k in range(3//f): out.b[n*381+y*3//f+k]=([c for c in r for _ in range(3//f)]+[hx('#808080')]*1350)[:1350]
+    out.save(path)
 if __name__=='__main__':
     root=pathlib.Path(__file__).resolve().parent.parent
-    parts=line(); each=lambda f: {l:{k:f(p) for k,p in kinds.items()} for l,kinds in parts.items()}
-    sets=dict(pixel=dict(size=[WIDE,HIGH],parts=each(pixels)),line=dict(size=[78,108],parts=parts))
-    data=dict(order=ORDER,still=['bottom','shoes'],themes={k:{a:b for a,b in t.items() if b} for k,t in THEME.items()},sets=sets); sheet(data,root/'art'/'preview'/'developer.png')
-    sets['line']={**sets['line'],'parts':each(lambda p: [svg(p)])}
+    sets=dict(crew=dict(size=[25,35],parts=drawn(25,35,CREW_HALF,CREW_HAIR,CREW_BACK,GEAR)),pocket=dict(size=[19,26],parts=drawn(19,26,POCKET_HALF,POCKET_HAIR,POCKET_BACK)),line=dict(size=[78,108],parts=line()))
+    data=dict(order=ORDER,still=['bottom','shoes','boots'],themes={k:{a:b for a,b in t.items() if b} for k,t in THEME.items()},sets=sets); sheet(data,root/'art'/'preview'/'developer.png')
+    sets['line']['parts']={l:{k:[svg(p)] for k,p in kinds.items()} for l,kinds in sets['line']['parts'].items()}
     (root/'web'/'developer.json').write_text(json.dumps(data,separators=(',',':'))+'\n')
