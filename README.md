@@ -4,11 +4,32 @@ One window for every AI agent on this Mac. Each agent is a worker at a desk; its
 
 It runs only on your computer. It needs Node 24 and nothing else. The app itself never asks a model anything: a model runs only when you start or schedule an agent, send it something, answer it, ask for a review or a pull request text, or when an agent hands work to a helper.
 
-## Start it
+## Install
 
-Build the Mac app with `mac/build.sh` (Apple's command line tools and Node 24) and open `dist/Agent Office.app`. It needs macOS 14 or later. The window is native Swift (`mac/App`); the engine (`server`) runs inside it.
+You need a Mac with Apple silicon (M1 or newer) and macOS 14 or later.
 
-Without the app, run `node server/index.js`: the same office opens in your browser. Close the terminal window to stop it. Agents you started here stop with it, and a message brings them back.
+1. Install **Node 24**: open [this page](https://nodejs.org/dist/latest-v24.x/) and get the file ending in `.pkg`. Other versions, and the one from Homebrew, do not work for this.
+2. Install Apple's command line tools. If you already have them, this says so:
+
+   ```bash
+   xcode-select --install
+   ```
+
+3. Download and build the app:
+
+   ```bash
+   git clone https://github.com/ArsalaanK7/agent-office.git
+   cd agent-office
+   mac/build.sh
+   open dist
+   ```
+
+4. Drag **Agent Office** into your Applications folder and open it.
+5. Sign in to the tools you use, for example `claude auth login`. The others are under [Sign in first](#sign-in-first).
+
+**Update:** in the `agent-office` folder run `git pull`, then `mac/build.sh`, quit the app and drag the new one over the old one.
+
+The window is native Swift (`mac/App`); the engine (`server`) runs inside it. Without the app, run `node server/index.js`: the same office opens in your browser. Close the terminal window to stop it. Agents you started here stop with it, and a message brings them back.
 
 To use it on another Mac, copy this folder there. Your settings stay on each Mac, in `~/.agent-office`.
 
