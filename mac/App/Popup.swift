@@ -8,6 +8,7 @@ struct Popup: View {
     @State private var stopping = false
     @State private var context = false
     @State private var plan = false
+    @State private var quotes = false
     @State private var asked = (id: "", text: "")   // what the user last wrote to it
 
     var body: some View { Group { if let a = store.agent(id) ?? last.map(store.current) { content(a) } }.onChange(of: store.agent(id), initial: true) { _, now in if let now { last = now } }.onChange(of: id) { _, _ in stopping = false; context = false; plan = false } }
@@ -35,8 +36,8 @@ struct Popup: View {
             if context && hasUsage(a) { ContextFacts(agent: a) }
             if a.asks { TalkBox(agent: a) }
             if !a.plan.isEmpty || !a.step.isEmpty { Progress(agent: a, open: $plan) }
-            if asked.id == a.id && !asked.text.isEmpty { Quoted(label: "Last message", text: asked.text, place: store.place(of: a), key: "asked \(a.id) \(asked.text)").id("asked \(a.id) \(asked.text)") }
-            if !said.isEmpty { Quoted(label: "Last response", text: said, place: store.place(of: a), key: "\(a.id) \(said)").id("\(a.id) \(said)") }
+            // While the agent shows what it is doing, the last message and response wait behind one line.
+            if !a.step.isEmpty { Fold("Last message and response", open: $quotes) { quoteViews(a, said) } } else { quoteViews(a, said) }
             ReviewCard(agent: a)
             if !a.asks { TalkBox(agent: a) }
             Color(t.panel2).frame(height: 2)
@@ -60,6 +61,10 @@ struct Popup: View {
             struct Asked: Decodable { var text: String }
             if a.parentId == nil, let got = try? await store.api?.get(Asked.self, "/agents/\(API.part(a.id))/asked") { asked = (a.id, got.text) }
         }
+    }
+    @ViewBuilder private func quoteViews(_ a: Agent, _ said: String) -> some View {
+        if asked.id == a.id && !asked.text.isEmpty { Quoted(label: "Last message", text: asked.text, place: store.place(of: a), key: "asked \(a.id) \(asked.text)").id("asked \(a.id) \(asked.text)") }
+        if !said.isEmpty { Quoted(label: "Last response", text: said, place: store.place(of: a), key: "\(a.id) \(said)").id("\(a.id) \(said)") }
     }
     private func hasUsage(_ a: Agent) -> Bool { a.used?.context ?? 0 > 0 || a.used?.tokens ?? 0 > 0 }
     // What is needed now and then, so that the window itself shows only what the agent is doing.
