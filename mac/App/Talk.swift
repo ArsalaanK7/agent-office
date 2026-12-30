@@ -42,6 +42,7 @@ struct WriteBox: View {
     var sendsOnReturn = false
     var folder: String?
     var skills = true
+    var btw = false // offers /btw, which is no skill: only where the message goes to a Claude Code chat
     var focused: FocusState<Bool>.Binding
     let send: () -> Void
     @State private var shown: [Skill] = []
@@ -63,7 +64,8 @@ struct WriteBox: View {
             guard skills, let typed else { shown = []; return }
             let all = await store.skills(in: folder)
             guard !Task.isCancelled else { return }
-            shown = matching(all, typed); at = 0
+            let aside = btw && "btw".hasPrefix(typed.lowercased()) ? [Skill(id: "btw", name: "btw", description: "Ask on the side. It is not interrupted.", harnesses: ["claude"])] : []
+            shown = aside + matching(all, typed); at = 0
         }
     }
     private var list: some View {
@@ -140,7 +142,7 @@ struct TalkBox: View {
 
     private func row<C: View>(@ViewBuilder _ c: () -> C) -> some View { HStack(spacing: 10, content: c).frame(maxWidth: .infinity, alignment: chat ? .trailing : .leading) }
     private func box(_ label: String, _ placeholder: String, big: Bool, _ send: @escaping () -> Void) -> some View {
-        WriteBox(label: label, placeholder: placeholder, text: Binding(get: { store.draft(agent.id) }, set: { store.setDraft(agent.id, $0) }), lines: big && !chat ? 5...12 : 1...8, sendsOnReturn: chat || !big, folder: agent.folder, focused: $focus, send: send)
+        WriteBox(label: label, placeholder: placeholder, text: Binding(get: { store.draft(agent.id) }, set: { store.setDraft(agent.id, $0) }), lines: big && !chat ? 5...12 : 1...8, sendsOnReturn: chat || !big, folder: agent.folder, btw: agent.harness == "claude" && agent.parentId == nil, focused: $focus, send: send)
     }
     private func asking(_ ask: Ask, _ act: Acts) -> some View {
         let can = act.kind == .answer, typed = can && (ask.allowText || ask.options.isEmpty)
