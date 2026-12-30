@@ -28,6 +28,7 @@ This is the contract between three builders (engine, art, interface). It replace
 ## 4. Who sits where (fixed rules, in this order) **CHANGED**
 1. **Meeting room**, only while one of these is true; the room does not exist otherwise:
    - a manager has a working employee from a **different provider**: the manager and those employees sit at one table; its other employees stay at their desks;
+   - two chats **message each other** (Claude's `SendMessage`): both sit at one table for 3 minutes after the last message;
    - a **review** is running (section 9): the developer agent and its reviewer sit at one table.
 2. **Break room**: a manager that has slept (`settings.sleepMinutes` after it finished, default 1, 1 to 300; it is greyed out from then on) for at least `settings.breakMinutes` (default 15; 1 to 300), for `settings.restMinutes` after that (default 60; up to 300, and 0 means always). After that it leaves the scene and is found in History. A finished manager the user pinned (to its desk or to the break room) stays there for good instead. A finished manager whose branch has an **open pull request** stays at its desk until that is merged or closed (a user's pin to the break room still wins); when changes are requested on it, its character, its row and its popup say so.
 3. **Its provider's room**: everyone else. Finished employees leave after 20 seconds, ones that failed after 3 minutes.

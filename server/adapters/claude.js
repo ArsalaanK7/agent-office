@@ -340,12 +340,13 @@ export default ctx => {
       const sessions = live(await ps()), blocked = hooksBlocked(base()), connected = !blocked && hooksOn(base());
       const pids = new Set(mine().map(r => r.proc?.pid));
       const out = [], seen = new Set(), newest = new Map(); // what a chat began with -> when its newest copy was last at work
+      const names = new Map(sessions.map(s => [`claude:${s.sessionId}`, s.name])); // what other chats address one by
       const add = (agent, file, running, size) => {
         seen.add(agent.id);
         const root = file && rootOf(file);
         if (root) newest.set(root, Math.max(newest.get(root) || 0, agent.updatedAt));
         const used = usedIn(file), t = (file && tail(file, summary)) || {}, stopped = t.error && ['done', 'idle'].includes(agent.status);
-        out.push({ ...agent, said: agent.said || t.said || '', mcp: agent.mcp || t.mcp, steps: t.steps, plan: file && !['done', 'idle', 'error'].includes(agent.status) ? planIn(file) : [], ...(stopped && { status: 'error', line: t.error }), used: used && { ...used, ...room(agent.model, size) } }, ...(file ? employees(agent.id.slice(7), file, running).map(e => ({ ...e, folder: e.folder || agent.folder })) : []));
+        out.push({ ...agent, peer: names.get(agent.id), talks: t.talks, said: agent.said || t.said || '', mcp: agent.mcp || t.mcp, steps: t.steps, plan: file && !['done', 'idle', 'error'].includes(agent.status) ? planIn(file) : [], ...(stopped && { status: 'error', line: t.error }), used: used && { ...used, ...room(agent.model, size) } }, ...(file ? employees(agent.id.slice(7), file, running).map(e => ({ ...e, folder: e.folder || agent.folder })) : []));
       };
       for (const s of sessions) {
         if (pids.has(s.pid) || s.cwd?.startsWith(ctx.aside)) continue; // ours, or the Front Desk
@@ -502,7 +503,7 @@ export default ctx => {
 
 // What the end of a transcript says about its session.
 export function summary(rows) {
-  const s = { line: '', said: '', error: '', mcp: '', model: '', title: '', cwd: '', phase: 'thinking', open: null, done: false, steps: [], changes: [] };
+  const s = { line: '', said: '', error: '', mcp: '', model: '', title: '', cwd: '', phase: 'thinking', open: null, done: false, steps: [], changes: [], talks: [] };
   const open = new Map();
   for (const r of rows) {
     if (r.cwd) s.cwd = r.cwd;
@@ -518,6 +519,7 @@ export function summary(rows) {
         if (b.type === 'text' && b.text.trim()) { s.line = plain(b.text); s.said = lastWords(b.text); }
         if (b.type === 'tool_use') {
           open.set(b.id, b);
+          if (b.name === 'SendMessage' && b.input?.to) s.talks.push({ to: String(b.input.to).replace(/ \[\w+\]$/, ''), at: Date.parse(r.timestamp) });
           s.steps = [...s.steps, stepOf(b.name, b.input)].slice(-STEPS);
           const change = planChange(b.name, b.input);
           if (change) s.changes.push({ id: b.id, ...change });

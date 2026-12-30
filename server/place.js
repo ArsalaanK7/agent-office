@@ -34,7 +34,16 @@ export function seat(agents, { now = Date.now(), sleepMinutes = 1, breakMinutes 
   const over = reviews.filter(r => !running(r) && recent(r.steps?.at(-1)?.at ?? 0));
   for (const r of [...over, ...reviews.filter(running)]) for (const id of [r.developerId, r.reviewerId]) seats.set(id, r.id);
   for (const a of agents) if (over.some(r => r.id === seats.get(a.id)) && sentAway(a)) seats.delete(a.id);
-  for (const m of agents.filter(a => !a.parentId)) {
+  // Chats that message each other sit at one table, for as long as any meeting lingers.
+  const managers = agents.filter(a => !a.parentId);
+  for (const m of managers) for (const { to, at } of m.talks || []) {
+    const other = recent(at) && managers.find(a => a !== m && (a.peer || a.name) === to);
+    if (!other || sentAway(m) || sentAway(other)) continue;
+    const table = seats.get(m.id) || seats.get(other.id) || m.id, old = seats.get(other.id);
+    for (const [id, t] of seats) if (t === old) seats.set(id, table);
+    seats.set(m.id, table).set(other.id, table);
+  }
+  for (const m of managers) {
     const others = agents.filter(e => e.parentId === m.id && (atWork(e) || now - e.updatedAt <= (e.status === 'error' ? LEAVE : GONE) && !sentAway(m)) && e.provider !== m.provider);
     if (!others.length) continue;
     const table = over.some(r => r.id === seats.get(m.id)) ? m.id : seats.get(m.id) || m.id; // a new meeting is not the review that just ended

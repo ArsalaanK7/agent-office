@@ -49,6 +49,8 @@ test('who sits where: every rule', () => {
     ['finished employees leave shortly', [a('m'), kid('k', 'done', 0.5)], {}, { m: 'desk' }],
     ['a manager with busy crew has not finished', [a('m', 'idle', 90), kid('k', 'working', 0)], {}, { m: 'desk', k: 'desk' }],
     ['employees go with their manager', [a('m', 'idle', 90), kid('k', 'done', 0)], {}, {}],
+    ['chats that message each other meet', [{ ...a('m'), talks: [{ to: 'Bo', at: now }] }, { ...a('n', 'done', 1), peer: 'Bo' }, { ...a('o'), talks: [{ to: 'Bo', at: now }] }], {}, { m: 'meeting:m', n: 'meeting:m', o: 'meeting:m' }],
+    ['an old message is no meeting', [{ ...a('m'), talks: [{ to: 'Bo', at: now - 4 * MINUTE }] }, { ...a('n'), peer: 'Bo' }], {}, { m: 'desk', n: 'desk' }],
     ['sent to the break room by the user', [a('m', 'done', 1)], { sent: { m: now - MINUTE } }, { m: 'break' }],
     ['pinned never goes to the break room or leaves', [a('m', 'done', 999), a('n', 'error', 999)], { pinned: { m: 'desk', n: 'desk' }, sent: { m: now } }, { m: 'desk', n: 'desk' }],
     ['pinned to the break room goes at once and never leaves', [a('m', 'done', 0), a('n', 'idle', 999), a('w')], { pinned: { m: 'break', n: 'break', w: 'break' } }, { m: 'break', n: 'break', w: 'desk' }],
