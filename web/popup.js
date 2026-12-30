@@ -12,7 +12,7 @@ export function createPopup(app) {
   const keep = () => { if (agent && !box.hidden) scrolls.set(agent.id, { box: box.scrollTop, last: last.scrollTop, said: last.dataset.text }); };
 
   const face = el('span', { className: 'face' }, el('span', { className: 'sprite' })), name = talk.nameplate('popup-name'), chip = el('span', { className: 'chip' }), out = el('canvas');
-  const icon = el('canvas'), via = el('span'), where = el('p', { className: 'where' }), last = el('div', { className: 'prose', tabIndex: 0 }), says = framed('Last response', last), body = el('div', { className: 'body' });
+  const icon = el('canvas'), via = el('span'), where = el('p', { className: 'where' }), last = el('div', { className: 'prose', tabIndex: 0 }), says = framed('Last response', last), mine = el('div', { className: 'prose', tabIndex: 0 }), wrote = framed('Last message', mine), body = el('div', { className: 'body' });
   const usage = el('b'), bar = el('meter', { min: 0, max: 100, low: 70, high: 90, optimum: 0, 'aria-hidden': 'true' }), facts = el('ul');
   const context = el('details', { className: 'context' }, el('summary', {}, usage, bar), facts, button('Change the auto-compact window', () => app.settings.open('defaults'), 'quiet'));
   const act = talk.view(body, { resized: () => position() }), review = el('div'), mode = talk.permission(), opener = talk.opener();
@@ -35,9 +35,23 @@ export function createPopup(app) {
   const acts = el('div', { className: 'pair' }, chat, ways, git, stop);
   box.append(
     el('header', {}, face, el('div', {}, name.node, el('div', { className: 'state' }, chip, out), el('p', { className: 'via' }, icon, via), where), pin, remove, more, el('button', { type: 'button', className: 'close', 'aria-label': 'Close', onclick: () => app.close() })),
-    context, says, review, body,
+    context, wrote, says, review, body,
     el('footer', {}, acts, ask, sure),
   );
+
+  // What the user last wrote to it, read again when the agent has moved on. A helper is written to by its manager.
+  let read = '';
+  async function recall(a) {
+    const key = `${a.id} ${a.updatedAt}`;
+    if (a.parentId || key === read) return;
+    read = key;
+    try {
+      const { text } = await app.api.call('GET', `/agents/${encodeURIComponent(a.id)}/asked`);
+      if (read !== key || agent?.id !== a.id) return;
+      if (mine.dataset.text !== text) prose(mine, text);
+      wrote.hidden = !text;
+    } catch { read = ''; } // the next change tries again
+  }
 
   function update() {
     if (!agent) return;
@@ -66,6 +80,7 @@ export function createPopup(app) {
     says.hidden = !a.line;
     const said = clean(a.said || a.line);
     if (last.dataset.text !== said) { prose(last, said); last.scrollTop = 0; }
+    recall(a);
     act.draw(a);
     app.reviews.card(review, a);
     chat.hidden = a.gone;
@@ -112,6 +127,7 @@ export function createPopup(app) {
       agent = app.agent(id);
       if (!agent) return;
       stopping = false;
+      read = ''; wrote.hidden = true;
       context.open = more.open = ways.open = false;
       box.hidden = false;
       document.body.classList.add('talking');

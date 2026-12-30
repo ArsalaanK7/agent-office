@@ -56,6 +56,7 @@ test('opening and using every screen calls no model', async () => {
   assert.equal((await office.agent(OLD)).name, 'Old task from the terminal');
   await office.post(`/agents/${OLD}/permission`, { mode: 'auto' });
   assert.equal((await get(`/agents/${OLD}/log`)).items.length, 2);
+  assert.equal((await get(`/agents/${OLD}/asked`)).text, 'Old task from the terminal');
   await until('git', async () => (await office.agent(OLD)).git);
   assert.deepEqual((await get(`/agents/${OLD}/changes`)).files.map(f => f.path), ['a.txt']);
   assert.equal((await get(`/agents/${OLD}/pr`)).ready, false);

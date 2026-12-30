@@ -35,7 +35,6 @@ export const HANDOFF = `Helpers: do the work yourself. A subagent starts from no
 
 // Two agents in one copy of a repository overwrite each other. The app only warns; making a worktree is the agent's own business.
 export const SHARED = 'Another agent is working in this copy of the repository right now. Before you change files, make a git worktree of your own on a new branch, do all your work there, and name both in your last message.';
-export const MOVE = `Another agent is working in this same copy of the repository, so the two of you can overwrite each other. Make a git worktree of your own on a new branch, bring only your own changes along, and go on there. Leave the other agent's changes as they are. If you cannot tell whose a change is, stop and ask me.`;
 
 // Added to a new agent's task when the user asks for a worktree. The agent makes it: the app creates none.
 export const APART = 'Before you change any file, make a git worktree of your own on a new branch and do all your work there. Name both in your last message.';

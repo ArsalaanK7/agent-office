@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { answer, statusOf } from './asks.js';
 import { createAwake } from './awake.js';
-import { APART, cheapest, HANDOFF, isLocal, MOVE, noteOf, offerOf, SHARED, tierOf, TOLD } from './delegation.js';
+import { APART, cheapest, HANDOFF, isLocal, noteOf, offerOf, SHARED, tierOf, TOLD } from './delegation.js';
 import { createDevRoom } from './devroom.js';
 import * as devtools from './devtools.js';
 import * as git from './git.js';
@@ -715,8 +715,16 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
   }
 
   const log = async (id, before) => { const a = agent(id); return logOf(a.hat ? agent(a.parentId) : a, before); };
-  // Sent on the user's click, when two of them share one copy of a repository.
-  const apart = id => message(id, { text: MOVE, when: 'now' });
+  // What the user last wrote to it. A long turn can push that a few pages back.
+  // shortcut: ten pages at most, keep it with the agent if a turn ever gets longer than that.
+  async function asked(id) {
+    for (let before = '', i = 0; i < 10; i++) {
+      const page = await log(id, before), said = page.items.findLast(x => x.who === 'you');
+      if (said || !page.before) return { text: said?.text || '' };
+      before = page.before;
+    }
+    return { text: '' };
+  }
   const reviews = createReviews({
     file: file('reviews.json'), prompt: () => settings.values.reviewer ?? BUILT_IN, again: () => settings.values.reviewAgain ?? AGAIN, lock, canLock: harness => LOCKS.includes(harness), agent: id => { const a = agent(id); return shape(a, new Map()); },
     find: id => agents.find(a => a.id === id), send, start, turnOver,
@@ -752,7 +760,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
   return {
     ...room, later,
     changeMcp: ({ add, remove }) => { const r = typeof remove === 'string' ? mcp.remove(remove) : mcp.add(add); onChange(); return r; },
-    windows, dir, state, start: b => start(b), setRoute, changeSettings, refresh, message, apart, answer: reply, stop, open, remove, pickFolder, connect, log,
+    windows, dir, state, start: b => start(b), setRoute, changeSettings, refresh, message, asked, answer: reply, stop, open, remove, pickFolder, connect, log,
     rename: (id, { name }) => rename(id, name ?? ''),
     rest, pin, permission, history, search: find, activate, changes, commit, pr, createPr, fillPr, delegate,
     review: b => reviews.create(b), stopReview: id => reviews.stop(id), skills: folder => ({ items: skills(folder).map(({ file, ...s }) => s) }),

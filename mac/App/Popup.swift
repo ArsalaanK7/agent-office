@@ -8,6 +8,7 @@ struct Popup: View {
     @State private var stopping = false
     @State private var context = false
     @State private var plan = false
+    @State private var asked = (id: "", text: "")   // what the user last wrote to it
 
     var body: some View { Group { if let a = store.agent(id) ?? last.map(store.current) { content(a) } }.onChange(of: store.agent(id), initial: true) { _, now in if let now { last = now } }.onChange(of: id) { _, _ in stopping = false; context = false; plan = false } }
 
@@ -33,13 +34,8 @@ struct Popup: View {
             if context && hasUsage(a) { ContextFacts(agent: a) }
             if a.asks { TalkBox(agent: a) }
             if !a.plan.isEmpty || !a.step.isEmpty { Progress(agent: a, open: $plan) }
-            if !said.isEmpty { LastResponse(text: said, place: store.place(of: a), key: "\(a.id) \(said)").id("\(a.id) \(said)") }
-            if !a.shares.isEmpty {
-                Framed(label: "Same copy") {
-                    Text("\(a.shares.compactMap { store.agent($0)?.title }.formatted(.list(type: .and))) \(a.shares.count == 1 ? "is" : "are") also working in this copy of \(a.project), so they can overwrite each other.").font(reading(16)).fixedSize(horizontal: false, vertical: true)
-                    if a.may.steer || a.may.queue || a.may.send { Button("Ask it to use its own worktree") { Task { await store.run(a.id, "apart", [:], done: "Asked. It makes a worktree of its own.") } }.buttonStyle(.pixel).help("This sends the agent one message.") }
-                }
-            }
+            if asked.id == a.id && !asked.text.isEmpty { Quoted(label: "Last message", text: asked.text, place: store.place(of: a), key: "asked \(a.id) \(asked.text)").id("asked \(a.id) \(asked.text)") }
+            if !said.isEmpty { Quoted(label: "Last response", text: said, place: store.place(of: a), key: "\(a.id) \(said)").id("\(a.id) \(said)") }
             ReviewCard(agent: a)
             if !a.asks { TalkBox(agent: a) }
             Color(t.panel2).frame(height: 2)
@@ -58,6 +54,11 @@ struct Popup: View {
                 if store.canReview(a) { Button("Code review") { store.sheet = .review(a.id) }.buttonStyle(.pixel(.plain, small: true, wide: true)) }
             }
         }.padding(20)
+        .task(id: "\(a.id) \(a.updatedAt)") {
+            // A helper is written to by its manager, not by the user.
+            struct Asked: Decodable { var text: String }
+            if a.parentId == nil, let got = try? await store.api?.get(Asked.self, "/agents/\(API.part(a.id))/asked") { asked = (a.id, got.text) }
+        }
     }
     private func hasUsage(_ a: Agent) -> Bool { a.used?.context ?? 0 > 0 || a.used?.tokens ?? 0 > 0 }
     // What is needed now and then, so that the window itself shows only what the agent is doing.
@@ -136,11 +137,11 @@ private struct Progress: View {
             .accessibilityElement(children: .ignore).accessibilityLabel("\(x.text), \(["done": "done", "now": "at it now"][x.status] ?? "still to do")")
     }
 }
-private struct LastResponse: View {
-    let text: String, place: Place?, key: String
+private struct Quoted: View {
+    let label: String, text: String, place: Place?, key: String
     @State private var height: CGFloat = 0
     var body: some View {
-        Framed(label: "Last response") { ScrollView { Prose(text, place: place).frame(maxWidth: .infinity, alignment: .leading).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }.keepsScroll(key) }.scrollBounceBehavior(.basedOnSize).frame(height: min(max(height, 20), 230)) }
+        Framed(label: label) { ScrollView { Prose(text, place: place).frame(maxWidth: .infinity, alignment: .leading).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }.keepsScroll(key) }.scrollBounceBehavior(.basedOnSize).frame(height: min(max(height, 20), 230)) }
     }
 }
 private struct ContextButton: View {
