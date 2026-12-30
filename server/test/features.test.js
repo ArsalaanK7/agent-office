@@ -83,6 +83,9 @@ test('auto: only the plainly harmless goes through', () => {
   for (const p of ['../x', '/etc/hosts', '.git/config', '.env', 'away/x']) assert.equal(ok('edit', { locations: [{ path: p }] }), false, p);
   assert.equal(ok('edit', { locations: [{ path: 'src/a.js' }], content: [{ type: 'diff', path: '/etc/hosts' }] }), false);
   assert.equal(ok('execute', { rawInput: { command: 'ls', workdir: '/' } }), false);
+  assert.equal(ok('execute', { rawInput: { CommandLine: 'git status', Cwd: dir } }), true, 'Antigravity');
+  assert.equal(ok('execute', { rawInput: { CommandLine: 'ls', Cwd: '/' } }), false);
+  assert.equal(ok('execute', { rawInput: { CommandLine: 'rm a' } }), false);
   // Settings that hand out rights or run things: reading is fine, changing asks.
   fs.mkdirSync(path.join(dir, '.claude'));
   fs.symlinkSync(path.join(dir, '.claude'), path.join(dir, 'innocent'));

@@ -52,10 +52,10 @@ const givesPower = (folder, name) => [path.relative(folder, path.resolve(folder,
 export function autoAllows(call = {}, folder) {
   const input = call.rawInput || {};
   const named = [...(call.locations || []).map(l => l?.path), ...(call.content || []).filter(c => c.type === 'diff').map(c => c.path),
-    ...['path', 'filePath', 'file_path', 'directory', 'dir', 'workdir', 'cwd'].map(k => input[k])].filter(v => v !== undefined);
+    ...['path', 'filePath', 'file_path', 'directory', 'dir', 'workdir', 'cwd', 'Cwd'].map(k => input[k])].filter(v => v !== undefined);
   if (call.kind === 'think') return true;
   if (call.kind === 'execute') {
-    const command = input.command ?? input.cmd;
+    const command = input.command ?? input.cmd ?? input.CommandLine; // Antigravity's spelling, as is Cwd
     return named.every(n => inside(folder, n)) && harmless(Array.isArray(command) ? command.join(' ') : command, folder);
   }
   return ['read', 'search', 'edit'].includes(call.kind) && named.length > 0 && named.every(n => inside(folder, n) && !(call.kind === 'edit' && givesPower(folder, n)));
