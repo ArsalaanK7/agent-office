@@ -16,14 +16,14 @@ export function createPopup(app) {
   const act = talk.view(body, { resized: () => position() }), review = el('div'), mode = talk.permission(), opener = talk.opener();
   const chat = button('Open chat', () => app.chat.open(agent.id), 'strong'), ask = button('Start a review', () => app.reviews.open(agent.id), 'quiet');
   const git = button('', () => app.dev.open({ agent: agent.id, tab: 'git' }));
-  const remove = button('Remove this agent', () => app.panel.remove(agent.id), 'quiet'), stop = button('Stop', () => { stopping = true; update(); sure.lastChild.focus(); });
+  const remove = el('button', { type: 'button', className: 'close trash', title: 'Remove', 'aria-label': 'Remove this agent', onclick: () => app.panel.remove(agent.id) }), stop = button('Stop', () => { stopping = true; update(); sure.lastChild.focus(); });
   const rest = button('Send to break room', () => { box.focus({ preventScroll: true }); talk.run(agent.id, '', () => talk.post(agent.id, 'rest'), 'Sent to the break room.'); }, 'quiet');
   const pins = [['desk', 'desk'], ['break', 'break room']].map(([to, room]) => {
     const node = button('', () => { pin.open = false; box.focus({ preventScroll: true }); const next = agent.pinned === to ? '' : to; talk.run(agent.id, '', () => talk.post(agent.id, 'pin', { to: next }), next ? `Pinned to the ${room}.` : 'Unpinned.'); }, 'quiet');
     return { to, room, node };
   });
   // What is needed now and then, so that the window itself shows only what the agent is doing.
-  const more = el('details', { className: 'pin-menu' }, el('summary', { className: 'close dots', title: 'More', 'aria-label': 'More' }), el('div', {}, ask, rest, mode.node, remove));
+  const more = el('details', { className: 'pin-menu' }, el('summary', { className: 'close dots', title: 'More', 'aria-label': 'More' }), el('div', {}, ask, rest, mode.node));
   const ways = el('details', { className: 'pin-menu up' }, el('summary', {}, 'Open in'), el('div', {}, opener.node));
   const pin = el('details', { className: 'pin-menu' }, el('summary', { className: 'close pin' }), el('div', {}, ...pins.map((p) => p.node)));
   for (const menu of [pin, more, ways]) {
@@ -34,7 +34,7 @@ export function createPopup(app) {
     button('Yes, stop it', () => { stopping = false; talk.run(agent.id, '', () => talk.post(agent.id, 'stop'), 'Stopped.'); }, 'bad'), button('Keep it going', () => { stopping = false; update(); stop.focus(); }));
   const acts = el('div', { className: 'pair' }, chat, ways, git, stop);
   box.append(
-    el('header', {}, face, el('div', {}, name.node, el('div', { className: 'state' }, chip, out), el('p', { className: 'via' }, icon, via), where), pin, more, el('button', { type: 'button', className: 'close', 'aria-label': 'Close', onclick: () => app.close() })),
+    el('header', {}, face, el('div', {}, name.node, el('div', { className: 'state' }, chip, out), el('p', { className: 'via' }, icon, via), where), pin, remove, more, el('button', { type: 'button', className: 'close', 'aria-label': 'Close', onclick: () => app.close() })),
     context, says, review, body,
     el('footer', {}, acts, sure),
   );
@@ -79,7 +79,7 @@ export function createPopup(app) {
     remove.hidden = !!a.parentId || a.gone;
     if (!a.can?.stop) stopping = false;
     stop.hidden = !a.can?.stop;
-    more.hidden = mode.node.hidden && ask.hidden && rest.hidden && remove.hidden;
+    more.hidden = mode.node.hidden && ask.hidden && rest.hidden;
     sure.hidden = !stopping;
     acts.hidden = stopping || [...acts.children].every((n) => n.hidden);
     position();

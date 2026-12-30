@@ -22,7 +22,7 @@ struct Popup: View {
                 if hasUsage(a) { ContextButton(agent: a, open: $context) }
             }.frame(idealWidth: 220, maxWidth: .infinity, alignment: .leading)
             let tools = HStack(spacing: 2) {
-                if a.parentId == nil && !a.gone { pin(a) }
+                if a.parentId == nil && !a.gone { pin(a); IconButton(symbol: "trash", label: "Remove this agent") { store.sheet = .remove([a.id]) } }
                 more(a)
                 IconButton(symbol: "xmark", label: "Close") { store.selected = nil }
             }
@@ -62,7 +62,7 @@ struct Popup: View {
     // What is needed now and then, so that the window itself shows only what the agent is doing.
     @ViewBuilder private func more(_ a: Agent) -> some View {
         let mode = a.permission ?? "", mine = a.parentId == nil && !a.gone, tests = mine && !a.isBusy && !a.asks && a.git != nil && !store.project(a.folder).test.isEmpty
-        if mine || !mode.isEmpty || store.canReview(a) {
+        if tests || canRest(a) || !mode.isEmpty || store.canReview(a) {
             Menu {
                 if store.canReview(a) { Button("Start a review") { store.sheet = .review(a.id) } }
                 if tests { Button("Run tests") { store.runTests(a) } }
@@ -74,7 +74,6 @@ struct Popup: View {
                         }
                     }
                 }
-                if mine { Divider(); Button("Remove this agent", role: .destructive) { store.sheet = .remove([a.id]) } }
             } label: { Image(systemName: "ellipsis").font(.system(size: 17, weight: .semibold)).frame(width: 30, height: 34) }
                 .menuStyle(.button).buttonStyle(.bare).menuIndicator(.hidden).fixedSize().help("More").accessibilityLabel("More")
         }
