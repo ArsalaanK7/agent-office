@@ -189,7 +189,7 @@ export default ctx => {
   const cli = id => ({ label: 'Codex CLI', command: `codex resume ${id}`, args: ['codex', 'resume', id] });
   const agentOf = t => {
     const at = Math.max(t.updatedAt, stat(t.log)?.mtimeMs || 0);
-    if (Date.now() - at > ctx.window()) return null;
+    if (Date.now() - at > ctx.window(`codex:${t.id}`)) return null;
     const s = tail(t.log, rollout) || {}, busy = s.busy ?? Date.now() - at < MINUTE;
     const live = busy && Date.now() - at < 15 * MINUTE; // shortcut: a turn silent for 15 minutes is taken as dead, ask the running Codex when it can be reached safely
     return { harness: 'codex', name: clip(t.name || 'New chat', 80), folder: t.cwd, model: t.model || '', line: s.error || s.line || '', said: s.said || '', used: s.used, mcp: s.mcp, steps: s.steps, plan: s.plan, status: live ? s.phase || 'working' : s.error ? 'error' : 'idle', startedAt: t.startedAt, updatedAt: at };
@@ -221,7 +221,7 @@ export default ctx => {
         // One of ours that is open in another window now stays whatever was said.
         if (!ctx.owned.has(`codex:${t.id}`)) {
           const turn = !byProgram(t) && lastTurn(t.log, codexTurn), copied = importedAt(t.id);
-          const since = stays(turn && turn.asked > copied + 5000 ? turn : null, { busy: !['idle', 'error'].includes(a.status), window: ctx.window(), kept: ctx.kept(`codex:${t.id}`) });
+          const since = stays(turn && turn.asked > copied + 5000 ? turn : null, { busy: !['idle', 'error'].includes(a.status), window: ctx.window(`codex:${t.id}`), kept: ctx.kept(`codex:${t.id}`) });
           if (!since) continue;
           if (['idle', 'error'].includes(a.status)) a.updatedAt = since;
         }

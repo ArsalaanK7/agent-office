@@ -210,12 +210,12 @@ export default ctx => {
       const root = path.join(base(), 'projects');
       const rows = list(root).flatMap(d => list(path.join(root, d)).filter(f => f.endsWith('.jsonl')).flatMap(f => {
         const file = path.join(root, d, f), s = stat(file);
-        return s && Date.now() - s.mtimeMs < ctx.window() ? [{ id: f.slice(0, -6), file, at: s.mtimeMs, startedAt: s.birthtimeMs }] : [];
+        return s && Date.now() - s.mtimeMs < ctx.window(`claude:${f.slice(0, -6)}`) ? [{ id: f.slice(0, -6), file, at: s.mtimeMs, startedAt: s.birthtimeMs }] : [];
       }));
       // shortcut: at most 50 rest in the office however long they may stay, raise it when someone has more at once
       ended = { at: Date.now(), rows: rows.sort((a, b) => b.at - a.at).slice(0, 50) };
     }
-    return ended.rows.filter(r => Date.now() - r.at < ctx.window());
+    return ended.rows.filter(r => Date.now() - r.at < ctx.window(`claude:${r.id}`));
   }
 
   function employees(id, file, running) {
@@ -246,7 +246,7 @@ export default ctx => {
     }
     // One of ours that is open in another window now stays whatever was said.
     const since = ctx.owned.has(`claude:${s.sessionId}`) ? s.statusUpdatedAt || s.startedAt
-      : stays(file && lastTurn(file, claudeTurn), { busy: atWork, window: ctx.window(), kept: ctx.kept(`claude:${s.sessionId}`) });
+      : stays(file && lastTurn(file, claudeTurn), { busy: atWork, window: ctx.window(`claude:${s.sessionId}`), kept: ctx.kept(`claude:${s.sessionId}`) });
     const waking = !busy && Date.now() - (x?.sentAt || 0) < 8000;
     if (!since) return null;
     const ask = x?.pending[0]?.ask || (waiting && t.open ? readOnly(t.open) : null);
@@ -361,7 +361,7 @@ export default ctx => {
       for (const { id, file, startedAt } of recent()) {
         if (seen.has(`claude:${id}`)) continue;
         const t = tail(file, summary);
-        const since = t?.cwd && !t.cwd.startsWith(ctx.aside) && stays(lastTurn(file, claudeTurn), { window: ctx.window(), kept: ctx.kept(`claude:${id}`) });
+        const since = t?.cwd && !t.cwd.startsWith(ctx.aside) && stays(lastTurn(file, claudeTurn), { window: ctx.window(`claude:${id}`), kept: ctx.kept(`claude:${id}`) });
         if (since) closed.push({ id, file, startedAt, t, since });
       }
       const back = x => (ctx.kept(`claude:${x.id}`) ? 1 : 0); // brought back by the user: it hides no other copy, so it goes last

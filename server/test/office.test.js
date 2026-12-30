@@ -46,6 +46,10 @@ test('opening and using every screen calls no model', async () => {
   await office.post(`/history/${OLD}/activate`);
   const a = await office.when(OLD, 'it in the break room', x => x.place === 'break');
   assert.deepEqual([a.name, a.line, a.permission, a.folder], ['Old task from the terminal', 'Old answer', 'ask', work]);
+  await office.post(`/agents/${OLD}/pin`, { to: 'desk' });
+  await office.when(OLD, 'it pinned to its desk', x => x.pinned === 'desk' && x.place === 'desk');
+  await office.post(`/agents/${OLD}/pin`, { to: '' });
+  await office.when(OLD, 'it back in the break room', x => !x.pinned && x.place === 'break');
   await office.post(`/agents/${OLD}/name`, { name: 'Ada' });
   assert.deepEqual((({ name, named }) => [name, named])(await office.agent(OLD)), ['Ada', true]);
   await office.post(`/agents/${OLD}/name`, { name: '' });

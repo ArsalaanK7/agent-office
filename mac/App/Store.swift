@@ -125,7 +125,7 @@ struct TerminalOrder: Equatable { var id = UUID(); var folder: String?; var agen
         s.agents = s.agents.map { a in
             var a = a
             guard let until = expected[a.id] else {
-                if a.place == "break" && isUnread(a) { a.place = "desk" } // nobody with an unread reply is shown in the break room
+                if a.place == "break" && a.pinned.isEmpty && isUnread(a) { a.place = "desk" } // nobody with an unread reply is shown in the break room
                 return a
             }
             if a.isBusy || a.asks || Date() > until { expected[a.id] = nil; return a }

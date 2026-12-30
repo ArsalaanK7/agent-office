@@ -27,10 +27,10 @@ export function sharing(agents, rootOf, reviews = []) {
 export const running = r => ['reviewing', 'fixing', 'paused'].includes(r.status);
 
 // Returns the agents still in the scene, each with `place` and `table`. A finished manager stays at its desk for `breakMinutes`, then rests for `restMinutes` (0: never leaves).
-export function seat(agents, { now = Date.now(), breakMinutes = 15, restMinutes = 60, reviews = [], sent = {} } = {}) {
+export function seat(agents, { now = Date.now(), breakMinutes = 15, restMinutes = 60, reviews = [], sent = {}, pinned = {} } = {}) {
   const seats = new Map(); // id -> table, for the meeting room
   // Everybody stays a little after a meeting is over, so that the room does not come and go with every short errand.
-  const recent = at => now - at <= LEAVE, sentAway = a => sent[a.id] >= a.updatedAt;
+  const recent = at => now - at <= LEAVE, sentAway = a => !pinned[a.id] && sent[a.id] >= a.updatedAt;
   const over = reviews.filter(r => !running(r) && recent(r.steps?.at(-1)?.at ?? 0));
   for (const r of [...over, ...reviews.filter(running)]) for (const id of [r.developerId, r.reviewerId]) seats.set(id, r.id);
   for (const a of agents) if (over.some(r => r.id === seats.get(a.id)) && sentAway(a)) seats.delete(a.id);
@@ -43,10 +43,12 @@ export function seat(agents, { now = Date.now(), breakMinutes = 15, restMinutes 
   const busyCrew = new Set(agents.filter(a => a.parentId && atWork(a)).map(a => a.parentId));
   const tooOld = a => restMinutes > 0 && now - a.updatedAt > (breakMinutes + restMinutes) * MINUTE;
   const out = agents.flatMap(a => {
-    const table = seats.get(a.id) || null, at = place => [{ ...a, place, table }];
+    const table = seats.get(a.id) || null, at = place => [{ ...a, place, table, pinned: pinned[a.id] || '' }];
     if (table) return at('meeting');
     if (a.parentId) return (finished(a) || a.status === 'error') && now - a.updatedAt > LEAVE ? [] : at('desk');
     if (busyCrew.has(a.id) || !(finished(a) || a.status === 'error')) return at('desk');
+    // Pinned: it stays where the user put it, and never leaves. While at work it is at its desk whichever it is.
+    if (pinned[a.id]) return at(pinned[a.id]);
     if (tooOld(a)) return [];
     // `sent`: the user moved it there. New activity is newer than that, so it goes back to its desk.
     return at(sentAway(a) || finished(a) && now - a.updatedAt >= breakMinutes * MINUTE ? 'break' : 'desk');

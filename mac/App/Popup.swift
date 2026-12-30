@@ -57,9 +57,15 @@ struct Popup: View {
                 }.accessibilityElement(children: .contain).accessibilityLabel("Stop this agent?")
             }
             Opener(agent: a)
-            if !(a.permission ?? "").isEmpty || store.canReview(a) || canRest(a) {
+            if !(a.permission ?? "").isEmpty || store.canReview(a) || a.parentId == nil && !a.gone {
                 Fold("More", open: $more) {
                     PermissionSwitch(agent: a)
+                    if a.parentId == nil && !a.gone {
+                        HStack(spacing: 18) { ForEach([("desk", "desk"), ("break", "break room")], id: \.0) { to, room in
+                            let on = a.pinned == to
+                            Button(on ? "Unpin from \(room)" : "Pin to \(room)") { Task { await store.run(a.id, "pin", ["to": on ? "" : to], done: on ? "Unpinned." : "Pinned to the \(room).") } }.buttonStyle(.quiet)
+                        } }
+                    }
                     HStack(spacing: 18) {
                         if store.canReview(a) { Button("Start a review") { store.sheet = .review(a.id) }.buttonStyle(.quiet) }
                         if canRest(a) { Button("Send to break room") { Task { await store.run(a.id, "rest", [:], done: "Sent to the break room.") } }.buttonStyle(.quiet) }
@@ -71,7 +77,7 @@ struct Popup: View {
     // Only a manager at its desk with nothing going on, its employees included.
     private func canRest(_ a: Agent) -> Bool {
         let free = { (x: Agent) in !x.isBusy && !x.asks }
-        return a.parentId == nil && !a.gone && a.place == "desk" && free(a) && !store.agents.contains { $0.parentId == a.id && !free($0) }
+        return a.parentId == nil && !a.gone && a.pinned.isEmpty && a.place == "desk" && free(a) && !store.agents.contains { $0.parentId == a.id && !free($0) }
     }
 }
 struct StatusChip: View {

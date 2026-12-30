@@ -29,7 +29,7 @@ This is the contract between three builders (engine, art, interface). It replace
 1. **Meeting room**, only while one of these is true; the room does not exist otherwise:
    - a manager has a working employee from a **different provider**: the manager and those employees sit at one table; its other employees stay at their desks;
    - a **review** is running (section 9): the developer agent and its reviewer sit at one table.
-2. **Break room**: a manager that finished at least `settings.breakMinutes` ago (default 15; choices 1, 5, 15, 30, 60), for `settings.restMinutes` after that (default 60; choices 15 minutes, 1 hour, 4 hours, 1 day, always). After that it leaves the scene and is found in History.
+2. **Break room**: a manager that finished at least `settings.breakMinutes` ago (default 15; choices 1, 5, 15, 30, 60), for `settings.restMinutes` after that (default 60; choices 15 minutes, 1 hour, 4 hours, 1 day, always). After that it leaves the scene and is found in History. A finished manager the user pinned (to its desk or to the break room) stays there for good instead.
 3. **Its provider's room**: everyone else. Finished employees leave after 3 minutes.
 The engine computes this once as `place: "desk"|"break"|"meeting"` plus `table: <id>`, in one pure tested function. The interface only draws it.
 
@@ -71,6 +71,7 @@ GET  /api/agents/:id/log?before=<cursor>   { items:[{ id, who: you|agent|tool, t
 POST /api/agents              { provider, task, folder, harness?, account?, model?, name?, permission? } -> { id }
 POST /api/agents/:id/message  { text, when: now|done }      POST .../answer { askId, optionId?, text? }
 POST /api/agents/:id/name     { name }        "" goes back to the chat's own title                       NEW
+POST /api/agents/:id/pin     { to }           "desk", "break" or "" (unpin)                             NEW
 POST /api/agents/:id/permission { mode }      for a running agent, where the tool allows it              NEW
 POST /api/agents/:id/open { in? } | /stop | /remove { deleteChat }
 GET  /api/history?q=&provider=&folder=&before=   { items:[{ id,provider,label,harness,via,name,folder,project,updatedAt,removed }], before }   NEW, replaces /api/hidden

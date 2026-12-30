@@ -213,7 +213,7 @@ export const acpAdapter = tool => ctx => {
       return { installed: true, version: known.version, canStart: known.models.length > 0, models: known.models, why: known.why };
     },
     async list() {
-      const others = which(tool.bin) ? await tool.others?.(ctx.window()) || [] : [];
+      const others = which(tool.bin) ? await tool.others?.(ctx.window(`${tool.id}:`)) || [] : [];
       const out = mine().flatMap(rec => {
         const id = `${tool.id}:${rec.id}`;
         const helpers = new Map([...rec.children].map(([k, c]) => [`${id}/${k}`, { ...c, parentId: id, account: rec.account, folder: rec.folder }]));
@@ -228,7 +228,7 @@ export const acpAdapter = tool => ctx => {
         if (seen.has(a.id) || a.folder?.startsWith(ctx.aside)) continue;
         // Helpers come with their manager. One of ours stays whatever was said.
         if (!a.parentId && !ctx.owned.has(a.id)) {
-          const busy = a.status !== 'idle', since = stays(turn, { busy, window: ctx.window(), kept: ctx.kept(a.id) });
+          const busy = a.status !== 'idle', since = stays(turn, { busy, window: ctx.window(a.id), kept: ctx.kept(a.id) });
           if (!since) continue;
           if (!busy) a.updatedAt = since;
         }
