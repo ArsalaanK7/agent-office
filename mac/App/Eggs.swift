@@ -171,6 +171,31 @@ import AppKit
     static func coffee(_ r: CGRect) -> Piece {
         pixels(["..s..s..", "...s..s.", "..s..s..", "wwwwww..", "wbbbbwww", "wwwwww.w", "wwwwwwww", ".wwww..."], r, key: "coffee \(r.width)", ["w": .white, "b": .systemBrown, "s": .systemGray])
     }
+    // Leap day: 29 February, by the local date. Everyone wears a frog hat, and a sign says why.
+    static var leapDay: Bool { let d = Calendar.current.dateComponents([.month, .day], from: Date()); return d.month == 2 && d.day == 29 }
+    static let leapWords = "Leap day, 29 February: frog hats on!"
+    static func frogHat(_ r: CGRect) -> Piece {
+        pixels(["..ww....ww..", ".gwkg..gkwg.", ".gggggggggg.", "gggggggggggg", "gpggkkkkggpg", "gg........gg"], r, key: "frog \(r.width)", ["g": .systemGreen, "w": .white, "k": .black, "p": .systemPink])
+    }
+    // Where the top of the hat on each pose's head is (its middle), in the units of its cell: boss, helper, rest, meet.
+    // The first two are higher or further in when seen from the front, in the office. shortcut: read off the sprites by eye, redo it when they are redrawn.
+    static func head(_ theme: String, _ kind: String, office: Bool) -> (at: CGPoint, wide: CGFloat) {
+        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x, y: y) }
+        let all: [CGPoint], wide: CGFloat
+        switch theme {
+        case "retro", "handheld": (all, wide) = ([p(7, 13), p(6, 18), p(16, 7), p(7, 13), p(12, 8), p(10, 13)], 13)
+        case "lineart": (all, wide) = ([p(11, 6), p(9, 14), p(24, 6.5), p(11, 13), p(16.5, 8.5), p(13, 16.5)], 17)
+        case "space": (all, wide) = ([p(8, 24), p(12.5, 30), p(24, 15), p(8, 24), p(21.5, 14), p(23, 20)], 13)
+        case "library", "neon": (all, wide) = ([p(8, 24), p(12, 30), p(24, 15), p(8, 24), p(21.5, 13), p(23, 20)], 13)
+        default: (all, wide) = ([p(8, 24), p(12, 32), p(24, 15), p(8, 24), p(21.5, 14), p(23, 21)], 13)
+        }
+        let i = kind == "helper" ? 1 : kind == "rest" ? 2 : kind == "meet" ? 3 : 0
+        return (all[office && i < 2 ? i + 4 : i], wide)
+    }
+    // Five clicks on the coffee machine and it overflows.
+    static func overflow(_ r: CGRect) -> Piece {
+        pixels(["....s..s....", "...s..s.....", "....s..s....", "..bbbbbbbb..", ".bbbbbbbbbb.", ".b.bb...b.b.", ".b......b.b.", "........b...", "...bbbbbbb..", "bbbbbbbbbbbb"], r, key: "overflow \(r.width) \(r.height)", ["b": .systemBrown, "s": .systemGray])
+    }
     // Where each theme draws a manager's and a helper's screen, and the desk top beside it, in the units of its cell.
     static let desks: [String: (boss: (screen: CGRect, item: CGPoint), helper: (screen: CGRect, item: CGPoint))] = {
         func at(_ b: CGRect, _ bi: CGPoint, _ h: CGRect, _ hi: CGPoint) -> (boss: (screen: CGRect, item: CGPoint), helper: (screen: CGRect, item: CGPoint)) { ((b, bi), (h, hi)) }
