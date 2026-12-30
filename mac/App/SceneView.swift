@@ -105,7 +105,7 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
     private final class Job: @unchecked Sendable { var picture: Geometry.Picture?; let done = DispatchSemaphore(value: 0) }
 
     let store: Store
-    private let stage = CALayer(), ground = CALayer(), before = CALayer(), sparks = CALayer(), santa = CALayer(), ufo = CALayer(), ship = CALayer(), signs = CALayer(), people = CALayer(), tables = CALayer(), plates = CALayer(), steps = CALayer(), glow = CALayer(), ring = CALayer()
+    private let stage = CALayer(), ground = CALayer(), before = CALayer(), sparks = CALayer(), santa = CALayer(), ufo = CALayer(), ship = CALayer(), laser = CALayer(), signs = CALayer(), people = CALayer(), tables = CALayer(), plates = CALayer(), steps = CALayer(), glow = CALayer(), ring = CALayer()
     private let jobs = OperationQueue()
     private var planned: Plan?, shown: Plan?, last: Geometry.Picture?, art: Art?
     private var stays: [String: Int]? // who is on which floor of the tower, kept while other views are shown
@@ -115,7 +115,7 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
     private var hovered: Spot?, pressed: Spot?, byKey = false
     private(set) var focused: String?
     private var selected: String?, wanted: String?, quacking = false, duckLeaves: Timer?, purring = false, blueLeaves: Timer?
-    private var windows: [CGRect] = [], sparkClock: Timer?, sparkFrame = 0, santaClock: Timer?, santaWalk: Timer?, ufoWalk: Timer?, shipWalk: Timer?, mergeLeaves: Timer?, typed: [UInt16] = [], keys: Any?, moonTaps = 0, faceUntil: Date?
+    private var windows: [CGRect] = [], sparkClock: Timer?, sparkFrame = 0, santaClock: Timer?, santaWalk: Timer?, ufoWalk: Timer?, shipWalk: Timer?, laserWalk: Timer?, mergeLeaves: Timer?, typed: [UInt16] = [], keys: Any?, moonTaps = 0, faceUntil: Date?, catTaps: [Date] = []
     private var clock: Timer?, watching = false, paused = false
 
     init(_ store: Store) {
@@ -125,7 +125,7 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
         layerContentsRedrawPolicy = .never
         focusRingType = .none
         jobs.maxConcurrentOperationCount = 1; jobs.qualityOfService = .userInitiated
-        for l in [ground, before, sparks, ufo, santa, signs, people, tables, plates, steps, glow, ring, ship] { stage.addSublayer(l) }
+        for l in [ground, before, sparks, ufo, santa, signs, people, tables, plates, steps, glow, ring, ship, laser] { stage.addSublayer(l) }
         ground.contentsGravity = .resize; before.contentsGravity = .resize
         ring.borderWidth = 3
         setAccessibilityRole(.group); setAccessibilityLabel("Agents at work")
@@ -309,7 +309,7 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
             cat.frame = CGRect(x: min((CGFloat(p.x) + CGFloat(p.w) / 2).rounded(.down) + 10, CGFloat(room.x + room.w) - 16) * s, y: CGFloat(p.y + p.h) * s - sprite.size.height, width: sprite.size.width, height: sprite.size.height)
             cat.show(sprite, sharp: true)
             let x = spot("cat") // a click pets it
-            (x.look, x.label, x.help, x.rect, x.act) = (.button, "Cat", "Cat", cat.frame.offsetBy(dx: left, dy: 0), { [weak self] in self?.purr() })
+            (x.look, x.label, x.help, x.rect, x.act) = (.button, "Cat", "Cat", cat.frame.offsetBy(dx: left, dy: 0), { [weak self] in self?.catTapped() })
             here.append(x)
         } else { cat.removeFromSuperlayer() }
         // The windows' fireworks, on New Year's days.
@@ -359,7 +359,16 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
             let b = boards[i]
             secrets.append(Eggs.words(Eggs.initials, CGPoint(x: CGFloat(b.x) * s + 8, y: CGFloat(b.y + 20) * s), .monospacedSystemFont(ofSize: 9, weight: .bold), .black))
         }
-        if let pizza = Eggs.pizzaDesk(bosses, avoid: [duckSeat?.id, ask.desk].compactMap { $0 }), let w = m.workers.first(where: { $0.id == pizza.id }) {
+        // On Pi Day a pie takes the desk that the pizza box would otherwise have, and the whiteboard gets the digits of pi.
+        let pieDesk = Eggs.piDay ? bosses.sorted().first(where: { $0 != duckSeat?.id && $0 != ask.desk }) : nil
+        if let id = pieDesk, let w = m.workers.first(where: { $0.id == id }) {
+            secrets.append(Eggs.pie(CGRect(x: CGFloat(w.x) * s + 2, y: CGFloat(w.y + w.h) * s - 28, width: 30, height: 21)))
+        }
+        if let i = boards.indices.last, Eggs.piDay, ask.board != i {
+            let b = boards[i]
+            secrets.append(Eggs.words(Eggs.pi, CGPoint(x: CGFloat(b.x) * s + 8, y: CGFloat(b.y + 20) * s), .monospacedSystemFont(ofSize: 9, weight: .bold), .black))
+        }
+        if let pizza = Eggs.pizzaDesk(bosses, avoid: [duckSeat?.id, ask.desk, pieDesk].compactMap { $0 }), let w = m.workers.first(where: { $0.id == pizza.id }) {
             secrets.append(Eggs.pizza(CGRect(x: CGFloat(w.x) * s + 2, y: CGFloat(w.y + w.h) * s - 28, width: 30, height: 21)))
         }
         if Eggs.sweeping, let w = m.workers.first(where: { $0.kind == .desk }) { // beside her head
@@ -424,6 +433,18 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
         quacking = true; show()
         NSAccessibility.post(element: self, notification: .announcementRequested, userInfo: [.announcement: Self.quip])
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in self?.quacking = false; self?.show() }
+    }
+    // Ten clicks on the cat within three seconds: a red dot dances on the floor for it to chase. Each click still pets it.
+    private func catTapped() {
+        let now = Date()
+        catTaps = (catTaps + [now]).filter { now.timeIntervalSince($0) < 3 }
+        if catTaps.count == 10 { catTaps = []; laserDance() }
+        purr()
+    }
+    private func laserDance() {
+        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, cat.superlayer != nil else { return }
+        let x = cat.frame.midX, floor = cat.frame.maxY, reach = cat.frame.width * 3
+        flight(laser, &laserWalk, seconds: 6) { f, _ in Eggs.laser(CGRect(x: x + sin(f * 6 * CGFloat.pi) * reach, y: floor - 4, width: 4, height: 4)) }
     }
     // Petting the cat: a heart and a purr for two seconds, as the duck quacks.
     private func purr() {
