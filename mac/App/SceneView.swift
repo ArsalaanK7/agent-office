@@ -190,17 +190,18 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
             jobs.addOperation {
                 job.picture = Geometry.fit(tower ? Geometry.tower : Geometry.office, crew, scale, step: plan.step, all: plan.big != nil, last: before, setup)
                 job.done.signal()
-                DispatchQueue.main.async { if job.picture != nil { self.arrived(job, plan); self.watching = false; self.watch() } }
+                DispatchQueue.main.async { if job.picture != nil, self.shown != self.planned { self.arrived(job, plan); self.watching = false; self.watch() } }
             }
+            // An older one that ends while the newest is waited for here comes too late: by then `shown` is what was planned.
             // Mostly it is there at once. If not, the last picture stays until it is.
             if job.done.wait(timeout: .now() + 0.04) == .success { arrived(job, plan) }
         }
         show()
     }
     private func arrived(_ job: Job, _ plan: Plan) {
-        guard let m = job.picture, let scroll = enclosingScrollView, plan.theme == store.theme.id else { return }
+        guard let m = job.picture, let scroll = enclosingScrollView, plan.theme == store.theme.id, plan.tower == (store.world == "tower") else { return }
         job.picture = nil
-        let clip = scroll.contentView, was = shown, high = frame.height, bottom = high - clip.bounds.maxY
+        let clip = scroll.contentView, was = shown, high = frame.height, bottom = high - clip.bounds.minY - max(clip.bounds.height, was?.size.height ?? 0) // a window that just got lower still starts at the same top
         (last, shown) = (m, plan)
         let wide = CGFloat(m.w) * m.s, tall = CGFloat(m.h) * m.s
         setFrameSize(CGSize(width: plan.size.width, height: max(tall, plan.size.height)))
@@ -344,7 +345,7 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
         for l in [ground, before] { l.frame = stage.bounds; l.magnificationFilter = t.fine > 1 ? .linear : .nearest; l.minificationFilter = l.magnificationFilter }
         guard now != art else { return }
         // When only the hour changed, the old picture fades out over the new one.
-        if let art, art.phase != now.phase, art.theme == now.theme, art.s == now.s, art.w == now.w, art.h == now.h, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+        if let art, art.phase != now.phase, art.theme == now.theme, art.s == now.s, art.w == now.w, art.h == now.h, art.boxes == now.boxes, art.props == now.props, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
             before.contents = ground.contents
             before.opacity = 0
             let fade = CABasicAnimation(keyPath: "opacity")
@@ -436,7 +437,7 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
     private func hover(_ mouse: CGPoint?) {
         var now: Spot?
         if let mouse, !isHidden, let content = window?.contentView, content.hitTest(content.superview?.convert(mouse, from: nil) ?? mouse) === self { now = hit(convert(mouse, from: nil)) } // not through the pop-up over it
-        guard now !== hovered || now?.look == .button || now?.look == .room else { return }
+        guard now !== hovered || now != nil else { return }
         let was = hovered
         hovered = now
         CATransaction.begin(); CATransaction.setDisableActions(true); defer { CATransaction.commit() }
