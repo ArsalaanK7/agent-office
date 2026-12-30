@@ -73,15 +73,13 @@ private struct FrontDesk: View {
                     WriteBox(label: "Task", placeholder: "Describe the task. The more it knows, the better it works.", text: $task, lines: 8...18, folder: folderPath, focused: $focus, send: send)
                     ModelPicker(route: form.route) { form.route = $0.route }.field("Model")
                     if !note.isEmpty { VStack(alignment: .leading, spacing: 8) { Outcome(note, bad: true); Button("Open Settings") { store.sheet = .settings("providers") }.buttonStyle(.pixel) } }
-                    if !efforts.isEmpty || folderPath != nil {
-                        HStack(alignment: .bottom, spacing: 24) {
-                            if !efforts.isEmpty { Drop(label: "Effort", options: [("", "Let the tool decide")] + efforts.map { ($0, $0) }, value: form.effort) { form.effort = $0 }.field("Effort") }
-                            if folderPath != nil { Check(label: "Use a worktree", on: form.worktree) { form.worktree = $0 }.frame(maxWidth: .infinity, alignment: .leading) }
-                        }
+                    HStack(alignment: .bottom, spacing: 24) {
+                        Drop(label: "Effort", options: [("", form.route == nil ? "Pick a model" : "Tool decides")] + efforts.map { ($0, $0) }, value: form.effort) { form.effort = $0 }.disabled(efforts.isEmpty).opacity(efforts.isEmpty ? 0.6 : 1).help(form.route != nil && efforts.isEmpty ? "This model has no effort setting here." : "").field("Effort")
+                        if folderPath != nil { Check(label: "Use a worktree", on: form.worktree) { form.worktree = $0 }.frame(maxWidth: .infinity, alignment: .leading) }
                     }
                     FolderPicker(value: form.folder) { form.folder = $0; status = ("", false) }.field("Folder")
                     startField.field("Start")
-                    DisclosureGroup("More", isExpanded: $more) {
+                    Fold("More", open: $more) {
                         VStack(alignment: .leading, spacing: 16) {
                             if !windows.isEmpty {
                                 let usual = store.settings.compactWindow
@@ -293,7 +291,7 @@ private struct AgentsPage: View {
                         }
                     }
                     if !picking && find.isEmpty && byProvider.isEmpty && byHarness.isEmpty { section("Left the office", t.muted) { LeftLately() } }
-                    if !picking { DisclosureGroup("What the icons mean", isExpanded: $legend) {
+                    if !picking { Fold("What the icons mean", open: $legend) {
                         VStack(alignment: .leading, spacing: 6) {
                             ForEach(Self.LEGEND, id: \.self) { status in
                                 HStack(spacing: 10) {
