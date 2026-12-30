@@ -193,7 +193,7 @@ export const acpAdapter = tool => ctx => {
       return got;
     });
     const away = await tool.remote?.(rec.folder || ctx.empty());
-    return (tool.model ? models.map(tool.model) : models).map(m => (away?.has(m.id.split('/')[0].toLowerCase()) ? { ...m, remote: true } : local.has(m.id) ? { ...m, size: local.get(m.id) } : m));
+    return (tool.model ? models.map(tool.model) : models).map(m => (away?.has(m.id.split('/')[0].toLowerCase()) ? { ...m, remote: true } : local.has(m.id) ? { ...m, ...local.get(m.id) } : m));
   }
 
   // The efforts a model takes, asked once in a session nobody sees. None where the tool has no such setting.

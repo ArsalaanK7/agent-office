@@ -22,7 +22,7 @@ export function offerOf(providers, { local, elsewhere }, own) {
   const out = [];
   const offered = (p, o, m) => ({ provider: p.id, harness: o.harness, account: o.account, model: m.id, tier: tierOf(m.id, !!m.local), key: m.id });
   for (const p of providers) {
-    if (local) out.push(...p.options.filter(o => o.ready).flatMap(o => o.models.filter(m => m.local && !m.off).map(m => offered(p, o, m))));
+    if (local) out.push(...p.options.filter(o => o.ready).flatMap(o => o.models.filter(m => m.local && !m.off && !m.unfit).map(m => offered(p, o, m))));
     const way = elsewhere && p.id !== own && wayOf(p);
     if (way) out.push(...way.models.filter(m => !m.local && !m.off).map(m => offered(p, way, m)));
   }

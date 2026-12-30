@@ -361,9 +361,14 @@ test('a model that is switched off is never chosen for a new agent', () => {
 });
 
 test('Ollama models on this Mac come with their size, embedding ones left out', async () => {
-  const srv = createServer((req, res) => res.end(JSON.stringify({ models: [{ name: 'a:1b', size: 5, capabilities: ['completion'] }, { name: 'e', size: 1, capabilities: ['embedding'] }] })));
+  const able = ['completion', 'tools'], models = [{ name: 'a:1b', size: 5, capabilities: able }, { name: 'small', size: 2, capabilities: able }, { name: 'mute', size: 3, capabilities: ['completion'] }, { name: 'e', size: 1, capabilities: ['embedding'] }];
+  const srv = createServer(async (req, res) => {
+    let body = '';
+    for await (const d of req) body += d;
+    res.end(JSON.stringify(req.url === '/api/tags' ? { models } : { parameters: JSON.parse(body).model === 'a:1b' ? 'num_ctx                        32768' : '' }));
+  });
   await new Promise(ok => srv.listen(0, '127.0.0.1', ok));
-  assert.deepEqual([...await ollamaModels({ OLLAMA_HOST: `127.0.0.1:${srv.address().port}` })], [['ollama/a:1b', 5]]);
+  assert.deepEqual([...await ollamaModels({ OLLAMA_HOST: `127.0.0.1:${srv.address().port}` })], [['ollama/a:1b', { size: 5 }], ['ollama/small', { size: 2, unfit: true }], ['ollama/mute', { size: 3, unfit: true }]]);
   srv.close();
   assert.equal((await ollamaModels({ OLLAMA_HOST: '192.168.1.9' })).size, 0);
 });

@@ -114,15 +114,26 @@ export function awayFrom(documents, env = {}) {
   if (env.OLLAMA_HOST && !onThisMac(env.OLLAMA_HOST)) away.add('ollama');
   return away;
 }
-// What Ollama on this Mac has to chat with, and how big each is. Empty when it is not running.
+// opencode's own instructions and tools come to about 10k tokens before the task.
+const ROOM = 16_000;
+// What Ollama on this Mac has to chat with: how big each is, and `unfit` for one that cannot work as a helper,
+// having no tools or too little room. Empty when it is not running.
 export async function ollamaModels(env = process.env) {
   const host = env.OLLAMA_HOST || '127.0.0.1:11434';
   if (!onThisMac(host)) return new Map();
   try {
     const url = new URL(host.includes('://') ? host : `http://${host}`);
     if (!url.port && !host.includes('://')) url.port = '11434';
-    const { models } = await (await fetch(new URL('/api/tags', url), { signal: AbortSignal.timeout(2000) })).json();
-    return new Map(models.filter(m => m.capabilities?.includes('completion') ?? true).map(m => [`ollama/${m.name}`, m.size]));
+    const ask = async (where, body) => (await fetch(new URL(where, url), { signal: AbortSignal.timeout(2000), ...(body && { method: 'POST', body: JSON.stringify(body) }) })).json();
+    // shortcut: a model without its own num_ctx is taken to get OLLAMA_CONTEXT_LENGTH or 4096, although Ollama
+    // gives more on a Mac with much memory, or as set in its app. Ask Ollama for that default once it can tell.
+    const room = async model => Number((await ask('/api/show', { model }).catch(() => ({}))).parameters?.match(/^num_ctx\s+(\d+)/m)?.[1] || env.OLLAMA_CONTEXT_LENGTH || 4096);
+    const { models } = await ask('/api/tags');
+    const chat = models.filter(m => m.capabilities?.includes('completion') ?? true);
+    return new Map(await Promise.all(chat.map(async m => {
+      const fits = (m.capabilities?.includes('tools') ?? true) && await room(m.name) >= ROOM;
+      return [`ollama/${m.name}`, { size: m.size, ...(!fits && { unfit: true }) }];
+    })));
   } catch { return new Map(); }
 }
 async function remote(folder) {
