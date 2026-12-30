@@ -99,6 +99,23 @@ test('what cannot be scheduled is refused at once', () => {
   assert.throws(() => d.later.add(ok), /50 tasks/);
 });
 
+test('editing replaces a scheduled task, keeps its id, and refuses what scheduling would', async () => {
+  const d = desk('2026-03-02T08:00'), ok = { task: 'old', folder: null, at: time('2026-03-02T09:00'), every: 'day' };
+  const { id } = d.later.add(ok);
+  await d.at('2026-03-02T09:00');
+  const { at, first } = d.later.get(id);
+  d.later.edit(id, { ...ok, task: 'x'.repeat(400), at });
+  assert.deepEqual([d.later.get(id).task.length, d.later.get(id).first], [400, first]);
+  assert.throws(() => d.later.edit(id, { ...ok, task: '', at }), /what the agent should do/);
+  assert.throws(() => d.later.edit(id, ok), /has passed/);
+  d.later.edit(id, { ...ok, task: 'new', at: time('2026-03-04T10:00'), every: '' });
+  assert.deepEqual(d.open().later.list().map(x => [x.id, x.task, local(x.at), x.every]), [[id, 'new', 'Wed Mar 04 2026 10:00', '']]);
+  d.start = () => new Promise(() => {});
+  d.later.now(id);
+  assert.throws(() => d.later.edit(id, ok), /right now/);
+  assert.throws(() => d.later.edit('gone', ok), /not scheduled any more/);
+});
+
 test('a damaged file stops nothing and is kept', async () => {
   const good = { id: 'a', task: 'good', folder: null, first: time('2026-03-02T09:00'), at: time('2026-03-02T09:00'), every: '', error: '' };
   for (const [text, kept] of [['{"half', []], ['null', []], ['{}', []], [JSON.stringify([null, 5, { id: 'x' }, { ...good, at: 'x' }, { ...good, first: 1e300, every: 'day' }, { ...good, every: 'hour' }, good]), ['good']]]) {
@@ -130,6 +147,8 @@ test('the whole server: refused at once, missed while closed, started once, and 
     }
     const { id } = await office.post('/later', later);
     assert.deepEqual((await office.state()).later, [{ id, task: 'Look at it', name: 'Night work', folder: work, provider: 'anthropic', harness: 'claude', model: 'opus', permission: 'ask', at: later.at, every: '', error: '', starting: false }]);
+    await office.post(`/later/${id}/edit`, { ...later, name: 'Night work' });
+    assert.equal((await office.call('GET', `/api/later/${id}`)).json.task, 'Look at it');
     const other = await office.post('/later', { ...later, every: 'day', name: 'Again' }), gone = await office.post('/later', later);
     await office.post(`/later/${gone.id}/remove`);
     await sleep(2500); // the clock looks every second

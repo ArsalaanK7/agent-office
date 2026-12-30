@@ -65,6 +65,7 @@ export function createApp({ office, token, hookToken }) {
       return res.destroyed ? undefined : send(res, 200, found);
     }
     if (get && what === 'windows') return send(res, 200, await o.windows(Object.fromEntries(query)));
+    if (get && what === 'later' && id) return send(res, 200, o.later.get(id));
     if (get && what === 'skills') return send(res, 200, o.skills(query.get('folder') || ''));
     if (get && what === 'agents' && verb === 'log') return send(res, 200, await o.log(id, query.get('before') || ''));
     if (get && what === 'agents' && verb === 'changes') return send(res, 200, await o.changes(id));
@@ -89,6 +90,7 @@ export function createApp({ office, token, hookToken }) {
       if (what === 'agents' && verb === 'name') return send(res, 200, o.rename(id, b));
       if (what === 'history' && verb === 'activate') return send(res, 200, await o.activate(id));
       if (what === 'later' && !id) return send(res, 200, o.later.add(b));
+      if (what === 'later' && verb === 'edit') return send(res, 200, o.later.edit(id, b));
       if (what === 'later' && ['remove', 'now'].includes(verb)) return send(res, 200, await o.later[verb](id));
       if (what === 'reviews') return send(res, 200, await (id ? o.stopReview(id) : o.review(b)));
       if (what === 'routes' && id) return send(res, 200, o.setRoute(id, b));

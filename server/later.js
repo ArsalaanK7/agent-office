@@ -52,16 +52,36 @@ export function createLater({ file, check, start, changed, clock = Date.now }) {
     return { id, error: x.error };
   }
 
+  // The record for what the form sent.
+  function made({ at, every = '', ...body }) {
+    if (typeof at !== 'number' || !(at > clock())) throw new Problem('That time has passed. Pick a later one.');
+    if (at > clock() + YEAR) throw new Problem('Pick a time within a year from now.');
+    if (!EVERY.includes(every)) throw new Problem('Pick how often it repeats from the list.');
+    const { option, given, ...way } = check(body);
+    return { ...way, harness: option.harness, account: option.account, name: given, first: at, at, every, error: '' };
+  }
+  const idle = id => {
+    const x = one(id);
+    if (x.starting) throw new Problem('It is starting right now.', 409);
+    return x;
+  };
+
   return {
+    // All of one, for the form that edits it. `list` cuts the task short.
+    get: id => ({ ...one(id) }),
     list: () => list.toSorted((a, b) => a.at - b.at).map(({ id, task, name, folder, provider, harness, model, permission, at, every, error, starting }) => (
       { id, task: clip(task, 300), name, folder, provider, harness, model, permission, at, every, error, starting: !!starting })),
-    add({ at, every = '', ...body }) {
-      if (typeof at !== 'number' || !(at > clock())) throw new Problem('That time has passed. Pick a later one.');
-      if (at > clock() + YEAR) throw new Problem('Pick a time within a year from now.');
-      if (!EVERY.includes(every)) throw new Problem('Pick how often it repeats from the list.');
+    add(body) {
       if (list.length >= MOST) throw new Problem(`${MOST} tasks are scheduled already. Remove one first.`, 409);
-      const { option, given, ...way } = check(body), id = randomBytes(6).toString('hex');
-      list = [...list, { id, ...way, harness: option.harness, account: option.account, name: given, first: at, at, every, error: '' }];
+      const id = randomBytes(6).toString('hex');
+      list = [...list, { id, ...made(body) }];
+      save();
+      return { id };
+    },
+    edit(id, body) {
+      const x = idle(id), y = { id, ...made(body) };
+      if (y.at === x.at && y.every === x.every) y.first = x.first; // a repeating one stays counted from where it was
+      list = list.map(z => (z === x ? y : z));
       save();
       return { id };
     },
@@ -73,9 +93,7 @@ export function createLater({ file, check, start, changed, clock = Date.now }) {
     },
     // An extra start of a repeating one, which keeps its times. What went wrong is in `error`, and on the task itself.
     now(id) {
-      const x = one(id);
-      if (x.starting) throw new Problem('It is starting right now.', 409);
-      return begin(x);
+      return begin(idle(id));
     },
     // One after the other, so that each is told who else works in its folder.
     async tick() {
