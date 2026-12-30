@@ -123,7 +123,7 @@ Everything here is fixed code using `git` and `gh`. Looking is read-only. Anythi
 - Missing `gh`, not signed in, no remote, not GitHub, or no rights: one plain line with the fix; Commit still works.
 
 **Reviews**, always started by the user, never by the app or an agent
-- **Ask for a review** on an agent, or **Start a review** in the meeting room, which also lets the user choose any two agents working in the same repository, or one agent and a new reviewer.
+- **Code review** on an agent, or **Start a review** in the meeting room, which also lets the user choose any two agents working in the same repository, or one agent and a new reviewer.
 - Choices: who is reviewed, who reviews (existing agent or a new one with the model picker), **how to review** (the built-in review, or any skill), and **rounds** (1 to 5, starts at 1). A line says what it will cost in turns: "Up to 5 agent turns".
 - One round = the reviewer reviews; if it found something and rounds are left, its findings go to the developer to fix; then the next round. With one round nothing is sent on by itself: the review shows as a card with "Send to <name>".
 - The loop is a fixed state machine, not a judgement by a model: the review prompt asks the reviewer to end with the line `REVIEW: CLEAN` or `REVIEW: CHANGES`. CLEAN ends the loop. CHANGES goes on. No such line: stop and let the user decide. It also stops at the last round, on Stop, on an error, or when either chat gets a message from the user. A question or permission request pauses it until answered. It survives an app restart as "stopped", never by quietly going on.

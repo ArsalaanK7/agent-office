@@ -14,7 +14,7 @@ export function createPopup(app) {
   const usage = el('b'), bar = el('meter', { min: 0, max: 100, low: 70, high: 90, optimum: 0, 'aria-hidden': 'true' }), facts = el('ul');
   const context = el('details', { className: 'context' }, el('summary', {}, usage, bar), facts, button('Change the auto-compact window', () => app.settings.open('defaults'), 'quiet'));
   const act = talk.view(body, { resized: () => position() }), review = el('div'), mode = talk.permission(), opener = talk.opener();
-  const chat = button('Open chat', () => app.chat.open(agent.id), 'strong'), ask = button('Start a review', () => app.reviews.open(agent.id), 'quiet');
+  const chat = button('Open chat', () => app.chat.open(agent.id), 'strong'), ask = button('Code review', () => app.reviews.open(agent.id));
   const git = button('', () => app.dev.open({ agent: agent.id, tab: 'git' }));
   const remove = el('button', { type: 'button', className: 'close trash', title: 'Remove', 'aria-label': 'Remove this agent', onclick: () => app.panel.remove(agent.id) }), stop = button('Stop', () => { stopping = true; update(); sure.lastChild.focus(); });
   const rest = button('Send to break room', () => { box.focus({ preventScroll: true }); talk.run(agent.id, '', () => talk.post(agent.id, 'rest'), 'Sent to the break room.'); }, 'quiet');
@@ -23,7 +23,7 @@ export function createPopup(app) {
     return { to, room, node };
   });
   // What is needed now and then, so that the window itself shows only what the agent is doing.
-  const more = el('details', { className: 'pin-menu' }, el('summary', { className: 'close dots', title: 'More', 'aria-label': 'More' }), el('div', {}, ask, rest, mode.node));
+  const more = el('details', { className: 'pin-menu' }, el('summary', { className: 'close dots', title: 'More', 'aria-label': 'More' }), el('div', {}, rest, mode.node));
   const ways = el('details', { className: 'pin-menu up' }, el('summary', {}, 'Open in'), el('div', {}, opener.node));
   const pin = el('details', { className: 'pin-menu' }, el('summary', { className: 'close pin' }), el('div', {}, ...pins.map((p) => p.node)));
   for (const menu of [pin, more, ways]) {
@@ -36,7 +36,7 @@ export function createPopup(app) {
   box.append(
     el('header', {}, face, el('div', {}, name.node, el('div', { className: 'state' }, chip, out), el('p', { className: 'via' }, icon, via), where), pin, remove, more, el('button', { type: 'button', className: 'close', 'aria-label': 'Close', onclick: () => app.close() })),
     context, says, review, body,
-    el('footer', {}, acts, sure),
+    el('footer', {}, acts, ask, sure),
   );
 
   function update() {
@@ -75,11 +75,11 @@ export function createPopup(app) {
     mode.draw(a);
     opener.draw(a);
     ways.hidden = opener.node.hidden;
-    ask.hidden = !app.reviews.can(a);
+    ask.hidden = stopping || !app.reviews.can(a);
     remove.hidden = !!a.parentId || a.gone;
     if (!a.can?.stop) stopping = false;
     stop.hidden = !a.can?.stop;
-    more.hidden = mode.node.hidden && ask.hidden && rest.hidden;
+    more.hidden = mode.node.hidden && rest.hidden;
     sure.hidden = !stopping;
     acts.hidden = stopping || [...acts.children].every((n) => n.hidden);
     position();
