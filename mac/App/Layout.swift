@@ -538,7 +538,7 @@ enum Geometry {
             return all.isEmpty ? nil : all[(look + n) % all.count]
         }
         // By threes, something on the wall, something on the floor and something on the wall, as often as the space asks for it.
-        let sets = max(1, min(4, Int((Double(free) / (3.5 * Double(o.boss.w))).rounded(.down))))
+        let sets = max(1, min(4, Int((Double(free) / (2 * Double(o.boss.w))).rounded(.down)))) // free space gets decor sets, denser than before
         func some(_ n: Int) -> [Block?] { [pick(WALL, 2 * n), (look + n) % 3 != 0 ? pick(["plant"], 0) : pick(["shelf", "plant"], look >> 2), pick(WALL, 2 * n + 1)] }
         let extras: [Block] = (must ? musts("desk", o) : []) + (0..<sets).flatMap(some).compactMap { $0 }
         var fits: [Block] = []

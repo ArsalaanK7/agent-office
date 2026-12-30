@@ -421,7 +421,7 @@ function decorate(cell, o) {
   const has = (list) => list.map((name) => ({ name, w: o.size[name]?.[0] ?? 0, h: o.size[name]?.[1] ?? 0 })).filter((p) => p.w && p.h <= o.floor);
   const pick = (list, n) => { const all = has(list); return all.length ? all[(cell.look + n) % all.length] : null; };
   // By threes, something on the wall, something on the floor and something on the wall, as often as the space asks for it.
-  const sets = Math.max(1, Math.min(4, Math.floor(cell.free / (3.5 * o.box.boss.w)))), some = (n) => [pick(WALL, 2 * n), (cell.look + n) % 3 ? pick(['plant'], 0) : pick(['shelf', 'plant'], cell.look >> 2), pick(WALL, 2 * n + 1)];
+  const sets = Math.max(1, Math.min(4, Math.floor(cell.free / (2 * o.box.boss.w)))) /* free space gets decor sets, denser than before */, some = (n) => [pick(WALL, 2 * n), (cell.look + n) % 3 ? pick(['plant'], 0) : pick(['shelf', 'plant'], cell.look >> 2), pick(WALL, 2 * n + 1)];
   const lounge = cell.must && cell.free > 3.5 * o.box.boss.w ? [...has(['sofa']), pick(['art', 'clock'], 0), ...has(['fountain'])] : []; // a wide front desk is a lobby
   const extras = [...(cell.must ? musts('desk', o) : []), ...lounge, ...Array.from({ length: sets }, (_, n) => some(n)).flat()].filter(Boolean), fits = [];
   for (const p of extras) if (sum([...fits, p], (q) => q.w + (cell.must ? 2 : 3) * AIR) <= cell.free && !fits.some((q) => q.name === p.name && (cell.must || ONE.includes(p.name)))) fits.push(p);
