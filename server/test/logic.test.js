@@ -9,8 +9,20 @@ import { sessions } from '../adapters/opencode.js';
 import { answer, claudeAsk, showAll } from '../asks.js';
 import { hooksBlocked, hooksCurrent, hooksOn, nudge, setHooks } from '../claude-hooks.js';
 import { clip, plain, programs, tail } from '../lib.js';
-import { buildProviders, providerOf } from '../providers.js';
+import { buildProviders, levelOf, providerOf } from '../providers.js';
 import { tempDir } from '../pretend/helpers.js';
+
+test('levelOf: the word on the desk', () => {
+  const cases = [
+    ['claude-opus-5-6', '', 'Opus'], ['opus', '', 'Opus'], ['claude-agent/claude-haiku-4-5-20251001', '', 'Haiku'], ['claude-fable-6', '', 'Fable'],
+    ['gpt-6-luna', '', 'Luna'], ['gpt-5.6-luna', 'GPT-5.6 Luna', 'Luna'], ['gpt-6-sol', '', 'Sol'], ['gpt-5.1-codex-mini', '', 'Mini'], ['gpt-5.6', 'GPT-5.6', 'GPT 5.6'],
+    ['gemini-4-hydrogen', '', 'Hydrogen'], ['gemini-helium', '', 'Helium'], ['gemini-2.5-flash-lite', '', 'Lite'], ['gemini-solar', '', 'Gemini'],
+    ['opencode/deepseek-v4.1-flash-free', 'DeepSeek V4.1 Flash 1214 Free', 'DeepSeek'], ['opencode/muse-ember-1.1-free', '', 'Muse'], ['opencode/nemotron-3.5-lightning-free', '', 'Nemotron'],
+    ['opencode/hy4-flash-free', '', 'Hy4'], ['opencode/big-pickle', 'Big Pickle', 'Pickle'], ['ollama/qwen3:8b', '', 'Qwen'], ['mimo-v3', 'MiMo V3', 'MiMo'],
+    ['', '', ''], ['<synthetic>', '', ''], ['auto', 'Auto', ''],
+  ];
+  for (const [model, label, want] of cases) assert.equal(levelOf(model, label), want, model);
+});
 
 test('providerOf: the model decides, then the harness', () => {
   const cases = [

@@ -32,6 +32,7 @@ class Neon(Crew):
         else:
             g.box(23,31,15,17,O,CASE,1); g.rect(25,32,11,1,c); g.box(24,33,13,9,O,O); s.screen(g,25,34,11,7,st,f,s.lamp(p)); g.box(19,42,19,3,O,EDGE,1); g.rect(20,44,17,1,c); g.rect(21,40,1,2,'#cfc6ea'); g.px(21,39,'#ff4a5e'); g.rect(24,46,13,1,LOW)
     BACK,LIVELY=PINK,False
+    PLATE=dict(boss=(5,38,38,9),bossTower=(18,39,28,9),helper=(10,39,28,9),helperTower=(17,40,27,8),rest=(5,39,38,9),meet=(0,39,19,9))
     # the cabinet technician: dark overalls edged in lime, a lamp on the cap, a panel with its wires out
     VEST,HARD,TOOLS=('#1f3a2a',LIME),('#1f3a2a',LIME),(LOW,EDGE,LIME)
     def helmet(s,g,x,y,w,side,big,c,ridge):

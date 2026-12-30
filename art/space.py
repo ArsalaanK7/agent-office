@@ -27,6 +27,7 @@ class Space(Crew):
         g.box(sx,sy,sw,sh,on,'#0b2340',1); s.screen(g,sx+1,sy+1,sw-2,sh-2,st,f,c)
         for i in range(3): g.px(sx+sw//2-3+i*3,y-1,on)
     BACK,LIVELY=HULL,False
+    PLATE=dict(boss=(4,38,40,9),bossTower=(18,39,28,9),helper=(10,39,28,9),helperTower=(17,40,27,8),rest=(5,39,38,9),meet=(0,39,19,9))
     # a repair crew: orange harness, white shell with a lamp, and an arm with a claw that reaches over from the pack
     VEST,HARD,TOOLS=('#ff8a2a','#ffe0a0'),('#ffffff',GLOW),(SHADE,HULL,GLOW)
     def helmet(s,g,x,y,w,side,big,c,ridge): super().helmet(g,x,y,w,side,big,c,ridge); a=x+w-3 if side else x+w//2-2; g.box(a,y-3,4,4,O,GLOW); g.px(a+1,y-2,'#ffffff')

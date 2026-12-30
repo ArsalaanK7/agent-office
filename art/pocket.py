@@ -17,6 +17,7 @@ class Pocket:
     """ink: the outline. uniform: {provider: (sign, [shirts])}, a list of signs means shades of it. c: colours of things.
     hairs: what fair hair becomes. With four colours each only Claude's people have one to spare for it, unless anyhair."""
     cell=(32,32); frames=2; looks=LOOKS
+    PLATE=dict(boss=(1,23,30,9),bossTower=(13,23,19,9),helper=(1,23,27,9),helperTower=(10,25,19,7),rest=(2,23,28,9),meet=(0,23,16,9))
     def __init__(s,ink,skins,uniform,c,hairs,anyhair=False): s.o,s.skins,s.uniform,s.c,s.hairs,s.anyhair=ink,skins,uniform,c,hairs,anyhair
     def look(s,p,i):
         if i=='mcp': L=s.look(p,0); L.mcp=True; L.sign={'openai':'mic','google':'lamp','xai':'slim','open':'point','other':'lamp'}.get(p,L.sign); return L

@@ -70,6 +70,8 @@ class Crew:
     FLOATS=True # Gemini's people hang just above their chairs
     BERET=('#a63d2f','#cf5a45'); SIGNAL={'open':'#7d95b8'}; SAYS=('question','input','alert','thinking','done','error') # the hoodie is too dark for lights and signs
     def __init__(s): s.known={}
+    # Where the sign with the model's level may hang (x, y, w, h in the cell): a desk front, under a table top, the sofa's front, the table
+    PLATE=dict(boss=(5,38,38,9),bossTower=(18,39,28,9),helper=(10,38,28,9),helperTower=(17,40,27,8),rest=(5,39,38,9),meet=(0,39,19,9))
     def lamp(s,p): return s.SIGNAL.get(p,s.P[p][0])
     def look(s,p,i):
         """Who wears look i of a provider: 0 is the approved worker, the rest come from PEOPLE."""

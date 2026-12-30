@@ -52,6 +52,7 @@ def vector(cells,w,h):
     return f'<svg xmlns="http://www.w3.org/2000/svg" width="{len(cells)*w}" height="{h}" viewBox="0 0 {len(cells)*w} {h}" fill="none" stroke="{INK}" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><defs>'+''.join(f'<g id="{i}">{p}</g>' for p,i in ids.items())+'</defs>'+body+'</svg>\n'
 class LineArt:
     fine=F; cell=(48*F,48*F); frames=2; looks=8; SAY=(15,9)
+    PLATE=dict(boss=(4,38,40,9),bossTower=(21,35,27,9),helper=(2,38,34,9),helperTower=(17,38,27,8),rest=(5,38,38,9),meet=(0,39,22,9))
     def look(s,p,i):
         a=ACCENT[p]; tone=dict(i=INK,g=BG,a=a); mcp=i=='mcp'; hair,shirt,cut,top=('a' if p in('xai','open') else 'g','g','short','mcp') if mcp else WEAR[p][i]
         return SimpleNamespace(who=p,a=a,hair=tone[hair],shirt=tone[shirt],cut=cut,top=top,mcp=mcp,i=0 if mcp else i,beard=not mcp and i and p!='xai' and PEOPLE[(i-1+FIRST[p])%9][3]=='beard',glasses=not mcp and i and p!='xai' and PEOPLE[(i-1+FIRST[p])%9][3]=='glasses')

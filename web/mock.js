@@ -41,8 +41,10 @@ let clock = Date.now() - 1e7, asks = 0;
 function add(a, boss) {
   const { crew = [], cannot, ...rest } = a, account = a.account ?? '', free = !cannot && !boss, tool = label(data.harnesses, a.harness);
   const model = data.providers.flatMap((p) => p.options.flatMap((o) => o.models)).find((m) => m.id === a.model);
+  // The server says this with levelOf; here each provider just takes turns.
+  const levels = { anthropic: ['Opus', 'Fable', 'Sonnet', 'Haiku'], openai: ['Sol', 'Terra', 'Luna', 'Astra'], google: ['Hydrogen', 'Helium', 'Neon'], xai: ['Grok 5'], open: ['DeepSeek', 'Qwen', 'Nemotron'], other: ['Pickle'] }[a.provider];
   const agent = {
-    account, role: 'Manager', parentId: null, model: '', modelLabel: model?.label ?? '', owned: false, ask: null, permission: a.owned ? 'ask' : null, git: null, review: null, ...rest, name: a.name ?? '', named: false,
+    level: levels[state.agents.length % levels.length], account, role: 'Manager', parentId: null, model: '', modelLabel: model?.label ?? '', owned: false, ask: null, permission: a.owned ? 'ask' : null, git: null, review: null, ...rest, name: a.name ?? '', named: false,
     label: label(data.providers, a.provider), via: [tool, data.accounts[account]].filter(Boolean).join(', '),
     folder: '/Users/you/code/' + a.project, why: cannot ?? '',
     can: { steer: free && a.harness !== 'copilot', queue: free, send: free, answer: free, stop: !!a.owned, open: !boss, rename: !boss, permission: !!a.owned && !boss, readOnly: a.harness !== 'copilot' },

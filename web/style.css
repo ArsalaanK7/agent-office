@@ -142,7 +142,9 @@ canvas { image-rendering: pixelated; flex: none; }
 .worker.dev:focus-visible { outline-offset: -3px; }
 .worker .front { position: absolute; left: 0; bottom: 0; }
 .worker.developer canvas { position: absolute; bottom: 0; image-rendering: pixelated; }
-.worker .say, #workers .table { position: absolute; pointer-events: none; }
+.worker .say, .worker .plate, #workers .table { position: absolute; pointer-events: none; }
+.worker .plate { image-rendering: pixelated; }
+.worker .plate.over { z-index: 1; }
 
 /* Pop-up */
 #popup { position: fixed; z-index: 4; overflow: auto; padding: 18px 20px; background: var(--panel); border: 3px solid var(--ink); box-shadow: 0 0 0 4px var(--line); display: flex; flex-direction: column; gap: 14px; }

@@ -14,7 +14,7 @@ import * as realMac from './mac.js';
 import { createMcp } from './mcp.js';
 import { atWork, running, seat, sharing, withHats } from './place.js';
 import * as pulls from './pr.js';
-import { buildProviders, findOption, HARNESSES, makerOf, modelFor, providerOf, PROVIDERS, via } from './providers.js';
+import { buildProviders, findOption, HARNESSES, levelOf, makerOf, modelFor, providerOf, PROVIDERS, via } from './providers.js';
 import { AGAIN, BUILT_IN } from './review.js';
 import { createReviews } from './reviews.js';
 import { search } from './search.js';
@@ -129,7 +129,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
     const g = a.where && git.known(a.where), of = reviews.list.filter(r => r.developerId === a.id || r.reviewerId === a.id).at(-1);
     return {
       ...a, name: names[a.id] || a.name, named: !!names[a.id], ...placeOf(a.where),
-      modelLabel: labels.get(a.model) || a.model,
+      modelLabel: labels.get(a.model) || a.model, level: levelOf(a.model, labels.get(a.model)),
       git: g ? { branch: g.branch, changed: g.changed, ahead: g.ahead, behind: g.behind } : null,
       review: of?.id || null, reviewOf: of?.reviewerId === a.id ? of.id : null,
     };
