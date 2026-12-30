@@ -44,8 +44,8 @@ export function createWorld(app) {
   function layout() {
     const { theme: t, seats } = app, isTower = app.world === 'tower', step = devicePixelRatio >= 2 ? 0.5 : 1;
     if (big && !only(seats, big)) big = null;
-    const where = [t.id, app.world, view.clientWidth, view.clientHeight, step, big].join();
-    const crew = big ? only(seats, big) : seats, key = where + JSON.stringify(crew, (k, v) => (k === 'load' ? undefined : v));
+    const where = [t.id, app.world, step, big].join(); // not the size: a resize keeps the rooms where they are
+    const crew = big ? only(seats, big) : seats, key = [where, view.clientWidth, view.clientHeight] + JSON.stringify(crew, (k, v) => (k === 'load' ? undefined : v));
     if (key === planned) return last;
     planned = key;
     const size = sizesOf(t.props), W = t.workers, dims = ({ w, h }) => ({ w, h });

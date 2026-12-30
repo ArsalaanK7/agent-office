@@ -100,7 +100,7 @@ private final class Figure {
 }
 
 final class SceneCanvas: NSView, NSViewToolTipOwner {
-    private struct Plan: Equatable { var theme: String, tower: Bool, size: CGSize, step: Double, big: String?, crew: Seats; func sameplace(_ o: Plan) -> Bool { theme == o.theme && tower == o.tower && size == o.size && step == o.step && big == o.big } }
+    private struct Plan: Equatable { var theme: String, tower: Bool, size: CGSize, step: Double, big: String?, crew: Seats; func sameplace(_ o: Plan) -> Bool { theme == o.theme && tower == o.tower && step == o.step && big == o.big } }
     private struct Art: Equatable { var theme: String, phase: String, s: Double, w: Int, h: Int, wall: Int, boxes: [Geometry.Box], props: [Geometry.Thing], hill: Int? }
     private final class Job: @unchecked Sendable { var picture: Geometry.Picture?; let done = DispatchSemaphore(value: 0) }
 
