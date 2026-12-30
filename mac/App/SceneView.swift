@@ -88,7 +88,7 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
     private final class Job: @unchecked Sendable { var picture: Geometry.Picture?; let done = DispatchSemaphore(value: 0) }
 
     let store: Store
-    private let stage = CALayer(), ground = CALayer(), before = CALayer(), signs = CALayer(), people = CALayer(), tables = CALayer(), glow = CALayer(), ring = CALayer()
+    private let stage = CALayer(), ground = CALayer(), before = CALayer(), signs = CALayer(), people = CALayer(), tables = CALayer(), steps = CALayer(), glow = CALayer(), ring = CALayer()
     private let jobs = OperationQueue()
     private var planned: Plan?, shown: Plan?, last: Geometry.Picture?, art: Art?
     private let developer = SpriteLayer()
@@ -106,7 +106,7 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
         layerContentsRedrawPolicy = .never
         focusRingType = .none
         jobs.maxConcurrentOperationCount = 1; jobs.qualityOfService = .userInitiated
-        for l in [ground, before, signs, people, tables, glow, ring] { stage.addSublayer(l) }
+        for l in [ground, before, signs, people, tables, steps, glow, ring] { stage.addSublayer(l) }
         ground.contentsGravity = .resize; before.contentsGravity = .resize
         ring.borderWidth = 3
         setAccessibilityRole(.group); setAccessibilityLabel("Agents at work")
@@ -250,6 +250,11 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
         } else { developer.removeFromSuperlayer() }
         // The tables come last: they stand in front of the people.
         tables.show(m.tables.map { Piece(CGRect(x: CGFloat($0.x) * s, y: CGFloat($0.y) * s, width: CGFloat($0.w) * s, height: CGFloat($0.h) * s), prop: t.prop("table")) }, backing, sharp: sharp)
+
+        // What each manager is doing hangs over its head, in front of the cloud that says it thinks.
+        let doing = m.signs.compactMap { maker.step($0, self) }
+        steps.show(doing.flatMap(\.pieces), backing, sharp: sharp)
+        for d in doing { d.spot.rect.origin.x += left; here.append(d.spot) }
 
         order = here
         let keys = Set(here.map(\.key))

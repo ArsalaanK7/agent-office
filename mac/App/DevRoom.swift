@@ -96,7 +96,9 @@ struct DevRoom: View {
     private func first(_ folder: String) -> String? { store.first(folder) }
     private func folders(_ place: Place) -> [String] {
         var out: [String] = []
-        for f in store.agents.compactMap({ $0.parentId == nil ? $0.folder : nil }) + (store.state?.folders ?? []) + [place.folder] where !f.isEmpty && !out.contains(f) { out.append(f) }
+        // The Claude app's own folders, one for each chat without a project, are not places to look at.
+        let used = store.agents.compactMap { $0.parentId == nil ? $0.folder : nil }.filter { !$0.contains("/Application Support/Claude/scratch-workspaces/") }
+        for f in used + (store.state?.folders ?? []) + [place.folder] where !f.isEmpty && !out.contains(f) { out.append(f) }
         return out
     }
     private func name(_ f: String, _ place: Place) -> String { folders(place).filter { lastPart($0) == lastPart(f) }.count > 1 ? "\(lastPart(f)) (\(f))" : lastPart(f) }

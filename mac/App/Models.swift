@@ -30,12 +30,15 @@ struct Can: Decodable, Equatable {
 struct GitInfo: Decodable, Equatable { @L var branch: String; @L var changed: Int; @L var ahead: Int; @L var behind: Int }
 struct Used: Decodable, Equatable { var tokens: Double?; var context: Double?; var window: Double?; var compact: Double?; var requests: Double?; var cost: Double? }
 
+struct PlanItem: Decodable, Equatable { @L var text: String; @L var status: String } // done, now or next
+
 struct Agent: Decodable, Equatable, Identifiable {
     let id: String
     @L var provider: String; @L var label: String; @L var harness: String; @L var account: String; @L var via: String; @L var from: String
     @L var name: String; @L var role: String; var parentId: String?; var folder: String?; @L var project: String
     @L var status: String; @L var place: String; var table: String?
     @L var line: String; @L var said: String; @L var mcp: String; var limit: String?
+    @L var step: String; @L var steps: [String]; @L var plan: [PlanItem] // what it is at right now, its latest steps, its own plan
     var ask: Ask?; var can: Can?; @L var why: String; var permission: String?; @L var owned: Bool
     @L var model: String; @L var modelLabel: String; @L var startedAt: Double; @L var updatedAt: Double
     @L var shares: [String] // who works in the same copy of the repository right now

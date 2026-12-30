@@ -3,6 +3,7 @@
 import { ALLOW, formAsk, showAll } from './asks.js';
 import { clip, lastWords, LEAVE, MINUTE, pageList, plain, Problem, programs, ps, rpc, run, stays, which } from './lib.js';
 import { autoAllows } from './rules.js';
+import { planOf, STEPS } from './steps.js';
 
 const HELLO = { protocolVersion: 1, clientInfo: { name: 'agent-office', version: '0.1.0' }, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false, elicitation: { form: {} } } };
 const text = c => (c?.type === 'text' ? c.text : '');
@@ -66,6 +67,7 @@ export const acpAdapter = tool => ctx => {
   async function prompt(rec, words, lead = '') {
     ctx.begin(rec);
     rec.said = rec.mcp = '';
+    rec.plan = [];
     note(rec, 'you', words);
     let error = '';
     try {
@@ -93,6 +95,8 @@ export const acpAdapter = tool => ctx => {
     (to.log ||= []).push({ id: `n${to.seq = (to.seq || 0) + 1}`, who, text: words, detail: '', at: Date.now() });
     if (to.log.length > 2000) to.log.shift(); // shortcut: a longer chat loses its oldest lines here, read the tool's own store then
   };
+  // The tools it used since the user last spoke.
+  const stepsOf = ({ log = [] }) => log.slice(log.findLastIndex(l => l.who === 'you') + 1).filter(l => l.who === 'tool').slice(-STEPS).map(l => clip(l.text, 120));
   function update(rec, { update: u, _meta }) {
     // Comes at any moment, also between two pieces of one text.
     if (u.sessionUpdate === 'usage_update') { if (!childOf(rec, u._meta || _meta)) rec.room = { context: u.used, window: u.size || undefined }; return; }
@@ -119,6 +123,7 @@ export const acpAdapter = tool => ctx => {
       if (row && u.title) row.text = clip(u.title, 300);
       busy(/completed|failed/.test(u.status) ? 'thinking' : 'working');
     }
+    else if (u.sessionUpdate === 'plan') { to.plan = planOf(u.entries); to.said = said; }
     else if (u.sessionUpdate === 'session_info_update' && u.title && !child) rec.name = clip(u.title, 60);
     else if (u.sessionUpdate === 'config_option_update') { rec.offer = u; rec.model = modelPicker(u)?.currentValue || rec.model; }
     else to.said = said;
@@ -215,8 +220,8 @@ export const acpAdapter = tool => ctx => {
         // The tool's own list, where there is one, knows each helper's model and whether it still works after its manager's turn ended.
         for (const o of others.filter(o => o.parentId === id)) helpers.set(o.id, { ...helpers.get(o.id), ...o, ...(rec.busy && helpers.has(o.id) && { status: helpers.get(o.id).status }) });
         const stored = others.find(o => o.id === id);
-        return [{ ...ctx.view(rec, { steer: rec.steers, close: !!rec.conn }), ...(rec.model === 'auto' && stored?.model && { model: stored.model }), used: rec.room ? { ...(others.find(o => o.id === id)?.used || tool.used?.(rec.id)), ...rec.room } : others.find(o => o.id === id)?.used || tool.used?.(rec.id), cli: cli(rec.id) },
-          ...[...helpers].map(([hid, c]) => ({ role: 'Employee', ...c, id: hid, harness: tool.id, name: clip(c.name, 80), line: c.line || '', said: lastWords(c.answer) }))];
+        return [{ ...ctx.view(rec, { steer: rec.steers, close: !!rec.conn }), ...(rec.model === 'auto' && stored?.model && { model: stored.model }), used: rec.room ? { ...(others.find(o => o.id === id)?.used || tool.used?.(rec.id)), ...rec.room } : others.find(o => o.id === id)?.used || tool.used?.(rec.id), steps: stepsOf(rec), plan: rec.plan, cli: cli(rec.id) },
+          ...[...helpers].map(([hid, c]) => ({ role: 'Employee', ...c, id: hid, harness: tool.id, name: clip(c.name, 80), line: c.line || '', said: lastWords(c.answer), steps: stepsOf(c) }))];
       });
       const seen = new Set(out.map(a => a.id)), elsewhere = others.length && tool.goesOn ? await inUse() : '';
       for (const { turn, ...a } of others) {

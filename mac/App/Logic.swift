@@ -45,7 +45,7 @@ extension Agent {
     // What to call someone: the name of the chat, or for an employee its job.
     var title: String { [parentId != nil ? role : name, name, label].first { !$0.isEmpty } ?? "" }
     var statusText: String { ["usage": "Out of usage", "context": "Context is full"][limit ?? ""] ?? STATUS[status] ?? status }
-    var described: String { [title, label, project, statusText.lowercased() + (mcp.isEmpty ? "" : ", using \(mcp) (MCP)")].joined(separator: ", ") }
+    var described: String { [title, label, project, (step.isEmpty ? statusText.lowercased() : step) + (mcp.isEmpty ? "" : ", using \(mcp) (MCP)")].joined(separator: ", ") }
     // "Gemini 3 Pro, from Gemini via Copilot CLI"
     var runs: String {
         let tail = "\(from.isEmpty ? "" : "\(modelLabel.isEmpty ? "From" : "from") \(from) ")via \(via)"

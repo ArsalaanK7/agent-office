@@ -104,11 +104,13 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
   for (const rec of readJson(file('owned.json'), [])) if (adapters[rec.harness] && isDir(rec.folder)) ctx.own(rec);
 
   // Agents with no folder of the user's work in one of ours, which is nobody's business on screen.
+  // The Claude app makes a new folder for every chat without a project. Nobody picks one of those again.
+  const isScratch = f => f.includes('/Application Support/Claude/scratch-workspaces/');
   const isPrivate = f => !!f && f.startsWith(file('folders') + path.sep);
   function dress(a) {
     const provider = providerOf(a.model, a.harness, infos[a.harness]?.models?.find(m => m.id === a.model)?.label);
     return {
-      account: '', parentId: null, model: '', line: '', said: '', mcp: '', ask: null, why: '', owned: false, permission: null, ...a,
+      account: '', parentId: null, model: '', line: '', said: '', mcp: '', ask: null, why: '', owned: false, permission: null, ...a, steps: a.steps || [], plan: a.plan || [],
       ...(a.status === 'error' && { said: a.line, limit: limitOf(a.line) }), // what stopped it is the last word
       role: a.role || 'Manager', name: a.name || 'New chat', where: a.folder || '',
       can: { steer: false, queue: false, send: false, answer: false, stop: false, open: false, permission: false, rename: true, ...a.can, readOnly: LOCKS.includes(a.harness) && !!(a.owned || a.closed) },
@@ -151,7 +153,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
     for (const a of Object.values(adapters)) {
       try { for (const f of a.folders?.() || []) seen.set(f.path, Math.max(seen.get(f.path) || 0, f.at)); } catch { /* no folders from this one */ }
     }
-    folders = [...seen].sort((a, b) => b[1] - a[1]).map(([p]) => p).filter(f => isDir(f) && !f.startsWith(dir)).slice(0, 20);
+    folders = [...seen].sort((a, b) => b[1] - a[1]).map(([p]) => p).filter(f => isDir(f) && !f.startsWith(dir) && !isScratch(f)).slice(0, 20);
     readPlans(again);
   }
 
@@ -231,7 +233,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
 
   const providers = () => buildProviders(infos, settings.routes, settings.values.modelsOff);
   const allFolders = () => {
-    const used = agents.filter(a => !a.parentId && !isPrivate(a.where) && isDir(a.where)).sort((a, b) => b.updatedAt - a.updatedAt).map(a => a.where);
+    const used = agents.filter(a => !a.parentId && !isPrivate(a.where) && !isScratch(a.where) && isDir(a.where)).sort((a, b) => b.updatedAt - a.updatedAt).map(a => a.where);
     return [...new Set([...used, ...folders])].slice(0, 20);
   };
   // `why` says what stands in the way of opening this tool's chats in its app.
@@ -244,12 +246,14 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
     const offer = offerOf(providers(), settings.values.delegate, '');
     return { told: TOLD, handoff: HANDOFF, reviewer: BUILT_IN, reviewAgain: AGAIN, note: [noteOf(settings.values.delegate, offer, ''), `Only when someone is at work in the same copy of a repository: ${SHARED}`].filter(Boolean).join('\n\n'), offer: providers().flatMap(p => { const models = offer.filter(m => m.provider === p.id).map(m => m.model); return models.length ? [{ id: p.id, label: p.label, models }] : []; }) };
   }
+  // What it is at right now, for the line above it. A helper in a hard hat only stands for its manager's work.
+  const doing = (a, hat) => (hat ? { step: '', steps: [], plan: [] } : { step: a.status === 'thinking' ? 'Thinking' : a.status === 'working' ? a.steps.at(-1) || 'Working' : '' });
   const rootOf = where => (where && git.known(where)?.root) || '', shared = () => sharing(agents, rootOf, reviews.list);
   function state() {
     const seated = seat(shaped(), { breakMinutes: settings.values.breakMinutes, restMinutes: settings.values.restMinutes, reviews: reviews.list, sent });
     const shares = shared();
     return {
-      agents: seated.map(({ cliArgs, program, where, hat, ...a }) => ({ ...a, shares: shares.get(a.id) || [] })),
+      agents: seated.map(({ cliArgs, program, where, hat, ...a }) => ({ ...a, ...doing(a, hat), shares: shares.get(a.id) || [] })),
       harnesses: Object.keys(HARNESSES).filter(id => infos[id] && id !== 'other').map(id => {
         const { installed, version, canStart, connected, needsConnect, why } = infos[id];
         return { id, label: HARNESSES[id], cli: CLI[id].label, installed, version, canStart, connected, needsConnect, why: broken[id] || why, app: appOf(id), auto: AUTO[id], readOnly: LOCKS.includes(id) };

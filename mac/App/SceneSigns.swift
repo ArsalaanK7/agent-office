@@ -142,7 +142,7 @@ final class Spot: NSAccessibilityElement {
         guard let title = g.kind == .table ? (review != nil ? who.map(\.title) ?? "Review" : a.map(\.title) ?? "Meeting") : a?.title else { return ([], []) }
         let team = g.kind == .name ? teamsOf(seats).first { $0.id == g.id } : nil
         let note: String = switch g.kind {
-        case .table: review.map { "Round \($0.round) of \($0.rounds), \(["reviewing": "reviewing", "fixing": "fixing", "paused": "waits for you"][$0.status] ?? $0.status)" } ?? "Working together"
+        case .table: review.map { "Round \($0.round) of \($0.rounds), \(["reviewing": "reviewing", "fixing": "fixing", "paused": "waits for you"][$0.status] ?? $0.status)" } ?? (a.map(\.step).flatMap { $0.isEmpty ? nil : $0 } ?? "Working together")
         case .seat: a?.project ?? ""
         default: team?.boss == false && box.width > 340 ? ["meeting": "in the meeting room", "break": "in the break room"][a?.place ?? ""] ?? "" : ""
         }
@@ -183,6 +183,16 @@ final class Spot: NSAccessibilityElement {
         guard g.kind == .table else { return (pieces, []) }
         let id = g.id
         return (pieces, [spot("table \(id)", .table, box, "\(title), \(note)\(mail ? ", new reply" : "")", help: review != nil ? "Show this review" : "Show the manager") { if store.review(id) != nil { store.sheet = .rounds(id) } else { store.toggle(id) } }])
+    }
+    // What a manager at its desk is doing, in small print right under its name.
+    func step(_ g: Geometry.Sign, _ scene: SceneCanvas) -> (pieces: [Piece], spot: Spot)? {
+        guard g.kind == .name, let a = store.agent(g.id), !a.step.isEmpty, m.workers.contains(where: { $0.id == g.id && $0.kind != .rest && $0.kind != .meet }) else { return nil }
+        let s = CGFloat(m.s), l = letters(a.step, NSFont.systemFont(ofSize: 14), theme.muted), most = CGFloat(g.w) * s, wide = min(l.wide + 14, most)
+        let left = CGFloat(g.x) * s, box = CGRect(x: g.center ? left + (most - wide) / 2 : left, y: CGFloat(g.y + g.h) * s - 2, width: wide, height: 18)
+        guard let words = text(l, box.minX + 7, box.midY, wide - 14, theme.muted) else { return nil }
+        let x = scene.spot("step \(a.id)"), label = "\(a.title): \(a.step). Show its plan and steps"
+        (x.look, x.rect, x.label, x.help, x.act) = (.button, box, label, label, { [store] in store.toggle(a.id) })
+        return ([Piece(box, back: theme.panel), words], x)
     }
     private func mark(_ provider: String, _ x: CGFloat, _ middle: CGFloat) -> Piece? {
         let name = theme.markName(provider)

@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { rollout } from '../adapters/codex.js';
+import { changePlan, stepOf } from '../steps.js';
 import { chat, summary } from '../adapters/claude.js';
 import { sessions } from '../adapters/opencode.js';
 import { answer, claudeAsk, showAll } from '../asks.js';
@@ -49,10 +50,28 @@ test('a Claude transcript: status, line, open question, title', () => {
   assert.deepEqual(chat([{ type: 'user', message: { content: 'hi <system-reminder>secret</system-reminder>' } }, { type: 'user', isMeta: true, message: { content: 'x' } }, { type: 'user', message: { content: '<command-name>/x</command-name>' } }, say('yo'), use('1', 'Bash', { command: 'ls' })]).map(i => [i.who, i.text]), [['you', 'hi'], ['agent', 'yo'], ['tool', 'Bash: ls']]);
 });
 
+test('what an agent is doing, and its plan', () => {
+  const said = [['Bash', { command: 'npm  test' }, 'Running npm test'], ['Bash', { command: 'x', description: 'Run the tests' }, 'Run the tests'], ['Bash', { command: 'cd /w && make' }, 'Running make'], ['Edit', { file_path: '/w/a.js' }, 'Editing a.js'], ['WebFetch', { url: 'https://example.com/a?key=1' }, 'Reading example.com'], ['WebFetch', {}, 'Reading a web page'],
+    ['mcp__docs__find_page', {}, 'Using docs: find page'], ['mcp__ccd_turn__update_plan', {}, 'Updating its plan'], ['exec_command', '{"cmd":"ls -la"}', 'Running ls -la'], ['shell', '{"command":["bash","-lc","make"]}', 'Running make'], ['apply_patch', '*** Begin Patch\n*** Update File: src/b.py\n', 'Editing b.py'],
+    ['exec', 'const r = await tools.exec_command({cmd:"echo \\"hi\\"", workdir: "/w"})', 'Running echo "hi"'], ['exec', 'await tools.web__run({})', 'Searching the web'], ['exec', '1 + 1', 'Running a script'], ['Odd', null, 'Using Odd'], ['', undefined, 'Using a tool']];
+  for (const [name, input, want] of said) assert.equal(stepOf(name, input), want);
+
+  const names = p => p.map(x => `${x.text} ${x.status}`), ask = { type: 'user', uuid: 'u', message: { content: 'more' } };
+  const run = rows => names(summary(rows).changes.reduce(changePlan, []));
+  const plan = (id, input) => use(id, 'mcp__ccd_turn__update_plan', input), items = [{ content: 'a', status: 'in_progress' }, { content: 'b', status: 'pending' }];
+  assert.deepEqual(run([plan('1', { items }), plan('2', { advance: true })]), ['a done', 'b now']);
+  assert.deepEqual(run([plan('1', { items }), plan('2', { advance: true }), plan('3', { advance: true }), ask]), [], 'a finished plan goes with the next request');
+  assert.deepEqual(run([plan('1', { items }), ask]), ['a now', 'b next'], 'an unfinished one stays');
+  const made = { type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: '1', content: 'Task #7 created successfully: a' }] } };
+  assert.deepEqual(run([use('1', 'TaskCreate', { subject: 'a' }), made, use('2', 'TaskUpdate', { taskId: '7', status: 'in_progress' })]), ['a now']);
+  assert.deepEqual(summary([use('1', 'Read', { file_path: '/a' }), ask, use('2', 'Read', { file_path: '/b' })]).steps, ['Reading b'], 'only this turn');
+  assert.deepEqual(rollout([{ type: 'response_item', payload: { type: 'function_call', name: 'update_plan', arguments: '{"plan":[{"step":"a","status":"completed"}]}' } }]).plan, [{ text: 'a', status: 'done' }]);
+});
+
 test('a Codex log and an opencode list', () => {
   const ev = type => ({ type: 'event_msg', payload: { type } }), item = p => ({ type: 'response_item', payload: p });
-  assert.deepEqual(rollout([ev('task_started'), item({ type: 'reasoning' })]), { line: '', said: '', error: '', mcp: '', phase: 'thinking', busy: true });
-  assert.deepEqual(rollout([ev('task_started'), item({ type: 'message', role: 'assistant', content: [{ text: 'Hi' }] }), ev('task_complete')]), { line: 'Hi', said: 'Hi', error: '', mcp: '', phase: 'working', busy: false });
+  assert.deepEqual(rollout([ev('task_started'), item({ type: 'reasoning' })]), { line: '', said: '', error: '', mcp: '', phase: 'thinking', steps: [], plan: [], busy: true });
+  assert.deepEqual(rollout([ev('task_started'), item({ type: 'message', role: 'assistant', content: [{ text: 'Hi' }] }), ev('task_complete')]), { line: 'Hi', said: 'Hi', error: '', mcp: '', phase: 'working', steps: [], plan: [], busy: false });
   assert.equal(rollout([ev('task_started'), ev('turn_aborted')]).busy, false);
   const now = 10_000_000, row = (id, time, more) => ({ id, time: { created: 1, updated: now, ...time }, title: id, location: { directory: '/w' }, model: { id: 'gemini-3', providerID: 'github-copilot' }, ...more });
   const got = sessions([row('a', { busy: 5, idle: 4 }), row('b', { busy: 4, idle: 5 }, { parentID: 'a', agent: 'general' }), row('old', { updated: 1 })], now);

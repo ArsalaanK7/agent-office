@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { claudeAsk, statusOf } from '../asks.js';
 import { hooksBlocked, hooksCurrent, hooksOn, nudge, setHooks } from '../claude-hooks.js';
+import { changePlan, planChange, stepOf, STEPS } from '../steps.js';
 import { alive, childEnv, clip, ends, field, head, home, isDir, jsonLines, lastTurn, lastWords, LEAVE, list, MINUTE, page, pause, plain, Problem, ps, readJson, RECENT, run, stat, stays, tail, tally, which } from '../lib.js';
 
 const base = () => process.env.CLAUDE_CONFIG_DIR || home('.claude');
@@ -192,6 +193,16 @@ export default ctx => {
     return file;
   }
 
+  // The plan of a chat at work. A long turn has it far above the end of the file, so it is looked for there once and followed from then on.
+  const plans = new Map(); // file -> { plan, seen }
+  function planIn(file) {
+    // shortcut: more than 256 KB written between two looks can hide a change, read on from the last place when that shows
+    const known = plans.get(file), p = known || { plan: [], seen: new Set() }, changes = (known ? tail(file, summary)?.changes : tail(file, planChanges, 4 << 20)) || [];
+    plans.set(file, p);
+    for (const c of changes) if (!p.seen.has(c.id)) { p.seen.add(c.id); p.plan = changePlan(p.plan, c); }
+    return p.plan.map(({ text, status }) => ({ text, status }));
+  }
+
   // Sessions whose program has closed but that were active lately. Looks at every file, so not on every poll.
   let ended = { at: 0, rows: [] };
   function recent() {
@@ -218,7 +229,7 @@ export default ctx => {
       return [{
         id: `claude:${id}/${f.slice(6, -6)}`, parentId: `claude:${id}`, harness: 'claude', model: t.model || meta.model || '',
         used: usedIn(log), name: clip(meta.description || 'Helper', 80), role: meta.agentType || 'Employee', folder: t.cwd,
-        status: done ? 'done' : t.phase, line: t.error || t.line, said: t.said, mcp: t.mcp, startedAt: s.birthtimeMs, updatedAt: s.mtimeMs,
+        status: done ? 'done' : t.phase, line: t.error || t.line, said: t.said, mcp: t.mcp, steps: t.steps, startedAt: s.birthtimeMs, updatedAt: s.mtimeMs,
       }];
     });
   }
@@ -334,7 +345,7 @@ export default ctx => {
         const root = file && rootOf(file);
         if (root) newest.set(root, Math.max(newest.get(root) || 0, agent.updatedAt));
         const used = usedIn(file), t = (file && tail(file, summary)) || {}, stopped = t.error && ['done', 'idle'].includes(agent.status);
-        out.push({ ...agent, said: agent.said || t.said || '', mcp: agent.mcp || t.mcp, ...(stopped && { status: 'error', line: t.error }), used: used && { ...used, ...room(agent.model, size) } }, ...(file ? employees(agent.id.slice(7), file, running).map(e => ({ ...e, folder: e.folder || agent.folder })) : []));
+        out.push({ ...agent, said: agent.said || t.said || '', mcp: agent.mcp || t.mcp, steps: t.steps, plan: file && !['done', 'idle', 'error'].includes(agent.status) ? planIn(file) : [], ...(stopped && { status: 'error', line: t.error }), used: used && { ...used, ...room(agent.model, size) } }, ...(file ? employees(agent.id.slice(7), file, running).map(e => ({ ...e, folder: e.folder || agent.folder })) : []));
       };
       for (const s of sessions) {
         if (pids.has(s.pid) || s.cwd?.startsWith(ctx.aside)) continue; // ours, or the Front Desk
@@ -489,7 +500,7 @@ export default ctx => {
 
 // What the end of a transcript says about its session.
 export function summary(rows) {
-  const s = { line: '', said: '', error: '', mcp: '', model: '', title: '', cwd: '', phase: 'thinking', open: null, done: false };
+  const s = { line: '', said: '', error: '', mcp: '', model: '', title: '', cwd: '', phase: 'thinking', open: null, done: false, steps: [], changes: [] };
   const open = new Map();
   for (const r of rows) {
     if (r.cwd) s.cwd = r.cwd;
@@ -503,12 +514,24 @@ export function summary(rows) {
       for (const b of blocks) {
         s.phase = b.type === 'thinking' ? 'thinking' : 'working';
         if (b.type === 'text' && b.text.trim()) { s.line = plain(b.text); s.said = lastWords(b.text); }
-        if (b.type === 'tool_use') { open.set(b.id, b); s.mcp = b.name?.match(/^mcp__(?!office__)(.+?)__/)?.[1] || s.mcp; }
+        if (b.type === 'tool_use') {
+          open.set(b.id, b);
+          s.steps = [...s.steps, stepOf(b.name, b.input)].slice(-STEPS);
+          const change = planChange(b.name, b.input);
+          if (change) s.changes.push({ id: b.id, ...change });
+          s.mcp = b.name?.match(/^mcp__(?!office__)(.+?)__/)?.[1] || s.mcp;
+        }
       }
       s.done = !open.size && /end_turn|stop_sequence|max_tokens/.test(r.message.stop_reason || '');
     } else if (r.type === 'user') {
-      for (const b of blocks) if (b.type === 'tool_result') open.delete(b.tool_use_id);
+      for (const b of blocks) {
+        if (b.type !== 'tool_result') continue;
+        const call = open.get(b.tool_use_id), task = call?.name === 'TaskCreate' && JSON.stringify(b.content ?? '').match(/#(\d+)/)?.[1];
+        if (task) s.changes.push({ id: call.id, add: call.input?.subject, task });
+        open.delete(b.tool_use_id);
+      }
       if (!blocks.some(b => b.type === 'tool_result')) s.mcp = s.error = ''; // a new turn
+      if (claudeTurn({ ...r, entrypoint: '' }) === 'user') { s.steps = []; s.changes.push({ id: r.uuid, turn: true }); }
       if (!open.size) s.phase = 'thinking';
       s.done = false;
     }
@@ -517,6 +540,8 @@ export function summary(rows) {
   s.open = [...open.values()].pop() || null;
   return s;
 }
+
+const planChanges = rows => summary(rows).changes;
 
 const noise = /^\s*<(command-|local-command|task-notification|bash-|user-memory|teammate)/;
 export function chat(rows) {

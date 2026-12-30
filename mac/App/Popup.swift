@@ -30,6 +30,8 @@ struct Popup: View {
             }
             if a.used?.context ?? 0 > 0 || a.used?.tokens ?? 0 > 0 { ContextBar(agent: a, open: $context) }
             if a.asks { TalkBox(agent: a) }
+            if !a.plan.isEmpty { PlanList(plan: a.plan) }
+            if !a.step.isEmpty { StepList(agent: a) }
             if !said.isEmpty { LastResponse(text: said) }
             if !a.shares.isEmpty {
                 Framed(label: "Same copy") {
@@ -87,6 +89,38 @@ struct Fold<Content: View>: View {
         VStack(alignment: .leading, spacing: 10) {
             Button { open.toggle() } label: { HStack(spacing: 8) { Image(systemName: "arrowtriangle.right.fill").font(.system(size: 9)).rotationEffect(.degrees(open ? 90 : 0)); Text(label).font(store.theme.body()) }.frame(minHeight: 36).contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityValue(open ? "Open" : "Closed")
             if open { content }
+        }
+    }
+}
+private struct PlanList: View {
+    @Environment(Store.self) var store
+    let plan: [PlanItem]
+    @State private var height: CGFloat = 0
+    var body: some View {
+        let t = store.theme!
+        Framed(label: "Plan, \(plan.filter { $0.status == "done" }.count) of \(plan.count) done") {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(Array(plan.enumerated()), id: \.offset) { _, x in
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Image(systemName: ["done": "checkmark.square.fill", "now": "arrowtriangle.right.fill"][x.status] ?? "square").frame(width: 16).foregroundStyle(Color(x.status == "done" ? t.good : t.ink))
+                            Text(x.text).fixedSize(horizontal: false, vertical: true).foregroundStyle(Color(x.status == "now" ? t.ink : t.muted))
+                        }.font(reading(16, x.status == "now" ? .semibold : .regular))
+                            .accessibilityElement(children: .ignore).accessibilityLabel("\(x.text), \(["done": "done", "now": "at it now"][x.status] ?? "still to do")")
+                    }
+                }.frame(maxWidth: .infinity, alignment: .leading).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+            }.scrollBounceBehavior(.basedOnSize).frame(height: min(max(height, 20), 200))
+        }
+    }
+}
+private struct StepList: View {
+    @Environment(Store.self) var store
+    let agent: Agent
+    var body: some View {
+        let before = agent.status == "working" ? agent.steps.dropLast() : agent.steps[...]
+        Framed(label: "Right now") {
+            Text(agent.step).font(reading(16, .semibold)).fixedSize(horizontal: false, vertical: true)
+            if !before.isEmpty { VStack(alignment: .leading, spacing: 4) { ForEach(Array(before.suffix(4).reversed().enumerated()), id: \.offset) { Hint($1).lineLimit(1) } }.accessibilityElement(children: .combine).accessibilityLabel("Before that: \(before.suffix(4).reversed().joined(separator: ", "))") }
         }
     }
 }

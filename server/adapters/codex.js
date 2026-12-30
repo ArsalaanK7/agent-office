@@ -2,6 +2,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
 import { formAsk, permission, questions } from '../asks.js';
+import { changePlan, planChange, planOf as itemsOf, stepOf, STEPS } from '../steps.js';
 import { clip, home, head, isDir, lastTurn, lastWords, LEAVE, list, MINUTE, page, plain, Problem, readJson, rpc, run, stat, stays, tail, which } from '../lib.js';
 
 const base = () => process.env.CODEX_HOME || home('.codex');
@@ -65,14 +66,15 @@ export default ctx => {
     // Employees report over the same line. Only the manager's own chat moves the manager.
     if (method !== 'serverRequest/resolved' && p.threadId !== rec.id) return;
     rec.updatedAt = Date.now();
-    if (method === 'turn/started') { rec.turn = p.turn.id; if (!rec.busy) ctx.begin(rec); }
+    if (method === 'turn/started') { rec.turn = p.turn.id; rec.plan = null; if (!rec.busy) ctx.begin(rec); }
     else if (method === 'item/started') {
       rec.phase = p.item.type === 'reasoning' ? 'thinking' : 'working';
       if (p.item.type === 'fileChange') rec.changes = p.item.changes;
     } else if (method === 'item/completed') {
       rec.phase = 'thinking';
       if (p.item.type === 'agentMessage' && p.item.text?.trim()) { rec.answer = p.item.text; rec.answerAt = Date.now(); rec.line = plain(p.item.text); }
-    } else if (method === 'thread/name/updated' && p.threadName) rec.name = clip(p.threadName, 60);
+    } else if (method === 'turn/plan/updated') rec.plan = itemsOf(p.plan);
+    else if (method === 'thread/name/updated' && p.threadName) rec.name = clip(p.threadName, 60);
     else if (method === 'serverRequest/resolved') rec.pending = rec.pending.filter(x => x.ask.id.split(':')[0] !== `c${p.requestId}`);
     else if (method === 'turn/completed') {
       const { status, error } = p.turn;
@@ -190,7 +192,7 @@ export default ctx => {
     if (Date.now() - at > ctx.window()) return null;
     const s = tail(t.log, rollout) || {}, busy = s.busy ?? Date.now() - at < MINUTE;
     const live = busy && Date.now() - at < 15 * MINUTE; // shortcut: a turn silent for 15 minutes is taken as dead, ask the running Codex when it can be reached safely
-    return { harness: 'codex', name: clip(t.name || 'New chat', 80), folder: t.cwd, model: t.model || '', line: s.error || s.line || '', said: s.said || '', used: s.used, mcp: s.mcp, status: live ? s.phase || 'working' : s.error ? 'error' : 'idle', startedAt: t.startedAt, updatedAt: at };
+    return { harness: 'codex', name: clip(t.name || 'New chat', 80), folder: t.cwd, model: t.model || '', line: s.error || s.line || '', said: s.said || '', used: s.used, mcp: s.mcp, steps: s.steps, plan: s.plan, status: live ? s.phase || 'working' : s.error ? 'error' : 'idle', startedAt: t.startedAt, updatedAt: at };
   };
 
   return {
@@ -211,7 +213,7 @@ export default ctx => {
       const top = t => { let p = t; for (let i = 0; p.parent && byId.has(p.parent) && i < 9; i++) p = byId.get(p.parent); return p; };
       for (const rec of mine()) rec.away = !rec.conn && !rec.busy && held(rec.id); // another window has it now
       const now = id => { const log = byId.get(id)?.log; return (log && tail(log, rollout)) || {}; }, used = id => now(id).used || null;
-      const out = mine().filter(rec => !rec.away).map(rec => ({ ...ctx.view(rec, { steer: true, close: !!rec.conn }), used: used(rec.id), cli: cli(rec.id) }));
+      const out = mine().filter(rec => !rec.away).map(rec => ({ ...ctx.view(rec, { steer: true, close: !!rec.conn }), used: used(rec.id), steps: now(rec.id).steps, plan: rec.plan || now(rec.id).plan, cli: cli(rec.id) }));
       const seenIds = new Set(out.map(a => a.id));
       for (const t of rows.filter(t => !t.parent)) {
         const a = !seenIds.has(`codex:${t.id}`) && !t.cwd.startsWith(ctx.aside) && agentOf(t);
@@ -287,9 +289,9 @@ export function planOf(r) {
 
 const words = c => (c || []).map(b => b.text || '').join('');
 export function rollout(rows) {
-  const s = { line: '', said: '', error: '', mcp: '', phase: 'thinking' };
+  const s = { line: '', said: '', error: '', mcp: '', phase: 'thinking', steps: [], plan: [] };
   for (const { type, payload: p } of rows) {
-    if (type === 'event_msg' && p?.type === 'task_started') { s.busy = true; s.error = s.mcp = ''; }
+    if (type === 'event_msg' && p?.type === 'task_started') { s.busy = true; s.error = s.mcp = ''; s.steps = []; s.plan = changePlan(s.plan, { turn: true }); }
     if (type === 'event_msg' && p?.type === 'error') s.error = clip(p.message);
     s.mcp = (p?.type === 'mcp_tool_call_begin' && p.invocation?.server) || p?.namespace?.match(/^mcp__(?!office)(\w+?)(__)?$/)?.[1] || s.mcp;
     if (type === 'event_msg' && /^(task_complete|turn_aborted)$/.test(p?.type)) s.busy = false;
@@ -298,7 +300,12 @@ export function rollout(rows) {
     }
     if (type !== 'response_item') continue;
     if (p.type === 'message' && p.role === 'assistant') { s.line = plain(words(p.content)) || s.line; s.said = lastWords(words(p.content)) || s.said; s.phase = 'working'; }
-    else if (/_call$/.test(p.type)) s.phase = 'working';
+    else if (/_call$/.test(p.type)) {
+      const name = p.name || p.type.replace('_call', ''), input = p.arguments || p.input || p.action, change = planChange(name, input);
+      s.phase = 'working';
+      s.steps = [...s.steps, stepOf(name, input)].slice(-STEPS);
+      if (change) s.plan = changePlan(s.plan, change);
+    }
     else if (/reasoning|_call_output$/.test(p.type)) s.phase = 'thinking';
   }
   return s;
