@@ -113,6 +113,17 @@ func place(_ anchor: CGRect, _ size: CGSize, _ a: CGRect, gap: CGFloat = 12) -> 
     return CGPoint(x: anchor.midX > a.midX ? a.minX : max(a.minX, a.maxX - size.width), y: clamp(anchor.minY, a.minY, max(a.minY, a.maxY - size.height)))
 }
 
+// A coffee cup in the same big pixels as the app's art, filled with the button's ink.
+struct PixelCup: Shape {
+    static let art = ["..#..#......", "..#..#......", "............", "###########.", "########..#.", "########..#.", "###########.", "########....", ".######.....", "............", "############"]
+    func path(in r: CGRect) -> Path {
+        let rows = Self.art, w = r.width / 12, h = r.height / CGFloat(rows.count)
+        var p = Path()
+        for (y, row) in rows.enumerated() { for (x, c) in row.enumerated() where c == "#" { p.addRect(CGRect(x: r.minX + CGFloat(x) * w, y: r.minY + CGFloat(y) * h, width: w + 0.5, height: h + 0.5)) } }
+        return p
+    }
+}
+
 private struct TopBar: View {
     @Environment(Store.self) var store
     @State private var themes = false
@@ -143,7 +154,7 @@ private struct TopBar: View {
         let a = store.state?.awake ?? Awake(), on = !["", "off"].contains(store.settings.awake), note = store.notes["awake"]
         let bad = note?.bad == true ? note?.text ?? "" : a.why
         let says = !bad.isEmpty ? bad : on ? "This Mac stays awake while agents work\(a.on ? ", and is awake now" : ""). Click to let it sleep." : "Keep this Mac awake while agents work, \(a.amphetamine ? "with Amphetamine" : "with macOS")"
-        return Button { store.save("awake", ["awake": on ? "off" : a.amphetamine ? "amphetamine" : "mac"]) } label: { Image(systemName: bad.isEmpty ? "cup.and.saucer.fill" : "exclamationmark.triangle.fill").font(.system(size: 16, weight: .semibold)) }
+        return Button { store.save("awake", ["awake": on ? "off" : a.amphetamine ? "amphetamine" : "mac"]) } label: { if bad.isEmpty { PixelCup().frame(width: 18, height: 16) } else { Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 16, weight: .semibold)) } }
             .buttonStyle(on ? .go : .pixel).help(says).accessibilityLabel("Keep this Mac awake").accessibilityHint(says).accessibilityAddTraits(on ? .isSelected : [])
     }
     private func button(_ label: String, _ symbol: String, _ words: Bool, _ look: Pixel, key: String = "", _ act: @escaping () -> Void) -> some View {
