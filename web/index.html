@@ -61,15 +61,20 @@
   <div id="desk" role="tabpanel" aria-labelledby="tab-desk">
     <form id="new-form">
       <div class="page">
+        <div class="field"><label for="new-name">Name <span class="hint">if you like</span></label><input id="new-name" type="text" maxlength="80" placeholder="Else it is named after its task" autocomplete="off" spellcheck="false"></div>
         <label for="new-task" class="title">What should a new agent do?</label>
         <textarea id="new-task" class="big" rows="8" placeholder="Describe the task. The more it knows, the better it works."></textarea>
         <div class="field"><h3>Model</h3><div id="new-model"></div></div>
         <div id="new-note" class="warn" hidden><p></p><button type="button" id="new-fix">Open Settings</button></div>
-        <div class="field"><h3>Folder</h3><div id="new-folder"></div><label class="check" id="new-tree-field"><input type="checkbox" id="new-tree"><span>Use a worktree<small>It works in its own copy of the repository, on a new branch. For git folders.</small></span></label></div>
-        <div class="field"><label for="new-name">Name <span class="hint">if you like</span></label><input id="new-name" type="text" maxlength="80" placeholder="Else it is named after its task" autocomplete="off" spellcheck="false"></div>
-        <div class="field" id="new-effort-field" hidden><label for="new-effort">Effort</label><select id="new-effort"></select></div>
-        <div class="field" id="new-window-field" hidden><label for="new-window">Auto-compact window</label><select id="new-window"></select></div>
-        <div class="field"><h3>Permissions</h3><div id="new-mode"></div><p id="new-auto" class="hint"></p></div>
+        <div class="pair">
+          <div class="field" id="new-effort-field" hidden><label for="new-effort">Effort</label><select id="new-effort"></select></div>
+          <label class="check" id="new-tree-field"><input type="checkbox" id="new-tree"><span>Use a worktree<small>It works in its own copy of the repository, on a new branch. For git folders.</small></span></label>
+        </div>
+        <div class="field"><h3>Folder</h3><div id="new-folder"></div></div>
+        <details id="new-more"><summary>More</summary>
+          <div class="field" id="new-window-field" hidden><label for="new-window">Auto-compact window</label><select id="new-window"></select></div>
+          <div class="field"><h3>Permissions</h3><div id="new-mode"></div><p id="new-auto" class="hint"></p></div>
+        </details>
       </div>
       <footer>
         <button type="submit" id="new-start" class="go">Start agent</button><span class="hint" id="new-keys"></span>

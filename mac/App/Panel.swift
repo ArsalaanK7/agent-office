@@ -59,6 +59,7 @@ private struct FrontDesk: View {
     @State private var efforts: [String] = []
     @State private var status = (text: "", bad: false)
     @State private var sending = false
+    @State private var more = false
     @FocusState private var focus: Bool
 
     var body: some View {
@@ -66,21 +67,29 @@ private struct FrontDesk: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
+                    LineField(label: "Name", placeholder: "Else it is named after its task", text: $form.name).field("Name", hint: "If you like")
                     Scheduled(edit: edit)
                     if form.editing != nil { HStack(spacing: 12) { Heading("Edit the scheduled task"); Spacer(); Button("Cancel", action: done).buttonStyle(.quiet) } } else { Heading("What should a new agent do?") }
                     WriteBox(label: "Task", placeholder: "Describe the task. The more it knows, the better it works.", text: $task, lines: 8...18, folder: folderPath, focused: $focus, send: send)
                     ModelPicker(route: form.route) { form.route = $0.route }.field("Model")
                     if !note.isEmpty { VStack(alignment: .leading, spacing: 8) { Outcome(note, bad: true); Button("Open Settings") { store.sheet = .settings("providers") }.buttonStyle(.pixel) } }
-                    FolderPicker(value: form.folder) { form.folder = $0; status = ("", false) }.field("Folder")
-                    if folderPath != nil { Check(label: "Use a worktree", hint: "It works in its own copy of the repository, on a new branch. For git folders.", on: form.worktree) { form.worktree = $0 } }
-                    startField.field("Start")
-                    LineField(label: "Name", placeholder: "Else it is named after its task", text: $form.name).field("Name", hint: "If you like")
-                    if !efforts.isEmpty { Drop(label: "Effort", options: [("", "Let the tool decide")] + efforts.map { ($0, $0) }, value: form.effort) { form.effort = $0 }.field("Effort") }
-                    if !windows.isEmpty {
-                        let usual = store.settings.compactWindow
-                        Drop(label: "Auto-compact window", options: [("0", usual > 0 ? "As in Settings, \(count(Double(usual)))" : "Let the tool decide")] + windows.map { (String($0), "\(count(Double($0))) tokens") }, value: String(form.window)) { form.window = Int($0) ?? 0 }.field("Auto-compact window")
+                    if !efforts.isEmpty || folderPath != nil {
+                        HStack(alignment: .bottom, spacing: 24) {
+                            if !efforts.isEmpty { Drop(label: "Effort", options: [("", "Let the tool decide")] + efforts.map { ($0, $0) }, value: form.effort) { form.effort = $0 }.field("Effort") }
+                            if folderPath != nil { Check(label: "Use a worktree", hint: "It works in its own copy of the repository, on a new branch. For git folders.", on: form.worktree) { form.worktree = $0 }.frame(maxWidth: .infinity, alignment: .leading) }
+                        }
                     }
-                    VStack(alignment: .leading, spacing: 8) { Choices(label: "Permissions", options: permissionOptions(h), value: now) { form.mode = $0 }; if now == "auto" || !able { Hint(h?.auto?.note ?? "") } }.field("Permissions")
+                    FolderPicker(value: form.folder) { form.folder = $0; status = ("", false) }.field("Folder")
+                    startField.field("Start")
+                    DisclosureGroup("More", isExpanded: $more) {
+                        VStack(alignment: .leading, spacing: 16) {
+                            if !windows.isEmpty {
+                                let usual = store.settings.compactWindow
+                                Drop(label: "Auto-compact window", options: [("0", usual > 0 ? "As in Settings, \(count(Double(usual)))" : "Let the tool decide")] + windows.map { (String($0), "\(count(Double($0))) tokens") }, value: String(form.window)) { form.window = Int($0) ?? 0 }.field("Auto-compact window")
+                            }
+                            VStack(alignment: .leading, spacing: 8) { Choices(label: "Permissions", options: permissionOptions(h), value: now) { form.mode = $0 }; if now == "auto" || !able { Hint(h?.auto?.note ?? "") } }.field("Permissions")
+                        }.padding(.top, 8)
+                    }
                 }.padding(18)
             }
             VStack(alignment: .leading, spacing: 8) {

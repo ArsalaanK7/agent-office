@@ -465,6 +465,9 @@ dialog header .close { margin: 0 -10px 0 0; }
 .warn:not(p) { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .warn button { color: var(--ink); font: 1rem/1 var(--body); flex: none; }
 .field { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); }
+.pair { display: grid; gap: 24px; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); align-items: end; }
+.pair:not(:has(> :not([hidden]))) { display: none; }
+#new-more[open] { display: grid; gap: 18px; padding-top: 4px; }
 .field h3 + .hint { margin-top: -4px; }
 .fields { display: grid; gap: 30px; }
 #review, #rounds { width: min(620px, calc(100vw - 32px)); max-height: calc(100vh - 32px); }
