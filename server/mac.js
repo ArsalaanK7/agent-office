@@ -45,7 +45,7 @@ export async function openLink(link, arrived) {
 async function again(link, arrived) {
   for (let i = 0; i < 5; i++) {
     await new Promise(ok => setTimeout(ok, 3000).unref());
-    if (arrived()) return;
+    if (await arrived()) return;
     await run('/usr/bin/open', [link]).catch(() => {});
   }
 }

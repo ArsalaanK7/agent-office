@@ -8,8 +8,12 @@ import { clip, home, head, isDir, lastTurn, lastWords, LEAVE, list, MINUTE, page
 const base = () => process.env.CODEX_HOME || home('.codex');
 
 const ELSEWHERE = 'This chat is still open in another window. Close it there first.';
-// Codex keeps a lock file for as long as some program can write to a chat.
-const held = id => !!stat(path.join(base(), 'thread-writer-locks', `${id}.lock`));
+// Codex locks a file for as long as some program can write to a chat. The file can stay behind, so only the lock counts.
+const held = async id => {
+  const file = path.join(base(), 'thread-writer-locks', `${id}.lock`);
+  // lockf ends with 75 when someone else has the lock.
+  return !!stat(file) && run('/usr/bin/lockf', ['-skn', '-t', '0', file, '/usr/bin/true']).then(() => false, e => e.code === 75);
+};
 
 // The Codex app copies chats of other tools in and stamps every old message with the time of the copy.
 let imports = { key: '', at: new Map() };
@@ -211,7 +215,7 @@ export default ctx => {
     async list() {
       const rows = threads(), byId = new Map(rows.map(t => [t.id, t]));
       const top = t => { let p = t; for (let i = 0; p.parent && byId.has(p.parent) && i < 9; i++) p = byId.get(p.parent); return p; };
-      for (const rec of mine()) rec.away = !rec.conn && !rec.busy && held(rec.id); // another window has it now
+      for (const rec of mine()) rec.away = !rec.conn && !rec.busy && await held(rec.id); // another window has it now
       const now = id => { const log = byId.get(id)?.log; return (log && tail(log, rollout)) || {}; }, used = id => now(id).used || null;
       const out = mine().filter(rec => !rec.away).map(rec => ({ ...ctx.view(rec, { steer: true, close: !!rec.conn }), used: used(rec.id), steps: now(rec.id).steps, plan: rec.plan || now(rec.id).plan, cli: cli(rec.id) }));
       const seenIds = new Set(out.map(a => a.id));
@@ -226,7 +230,7 @@ export default ctx => {
           if (['idle', 'error'].includes(a.status)) a.updatedAt = since;
         }
         seenIds.add(`codex:${t.id}`);
-        const closed = !held(t.id) && ['idle', 'error'].includes(a.status);
+        const closed = !await held(t.id) && ['idle', 'error'].includes(a.status);
         out.push({ ...a, id: `codex:${t.id}`, closed, can: { open: true, send: closed }, why: closed ? '' : ELSEWHERE, cli: cli(t.id) });
       }
       for (const t of rows.filter(t => t.parent)) {
@@ -257,7 +261,7 @@ export default ctx => {
       if (rec.turn) await rec.conn.request('turn/interrupt', { threadId: rec.id, turnId: rec.turn }, MINUTE).catch(() => {});
     },
     release(rec) { const c = rec.conn; rec.conn = null; return c?.close(); },
-    inUse: async id => (held(id) && !ctx.owned.get(`codex:${id}`)?.conn ? ELSEWHERE : ''),
+    inUse: async id => (await held(id) && !ctx.owned.get(`codex:${id}`)?.conn ? ELSEWHERE : ''),
     // Codex has its own command for this, and it refuses while any program holds the chat.
     async forget(id) {
       if (!/^[0-9a-f-]{36}$/i.test(id)) throw new Problem('That chat cannot be deleted from here. Delete it in Codex.');
