@@ -52,7 +52,7 @@ enum Geometry {
 
     static let EDGE = 3, GAP = 3, PAD = 3, AIR = 4, LINES = 14
     static let STEP = (24.0, 14.0), HUGE = 1e7
-    static let FLOOR = ["plant", "shelf"], WALL = ["window", "art", "board", "clock"], ONE: Set = ["coffee", "game", "clock", "door", "snackbar", "cooler", "vending", "bench"]
+    static let FLOOR = ["plant", "shelf", "beanbag"], WALL = ["window", "art", "board", "clock"], ONE: Set = ["coffee", "game", "clock", "door", "snackbar", "cooler", "vending", "bench"]
 
     // ---- arithmetic as JavaScript does it
     static func over(_ a: Int, _ b: Int) -> Int { let q = a / b; return a % b != 0 && (a < 0) != (b < 0) ? q - 1 : q } // Math.floor(a / b)
@@ -121,7 +121,7 @@ enum Geometry {
             return o
         }
     }
-    static let DEV = ["rack", "board", "shelf", "plant"], LOBBY = ["plant", "shelf", "cooler", "beanbag", "coffee", "board", "vending"]
+    static let DEV = ["rack", "board", "shelf", "plant"], LOBBY = ["plant", "shelf", "cooler", "beanbag", "coffee", "vending"]
     // What a shared room always has, however small it is.
     static func musts(_ id: String, _ o: Options) -> [Block] {
         (["break": ["snackbar", "plant"], "dev": ["bench", "developer", "plant"]][id] ?? ["plant"]).map { Block(name: $0, w: o.size[$0]?.w ?? 0, h: o.size[$0]?.h ?? 0) }
@@ -453,13 +453,13 @@ enum Geometry {
             out.signs.append(Sign(id: id, kind: .room, more: more, x: b.x, y: b.y, w: b.w, h: o.head))
             if over(b.w, b.h) > 0 { return false }
             let (w, h) = room(b.w, b.h), x = b.x + PAD, y = b.y + o.head
-            if front { // the desk stays in the corner; furniture goes beside and above it
-                var desk = blocks[0], seen = Set<String>()
+            if front { // the desk stays in the corner; furniture stands above it and, from top to bottom, beside it
+                var desk = blocks[0]
                 let plant = must[0], floor = y + h, aside = desk.w + AIR, beside = aside + plant.w + 2 * AIR <= w
                 desk.x = x; desk.y = floor - desk.h
                 add(out, desk, o)
-                for var p in furnish(beside ? must : [], names, o, 0, w - aside, h, 99, &seen) { p.x += x + aside; p.y = floor - p.h; add(out, p, o) }
-                lineUp(out, x, y, w, h - desk.h, beside ? [] : [Line(blocks: must, h: plant.h)], names, o, 0)
+                if beside { lineUp(out, x + aside, y, w - aside, h, [Line(blocks: must, h: h)], names, o, 1) }
+                lineUp(out, x, y, beside ? aside : w, h - desk.h, beside ? [] : [Line(blocks: must, h: plant.h)], FLOOR, o, 0)
             } else {
                 let rows = lines(w)!, spare = h - sum(rows, high)
                 lineUp(out, x, y, w, h, rows.enumerated().map { i, l in Line(blocks: roomy(Array(all[l]), w, o), h: max(high(l), i > 0 ? 0 : min(wish, high(l) + spare))) }, names, o, 0)

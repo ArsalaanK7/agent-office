@@ -12,7 +12,7 @@
 //       ...the theme's office or tower settings }
 // Both return { w, h, ok: does it fit in what is allowed (the window, o.most), boxes, workers, tables, signs, props, cuts }.
 const EDGE = 3, GAP = 3, PAD = 3, AIR = 4, STEP = [24, 14], LINES = 14; // LINES: cuts across a box; the whole floor gets a finer grid
-const FLOOR = ['plant', 'shelf'], WALL = ['window', 'art', 'board', 'clock'], ONE = ['coffee', 'game', 'clock', 'door', 'snackbar', 'cooler', 'vending', 'bench']; // ONE: a second one in a room looks odd
+const FLOOR = ['plant', 'shelf', 'beanbag'], WALL = ['window', 'art', 'board', 'clock'], ONE = ['coffee', 'game', 'clock', 'door', 'snackbar', 'cooler', 'vending', 'bench']; // ONE: a second one in a room looks odd
 
 const sum = (list, f) => list.reduce((n, x) => n + f(x), 0);
 const tallest = (list) => Math.max(0, ...list.map((x) => x.h));
@@ -67,7 +67,7 @@ export function sizesOf(props) {
   const size = Object.fromEntries(Object.entries(props).map(([k, r]) => [k, r.slice(2)]));
   return { window: size['window.morning'], ...size };
 }
-const DEV = ['rack', 'board', 'shelf', 'plant'], LOBBY = ['plant', 'shelf', 'cooler', 'beanbag', 'coffee', 'board', 'vending'];
+const DEV = ['rack', 'board', 'shelf', 'plant'], LOBBY = ['plant', 'shelf', 'cooler', 'beanbag', 'coffee', 'vending'];
 // What a shared room always has, however small it is.
 const MUST = { break: ['snackbar', 'plant'], dev: ['bench', 'developer', 'plant'], desk: ['plant'], meeting: ['plant'] };
 const musts = (id, o) => (MUST[id] ?? ['plant']).map((name) => ({ name, w: o.size[name][0], h: o.size[name][1] }));
@@ -354,11 +354,11 @@ function sharedBox(id, blocks, names, more, o, weight) {
       out.signs.push({ id, kind: 'room', more, x: b.x, y: b.y, w: b.w, h: o.head });
       if (over(b.w, b.h) > 0) return false;
       const [w, h] = room([b.w, b.h]), r = { x: b.x + PAD, y: b.y + o.head, w, h };
-      if (front) { // the desk stays in the corner; furniture goes beside and above it
+      if (front) { // the desk stays in the corner; furniture stands above it and, from top to bottom, beside it
         const [desk] = blocks, [plant] = must, floor = r.y + h, aside = desk.w + AIR, beside = aside + plant.w + 2 * AIR <= w;
         add(out, { ...desk, x: r.x, y: floor - desk.h }, o);
-        for (const p of furnish(beside ? must : [], names, o, 0, w - aside, h)) add(out, { ...p, x: r.x + aside + p.x, y: floor - p.h }, o);
-        lineUp(out, { ...r, h: h - desk.h }, beside ? [] : [{ blocks: must, h: plant.h }], names, o, 0);
+        if (beside) lineUp(out, { ...r, x: r.x + aside, w: w - aside }, [{ blocks: must, h }], names, o, 1);
+        lineUp(out, { ...r, w: beside ? aside : w, h: h - desk.h }, beside ? [] : [{ blocks: must, h: plant.h }], FLOOR, o, 0);
       } else {
         const rows = lines(w), spare = h - sum(rows, tallest);
         lineUp(out, r, rows.map((l, i) => ({ blocks: roomy(l, w, o), h: Math.max(tallest(l), i ? 0 : Math.min(wish, tallest(l) + spare)) })), names, o, 0);
