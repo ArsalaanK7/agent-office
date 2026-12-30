@@ -148,7 +148,7 @@ private struct PlanRing: View {
     var body: some View {
         let t = store.theme!, colour = t.provider(plan.provider)?.main ?? t.good, used = plan.limits.map(\.used).max() ?? 0, says = plan.limits.isEmpty ? spentText(plan) : plan.limits.map { [$0.label, "\(Int($0.used.rounded()))% used", resets($0.resets)].filter { !$0.isEmpty }.joined(separator: ", ") }.joined(separator: "\n")
         Button { store.show("usage") } label: {
-            HStack(spacing: 6) {
+            HStack(spacing: 10) {
                 MarkView(provider: plan.provider, harness: plan.id).overlay(Color(colour)).mask(MarkView(provider: plan.provider, harness: plan.id))
                 ZStack {
                     Circle().stroke(Color(t.panel2), lineWidth: 4)
