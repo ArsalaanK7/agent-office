@@ -16,6 +16,17 @@ import AppKit
         guard let p = perch, now < p.until, desks.contains(p.id) else { return nil }
         return (p.id, p.until)
     }
+    // The pizza box: about one hour in twelve, on a manager's desk that no duck or mug is on, for ten minutes at most.
+    private static var pizza: (hour: UInt64, id: String, until: Date)?
+    static func pizzaDesk(_ desks: [String], avoid: [String], now: Date = Date()) -> (id: String, until: Date)? {
+        if pizza?.hour != hour {
+            let free = desks.filter { !avoid.contains($0) }.sorted()
+            guard !free.isEmpty, roll(9) % 12 == 0 else { return nil }
+            pizza = (hour, free[Int(roll(10) % UInt64(free.count))], now + 600)
+        }
+        guard let p = pizza, now < p.until, desks.contains(p.id) else { return nil }
+        return (p.id, p.until)
+    }
     // The initials, about one hour in eight: on a mug on a manager's desk, or written on a whiteboard.
     static func initialled(_ desks: [String], _ boards: Int) -> (desk: String?, board: Int?) {
         let n = desks.count + boards
@@ -93,6 +104,90 @@ import AppKit
             c.setFillColor(red: 0.14, green: 0.36, blue: 0.86, alpha: 1); c.fill(CGRect(x: 0, y: 0, width: size.width, height: size.height / 7)) // the task bar
             c.setFillColor(red: 0.24, green: 0.62, blue: 0.2, alpha: 1); c.fill(CGRect(x: 0, y: 0, width: size.width / 4, height: size.height / 7)) // and its start button
         }
+    }
+    // Pixel art: one colour per character, "." for none, drawn from the top left.
+    private static func pixels(_ rows: [String], _ r: CGRect, key: String, _ colour: [Character: NSColor]) -> Piece {
+        Piece(r, key: key) { c, size in
+            let w = size.width / CGFloat(rows[0].count), h = size.height / CGFloat(rows.count)
+            for (i, row) in rows.enumerated() { for (j, dot) in row.enumerated() { if let k = colour[dot] {
+                c.setFillColor(k.cgColor)
+                c.fill(CGRect(x: CGFloat(j) * w, y: size.height - CGFloat(i + 1) * h, width: w, height: h))
+            } } }
+        }
+    }
+    // The front desk's PC shows a blue screen for ten seconds, once for each agent that falls into error: about one hour in ten.
+    private static var failed = Set<String>(), crashUntil: Date?
+    static func crash(_ errors: [String], now: Date = Date()) -> Date? {
+        let fresh = Set(errors).subtracting(failed)
+        failed = Set(errors)
+        if !fresh.isEmpty, roll(11) % 10 == 0 { crashUntil = now + 10 }
+        guard let until = crashUntil, now < until else { return nil }
+        return until
+    }
+    static func bluescreen(_ r: CGRect) -> Piece {
+        var p = pixels([".............", "..w.......w..", "..w.......w..", ".............", ".............", "...w.....w...", "....w...w....", ".....wwwww...", "............."], r, key: "bluescreen \(r.width)", ["w": .white])
+        p.back = NSColor(srgbRed: 0, green: 0.33, blue: 0.8, alpha: 1)
+        return p
+    }
+    // A heart over the cat when it is petted.
+    static func heart(_ r: CGRect) -> Piece {
+        pixels([".rr.rr.", "rrrrrrr", "rrrrrrr", ".rrrrr.", "..rrr..", "...r..."], r, key: "heart \(r.width)", ["r": .systemRed])
+    }
+    // The pizza box on a manager's desk: a pizza on a cardboard box.
+    static func pizza(_ r: CGRect) -> Piece {
+        pixels(["...oooo...", "..oyyyyo..", ".oyrryyyo.", ".oyyryyyo.", "..oyyyoo..", "bbbbbbbbbb", "bbbbbbbbbb"], r, key: "pizza \(r.width)", ["o": .systemOrange, "y": .systemYellow, "r": .systemRed, "b": .systemBrown])
+    }
+    // New Year: 31 December and 1 January, by the local date.
+    static var newYear: Bool { let d = Calendar.current.dateComponents([.month, .day], from: Date()); return (d.month == 12 && d.day == 31) || (d.month == 1 && d.day == 1) }
+    // Each window bursts in turn, four frames out of six, starting at its own place in the cycle.
+    static func fireworks(_ windows: [CGRect], frame: Int) -> [Piece] {
+        let colours: [NSColor] = [.systemRed, .systemYellow, .systemCyan, .systemPink]
+        return windows.enumerated().compactMap { i, r in
+            let phase = (frame + i * 2) % 6
+            guard phase < 4 else { return nil }
+            return Piece(r, key: "firework \(r.minX) \(r.minY) \(r.width) \(r.height) \(phase) \(i)") { c, size in
+                let mid = CGPoint(x: size.width / 2, y: size.height / 2), reach = min(size.width, size.height) / 2 * CGFloat(phase + 1) / 4
+                c.setFillColor(colours[i % colours.count].cgColor)
+                for k in 0..<8 { let a = CGFloat(k) * .pi / 4; c.fill(CGRect(x: mid.x + reach * cos(a) - 1, y: mid.y + reach * sin(a) - 1, width: 2, height: 2)) }
+            }
+        }
+    }
+    // Christmas: 25 December, by the local date.
+    static var christmas: Bool { let d = Calendar.current.dateComponents([.month, .day], from: Date()); return d.month == 12 && d.day == 25 }
+    // Santa in his sleigh, the reindeer ahead of it, flying right.
+    static func santa(_ r: CGRect) -> Piece {
+        let rows = ["..........w..........k.k.......k.k......", "........rrrr..........k.........k.......", ".......rrrrrr.........nnnnn.....nnnnn...", "......rrrrrrrr........nnnnnn..n.nnnnnn..", ".....wwwwwwwwww......nnnnnnnnn.nnnnnnnnn", ".....ssksssksss......nnnnnnnnn.nnnnnnnnn", ".....ssssssssss......nnnnnnnnn.nnnnnnnnn", ".....wwwwwwwwww.......n....n....n....n..", "....rrrrrrrrrrrr........................", ".rrrrrrrrrrrrrrrrr......................", ".rrrrrrrrrrrrrrrrr......................", "kkkkkkkkkkkkkkkkkkk.....................", ".yyyyyyyyyyyyyyyyyy....................."]
+        return pixels(rows, r, key: "santa \(r.minX)", ["w": .white, "r": .systemRed, "s": NSColor(srgbRed: 1, green: 0.8, blue: 0.65, alpha: 1), "k": .black, "n": .brown, "y": .systemYellow])
+    }
+    // The moon's age in days since a new moon (6 January 2000, 18:14 UTC) and the length of its cycle.
+    static let synodic = 29.530588853
+    static func moonAge(_ unix: Double) -> Double { let days = (unix - 947_182_440) / 86_400, a = days.truncatingRemainder(dividingBy: synodic); return a < 0 ? a + synodic : a }
+    static func moonFull(_ unix: Double) -> Bool { abs(moonAge(unix) - 14.77) <= 1 }
+    // Where the moon is painted in each theme's night sky, in tile pixels: its centre and radius. Space's is a small disc.
+    static let moons: [String: (x: Int, y: Int, r: Int)] = ["original": (17, 124, 11), "retro": (17, 52, 9), "handheld": (17, 49, 8), "library": (17, 88, 10), "neon": (17, 88, 10), "lineart": (36, 286, 18), "space": (18, 116, 4)]
+    // One pixel of a picture, from its top left.
+    static func pixel(_ img: CGImage, _ x: Int, _ y: Int) -> CGColor? {
+        var p = [UInt8](repeating: 0, count: 4)
+        return p.withUnsafeMutableBytes { b -> CGColor? in
+            guard let c = CGContext(data: b.baseAddress, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+            c.draw(img, in: CGRect(x: -x, y: y + 1 - img.height, width: img.width, height: img.height))
+            return CGColor(red: CGFloat(b[0]) / 255, green: CGFloat(b[1]) / 255, blue: CGFloat(b[2]) / 255, alpha: 1)
+        }
+    }
+    // The real phase over the painted moon: the disc is painted again, its dark part in the sky's colour, so the lit side stays the artist's colour.
+    static func moon(_ g: CGContext, _ sky: CGImage, _ id: String, _ box: CGRect, age: Double) {
+        guard let m = moons[id], let dark = pixel(sky, m.x, m.y - m.r - 3), let lit = pixel(sky, m.x, m.y) else { return }
+        let cell = box.width / CGFloat(sky.width), waxing = age < synodic / 2, cosine = cos(2 * .pi * age / synodic)
+        for j in -m.r...m.r { for i in -m.r...m.r where i * i + j * j <= m.r * m.r {
+            let edge = cosine * Double(m.r * m.r - j * j).squareRoot() // where the shadow's edge crosses this row
+            let on = waxing ? Double(i) >= edge : Double(i) <= -edge
+            g.setFillColor(on ? lit : dark)
+            g.fill(CGRect(x: box.minX + CGFloat(m.x + i) * cell, y: box.maxY - CGFloat(m.y + j + 1) * cell, width: cell, height: cell))
+        } }
+    }
+    // A face on the moon, after seven clicks on it when it is full.
+    static func moonFace(_ r: CGRect) -> Piece {
+        pixels([".......", ".k...k.", ".k...k.", ".......", "k.....k", ".kkkkk.", "......."], r, key: "moonface \(r.width)", ["k": .black])
     }
     static func duck(_ r: CGRect) -> Piece {
         let rows = ["....yyy...", "...yykyoo.", "...yyyy...", "y...yy....", "yyyyyyyy..", ".yyyyyyy..", "..yyyyy..."]

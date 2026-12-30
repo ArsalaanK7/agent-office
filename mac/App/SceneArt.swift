@@ -53,9 +53,11 @@ let SHARED = ["desk": "Front desk", "break": "Break room", "meeting": "Meeting r
             if let sky = t.prop(name) {
                 let s = size(name), k = up(m.w, s.w) // k: one sky, so that there is one moon
                 if let row = sky.cropping(to: CGRect(x: 0, y: 0, width: sky.width, height: fine)) { c.draw(row, in: box(0, 0, s.w * k, ground)) } // the sky above the tile, from its top row
+                let skyBox = box(0, ground - s.h * k, s.w * k, s.h * k)
                 c.interpolationQuality = fine > 1 ? .high : .none // only the sky is ever enlarged
-                c.draw(sky, in: box(0, ground - s.h * k, s.w * k, s.h * k))
+                c.draw(sky, in: skyBox)
                 c.interpolationQuality = .none
+                if phase == "night" { Eggs.moon(c, sky, t.id, skyBox, age: Eggs.moonAge(Date().timeIntervalSince1970)) } // the real phase, over the painted moon
             }
             tile("ground", 0, ground, m.w, gh)
             tile("earth", 0, ground + gh, m.w, high - ground - gh) // around the basement

@@ -105,7 +105,7 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
     private final class Job: @unchecked Sendable { var picture: Geometry.Picture?; let done = DispatchSemaphore(value: 0) }
 
     let store: Store
-    private let stage = CALayer(), ground = CALayer(), before = CALayer(), signs = CALayer(), people = CALayer(), tables = CALayer(), plates = CALayer(), steps = CALayer(), glow = CALayer(), ring = CALayer()
+    private let stage = CALayer(), ground = CALayer(), before = CALayer(), sparks = CALayer(), santa = CALayer(), signs = CALayer(), people = CALayer(), tables = CALayer(), plates = CALayer(), steps = CALayer(), glow = CALayer(), ring = CALayer()
     private let jobs = OperationQueue()
     private var planned: Plan?, shown: Plan?, last: Geometry.Picture?, art: Art?
     private let developer = SpriteLayer(), cat = SpriteLayer()
@@ -113,7 +113,8 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
     private var spots: [String: Spot] = [:], order: [Spot] = [], rects: [CGRect] = []
     private var hovered: Spot?, pressed: Spot?, byKey = false
     private(set) var focused: String?
-    private var selected: String?, wanted: String?, quacking = false, duckLeaves: Timer?
+    private var selected: String?, wanted: String?, quacking = false, duckLeaves: Timer?, purring = false, blueLeaves: Timer?
+    private var windows: [CGRect] = [], sparkClock: Timer?, sparkFrame = 0, santaClock: Timer?, santaWalk: Timer?, moonTaps = 0, faceUntil: Date?
     private var clock: Timer?, watching = false, paused = false
 
     init(_ store: Store) {
@@ -123,7 +124,7 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
         layerContentsRedrawPolicy = .never
         focusRingType = .none
         jobs.maxConcurrentOperationCount = 1; jobs.qualityOfService = .userInitiated
-        for l in [ground, before, signs, people, tables, plates, steps, glow, ring] { stage.addSublayer(l) }
+        for l in [ground, before, sparks, santa, signs, people, tables, plates, steps, glow, ring] { stage.addSublayer(l) }
         ground.contentsGravity = .resize; before.contentsGravity = .resize
         ring.borderWidth = 3
         setAccessibilityRole(.group); setAccessibilityLabel("Agents at work")
@@ -267,19 +268,38 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
             (x.look, x.label, x.help, x.rect, x.act) = (.button, "Developer", "Developer room. Git, terminal and tools", box.offsetBy(dx: left, dy: 0), { [store] in store.openDev() })
             here.append(x)
         } else { developer.removeFromSuperlayer() }
-        // Beside the developer, paws on the floor line, never out of the room. It is only a picture, so it takes no clicks.
+        // Beside the developer, paws on the floor line, never out of the room.
         if let p = m.props.first(where: { $0.name == "developer" }), let room = m.boxes.first(where: { $0.id == "dev" }), let sprite = Cat.sprite(store.settings.cat, fps: t.file.workers.fps, scale: s) {
             people.addSublayer(cat)
             cat.frame = CGRect(x: min((CGFloat(p.x) + CGFloat(p.w) / 2).rounded(.down) + 10, CGFloat(room.x + room.w) - 16) * s, y: (CGFloat(p.y + p.h) - 13) * s, width: sprite.size.width, height: sprite.size.height)
             cat.show(sprite, sharp: true)
+            let x = spot("cat") // a click pets it
+            (x.look, x.label, x.help, x.rect, x.act) = (.button, "Cat", "Cat", cat.frame.offsetBy(dx: left, dy: 0), { [weak self] in self?.purr() })
+            here.append(x)
         } else { cat.removeFromSuperlayer() }
+        // The windows' fireworks, on New Year's days.
+        windows = m.props.filter { $0.name == "window" }.map { CGRect(x: CGFloat($0.x) * s, y: CGFloat($0.y) * s, width: CGFloat($0.w) * s, height: CGFloat($0.h) * s) }
+        spark(backing, sharp: sharp)
+        santaTimer()
+        // The painted moon at night, where SceneArt puts the real phase (Eggs.moon). The sky tile is drawn k times its art size.
+        var moon: CGRect?
+        if store.world == "tower", store.phase == "night", let mp = Eggs.moons[t.id], let sky = t.propSize(t.phased("skyTile", "night")) {
+            let k = Geometry.up(m.w, max(1, Int(sky.width))), cell = CGFloat(k) / t.fine
+            moon = CGRect(x: CGFloat(mp.x - mp.r) * cell * s, y: (CGFloat(m.ground) - sky.height * CGFloat(k) + CGFloat(mp.y - mp.r) * cell) * s, width: CGFloat(2 * mp.r) * cell * s, height: CGFloat(2 * mp.r) * cell * s)
+        }
+        if let moon, Eggs.moonFull(Date().timeIntervalSince1970) { // a button only when it is full
+            let x = spot("moon")
+            (x.look, x.label, x.help, x.rect, x.act) = (.button, "Moon", "Moon", moon.offsetBy(dx: left, dy: 0), { [weak self] in self?.moonTapped() })
+            here.append(x)
+        }
         // The tables come last: they stand in front of the people.
         tables.show(m.tables.map { Piece(CGRect(x: CGFloat($0.x) * s, y: CGFloat($0.y) * s, width: CGFloat($0.w) * s, height: CGFloat($0.h) * s), prop: t.prop("table")) }, backing, sharp: sharp)
 
         // The rare ones (see Eggs.swift). The duck goes after the workers, so a click on it is the duck's.
         var secrets: [Piece] = []
         duckLeaves?.invalidate()
-        if let duck = Eggs.duckDesk(m.workers.filter { $0.kind == .boss }.map(\.id)), let w = m.workers.first(where: { $0.id == duck.id }) {
+        let bosses = m.workers.filter { $0.kind == .boss }.map(\.id), duckSeat = Eggs.duckDesk(bosses)
+        if let duck = duckSeat, let w = m.workers.first(where: { $0.id == duck.id }) {
             duckLeaves = Timer.scheduledTimer(withTimeInterval: duck.until.timeIntervalSinceNow, repeats: false) { [weak self] _ in MainActor.assumeIsolated { self?.show() } }
             let r = CGRect(x: CGFloat(w.x) * s, y: CGFloat(w.y + w.h) * s - 28, width: 30, height: 21)
             secrets.append(Eggs.duck(r))
@@ -292,7 +312,11 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
                 secrets.append(balloon)
             }
         }
-        let boards = m.props.filter { $0.name == "board" }, ask = Eggs.initialled(m.workers.filter { $0.kind == .boss }.map(\.id), boards.count)
+        if purring, cat.superlayer != nil { // over the cat, like the duck's balloon
+            let h = Eggs.heart(CGRect(x: cat.frame.midX - 7, y: cat.frame.minY - 14, width: 14, height: 12))
+            secrets += [h, Eggs.words("Purr", CGPoint(x: h.rect.minX, y: h.rect.minY - 2), t.bodyFont(t.rem), t.ink, back: t.panel)]
+        }
+        let boards = m.props.filter { $0.name == "board" }, ask = Eggs.initialled(bosses, boards.count)
         if let id = ask.desk, let w = m.workers.first(where: { $0.id == id }) { // the other end of the desk from the duck
             secrets.append(Eggs.mug(CGRect(x: CGFloat(w.x + w.w) * s - 34, y: CGFloat(w.y + w.h) * s - 25, width: 34, height: 18)))
         }
@@ -300,13 +324,24 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
             let b = boards[i]
             secrets.append(Eggs.words(Eggs.initials, CGPoint(x: CGFloat(b.x) * s + 8, y: CGFloat(b.y + 20) * s), .monospacedSystemFont(ofSize: 9, weight: .bold), .black))
         }
+        if let pizza = Eggs.pizzaDesk(bosses, avoid: [duckSeat?.id, ask.desk].compactMap { $0 }), let w = m.workers.first(where: { $0.id == pizza.id }) {
+            secrets.append(Eggs.pizza(CGRect(x: CGFloat(w.x) * s + 2, y: CGFloat(w.y + w.h) * s - 28, width: 30, height: 21)))
+        }
         if Eggs.sweeping, let w = m.workers.first(where: { $0.kind == .desk }) { // beside her head
             secrets.append(Eggs.minesweeper(CGRect(x: CGFloat(w.x) * s + 48, y: CGFloat(w.y) * s - 4, width: 56, height: 41)))
         }
         // Its screen is at 27, 23 of the desk's 48 by 48 picture, which stands 4 in and 3 up. Other themes draw another desk.
-        if Eggs.desktop, t.id == "original", store.world == "tower", let w = m.workers.first(where: { $0.kind == .desk }) {
-            secrets.append(Eggs.wallpaper(CGRect(x: CGFloat(w.x) * s + 31 * s, y: CGFloat(w.y + w.h) * s - 28 * s, width: 13 * s, height: 9 * s)))
+        // An agent in error puts a blue screen there for a while instead of the desktop.
+        let crash = Eggs.crash(store.agents.filter { $0.status == "error" }.map(\.id))
+        blueLeaves?.invalidate(); blueLeaves = nil
+        if t.id == "original", store.world == "tower", let w = m.workers.first(where: { $0.kind == .desk }) {
+            let screen = CGRect(x: CGFloat(w.x) * s + 31 * s, y: CGFloat(w.y + w.h) * s - 28 * s, width: 13 * s, height: 9 * s)
+            if let crash {
+                blueLeaves = Timer.scheduledTimer(withTimeInterval: crash.timeIntervalSinceNow, repeats: false) { [weak self] _ in MainActor.assumeIsolated { self?.show() } }
+                secrets.append(Eggs.bluescreen(screen))
+            } else if Eggs.desktop { secrets.append(Eggs.wallpaper(screen)) }
         }
+        if let moon, let until = faceUntil, Date() < until { secrets.append(Eggs.moonFace(moon)) }
         plates.show(atTable + secrets, backing, sharp: sharp)
 
         // What each manager is doing hangs over its head, in front of the cloud that says it thinks.
@@ -341,6 +376,49 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
         quacking = true; show()
         NSAccessibility.post(element: self, notification: .announcementRequested, userInfo: [.announcement: Self.quip])
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in self?.quacking = false; self?.show() }
+    }
+    // Petting the cat: a heart and a purr for two seconds, as the duck quacks.
+    private func purr() {
+        guard !purring else { return }
+        purring = true; show()
+        NSAccessibility.post(element: self, notification: .announcementRequested, userInfo: [.announcement: "Purr"])
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.purring = false; self?.show() }
+    }
+    // Turns the fireworks over every half second, and stops when it is no longer the date. Reduce motion keeps one still burst.
+    private func spark(_ backing: CGFloat, sharp: Bool) {
+        let on = Eggs.newYear && !windows.isEmpty
+        sparks.show(on ? Eggs.fireworks(windows, frame: sparkFrame) : [], backing, sharp: sharp)
+        guard on, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { sparkClock?.invalidate(); sparkClock = nil; return }
+        guard sparkClock == nil else { return }
+        sparkClock = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.sparkFrame += 1; self?.spark(self?.window?.backingScaleFactor ?? 2, sharp: self?.store.theme.fine == 1) } }
+    }
+    // Seven clicks on the full moon give it a face for four seconds.
+    private func moonTapped() {
+        moonTaps += 1
+        guard moonTaps == 7 else { return }
+        moonTaps = 0; faceUntil = Date() + 4; show()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in self?.show() }
+    }
+    // Santa flies once a minute on 25 December, and never with reduce motion on. The timer stops on other days.
+    private func santaTimer() {
+        guard Eggs.christmas, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { santaClock?.invalidate(); santaClock = nil; return }
+        guard santaClock == nil else { return }
+        santaClock = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] t in MainActor.assumeIsolated {
+            guard Eggs.christmas, let self else { t.invalidate(); self?.santaClock = nil; return }
+            self.fly()
+        } }
+        fly()
+    }
+    // A flight takes 14 seconds, left to right above the scene, drawn every tenth of a second. Only the sleigh's own layer is redrawn.
+    private func fly() {
+        let start = Date(), width = bounds.width, backing = window?.backingScaleFactor ?? 2
+        santaWalk?.invalidate()
+        santaWalk = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] t in MainActor.assumeIsolated {
+            guard let self else { t.invalidate(); return }
+            let f = CGFloat(Date().timeIntervalSince(start) / 14)
+            guard f < 1 else { t.invalidate(); self.santa.show([], backing, sharp: false); return }
+            self.santa.show([Eggs.santa(CGRect(x: -50 + f * (width + 50), y: 10, width: 50, height: 16))], backing, sharp: false)
+        } }
     }
     private func paint(_ m: Geometry.Picture, _ t: Theme) {
         let now = Art(theme: t.id, phase: store.phase, s: m.s, w: m.w, h: m.h, wall: m.o.wall, boxes: m.boxes, props: m.props, hill: Eggs.hillFrame(m.props.filter { $0.name == "art" }.count))
