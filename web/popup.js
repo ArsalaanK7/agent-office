@@ -18,15 +18,13 @@ export function createPopup(app) {
   const git = button('', () => app.dev.open({ agent: agent.id, tab: 'git' }));
   const remove = el('button', { type: 'button', className: 'close trash', title: 'Remove', 'aria-label': 'Remove this agent', onclick: () => app.panel.remove(agent.id) }), stop = button('Stop', () => { stopping = true; update(); sure.lastChild.focus(); });
   const rest = button('Send to break room', () => { box.focus({ preventScroll: true }); talk.run(agent.id, '', () => talk.post(agent.id, 'rest'), 'Sent to the break room.'); }, 'quiet');
-  const pins = [['desk', 'desk'], ['break', 'break room']].map(([to, room]) => {
-    const node = button('', () => { pin.open = false; box.focus({ preventScroll: true }); const next = agent.pinned === to ? '' : to; talk.run(agent.id, '', () => talk.post(agent.id, 'pin', { to: next }), next ? `Pinned to the ${room}.` : 'Unpinned.'); }, 'quiet');
-    return { to, room, node };
-  });
+  // Pins where the agent is now: the desk or the break room.
+  const room = (to) => (to === 'break' ? 'break room' : 'desk');
+  const pin = button('', () => { box.focus({ preventScroll: true }); const next = agent.pinned ? '' : agent.place; talk.run(agent.id, '', () => talk.post(agent.id, 'pin', { to: next }), next ? `Pinned to the ${room(next)}.` : 'Unpinned.'); }, 'close pin');
   // What is needed now and then, so that the window itself shows only what the agent is doing.
   const more = el('details', { className: 'pin-menu' }, el('summary', { className: 'close dots', title: 'More', 'aria-label': 'More' }), el('div', {}, rest, mode.node));
   const ways = el('details', { className: 'pin-menu up' }, el('summary', {}, 'Open in'), el('div', {}, opener.node));
-  const pin = el('details', { className: 'pin-menu' }, el('summary', { className: 'close pin' }), el('div', {}, ...pins.map((p) => p.node)));
-  for (const menu of [pin, more, ways]) {
+  for (const menu of [more, ways]) {
     menu.addEventListener('focusout', (e) => { if (!menu.contains(e.relatedTarget)) menu.open = false; });
     menu.addEventListener('click', (e) => { if (e.target.closest('button')) menu.open = false; });
   }
@@ -55,11 +53,10 @@ export function createPopup(app) {
     sync(facts, [...contextLines(a.used), usedText({ ...a.used, context: 0 }) && `Used in all: ${usedText({ ...a.used, context: 0 })}`].filter(Boolean), (l) => l.replace(/[\d.,]+[KMB]?/g, ''), () => el('li'), setText);
     // Only a manager at its desk with nothing going on, its employees included.
     const free = (x) => !isBusy(x) && !asks(x);
-    for (const p of pins) setText(p.node, a.pinned === p.to ? `Unpin from ${p.room}` : `Pin to ${p.room}`);
-    pin.hidden = !!a.parentId || a.gone;
+    pin.hidden = !!a.parentId || a.gone || !['desk', 'break'].includes(a.place);
     pin.classList.toggle('on', !!a.pinned);
-    pin.firstChild.title = a.pinned ? `Pinned to the ${pins.find((p) => p.to === a.pinned).room}` : 'Pin';
-    pin.firstChild.setAttribute('aria-label', pin.firstChild.title);
+    pin.title = a.pinned ? `Pinned to the ${room(a.pinned)}` : `Pin to the ${room(a.place)}`;
+    pin.setAttribute('aria-label', pin.title);
     rest.hidden = !!a.parentId || a.gone || !!a.pinned || a.place !== 'desk' || !free(a) || app.state.agents.some((k) => k.parentId === a.id && !free(k));
     setText(chip, a.gone ? 'Gone' : statusOf(a));
     chip.classList.toggle('hot', waits(a));
@@ -112,7 +109,7 @@ export function createPopup(app) {
       agent = app.agent(id);
       if (!agent) return;
       stopping = false;
-      context.open = more.open = pin.open = ways.open = false;
+      context.open = more.open = ways.open = false;
       box.hidden = false;
       document.body.classList.add('talking');
       act.draw(null);

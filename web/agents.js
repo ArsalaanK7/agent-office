@@ -40,6 +40,7 @@ export function createAgents(app) {
     pic.style.width = Math.max(t.workers.boss.w, t.workers.rest.w) + 'px';
     setText(who.firstChild, titleOf(a));
     who.classList.toggle('unread', app.unread(a));
+    who.classList.toggle('pinned', !!a.pinned);
     setText(state, statusOf(a));
     state.className = waits(a) ? 'hot' : '';
     setText(says, [kind === 'pin' && a.project, boss && a.provider !== boss.provider && a.label, a.ask?.text || clean(a.line)].filter(Boolean).join(', '));

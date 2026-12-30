@@ -78,13 +78,14 @@ struct Popup: View {
                 .menuStyle(.button).buttonStyle(.bare).menuIndicator(.hidden).fixedSize().help("More").accessibilityLabel("More")
         }
     }
-    private func pin(_ a: Agent) -> some View {
-        let places = [("desk", "desk"), ("break", "break room")], now = places.first { $0.0 == a.pinned }.map { "Pinned to the \($0.1)" } ?? "Pin"
-        return Menu { ForEach(places, id: \.0) { to, room in
-            let on = a.pinned == to
-            Button(on ? "Unpin from \(room)" : "Pin to \(room)") { Task { await store.run(a.id, "pin", ["to": on ? "" : to], done: on ? "Unpinned." : "Pinned to the \(room).") } }
-        } } label: { Image(systemName: a.pinned.isEmpty ? "pin" : "pin.fill").font(.system(size: 17, weight: .semibold)).frame(width: 30) }
-            .menuStyle(.button).buttonStyle(.bare).menuIndicator(.hidden).fixedSize().help(now).accessibilityLabel(now)
+    // Pins where the agent is now: the desk or the break room.
+    @ViewBuilder private func pin(_ a: Agent) -> some View {
+        if ["desk", "break"].contains(a.place) {
+            let on = !a.pinned.isEmpty, room = (on ? a.pinned : a.place) == "break" ? "break room" : "desk"
+            Button { Task { await store.run(a.id, "pin", ["to": on ? "" : a.place], done: on ? "Unpinned." : "Pinned to the \(room).") } } label: {
+                Image(systemName: on ? "pin.fill" : "pin").font(.system(size: 17, weight: .semibold)).foregroundStyle(on ? Color.yellow : Color(store.theme.ink)).frame(width: 30, height: 34)
+            }.buttonStyle(.bare).help(on ? "Pinned to the \(room)" : "Pin to the \(room)").accessibilityLabel(on ? "Pinned to the \(room)" : "Pin to the \(room)")
+        }
     }
     // Only a manager at its desk with nothing going on, its employees included.
     private func canRest(_ a: Agent) -> Bool {
