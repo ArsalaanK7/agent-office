@@ -255,6 +255,19 @@ import AppKit
         }
     }
     // Words drawn from their lower left corner.
+    // The plaque on the wall of the developer room: small and gold, near `x`, as high as it can hang. nil where nothing is free.
+    static func plaque(in wall: CGRect, near x: CGFloat, clear of: [CGRect]) -> Piece? {
+        var p = words(initials, .zero, .monospacedSystemFont(ofSize: 9, weight: .bold), NSColor(srgbRed: 0.2, green: 0.13, blue: 0.02, alpha: 1), back: NSColor(srgbRed: 0.91, green: 0.72, blue: 0.29, alpha: 1))
+        p.border = NSColor(srgbRed: 0.55, green: 0.39, blue: 0.08, alpha: 1)
+        let size = p.rect.size, xs = stride(from: wall.minX, through: wall.maxX - size.width, by: 4).sorted { abs($0 + size.width / 2 - x) < abs($1 + size.width / 2 - x) }
+        for y in stride(from: wall.minY, through: wall.maxY - size.height, by: 4) {
+            for x in xs {
+                let r = CGRect(origin: CGPoint(x: x.rounded(), y: y.rounded()), size: size)
+                if !of.contains(where: { $0.insetBy(dx: -4, dy: -4).intersects(r) }) { p.rect = r; return p }
+            }
+        }
+        return nil
+    }
     static func words(_ text: String, _ at: CGPoint, _ font: NSFont, _ colour: NSColor, back: NSColor? = nil) -> Piece {
         let size = (text as NSString).size(withAttributes: [.font: font])
         return Piece(CGRect(x: at.x, y: at.y - size.height - 4, width: size.width.rounded(.up) + 8, height: size.height.rounded(.up) + 4), back: back, key: "egg \(text) \(font.pointSize) \(colour.hash)") { c, _ in

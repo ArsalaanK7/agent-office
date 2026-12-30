@@ -17,7 +17,7 @@ struct LogBox: View {
     let text: String; var title = "", say = "", folder = ""
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            LogText(text: text, ink: store.theme.ink, back: store.theme.bg).frame(height: 300).overlay(Rectangle().stroke(Color(store.theme.muted), lineWidth: 2))
+            LogText(text: text, ink: store.theme.ink, back: store.theme.bg).containerRelativeFrame(.vertical) { high, _ in max(300, high * 0.6) }.overlay(Rectangle().stroke(Color(store.theme.muted), lineWidth: 2))
             if !say.isEmpty { Button("Send to an agent") { store.sheet = .hand(Hand(title: title, text: text.split(separator: "\n", omittingEmptySubsequences: false).suffix(200).joined(separator: "\n"), say: say, folder: folder)) }.buttonStyle(.pixel) }
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -196,7 +196,7 @@ private struct Checks: View {
             HStack(alignment: .firstTextBaseline, spacing: 18) {
                 Heading(builds.map { $0.branch.isEmpty ? "Builds" : "Builds of \($0.branch)" } ?? "Builds")
                 Spacer(minLength: 0)
-                Button("Look again") { logs = [:]; looking += 1 }.buttonStyle(.quiet)
+                LookAgain { let was = builds?.running; logs = [:]; await readBuilds(); if builds?.running == true && was != true { looking += 1 } }
             }
             if builds == nil && buildsError.isEmpty { Hint("Looking") }
             Outcome(buildsError, bad: true)
@@ -214,7 +214,7 @@ private struct Checks: View {
             if s.why.isEmpty && items.isEmpty && (!jenkins || !s.url.isEmpty) { Hint("No builds of \(branch) yet.") }
             ForEach(items) { row($0) }
             if jenkins && tests != nil {
-                if s.url.isEmpty { addressField(s.url) } else { Fold("Address of the Jenkins job", open: $addressOpen) { addressField(s.url) } }
+                Fold(s.url.isEmpty ? "Add a Jenkins job" : "Change the Jenkins job", open: $addressOpen) { addressField(s.url) }
             }
         }
     }

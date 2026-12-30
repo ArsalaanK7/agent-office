@@ -92,6 +92,13 @@ function added(root, name) {
   return { added: lines.length, diff: `diff --git a/${name} b/${name}\nnew file mode 100644\n--- /dev/null\n+++ b/${name}\n@@ -0,0 +1,${lines.length} @@\n${lines.map(l => `+${l}\n`).join('')}` };
 }
 
+// How many commits `push` would send, or null where there is nowhere to push to.
+async function unpushed(root, s) {
+  if (s.branch === '(detached)' || s.head === '(initial)' || !await look(root, ['remote', 'get-url', 'origin']).catch(() => '')) return null;
+  const there = `refs/remotes/origin/${s.branch}`, known = (await look(root, ['for-each-ref', '--format=%(refname)', there])).split('\n').includes(there);
+  return +await look(root, ['rev-list', '--count', 'HEAD', '--not', known ? there : '--remotes=origin']);
+}
+
 export async function changes(folder, wish = '') {
   const at = await where(folder);
   if (!at) throw new Problem('This folder is not a git repository, so there are no changes to show.', 409);
@@ -120,7 +127,7 @@ export async function changes(folder, wish = '') {
   let diff = '';
   for (let i = 0; i < shown.length; i += 200) diff += await look(root, ['diff', ...flags, base, '--', ...shown.slice(i, i + 200)]);
   const main = await defaultBranch(root);
-  return { branch: s.branch, base: fresh ? '' : s.head.slice(0, 8), files, diff: diff + extra, defaultBranch: main, newBranch: await newBranch(root, wish) };
+  return { branch: s.branch, base: fresh ? '' : s.head.slice(0, 8), files, diff: diff + extra, defaultBranch: main, newBranch: await newBranch(root, wish), behind: s.behind, unpushed: await unpushed(root, s) };
 }
 
 // Everything a reviewer should see, as text: the branch's own commits since it left the default branch, plus
@@ -205,7 +212,8 @@ export async function commit(folder, { files, message, branch }) {
 
 export async function push(folder, branch) {
   await checkCommits(folder, branch);
-  return git(folder, ['push', '--set-upstream', 'origin', `refs/heads/${branch}:refs/heads/${branch}`], HANDS).catch(failed('The push did not go through.'));
+  await git(folder, ['push', '--set-upstream', 'origin', `refs/heads/${branch}:refs/heads/${branch}`], HANDS).catch(failed('The push did not go through.'));
+  forget();
 }
 
 // ---- worktrees: the copies of a repository, and taking one away

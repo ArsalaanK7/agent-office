@@ -6,6 +6,7 @@ import WebKit
     static let one = Terminals()
     private(set) var web: WKWebView?
     private(set) var note = ""
+    private(set) var none = false // this folder has no terminal
     @ObservationIgnored private weak var store: Store?
     @ObservationIgnored private var home: URL?
     @ObservationIgnored private var leaving: Task<Void, Never>?
@@ -19,7 +20,7 @@ import WebKit
     func open(_ store: Store, _ place: Place, _ order: TerminalOrder = TerminalOrder()) async {
         if let id = order.show { return await front(id, store) }
         guard let api = store.api, !opening else { return }
-        opening = true; note = ""
+        opening = true; note = ""; none = false
         defer { opening = false }
         do {
             var body: [String: Any] = order.agent.map { ["agent": $0] } ?? order.folder.map { ["folder": $0] } ?? place.json
@@ -29,14 +30,16 @@ import WebKit
             await front(made.id, store)
         } catch { note = error.localizedDescription }
     }
-    // The last terminal of this folder, or a first one.
+    // The last terminal of this folder, or else of any. A new one starts only when the user asks.
     func any(_ store: Store, _ place: Place) async {
         guard let api = store.api, !opening else { return }
         note = ""
         do {
             let at = try await api.get(FolderInfo.self, "/dev" + API.query(place.json)).folder, all = try await api.get(Rows.self, "/terminals").items
             guard store.dev?.tab == "terminal", !opening else { return }
-            if let mine = all.last(where: { $0.folder == at && !$0.ended }) { await front(mine.id, store) } else { await open(store, place) }
+            let going = all.filter { !$0.ended }, mine = going.last { $0.folder == at }
+            none = mine == nil
+            if let one = mine ?? (web == nil ? going.last : nil) { await front(one.id, store) }
         } catch { note = error.localizedDescription }
     }
     private func front(_ id: String, _ store: Store) async {
@@ -117,6 +120,7 @@ struct TerminalTab: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 16) { Button("New terminal") { Task { await terminals.open(store, place) } }.buttonStyle(.go).disabled(place.folder.isEmpty);
                 if terminals.web != nil { Button("Send to an agent") { Task { let text = await terminals.words(); if text.isEmpty { empty = true } else { empty = false; store.sheet = .hand(Hand(title: "Send this from the terminal", text: text, say: "Please look at this output from my terminal and tell me what is wrong.", folder: place.folder)) } } }.buttonStyle(.pixel).help("What you selected in the terminal, or else its last lines") }
+                if terminals.none { Hint("No terminal in this folder yet.") }
                 if empty { Hint("There is nothing in the terminal yet.") }
                 Outcome(terminals.note, bad: true) }.padding(.horizontal, 20).padding(.vertical, 12)
             if let web = terminals.web { Pane(web: web).id(ObjectIdentifier(web)) } else { Spacer(minLength: 0) }

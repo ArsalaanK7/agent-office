@@ -1,11 +1,12 @@
 // The developer room: git, terminals and developer apps for one folder, over the scene.
 import SwiftUI
 
+let noFolder = "No folder to show yet. Pick one under Folder."
+
 struct FolderInfo: Decodable {
     struct Git: Decodable {
-        struct Row: Decodable, Identifiable { let path: String; @L var status: String; var id: String { path } }
         struct Commit: Decodable, Identifiable { let id: String; @L var title: String; @L var who: String; @L var at: Double }
-        @L var branch: String; @L var ahead: Int; @L var behind: Int; @L var changed: Int; var files: [Row]?; var commits: [Commit]?; @L var error: String
+        var commits: [Commit]?; @L var error: String
     }
     struct Python: Decodable { @L var version: String; @L var venv: String; @L var activate: String }
     struct Tool: Decodable, Identifiable { let id: String; @L var name: String; @L var folder: Bool; @L var installed: Bool }
@@ -26,10 +27,12 @@ extension Place { var json: [String: String] { agent.map { ["agent": $0] } ?? ["
     fileprivate var sayBad = false
     @ObservationIgnored fileprivate var last: Place?
     @ObservationIgnored private var asked = 0
+    @ObservationIgnored private var seen: [String: String] = [:]
     func look(_ api: API?, _ place: Place) async {
         asked += 1
         let mine = asked
-        info = nil; error = ""; say = ""
+        if seen != place.json { info = nil; seen = place.json } // looking again keeps what is there until the answer comes
+        error = ""; say = ""
         guard let api, !place.folder.isEmpty else { return }
         do { let got = try await api.get(FolderInfo.self, "/dev" + API.query(place.json)); if mine == asked { info = got } } catch { if mine == asked { self.error = error.localizedDescription } }
     }
@@ -37,7 +40,9 @@ extension Place { var json: [String: String] { agent.map { ["agent": $0] } ?? ["
 }
 
 struct DevRoom: View {
-    static let tabs = [(id: "git", label: "Git"), ("worktrees", "Worktrees"), ("files", "Files"), ("prs", "Pull requests"), ("checks", "Checks"), ("terminal", "Terminal"), ("servers", "Servers"), ("cluster", "Cluster"), ("summary", "Summary"), ("tools", "Tools")]
+    // The code, what runs, and the rest.
+    private static let groups: [[(id: String, label: String)]] = [[(id: "git", label: "Git"), ("worktrees", "Worktrees"), ("files", "Files"), ("prs", "Pull requests")], [("checks", "Checks"), ("terminal", "Terminal"), ("servers", "Servers"), ("cluster", "Cluster")], [("summary", "Summary"), ("tools", "Tools")]]
+    static let tabs = groups.flatMap { $0 }
     @Environment(Store.self) var store
     private struct Now: Equatable { var place: Place; var order: UUID? }
     private let desk = Desk.one, terminals = Terminals.one
@@ -46,11 +51,11 @@ struct DevRoom: View {
             let t = store.theme!, here = team(place.folder), a = store.agent(place.agent)
             VStack(spacing: 0) {
                 let title = HStack(spacing: 18) { BackButton { store.dev = nil }; Heading("Developer room", 17).fixedSize() }, picks = HStack(spacing: 18) {
-                    pick("Folder", folders(place).map { ($0, name($0, place)) }, place.folder) { store.dev = Place(folder: $0, agent: first($0), tab: place.tab) }.help(place.folder)
-                    if !here.isEmpty { pick("Whose copy", here.map { ($0.id, $0.title + ($0.git.map { ", on \($0.branch)" } ?? "")) } + [("", "The folder itself")], place.agent ?? "") { store.dev?.agent = $0.isEmpty ? nil : $0 } }
+                    if place.tab != "summary" { pick("Folder", (place.folder.isEmpty ? [("", "None yet")] : []) + folders(place).map { ($0, name($0, place)) } + [(Self.choose, "Choose a folder…")], place.folder) { $0 == Self.choose ? choose() : show($0) }.help(place.folder) } // the summary is about all repositories
+                    if !here.isEmpty && place.tab != "summary" { pick("Whose copy", here.map { ($0.id, $0.title + ($0.git.map { ", on \($0.branch)" } ?? "")) } + [("", "The folder itself")], place.agent ?? "") { store.dev?.agent = $0.isEmpty ? nil : $0 } }
                 }
                 ViewThatFits(in: .horizontal) { HStack(spacing: 18) { title; Spacer(minLength: 0); picks }; VStack(alignment: .leading, spacing: 10) { title; picks } }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.vertical, 12)
-                ViewThatFits(in: .horizontal) { tabs(10, place); tabs(5, place); tabs(4, place) }
+                ViewThatFits(in: .horizontal) { tabs([[0, 1, 2]], place); tabs([[0], [1, 2]], place); tabs([[0], [1], [2]], place) }
                 Group {
                     switch place.tab {
                     case "terminal": TerminalTab(place: place)
@@ -62,12 +67,11 @@ struct DevRoom: View {
                     case "cluster": ClusterTab(place: place)
                     case "summary": SummaryTab()
                     case "tools": ToolsTab(place: place)
-                    default: if let a, a.git != nil { ChangesView(agent: a).id(a.id) } else { FolderGit(place: place) }
+                    default: if let a, a.git != nil { ChangesView(agent: a, place: place).id(a.id) } else { FolderGit(place: place) }
                     }
                 }.frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             .foregroundStyle(Color(t.ink)).accessibilityElement(children: .contain).accessibilityLabel("Developer room")
-            .overlay(alignment: .bottomTrailing) { Plaque() }
             .onAppear {
                 terminals.stay()
                 if place.folder.isEmpty, var last = desk.last { if place.tab != "git" { last.tab = place.tab }; desk.last = last; store.dev = last } else { settle(place, new: true) } // back to where one was
@@ -85,9 +89,12 @@ struct DevRoom: View {
             .task(id: place) { if place.tab == "tools" || (place.tab == "git" && a?.git == nil) { let api = store.api; await Task { await desk.look(api, place) }.value } }
         }
     }
-    // So many to a row that every word stays whole.
-    private func tabs(_ n: Int, _ place: Place) -> some View {
-        VStack(spacing: 0) { ForEach(Array(stride(from: 0, to: Self.tabs.count, by: n)), id: \.self) { i in Tabs(tabs: Array(Self.tabs[i..<min(i + n, Self.tabs.count)]), value: place.tab) { store.dev?.tab = $0 } } }
+    // Which groups share a row, so that every word stays whole.
+    private func tabs(_ rows: [[Int]], _ place: Place) -> some View {
+        VStack(spacing: 0) { ForEach(rows, id: \.self) { row in
+            let all: [(id: String, label: String)] = row.flatMap { Self.groups[$0] }, firsts: [String] = row.dropFirst().map { Self.groups[$0][0].id }
+            Tabs(tabs: all, value: place.tab, air: 12, parts: Set(firsts)) { store.dev?.tab = $0 }
+        } }
     }
     private func pick(_ label: String, _ options: [(id: String, label: String)], _ value: String, _ act: @escaping (String) -> Void) -> some View {
         HStack(spacing: 10) { Text(label).font(reading(15)).fixedSize().accessibilityHidden(true); Drop(label: label, options: options, value: value, pick: act).frame(minWidth: 130, maxWidth: 260) }
@@ -95,11 +102,21 @@ struct DevRoom: View {
     // ---- which folder, and whose copy of it: agents often work in a worktree of their own
     private func team(_ folder: String) -> [Agent] { store.team(folder) }
     private func first(_ folder: String) -> String? { store.first(folder) }
+    private static let choose = " choose"
+    private func show(_ folder: String) { store.dev = Place(folder: folder, agent: first(folder), tab: store.dev?.tab ?? "git") }
+    private func choose() {
+        chooseFolder("Choose a folder to look at") { path in
+            guard let path, store.dev != nil else { return }
+            store.prefs["devFolders", [String]()] = Array(([path] + store.prefs["devFolders", [String]()].filter { $0 != path }).prefix(10))
+            show(path)
+        }
+    }
     private func folders(_ place: Place) -> [String] {
         var out: [String] = []
         // The Claude app's own folders, one for each chat without a project, are not places to look at.
         let used = store.agents.compactMap { $0.parentId == nil ? $0.folder : nil }.filter { !$0.contains("/Application Support/Claude/scratch-workspaces/") }
-        for f in used + (store.state?.folders ?? []) + [place.folder] where !f.isEmpty && !out.contains(f) { out.append(f) }
+        let chosen = store.prefs["devFolders", [String]()].filter { FileManager.default.fileExists(atPath: $0) }
+        for f in used + (store.state?.folders ?? []) + chosen + [place.folder] where !f.isEmpty && !out.contains(f) { out.append(f) }
         return out
     }
     private func name(_ f: String, _ place: Place) -> String { folders(place).filter { lastPart($0) == lastPart(f) }.count > 1 ? "\(lastPart(f)) (\(f))" : lastPart(f) }
@@ -112,47 +129,30 @@ struct DevRoom: View {
     }
 }
 
-// The state of a folder in which no agent works with git, to read.
+// The git page of a folder in which no agent works with git.
 private struct FolderGit: View {
     @Environment(Store.self) var store
     let place: Place
     private let desk = Desk.one
     var body: some View {
         let g = desk.info?.git, bad = desk.error.isEmpty ? g?.error ?? "" : desk.error
-        ScrollView {
-            VStack(alignment: .leading, spacing: 26) {
-                HStack(alignment: .firstTextBaseline, spacing: 18) {
-                    if bad.isEmpty { Text(says(g)).font(reading(16)).fixedSize(horizontal: false, vertical: true).textSelection(.enabled) } else { Outcome(bad, bad: true) }
-                    Spacer(minLength: 0)
-                    Button("Look again") { Task { await desk.look(store.api, place) } }.buttonStyle(.quiet)
-                }
-                if bad.isEmpty, let g, let files = g.files, !files.isEmpty {
-                    list("Changed since the last commit") {
-                        ForEach(files) { f in row { Text(f.path).font(.system(size: 13, design: .monospaced)) } right: { ["new": "New", "added": "New", "deleted": "Deleted", "conflict": "Conflict"][f.status] ?? "Changed" } }
-                        if g.changed > files.count { Hint("And \(g.changed - files.count) more.") }
-                    }
-                }
-                if bad.isEmpty, let commits = g?.commits, !commits.isEmpty { list("Last commits") { ForEach(commits) { c in row { Text(linked(c.title)).font(reading(15, .semibold)) } right: { "\(c.id), \(c.who), \(when(c.at))" } } } }
-            }.padding(20).frame(maxWidth: .infinity, alignment: .leading)
+        if let g, bad.isEmpty { ChangesView(agent: nil, place: place, commits: g.commits ?? []).id(place.json) } else {
+            HStack(alignment: .firstTextBaseline, spacing: 18) {
+                if bad.isEmpty { Hint(place.folder.isEmpty ? noFolder : desk.info != nil ? "This folder is not a git repository." : "Looking") } else { Outcome(bad, bad: true) }
+                Spacer(minLength: 0)
+                if !place.folder.isEmpty { LookAgain { await desk.look(store.api, place) } }
+            }.padding(20).frame(maxHeight: .infinity, alignment: .top)
         }
-    }
-    private func says(_ g: FolderInfo.Git?) -> String {
-        guard let g else { return place.folder.isEmpty ? "No folder to show yet. Start an agent in a folder first." : desk.info != nil ? "This folder is not a git repository." : "Looking" }
-        let far = [g.ahead > 0 ? "\(plural(g.ahead, "commit")) to push" : "", g.behind > 0 ? "\(plural(g.behind, "commit")) to pull" : ""].filter { !$0.isEmpty }.joined(separator: ", ")
-        return "\(g.branch == "(detached)" ? "Not on a branch" : "On \(g.branch)"). \(g.changed > 0 ? "\(plural(g.changed, "file")) changed" : "Nothing has changed since the last commit")\(far.isEmpty ? "" : ", \(far)")."
-    }
-    private func list<C: View>(_ title: String, @ViewBuilder _ c: () -> C) -> some View { VStack(alignment: .leading, spacing: 12) { Heading(title); LazyVStack(alignment: .leading, spacing: 6, content: c) } }
-    private func row<L: View>(@ViewBuilder _ left: () -> L, right: () -> String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 16) { left(); Spacer(minLength: 0); Text(right()).font(reading(14)).foregroundStyle(Color(store.theme.muted)) }.textSelection(.enabled).padding(.horizontal, 12).padding(.vertical, 8).background(Color(store.theme.bg))
     }
 }
 
-// Apps that open the folder, the user's own buttons, which Python the folder uses, and keeping this Mac awake.
+// Apps that open the folder, the user's own buttons, and which Python the folder uses.
 private struct ToolsTab: View {
     @Environment(Store.self) var store
     let place: Place
     private let desk = Desk.one, terminals = Terminals.one
     @State private var adding = false
+    @State private var asking = "" // the button that is about to go
     @State private var name = ""
     @State private var kind = "command"
     @State private var what = ""
@@ -168,7 +168,10 @@ private struct ToolsTab: View {
                         HStack(spacing: 8) {
                             Button(x.name) { use(x) }.buttonStyle(.pixel(.plain, wide: true)).frame(maxWidth: 300)
                             Text(linked(x.what)).font(.system(size: 13, design: .monospaced)).lineLimit(1).truncationMode(.middle).frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
-                            Button("Remove") { save(own.filter { $0.name != x.name }) }.buttonStyle(.quiet).accessibilityLabel("Remove \(x.name)")
+                            if asking == x.name {
+                                Button("Yes, remove it") { asking = ""; save(own.filter { $0.name != x.name }) }.buttonStyle(.pixel(.bad, small: true)).fixedSize()
+                                Button("Keep it") { asking = "" }.buttonStyle(.pixel(.plain, small: true)).fixedSize()
+                            } else { Button("Remove") { asking = x.name }.buttonStyle(.quiet).accessibilityLabel("Remove \(x.name)") }
                         }.padding(8).background(Color(store.theme.bg))
                     }
                     Fold("Add a button", open: $adding) {
@@ -186,7 +189,6 @@ private struct ToolsTab: View {
                         if let go = p?.activate, !go.isEmpty { Button("Open a terminal with it") { terminal("\(go)\r") }.buttonStyle(.pixel) }
                     }
                 }
-                section("Keep this Mac awake") { AwakeTool() }
                 if !gone.isEmpty { Hint("Not on this Mac: \(gone.map(\.name).joined(separator: ", ")).") }
             }.padding(20).frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -204,26 +206,5 @@ private struct ToolsTab: View {
     private func add() { save(store.settings.shortcuts + [Shortcut(kind: kind, name: name.trimmingCharacters(in: .whitespaces), what: what.trimmingCharacters(in: .whitespaces))]) { name = ""; what = "" } }
     private func save(_ list: [Shortcut], _ done: @escaping () -> Void = {}) {
         Task { do { try await store.api?.call("POST", "/settings", ["shortcuts": list.map(\.json)]); done(); desk.tell("") } catch { desk.tell(error.localizedDescription, bad: true) } }
-    }
-}
-
-private struct AwakeTool: View {
-    @Environment(Store.self) var store
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Hint("For every folder. Only while agents work, so that they can go on while you are away.")
-            awake(store.state?.awake ?? Awake(), store.settings.awake.isEmpty ? "off" : store.settings.awake)
-        }
-    }
-    private func awake(_ a: Awake, _ now: String) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Choices(label: "Keep this Mac awake", options: [Choice(id: "off", label: "No"), Choice(id: "mac", label: "With macOS"), Choice(id: "amphetamine", label: "With Amphetamine", off: a.amphetamine ? "" : "Amphetamine is not installed.")], value: now) { store.save("awake", ["awake": $0]) }
-            if now == "mac" { Hint("This Mac does not go to sleep by itself while an agent works, nor for a minute after. Its screen may turn off. Closing the lid still puts a MacBook to sleep.") }
-            if now == "amphetamine" { Hint("Agent Office starts a session in Amphetamine when an agent works and ends it a minute after. A session you started yourself is left alone. macOS asks once if Agent Office may control Amphetamine: allow it. Closing the lid still puts a MacBook to sleep, unless you allow a closed lid in Amphetamine's own settings.") }
-            if !a.amphetamine && now != "amphetamine" { Hint("Amphetamine is not installed. Get it from the App Store to use it here.") }
-            Outcome(a.why, bad: true)
-            if a.on { Hint("Awake now, \(a.by == "amphetamine" ? "with Amphetamine" : "with macOS itself").") }
-            Outcome(store, "awake")
-        }
     }
 }

@@ -23,6 +23,7 @@ private struct TreeList: View {
     @State private var trees: Worktrees?
     @State private var error = ""
     @State private var asking = "" // a path, or "all"
+    @State private var which = "" // all, "going" or "finished"
     @State private var branchToo = false
     @State private var unsaved: [String: String] = [:] // what the engine said about changed files, until the second yes
     @State private var notes: [String: String] = [:]
@@ -35,15 +36,18 @@ private struct TreeList: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 HStack(alignment: .firstTextBaseline, spacing: 18) {
-                    Text(folder.isEmpty ? "No folder to show yet. Start an agent in a folder first." : trees == nil ? (error.isEmpty ? "Looking" : "") : "Every folder with a copy of this repository. Agents make worktrees, so that they do not get in each other’s way.").font(reading(16)).fixedSize(horizontal: false, vertical: true)
+                    Text(folder.isEmpty ? noFolder : trees == nil ? (error.isEmpty ? "Looking" : "") : "Every folder with a copy of this repository. Agents make worktrees, so that they do not get in each other’s way.").font(reading(16)).fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
-                    Button("Look again") { done.text = ""; Task { await read() } }.buttonStyle(.quiet).fixedSize()
+                    LookAgain { done.text = ""; await read() }
                 }
                 Outcome(error, bad: true)
                 Outcome(done.text, bad: done.bad)
                 if !finished.isEmpty { all(finished) }
                 if items.count == 1 { Hint("There are no worktrees besides the repository’s own folder.") }
-                LazyVStack(alignment: .leading, spacing: 8) { ForEach(items) { row($0) } }
+                if !finished.isEmpty && items.count > 5 {
+                    Choices(label: "Which worktrees", options: [Choice(id: "", label: "All \(items.count)"), Choice(id: "going", label: "Not finished \(items.count - finished.count)"), Choice(id: "finished", label: "Finished \(finished.count)")], value: which) { which = $0 }
+                }
+                LazyVStack(alignment: .leading, spacing: 8) { ForEach(finished.isEmpty || items.count <= 5 || which.isEmpty ? items : items.filter { $0.finished == (which == "finished") }) { row($0) } }
             }.padding(20).frame(maxWidth: .infinity, alignment: .leading)
         }.task { await read() }
     }

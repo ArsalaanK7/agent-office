@@ -33,7 +33,7 @@ async function gitOf(folder) {
   if (!at) return null;
   const s = await status(at.root), out = s.head === '(initial)' ? '' : await look(at.root, ['log', '-10', '--no-color', '--format=%h%x1f%s%x1f%an%x1f%ct']);
   return {
-    branch: s.branch, ahead: s.ahead, behind: s.behind, changed: s.files.length, files: s.files.slice(0, 200),
+    branch: s.branch,
     commits: out.split('\n').filter(Boolean).map(l => { const [id, title, who, at] = l.split('\x1f'); return { id, title, who, at: at * 1000 }; }),
   };
 }

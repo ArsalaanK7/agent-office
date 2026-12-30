@@ -116,22 +116,19 @@ export async function about(folder) {
   // Fails when there is none.
   const old = JSON.parse(await gh(at.root, ['pr', 'view', branch, '--json', 'number,title,url,state']).catch(() => 'null'));
   if (old?.state !== 'OPEN') return { ...info, ready: true };
-  const unpushed = (await count(`refs/remotes/origin/${branch}..HEAD`)).length;
-  return { ...info, ready: true, existing: { number: old.number, title: old.title, url: old.url, unpushed } };
+  return { ...info, ready: true, existing: { number: old.number, title: old.title, url: old.url } };
 }
 
-export async function create(folder, { base, title, body, draft, pushOnly }) {
-  if (!pushOnly && (typeof title !== 'string' || !title.trim())) throw new Problem('Give the pull request a title.');
+export async function create(folder, { base, title, body, draft }) {
+  if (typeof title !== 'string' || !title.trim()) throw new Problem('Give the pull request a title.');
   const info = await about(folder);
   if (!info.ready) throw new Problem(info.why, 409);
-  if (pushOnly && !info.existing) throw new Problem('There is no open pull request for this branch yet. Create one.', 409);
   if (!info.existing) {
     if (!info.bases.includes(base)) throw new Problem('Pick the base branch from the list.');
     if (typeof body !== 'string') throw new Problem('The description is missing. Write one first.');
   }
   const { root } = await git.where(folder);
   await git.push(root, info.branch);
-  git.forget();
   if (info.existing) return { url: info.existing.url };
   const out = await gh(root, ['pr', 'create', `--base=${base}`, `--head=${info.branch}`, `--title=${title.trim()}`, '--body-file=-', ...(draft ? ['--draft'] : [])], body)
     .catch(e => { throw new Problem(`Your branch was pushed, but gh did not open the pull request.\n\n${clip(e.err || e.message, 1000)}`, 409); });

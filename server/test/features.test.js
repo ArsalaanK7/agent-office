@@ -8,6 +8,7 @@ import { after, test } from 'node:test';
 import { about as claudeAbout, chat } from '../adapters/claude.js';
 import { awayFrom, ollamaModels } from '../adapters/opencode.js';
 import { noteOf, offerOf, tierOf } from '../delegation.js';
+import { createDevRoom } from '../devroom.js';
 import * as git from '../git.js';
 import { createHistory, pageOf } from '../history.js';
 import { createIndex, MINUTE, page } from '../lib.js';
@@ -230,6 +231,26 @@ test('git: changes, worktrees, and a normal commit on a new branch', async () =>
   assert.equal(run(work, 'status', '--porcelain').trim(), '?? blob.bin');
 });
 
+test('the git page of a folder without an agent: changes, commit, push', async () => {
+  const { dir, work } = repo(), bare = path.join(dir, 'bare.git'), never = () => assert.fail('no agent is asked');
+  const room = createDevRoom({ at: b => b.folder, project: () => ({}), start: never, message: never, changed: () => {}, file: path.join(dir, 'answers.json') }), at = { folder: work };
+  assert.equal((await room.get('changes', at)).unpushed, null, 'nowhere to push to');
+  execFileSync('git', ['init', '-q', '--bare', bare]);
+  run(work, 'remote', 'add', 'origin', bare);
+  put(path.join(work, 'b.txt'), 'b\n');
+  await room.act('commit', { ...at, files: ['b.txt'], message: 'Add b' });
+  let c = await room.get('changes', at);
+  assert.deepEqual([c.files, c.unpushed, c.behind], [[], 2, 0]);
+  await room.act('push', at);
+  assert.equal((await room.get('changes', at)).unpushed, 0);
+  assert.equal(run(bare, 'rev-parse', 'main'), run(work, 'rev-parse', 'main'));
+  run(work, 'switch', '-qc', 'side');
+  assert.equal((await room.get('changes', at)).unpushed, 0, 'a new branch without commits of its own');
+  run(work, 'switch', '-q', '--detach');
+  await assert.rejects(room.act('push', at), /not on a branch/);
+  assert.match((await room.get('pull', at)).why, /not on GitHub/);
+});
+
 test('git: a secret stops a commit and a push, and is never repeated', async () => {
   const { dir, work } = repo(), bare = path.join(dir, 'bare.git'), aws = 'AKIA' + 'Q7ZXW2M4N8R5T1VB', token = 'ghp_' + 'a1B2c3D4e5'.repeat(4);
   execFileSync('git', ['init', '-q', '--bare', bare]);
@@ -296,7 +317,6 @@ test('pull requests: pushed and opened through a stand-in gh, only when asked', 
     assert.deepEqual([info.ready, info.base, info.title, info.existing], [true, 'main', 'Add b', null]);
     assert.match(info.body, /## Changes\n\n- Add b/);
     await assert.rejects(pulls.create(work, {}), /title/);
-    await assert.rejects(pulls.create(work, { pushOnly: true }), /no open pull request/);
     assert.equal(execFileSync('git', ['-C', bare, 'branch'], { encoding: 'utf8' }), '', 'nothing pushed yet');
     const r = await pulls.create(work, { base: 'main', title: '--web; `x`', body: 'Body $(x)', draft: true });
     assert.equal(r.url, 'https://github.com/o/r/pull/7');
@@ -304,7 +324,7 @@ test('pull requests: pushed and opened through a stand-in gh, only when asked', 
     assert.match(fs.readFileSync(log, 'utf8'), /pr create --base=main --head=add-thing --title=--web; `x` --body-file=- --draft/);
     assert.match(execFileSync('git', ['-C', bare, 'branch'], { encoding: 'utf8' }), /add-thing/);
     assert.equal((await pulls.about(work)).existing.number, 7);
-    assert.equal((await pulls.create(work, { pushOnly: true })).url, r.url);
+    assert.equal((await pulls.create(work, { base: 'main', title: 'Again', body: '' })).url, r.url, 'the one that is open');
   } finally { process.env.PATH = path0; }
 });
 

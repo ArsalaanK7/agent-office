@@ -44,12 +44,15 @@ struct FolderPicker: View {
             Hint(note)
         }
     }
-    // The window's own folder panel: choosing there is itself the permission.
     private func choose() {
         guard !asking else { return }
         asking = true
-        let p = NSOpenPanel()
-        (p.canChooseFiles, p.canChooseDirectories, p.canCreateDirectories, p.prompt, p.message) = (false, true, true, "Choose", "Choose a folder for the new agent")
-        p.begin { r in asking = false; if r == .OK, let url = p.url { pick(.path(url.path)) } }
+        chooseFolder("Choose a folder for the new agent") { asking = false; if let path = $0 { pick(.path(path)) } }
     }
+}
+// The window's own folder panel: choosing there is itself the permission. nil when cancelled.
+@MainActor func chooseFolder(_ message: String, _ done: @escaping (String?) -> Void) {
+    let p = NSOpenPanel()
+    (p.canChooseFiles, p.canChooseDirectories, p.canCreateDirectories, p.prompt, p.message) = (false, true, true, "Choose", message)
+    p.begin { r in done(r == .OK ? p.url?.path : nil) }
 }

@@ -28,7 +28,7 @@ struct ServersTab: View {
                     Text(items == nil ? (error.isEmpty ? "Looking" : "") : "Programs on this Mac that wait for connections").font(reading(16))
                     Spacer(minLength: 0)
                     if !all.isEmpty { Button("Ask an agent") { ask(here + yours + (others || here.isEmpty && yours.isEmpty ? rest : [])) }.buttonStyle(.quiet).help("Ask about all the programs shown here") }
-                    Button("Look again") { Task { await read() } }.buttonStyle(.quiet)
+                    LookAgain { await read() }
                 }
                 Outcome(error, bad: true)
                 if items != nil {

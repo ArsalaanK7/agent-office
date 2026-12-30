@@ -53,12 +53,12 @@ To use it on another Mac, copy this folder there. Your settings stay on each Mac
 
 The room in the office (the basement in the tower), or **Developer room** at the top:
 
-- **Git**: changes, commit and pull request for the folder, in the copy (worktree) of the agent you pick. In one column or side by side.
+- **Git**: changes, commit, push and pull request for the folder, or for the copy (worktree) of the agent you pick. In one column or side by side. **Choose a folder** under Folder opens one that no agent has used.
 - **Worktrees**: every copy of the repository, its branch, who works there, and what is only there: changed files, commits not in the default branch, commits not pushed. **Remove** moves the folder to the Trash and has git forget it; the branch stays unless you tick it. Agent Office refuses while an agent is at work there, when it is locked, or when commits would be lost, and asks twice when files have changed. **Remove all finished** takes those with nothing left in them. A pull request that was squashed still counts as "not in main".
 - **Files**: a simple editor with a file tree, search, colours and a comparison with the last commit. It never saves over a file that an agent changed in the meantime without asking you.
 - **Pull requests**: the open ones on GitHub, those that wait for your review first. Pick lines to comment on them or to ask an agent about them, or ask about the whole pull request; you choose which model answers. Comments stay on this Mac until you press **Send review**.
 - **Checks**: the project's test command, and the builds of GitHub Actions and Jenkins for the branch, with the log of a failed one.
-- **Terminal**: real shells in tabs. They keep running while the room is closed and end when Agent Office quits. Shift+Escape leaves the terminal with the keyboard. **Send to an agent** hands what you selected, or the last lines, to the agent or model you pick.
+- **Terminal**: real shells in tabs, started when you press **New terminal**. They keep running while the room is closed and end when Agent Office quits. Shift+Escape leaves the terminal with the keyboard. **Send to an agent** hands what you selected, or the last lines, to the agent or model you pick.
 - **Servers**: which program listens on which port, whose project it belongs to and where it was started, with a button to stop it. **Ask** hands one of them, and **Ask an agent** all that are shown, to the agent or model you pick.
 - **Cluster**: what runs for the project in a Kubernetes namespace (through `kubectl`) or an Azure Container Apps environment (through `az`), with logs. It only looks; nothing here changes a cluster.
 - **Summary**: what you did on GitHub today, yesterday or in the last 7 days, in all your repositories: pull requests opened, merged, closed and reviewed, and pushes with their commits. It is made when you press **Make summary**, through your own `gh`, by fixed rules and without a model. **Copy** it, or press **Send to an agent** and then **Send** to have one do something with it; only that uses a model.
@@ -116,7 +116,7 @@ Scheduled tasks are listed above the form, with **Start now**, **Edit** and **Re
 
 ## Keep this Mac awake
 
-The cup button in the top bar, or Developer room > Tools, can keep this Mac from going to sleep by itself while an agent works, and for a minute after:
+The cup button in the top bar, or Settings > Tools, can keep this Mac from going to sleep by itself while an agent works, and for a minute after:
 
 - **With macOS** uses the Mac's own `caffeinate`. Closing the lid still puts a MacBook to sleep.
 - **With Amphetamine** starts a session in the Amphetamine app (App Store) when none is on, and ends that one only. If you replace it by hand with one just like it, it cannot tell the two apart. macOS asks once if Agent Office may control Amphetamine. Until you allow it, macOS itself keeps the Mac awake. A closed lid is allowed only if you set that up in Amphetamine.

@@ -28,6 +28,7 @@ private struct Where: View {
     @State private var error = ""
     @State private var look = 0
     @State private var changing = false
+    @State private var forgetting = false
     @State private var logs: [String: PodLog] = [:]
     // What is being picked.
     @State private var kind = "kubernetes"
@@ -125,9 +126,16 @@ private struct Where: View {
         HStack(alignment: .firstTextBaseline, spacing: 18) {
             Text(kube ? "Cluster \(set.context ?? ""), namespace \(set.namespace ?? "")" : "Azure environment \(set.environment ?? ""), resource group \(set.group ?? "")").font(reading(16, .semibold)).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
-            Button("Look again") { look += 1 }.buttonStyle(.quiet)
+            LookAgain { await read(set) }
             Button("Change") { changing = true }.buttonStyle(.quiet)
-            Button("Forget it") { keep(NSNull()) }.buttonStyle(.quiet)
+            Button("Forget it") { forgetting = true }.buttonStyle(.quiet).disabled(forgetting)
+        }
+        if forgetting {
+            HStack(spacing: 10) {
+                Text("Forget where \(lastPart(project)) runs? The cluster itself is not touched.").font(reading(15)).fixedSize(horizontal: false, vertical: true)
+                Button("Yes, forget it") { forgetting = false; keep(NSNull()) }.buttonStyle(.pixel(.bad, small: true))
+                Button("Keep it") { forgetting = false }.buttonStyle(.pixel(.plain, small: true))
+            }
         }
         Outcome(store, "cluster")
         Outcome(error, bad: true)

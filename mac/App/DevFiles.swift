@@ -215,7 +215,7 @@ struct FilesTab: View {
     let place: Place
     @FocusState private var naming: Bool
     var body: some View {
-        if place.folder.isEmpty { Hint("No folder to show yet. Start an agent in a folder first.").padding(20).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading) } else {
+        if place.folder.isEmpty { Hint(noFolder).padding(20).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading) } else {
             let s = Shelf.of(place), t = store.theme!
             GeometryReader { g in
                 let hidden = s.hidden ?? (g.size.width < 600)
@@ -241,7 +241,7 @@ struct FilesTab: View {
             LineField(label: "Search files", placeholder: "Search files", text: $s.query) { if let p = s.found.first { s.open(p) } }.padding(.horizontal, 10).padding(.top, 10)
             HStack(spacing: 14) {
                 Button("New file") { s.naming = true }.buttonStyle(.quiet)
-                Button("Look again") { Task { await s.load(store.api, place) } }.buttonStyle(.quiet)
+                LookAgain { await s.load(store.api, place) }
             }.padding(.horizontal, 10)
             if s.naming {
                 VStack(alignment: .leading, spacing: 8) {

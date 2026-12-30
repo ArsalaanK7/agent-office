@@ -395,6 +395,17 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
             }
         }
         if let moon, let until = faceUntil, Date() < until { secrets.append(Eggs.moonFace(moon)) }
+        if let room = m.boxes.first(where: { $0.id == "dev" }), let sign = m.signs.first(where: { $0.kind == .room && $0.id == "dev" }) {
+            func points(_ x: Int, _ y: Int, _ w: Int, _ h: Int) -> CGRect { CGRect(x: CGFloat(x) * s, y: CGFloat(y) * s, width: CGFloat(w) * s, height: CGFloat(h) * s) }
+            let box = points(room.x, room.y, room.w, room.h), under = CGFloat(sign.y + sign.h) * s + (plan.tower ? 18 : 6), wall = CGRect(x: box.minX + 8, y: under, width: box.width - 16, height: (box.maxY - under) * 0.6) // not down on the floor
+            let things = m.props.map { points($0.x, $0.y, $0.w, $0.h) }.filter(box.intersects) + (cat.superlayer == nil ? [] : [cat.frame])
+            if let p = Eggs.plaque(in: wall, near: m.props.first { $0.name == "developer" }.map { points($0.x, $0.y, $0.w, $0.h).midX } ?? box.midX, clear: things) {
+                secrets.append(p)
+                let x = spot("plaque")
+                (x.look, x.label, x.help, x.rect, x.act) = (.button, Eggs.maker, Eggs.maker, p.rect.offsetBy(dx: left, dy: 0), { [store] in store.openDev() })
+                here.append(x)
+            }
+        }
         plates.show(atTable + secrets, backing, sharp: sharp)
 
         // What each manager is doing hangs over its head, in front of the cloud that says it thinks.

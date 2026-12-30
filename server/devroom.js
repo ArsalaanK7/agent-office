@@ -8,6 +8,7 @@ import * as editor from './files.js';
 import * as git from './git.js';
 import { clip, isDir, Problem, readJson, writePrivate } from './lib.js';
 import { listening, stopPort } from './ports.js';
+import { about, create } from './pr.js';
 import * as pulls from './prs.js';
 import { summary } from './summary.js';
 import { askFor, commandIn, createTests, detect } from './tests.js';
@@ -36,6 +37,9 @@ export function createDevRoom({ at, project, start, message, turnOver, shells, c
   }
 
   const get = {
+    // The git page of a folder. An agent's own goes through the agent, which can fill in a pull request.
+    changes: async p => git.changes(p.root),
+    pull: async p => { const { commits, ...info } = await about(p.root); return info; },
     ports: async () => ({ items: await listening({ shells: shells() }) }),
     summary: async (p, q) => summary(q.days),
     worktrees: async p => git.worktrees(p.root, people),
@@ -58,6 +62,15 @@ export function createDevRoom({ at, project, start, message, turnOver, shells, c
     podlog: async (p, q) => clusters.logs(project(p.main).cluster, q),
   };
   const act = {
+    commit: async (p, b) => { const r = await git.commit(p.root, b); changed(); return r; },
+    pull: async (p, b) => { const r = await create(p.root, b); changed(); return r; },
+    push: async p => {
+      const branch = await branchOf(p);
+      if (!branch || branch === '(detached)') throw new Problem('You are not on a branch, so there is nothing to push.', 409);
+      await git.push(p.root, branch);
+      changed();
+      return { ok: true };
+    },
     stopport: async (p, b) => stopPort(b, { shells: shells() }),
     dropworktree: async (p, b) => git.dropWorktree(p.root, b, { people, trash }),
     save: async (p, b) => editor.write(p.root, b),

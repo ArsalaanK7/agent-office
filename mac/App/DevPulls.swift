@@ -63,11 +63,11 @@ struct PullsTab: View {
             LazyVStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .firstTextBaseline) {
                     Heading("Open pull requests"); Spacer()
-                    Button("Look again") { Task { await desk.load(store.api, place) } }.buttonStyle(.quiet)
+                    LookAgain { await desk.load(store.api, place) }
                 }
-                if place.folder.isEmpty { Hint("No folder to show yet. Start an agent in a folder first.") }
+                if place.folder.isEmpty { Hint(noFolder) }
                 else if !desk.error.isEmpty { Outcome(desk.error, bad: true) }
-                else if desk.looking { Hint("Looking") }
+                else if desk.items == nil && desk.looking { Hint("Looking") }
                 else if desk.items?.isEmpty == true { Hint("No pull request is open here.") }
                 ForEach(desk.items ?? [], id: \.number) { p in row(p, desk) }
             }.padding(20)
@@ -113,9 +113,9 @@ private struct PullView: View {
                         Button("Back to the list") { desk.error = ""; desk.open = nil }.buttonStyle(.pixel).fixedSize()
                         Spacer()
                         if let p { WebLink(label: "Open on GitHub", url: p.url) }
-                        Button("Look again") { Task { await desk.load(store.api, place) } }.buttonStyle(.quiet)
+                        LookAgain { await desk.load(store.api, place) }
                     }
-                    if !desk.error.isEmpty { Outcome(desk.error, bad: true).padding(.top, 10) } else if desk.looking { Hint("Looking").padding(.top, 10) }
+                    if !desk.error.isEmpty { Outcome(desk.error, bad: true).padding(.top, 10) } else if p == nil && desk.looking { Hint("Looking").padding(.top, 10) }
                     if let p { about(p, notes); changes(p, notes) }
                 }.padding(20)
             }

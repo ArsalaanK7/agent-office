@@ -63,6 +63,14 @@ extension ButtonStyle where Self == Pixel {
     static var bare: Pixel { Pixel(look: .bare) }
     static func pixel(_ look: Pixel.Look, small: Bool = false, wide: Bool = false) -> Pixel { Pixel(look: look, small: small, wide: wide) }
 }
+// Reads a page again, and says so for as long as that takes, at least long enough to be seen.
+struct LookAgain: View {
+    let act: () async -> Void
+    @State private var busy = false
+    var body: some View {
+        Button(busy ? "Looking" : "Look again") { busy = true; Task { async let seen: ()? = Task.sleep(for: .milliseconds(400)); await act(); _ = try? await seen; busy = false } }.buttonStyle(.quiet).disabled(busy).fixedSize()
+    }
+}
 // A picture button. `label` is what it is called, and shows as its help.
 struct IconButton: View { let symbol: String, label: String; let act: () -> Void; var body: some View { Button(action: act) { Image(systemName: symbol).font(.system(size: 17, weight: .semibold)).frame(width: 30) }.buttonStyle(.bare).help(label).accessibilityLabel(label) } }
 

@@ -1,30 +1,29 @@
-// Git in the developer room: what an agent changed, file by file, and the way from there to a commit and a pull request; or the state of a folder, to read.
+// Git in the developer room: what changed in an agent's copy or a folder, file by file, and the way from there to a commit, a push and a pull request.
 import AppKit
 import SwiftUI
 
 struct Changed: Decodable, Equatable, Identifiable { let path: String; @L var status: String; @L var added: Int; @L var removed: Int; @L var note: String; var id: String { path } }
-private struct ChangesData: Decodable { @L var branch: String; @L var files: [Changed]; @L var diff: String; var defaultBranch: String?; @L var newBranch: String }
+private struct ChangesData: Decodable { @L var branch: String; @L var files: [Changed]; @L var diff: String; var defaultBranch: String?; @L var newBranch: String; @L var behind: Int; var unpushed: Int? } // unpushed: nil when there is nowhere to push to
 struct Template: Decodable, Equatable { @L var name: String; @L var body: String }
 private struct Pull: Decodable {
-    struct There: Decodable { @L var number: Int; @L var title: String; @L var url: String; @L var unpushed: Int }
+    struct There: Decodable { @L var number: Int; @L var title: String; @L var url: String }
     struct Fill: Decodable { @L var status: String; @L var title: String; @L var body: String }
     @L var ready: Bool; @L var why: String; @L var base: String; @L var bases: [String]; @L var title: String; @L var body: String; @L var templates: [Template]; var existing: There?; var fill: Fill?
 }
 
-// Everything the user typed or picked for one agent, and what the engine said last. What was typed stays when they look elsewhere; what was read is let go.
+// Everything the user typed or picked for one agent or folder, and what the engine said last. What was typed stays when they look elsewhere; what was read is let go.
 @MainActor @Observable final class Changes {
     private static var kept: [String: Changes] = [:]
-    static func of(_ id: String) -> Changes { let c = kept[id] ?? Changes(id); kept[id] = c; return c }
+    static func of(_ place: Place) -> Changes { let id = place.agent ?? "folder \(place.folder)", c = kept[id] ?? Changes(place); kept[id] = c; return c }
     static func rest() { for c in kept.values { c.data = nil; c.lines = [:]; c.shown = [:]; c.readAt = .distantPast } }
     struct Offer { var title: String?; var body: String; var template: Int?; var say: String }
-    let id: String
-    init(_ id: String) { self.id = id }
+    let place: Place // without an agent: the folder itself
+    init(_ place: Place) { self.place = place }
 
     fileprivate var data: ChangesData?
     var lines: [String: [DiffLine]] = [:]
     @ObservationIgnored var shown: [String: DiffText] = [:] // files that are open, laid out
     var error = ""
-    var looking = false
     var off: Set<String> = []        // files that are not ticked
     var open: Bool?                  // all of them, or none; nil: open while there are few
     var opened: [String: Bool] = [:]
@@ -35,6 +34,8 @@ private struct Pull: Decodable {
     var committing = false
     var commitNote = ""
     var commitBad = false
+    var pushing = false
+    var pushNote = (text: "", bad: false)
     fileprivate var pull: Pull?
     var title: String?
     var text = ""
@@ -51,20 +52,21 @@ private struct Pull: Decodable {
     @ObservationIgnored private var pulling = false
     @ObservationIgnored var readAt = Date.distantPast
 
-    private func path(_ what: String) -> String { "/agents/\(API.part(id))/\(what)" }
+    private func path(_ what: String) -> String { place.agent.map { "/agents/\(API.part($0))/\(what)" } ?? "/dev/\(what == "pr" ? "pull" : what)" }
+    private func read<T: Decodable>(_ type: T.Type, _ api: API, _ what: String) async throws -> T { try await api.get(type, path(what) + (place.agent == nil ? API.query(place.json) : "")) }
+    private func send(_ api: API, _ what: String, _ body: [String: Any]) async throws { try await api.call("POST", path(what), place.agent == nil ? body.merging(place.json) { a, _ in a } : body) }
     func isOpen(_ f: Changed) -> Bool { opened[f.path] ?? open ?? ((data?.files.count ?? 0) <= 6) }
     var allOpen: Bool { data?.files.allSatisfy(isOpen) ?? false }
     var picked: [String] { data?.files.map(\.path).filter { !off.contains($0) } ?? [] }
-    func load(_ api: API?, byHand: Bool = false) async {
+    func load(_ api: API?) async {
         guard let api, !loading else { return }
         loading = true
-        if byHand { error = ""; looking = true }
         do {
-            let now = try await api.get(ChangesData.self, path("changes"))
+            let now = try await read(ChangesData.self, api, "changes")
             if now.diff != data?.diff { let text = now.diff; lines = await Task.detached { diffs(text) }.value; shown = [:] }
             data = now; error = ""
         } catch { self.error = error.localizedDescription }
-        loading = false; looking = false; readAt = Date()
+        loading = false; readAt = Date()
     }
     func commit(_ api: API?) async {
         guard let api, let data, !committing else { return }
@@ -76,7 +78,7 @@ private struct Pull: Decodable {
         var body: [String: Any] = ["files": picked, "message": words]
         if own { body["branch"] = name }
         do {
-            try await api.call("POST", path("commit"), body)
+            try await send(api, "commit", body)
             message = ""; branch = nil; off = []
             tell("Committed.")
             await load(api)
@@ -95,7 +97,7 @@ private struct Pull: Decodable {
         guard let api, !pulling else { return }
         pulling = true
         do {
-            let now = try await api.get(Pull.self, path("pr")), waited = pull?.fill?.status == "waiting", who = who ?? "It"
+            let now = try await read(Pull.self, api, "pr"), waited = pull?.fill?.status == "waiting", who = who ?? "It"
             if title == nil { put(Offer(title: now.title, body: now.body, template: 0, say: "")) }
             pull = now
             if base.isEmpty { base = now.base }
@@ -112,15 +114,24 @@ private struct Pull: Decodable {
         pull?.fill = Pull.Fill(status: "waiting", title: "", body: "")
         do { try await api.call("POST", path("pr/fill"), ["template": t.indices.contains(template) ? t[template].name : ""]); await loadPull(api, who) } catch { pull?.fill = nil; pullError = error.localizedDescription }
     }
-    func openPull(_ api: API?, pushOnly: Bool = false) async {
+    func push(_ api: API?) async {
+        guard let api, !pushing else { return }
+        pushing = true; pushNote = ("Pushing", false)
+        do { try await api.call("POST", "/dev/push", place.json); pushNote = ("Pushed.", false) } catch { pushNote = (error.localizedDescription, true) }
+        await load(api)
+        if pull != nil { await loadPull(api, nil) }
+        pushing = false
+    }
+    func openPull(_ api: API?) async {
         guard let api, !opening else { return }
         let t = (title ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        if !pushOnly && t.isEmpty { pullError = "Give it a title first."; return }
-        opening = true; pullError = ""; said = pushOnly ? "Pushing" : "Pushing, then opening the pull request"
+        if t.isEmpty { pullError = "Give it a title first."; return }
+        opening = true; pullError = ""; said = "Pushing, then opening the pull request"
         do {
-            try await api.call("POST", path("pr"), pushOnly ? ["pushOnly": true] : ["base": base, "title": t, "body": text, "draft": draft])
-            said = pushOnly ? "Pushed." : "The pull request is open."
+            try await send(api, "pr", ["base": base, "title": t, "body": text, "draft": draft])
+            said = "The pull request is open."
             opening = false
+            await load(api)
             await loadPull(api, nil)
         } catch { said = ""; pullError = error.localizedDescription }
         opening = false
@@ -129,14 +140,15 @@ private struct Pull: Decodable {
 
 struct ChangesView: View {
     @Environment(Store.self) var store
-    let agent: Agent
+    let agent: Agent?, place: Place
+    var commits: [FolderInfo.Git.Commit] = []
     @FocusState private var words: Bool
     @FocusState private var titled: Bool
     @FocusState private var body_: Bool
     @State private var chosen: Bool?
     private var sides: Bool { chosen ?? store.prefs["sides", false] }
     var body: some View {
-        let s = Changes.of(agent.id), t = store.theme!
+        let s = Changes.of(Place(folder: place.folder, agent: agent?.id)), t = store.theme!
         GeometryReader { g in
             if g.size.width > 760 {
                 HStack(spacing: 0) {
@@ -147,14 +159,14 @@ struct ChangesView: View {
             } else { ScrollView { VStack(alignment: .leading, spacing: 20) { files(s); Color(t.panel2).frame(height: 2); steps(s) }.padding(EdgeInsets(top: 16, leading: 20, bottom: 20, trailing: 20)) } }
         }
         // Read again when the agent has done something, at most every few seconds.
-        .task(id: agent.updatedAt) {
+        .task(id: agent?.updatedAt) {
             let early = 4 - Date().timeIntervalSince(s.readAt)
             if early > 0 { try? await Task.sleep(for: .seconds(early)) }
             if !Task.isCancelled { let api = store.api; Task { await s.load(api) } }
         }
         .task(id: s.isWaiting) {
-            if s.pull == nil { let api = store.api; Task { await s.loadPull(api, agent.title) } }
-            while s.isWaiting, (try? await Task.sleep(for: .seconds(2.5))) != nil { let api = store.api, who = agent.title; await Task { await s.loadPull(api, who) }.value }
+            if s.pull == nil { let api = store.api; Task { await s.loadPull(api, agent?.title) } }
+            while s.isWaiting, (try? await Task.sleep(for: .seconds(2.5))) != nil { let api = store.api, who = agent?.title; await Task { await s.loadPull(api, who) }.value }
         }
     }
 
@@ -166,11 +178,19 @@ struct ChangesView: View {
                 if let d { Text(d.files.isEmpty ? "Nothing has changed on \(d.branch) since the last commit." : "\(plural(d.files.count, "file")) changed on \(d.branch) since the last commit").font(reading(16)).fixedSize(horizontal: false, vertical: true) } else if s.error.isEmpty { Text("Looking at the changes").font(reading(16)) }
                 Spacer(minLength: 0)
                 if d?.files.isEmpty == false { Button(s.allOpen ? "Close all" : "Open all") { s.open = !s.allOpen; s.opened = [:] }.buttonStyle(.quiet).fixedSize() }
-                Button("Look again") { Task { await s.load(store.api, byHand: true) } }.buttonStyle(.quiet).fixedSize()
+                LookAgain { await s.load(store.api) }
             }
-            Outcome(s.looking ? "Looking" : s.error, bad: !s.looking)
+            if let d, d.behind > 0 { Hint("\(plural(d.behind, "commit")) on the remote \(d.behind == 1 ? "is" : "are") not here yet. Pull in a terminal.") }
+            Outcome(s.error, bad: true)
             if d?.files.isEmpty == false { Choices(label: "How to show changes", options: [Choice(id: "one", label: "One column"), Choice(id: "sides", label: "Side by side")], value: sides ? "sides" : "one") { chosen = $0 == "sides"; store.prefs["sides", false] = $0 == "sides" } }
             ForEach(d?.files ?? []) { f in file(f, s, t) }
+            if !commits.isEmpty {
+                Heading("Last commits").padding(.top, 18)
+                ForEach(commits) { c in
+                    HStack(alignment: .firstTextBaseline, spacing: 16) { Text(linked(c.title)).font(reading(15, .semibold)); Spacer(minLength: 0); Text("\(c.id), \(c.who), \(when(c.at))").font(reading(14)).foregroundStyle(Color(t.muted)) }
+                        .textSelection(.enabled).padding(.horizontal, 12).padding(.vertical, 8).background(Color(t.bg))
+                }
+            }
         }
     }
     private func file(_ f: Changed, _ s: Changes, _ t: Theme) -> some View {
@@ -215,12 +235,13 @@ struct ChangesView: View {
     private func steps(_ s: Changes) -> some View {
         VStack(alignment: .leading, spacing: 26) {
             if s.data?.files.isEmpty == false || !s.commitNote.isEmpty { commit(s) }
+            if (s.data?.unpushed ?? 0) > 0 || !s.pushNote.text.isEmpty { push(s) }
             if s.pull != nil || !s.pullError.isEmpty { pull(s) }
-            VStack(alignment: .leading, spacing: 12) {
+            if let agent { VStack(alignment: .leading, spacing: 12) {
                 Heading("Review")
                 ReviewCard(agent: agent)
                 if store.canReview(agent) { Button("Start a review") { store.sheet = .review(agent.id) }.buttonStyle(.pixel) }
-            }
+            } }
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
     private func commit(_ s: Changes) -> some View {
@@ -234,10 +255,21 @@ struct ChangesView: View {
                     Check(label: "You are on \(d.branch). Put this on a new branch", on: s.fresh) { s.fresh = $0 }
                     if s.fresh { LineField(label: "Name of the new branch", text: Binding(get: { s.branch ?? d.newBranch }, set: { s.branch = $0 })) }
                 }
-                Button(on == all ? "Commit \(plural(on, "file"))" : "Commit \(on) of \(plural(all, "file"))") { if s.message.isEmpty { words = true }; Task { await s.commit(store.api) } }.buttonStyle(.go).disabled(on == 0 || s.committing)
-                if agent.isBusy { Hint("\(agent.title) is still working, so more may change.") }
+                Button(on == all ? "Commit \(plural(on, "file"))" : "Commit \(on) of \(plural(all, "file"))") { if s.message.isEmpty { words = true }; Task { await s.commit(store.api); if agent == nil { await Desk.one.look(store.api, place) } } }.buttonStyle(.go).disabled(on == 0 || s.committing)
+                if let agent, agent.isBusy { Hint("\(agent.title) is still working, so more may change.") }
             }
             Outcome(s.commitNote, bad: s.commitBad)
+        }
+    }
+    private func push(_ s: Changes) -> some View {
+        let n = s.data?.unpushed ?? 0, branch = s.data?.branch ?? ""
+        return VStack(alignment: .leading, spacing: 12) {
+            Heading("Push")
+            if n > 0 {
+                Button("Push \(plural(n, "commit"))") { Task { await s.push(store.api) } }.buttonStyle(.pixel).disabled(s.pushing || s.opening)
+                Hint(branch == s.data?.defaultBranch ? "This goes straight to \(branch) on the remote." : "This sends \(branch) to the remote, without a pull request.")
+            }
+            Outcome(s.pushNote.text, bad: s.pushNote.bad)
         }
     }
     @ViewBuilder private func pull(_ s: Changes) -> some View {
@@ -246,7 +278,6 @@ struct ChangesView: View {
             Heading("Pull request")
             if let there {
                 if there.url.hasPrefix("https://"), let url = URL(string: there.url) { Link(destination: url) { Text("#\(there.number) \(there.title)").font(reading(16)).underline().multilineTextAlignment(.leading) }.foregroundStyle(Color(store.theme.ink)) } else { Text("#\(there.number) \(there.title)").font(reading(16)) }
-                if there.unpushed > 0 { Button("Push \(plural(there.unpushed, "new commit"))") { Task { await s.openPull(store.api, pushOnly: true) } }.buttonStyle(.go).disabled(s.opening) }
             }
             if ready && !s.wants { Button("Create a pull request") { s.wants = true; titled = true }.buttonStyle(.pixel) }
             if let p, !p.ready { Hint(p.why) }
@@ -267,7 +298,7 @@ struct ChangesView: View {
                 HStack(spacing: 10) { Button("Replace") { s.accept(true) }.buttonStyle(.pixel); Button("Keep mine") { s.accept(false) }.buttonStyle(.pixel) }
             }.padding(12).frame(maxWidth: .infinity, alignment: .leading).background(Color(store.theme.bg)).accessibilityElement(children: .contain).accessibilityLabel("Replace what you wrote?")
         }
-        if agent.may.send || agent.may.queue { Button(s.isWaiting ? "\(agent.title) is writing it" : "Ask \(agent.title) to fill this in") { Task { await s.ask(store.api, agent.title) } }.buttonStyle(.pixel).disabled(s.isWaiting).help("This sends the agent one message.") }
+        if let agent, agent.may.send || agent.may.queue { Button(s.isWaiting ? "\(agent.title) is writing it" : "Ask \(agent.title) to fill this in") { Task { await s.ask(store.api, agent.title) } }.buttonStyle(.pixel).disabled(s.isWaiting).help("This sends the agent one message.") }
         Check(label: "Open it as a draft", on: s.draft) { s.draft = $0 }
         Button("Push and open the pull request") { Task { await s.openPull(store.api) } }.buttonStyle(.go).disabled(s.opening)
         Hint("This pushes \(s.data?.branch ?? "the branch") to GitHub and opens a pull request into \(s.base). Nothing is sent before you press it.\(left > 0 ? " The \(plural(left, "file")) you have not committed \(left == 1 ? "is" : "are") not in it." : "")")
