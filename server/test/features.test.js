@@ -51,6 +51,7 @@ test('who sits where: every rule', () => {
     ['sent to the break room by the user', [a('m', 'done', 1)], { sent: { m: now - MINUTE } }, { m: 'break' }],
     ['pinned never goes to the break room or leaves', [a('m', 'done', 999), a('n', 'error', 999)], { pinned: { m: 'desk', n: 'desk' }, sent: { m: now } }, { m: 'desk', n: 'desk' }],
     ['pinned to the break room goes at once and never leaves', [a('m', 'done', 0), a('n', 'idle', 999), a('w')], { pinned: { m: 'break', n: 'break', w: 'break' } }, { m: 'break', n: 'break', w: 'desk' }],
+    ['just unpinned stays where it was', [a('m', 'done', 999), a('n', 'done', 999)], { held: { m: 'desk', n: 'break' } }, { m: 'desk', n: 'break' }],
     ['back at its desk after new activity', [a('m', 'done', 1)], { sent: { m: now - 2 * MINUTE } }, { m: 'desk' }],
     ...['reviewing', 'fixing', 'paused'].map(s => [`review ${s}`, [a('m', 'done', 5), a('v')], { reviews: review(s) }, { m: 'meeting:r1', v: 'meeting:r1' }]),
     ...['clean', 'stopped', 'finished'].map(s => [`review ${s}`, [a('m', 'done', 20), a('v')], { reviews: review(s) }, { m: 'break', v: 'desk' }]),

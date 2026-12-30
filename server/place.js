@@ -27,7 +27,7 @@ export function sharing(agents, rootOf, reviews = []) {
 export const running = r => ['reviewing', 'fixing', 'paused'].includes(r.status);
 
 // Returns the agents still in the scene, each with `place` and `table`. A finished manager falls asleep after `sleepMinutes`, sleeps at its desk for `breakMinutes`, then rests for `restMinutes` (0: never leaves).
-export function seat(agents, { now = Date.now(), sleepMinutes = 1, breakMinutes = 15, restMinutes = 60, reviews = [], sent = {}, pinned = {} } = {}) {
+export function seat(agents, { now = Date.now(), sleepMinutes = 1, breakMinutes = 15, restMinutes = 60, reviews = [], sent = {}, pinned = {}, held = {} } = {}) {
   const seats = new Map(); // id -> table, for the meeting room
   // Everybody stays a little after a meeting is over, so that the room does not come and go with every short errand.
   const recent = at => now - at <= LEAVE, sentAway = a => !pinned[a.id] && sent[a.id] >= a.updatedAt;
@@ -47,8 +47,9 @@ export function seat(agents, { now = Date.now(), sleepMinutes = 1, breakMinutes 
     if (table) return at('meeting');
     if (a.parentId) return (finished(a) || a.status === 'error') && now - a.updatedAt > (finished(a) ? GONE : LEAVE) ? [] : at('desk');
     if (busyCrew.has(a.id) || !(finished(a) || a.status === 'error')) return at('desk');
-    // Pinned: it stays where the user put it, and never leaves. While at work it is at its desk whichever it is.
-    if (pinned[a.id]) return at(pinned[a.id]);
+    // Pinned: it stays where the user put it, and never leaves. `held`: just unpinned, it stays there for a minute before the rules below apply again.
+    // While at work it is at its desk whichever it is.
+    if (pinned[a.id] || held[a.id]) return at(pinned[a.id] || held[a.id]);
     if (tooOld(a)) return [];
     // `sent`: the user moved it there. New activity is newer than that, so it goes back to its desk.
     return at(sentAway(a) || finished(a) && now - a.updatedAt >= (sleepMinutes + breakMinutes) * MINUTE ? 'break' : 'desk');
