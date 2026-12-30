@@ -123,7 +123,7 @@ export function createSettings(dir) {
         if (!Object.hasOwn(FITS, k)) throw new Problem(`There is no setting called "${k}".`);
         if (!FITS[k](v)) throw new Problem(WRONG[k]);
         if (k === 'delegate' && v.local && !providers.some(p => p.options.some(o => o.ready && o.models.some(m => m.local)))) {
-          throw new Problem('No model on this Mac is ready. Install Ollama, download a model, then press Look again.', 409);
+          throw new Problem('No model on this Mac is ready. Install Ollama, download a model, then press Re-check installed tools under Settings, Tools.', 409);
         }
         if (k === 'projects') {
           const all = { ...values.projects };

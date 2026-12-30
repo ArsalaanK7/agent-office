@@ -101,7 +101,7 @@ export const modelFor = (provider, option, model) => model || (option.account ||
 
 function whyNot(harness, account, info) {
   if (!info.canStart) return info.why || `${HARNESSES[harness]} is not set up yet.`;
-  if (account === 'ollama') return 'Install Ollama, download a model, then press Look again.';
+  if (account === 'ollama') return 'Install Ollama, download a model, then press Re-check installed tools under Settings, Tools.';
   if (account) return `Sign in to ${accountName(account)} in ${HARNESSES[harness]}: run opencode auth login${account === 'claude-agent' ? ' claude-agent' : ''} in a terminal.`;
   return `${HARNESSES[harness]} offers no model of this kind on your plan.`;
 }
