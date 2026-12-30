@@ -45,7 +45,7 @@ final class LongListView: NSScrollView {
         override func accessibilityChildren() -> [Any]? { NSAccessibility.unignoredChildren(from: order()) }
     }
     private let page = Page(), place: ListPlace
-    private var ids: [String] = [], tops: [CGFloat] = [], heights: [String: CGFloat] = [:], stale: Set<String> = [], hosts: [String: Host] = [:], width: CGFloat = 0, busy = false
+    private var ids: [String] = [], tops: [CGFloat] = [], heights: [String: CGFloat] = [:], stale: Set<String> = [], hosts: [String: Host] = [:], width: CGFloat = 0, last: CGFloat = 0, busy = false
     private var make: (String) -> AnyView = { _ in AnyView(EmptyView()) }
     var nearTop: () -> Void = {}
 
@@ -79,7 +79,10 @@ final class LongListView: NSScrollView {
     override func layout() { super.layout(); arrange() }
     @objc private func moved() {
         guard !busy, tops.count == ids.count, !ids.isEmpty else { return }
-        let y = contentView.bounds.minY, end = page.frame.height - y - contentView.bounds.height < 60
+        let y = contentView.bounds.minY, gap = page.frame.height - y - contentView.bounds.height
+        // A trackpad starts with steps of a few points: any step up lets go of the end, or each one is taken back.
+        let end = gap < 1 || (gap < 60 && y >= last)
+        last = y
         if end != place.end { place.end = end }
         if end && place.news { place.news = false }
         hold(y)
@@ -114,6 +117,7 @@ final class LongListView: NSScrollView {
         page.frame = NSRect(x: 0, y: 0, width: whole, height: max(all, high))
         for i in near { hosts[ids[i]]?.frame = NSRect(x: ((whole - w) / 2).rounded(), y: tops[i], width: w, height: heights[ids[i]] ?? 0) }
         if abs(contentView.bounds.minY - y) > 0.5 { contentView.scroll(to: NSPoint(x: 0, y: y)); reflectScrolledClipView(contentView) }
+        last = contentView.bounds.minY
         if !place.end { hold(y) }
         if y < 600 { DispatchQueue.main.async { [weak self] in self?.nearTop() } }
     }
