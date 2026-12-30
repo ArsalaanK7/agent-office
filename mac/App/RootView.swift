@@ -203,13 +203,6 @@ private struct Notice: View {
         }
         else if !news.isEmpty && news != store.readNotice { bar { Text(news).textSelection(.enabled); Button("OK") { store.readNotice = news }.buttonStyle(.pixel) } }
         else if let r = store.notes["removed"], !r.text.isEmpty, !(store.panelShows && store.tab == "agents") { bar { Text(r.text); Button("OK") { store.notes["removed"] = nil }.buttonStyle(.pixel) } }
-        else if let a = store.crowded {
-            bar {
-                Text("\(([a] + a.shares.compactMap { store.agent($0) }).map(\.title).formatted(.list(type: .and))) are working in the same copy of \(a.project), so they can overwrite each other.")
-                Button("Show") { store.go(a.id) }.buttonStyle(.go)
-                Button("OK") { store.readShares = store.sharesKey(a) }.buttonStyle(.pixel)
-            }
-        }
         else if store.state?.agents.isEmpty == true { bar { Text("Nobody is at work yet. Say what you need at the front desk, or open an agent in any tool and it walks in by itself."); Button("Start an agent") { store.newAgent() }.buttonStyle(.go) } }
     }
     private func bar<C: View>(@ViewBuilder _ c: () -> C) -> some View { HStack(spacing: 18, content: c).font(reading(17)).frame(maxWidth: .infinity).padding(.horizontal, 16).padding(.vertical, 10).background(Color(store.theme.panel2)) }
@@ -224,7 +217,7 @@ struct ThemeCards: View {
             ForEach(Theme.list) { x in
                 if let t = x.id == store.theme.id ? store.theme : Theme.load(x.id) {
                     Button { store.setTheme(x.id) } label: {
-                        HStack(spacing: 14) { ThemeFace(theme: t, provider: store.order.first ?? "anthropic"); Text(x.name).font(t.body()); Spacer(minLength: 0) }
+                        HStack(spacing: 14) { ThemeFace(theme: t, provider: store.order.first ?? "anthropic"); Text(x.name).font(t.body()); Spacer(minLength: 0) }.frame(minHeight: 88)
                             .foregroundStyle(Color(t.ink)).padding(10).background(Color(t.bg)).border(Color(x.id == store.theme.id ? t.accent : t.line), width: x.id == store.theme.id ? 4 : 2).contentShape(Rectangle())
                     }.buttonStyle(.plain).accessibilityAddTraits(x.id == store.theme.id ? .isSelected : [])
                 }

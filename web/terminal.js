@@ -1,19 +1,76 @@
-// The inside of the terminal frame: every open terminal as a tab. All of them share one line to the server, because
-// a browser keeps only six lines open. The address (#id) says which terminal is in front; the page around it sets that.
+// What the Mac app's web view shows: every open terminal as a tab, on one line to the server. The address (#id) says which
+// terminal is in front, and the app puts its colours on the page.
 import { Terminal } from './vendor/xterm.js';
-import { $, el, remember, setText, sync } from './dom.js';
-import { links } from './prose.js';
-import { call } from './api.js';
 
-const COLOURS = ['--bg', '--panel', '--panel2', '--ink', '--muted', '--accent', '--accentInk', '--bad'], calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const $ = (id) => document.getElementById(id);
+
+// Strings become text nodes, so agent text can never turn into HTML.
+function el(tag, props = {}, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) k in n ? (n[k] = v) : n.setAttribute(k, v);
+  n.append(...kids.flat().filter((k) => k != null && k !== false));
+  return n;
+}
+
+const setText = (n, text) => { if (n.textContent !== text) n.textContent = text; };
+
+// Matches the children of `box` to `items` by key, reusing nodes so focus, scroll and animation survive updates.
+function sync(box, items, key, make, update) {
+  const keys = new Set(items.map((x) => String(key(x))));
+  const old = new Map();
+  for (const n of [...box.children]) keys.has(n.dataset.key) ? old.set(n.dataset.key, n) : n.remove();
+  const focus = document.activeElement;
+  let at = box.firstChild;
+  for (const item of items) {
+    const k = String(key(item));
+    let n = old.get(k);
+    if (!n) { n = make(item); n.dataset.key = k; }
+    update(n, item);
+    if (n === at) at = at.nextSibling;
+    else box.insertBefore(n, at);
+  }
+  if (focus !== document.activeElement && focus.isConnected) focus.focus({ preventScroll: true });
+}
+
+const remember = (key, value) => {
+  try { return value === undefined ? localStorage.getItem('office.' + key) : localStorage.setItem('office.' + key, value); } catch { return null; }
+};
+
+async function call(method, path, body) {
+  let r;
+  try {
+    r = await fetch('/api' + path, { method, ...(body && { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }) });
+  } catch {
+    throw new Error('Agent Office is not answering. Check that it is still running, then try again.');
+  }
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(data.error || `That did not work (error ${r.status}). Try again.`), { status: r.status });
+  return data;
+}
+
+// A web address: with http(s), or plainly one without it.
+const REST = '[^\\s<>()"\'`]*[^\\s<>()"\'`.,;:!?]';
+const ADDRESS = `https?:\\/\\/${REST}|(?<![\\w.@/:-])(?:(?:localhost|127\\.0\\.0\\.1|\\[::1\\]):\\d{1,5}(?!\\w)|www\\.[\\w-]+(?:\\.[\\w-]+)+(?::\\d+)?)(?:[/?#](?:${REST})?)?`;
+const href = (a) => (/^https?:/.test(a) ? a : `${a.startsWith('www.') ? 'https' : 'http'}://${a}`);
+function links(text) {
+  const out = [];
+  let from = 0;
+  for (const m of String(text).matchAll(new RegExp(ADDRESS, 'g'))) {
+    if (m.index > from) out.push({ kind: 'text', text: text.slice(from, m.index) });
+    out.push({ kind: 'link', text: m[0], href: href(m[0]) });
+    from = m.index + m[0].length;
+  }
+  if (from < text.length) out.push({ kind: 'text', text: text.slice(from) });
+  return out;
+}
+
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const all = new Map(); // id -> { id, title, ended, term, box, text: typed and not sent yet, size, sent, sending, replaying }
 let now = null, theme = {}, sure = '', reads = remember('terminal-reader') === 'on';
 
-// In the Mac app there is no page around this one: the app puts its colours on this one itself.
-const alone = parent === window, dressed = parent.document.documentElement;
+const dressed = document.documentElement;
 function dress() {
   const css = getComputedStyle(dressed), c = (name) => css.getPropertyValue(name).trim();
-  if (!alone) for (const name of COLOURS) document.documentElement.style.setProperty(name, c(name));
   theme = { background: c('--bg'), foreground: c('--ink'), cursor: c('--accent'), cursorAccent: c('--bg'), selectionBackground: c('--accent'), selectionForeground: c('--accentInk') };
   for (const t of all.values()) t.term.options.theme = theme;
 }
@@ -165,7 +222,6 @@ addEventListener('focus', () => { if (document.activeElement === document.body) 
 // Escape in the terminal belongs to its program. Next to it, it means what it means everywhere in the office.
 addEventListener('keydown', (e) => {
   if (e.key !== 'Escape' || e.shiftKey || e.target.closest?.('#screens')) return;
-  if (!alone) return parent.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
   e.preventDefault();
   window.webkit?.messageHandlers.office?.postMessage('back');
 });

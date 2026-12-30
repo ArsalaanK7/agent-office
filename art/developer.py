@@ -97,7 +97,7 @@ def bands(g): g.rect(-27,39,9,2,ONE); g.rect(19,39,9,2,TWO)
 def book(g): g.box(14,38,14,13,INK,ONE); g.rect(17,41,8,2,TWO); g.rect(17,45,8,1,TWO)
 GEAR=dict(gear=dict(space=tape(badge),neon=tape(bands),library=tape(book)),boots=dict(space=tape(cuffs),neon=tape(soles)))
 
-# ---- the colours, by the same rules as mac/App/Person.swift and web/world.js
+# ---- the colours, by the same rules as mac/App/Person.swift
 C,L,Z,Q=handheld.A,handheld.B,handheld.C,handheld.E
 # fine: how many of its pixels make one art unit. shift: how far down the upper body is in each of the theme's frames.
 THEME={m['id']:dict(set='pixel',fine=2,shift=[0,0,1,1],ink=getattr(m['crew'],'O',None)) for m in MAKERS}

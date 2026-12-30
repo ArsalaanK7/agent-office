@@ -52,7 +52,7 @@ export function pythonOf(folder, shell = process.env.SHELL || '') {
 
 // A button of the user's own. The name goes to `open` as one argument, never through a shell.
 export async function openOwn(own, folder, start = run) {
-  if (!own) throw new Problem('That button is gone. Reload the page and try again.', 404);
+  if (!own) throw new Problem('That button is gone. Quit Agent Office and open it again.', 404);
   try { await start('/usr/bin/open', ['-a', own.what, there(folder)]); } catch { throw new Problem(`"${own.what}" did not open. Check its name in your Applications folder.`, 502); }
   return { ok: true };
 }
@@ -70,7 +70,7 @@ export async function lookAt(folder) {
 
 export async function openApp(id, folder, { here = bundlesHere, start = run } = {}) {
   const app = APPS.find(a => a.id === id && !a.files);
-  if (!app) throw new Problem('That app is not on the list. Reload the page and try again.', 404);
+  if (!app) throw new Problem('That app is not on the list. Quit Agent Office and open it again.', 404);
   if (app.folder) there(folder);
   const found = await here(), bundle = app.bundles.find(b => found.has(b));
   if (!bundle) throw new Problem(`${app.name} is not on this Mac. Install it, then try again.`, 409);

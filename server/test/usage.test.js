@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
-import { usedText } from '../../web/logic.js';
 import { count as claude, planOf as claudePlan } from '../adapters/claude.js';
 import { planOf as codexPlan, rollout } from '../adapters/codex.js';
 import { count as copilot } from '../adapters/copilot.js';
@@ -23,11 +22,11 @@ test('a Claude chat is counted once per reply, and only what is new is read', ()
 
 test('Codex, Copilot and plan limits take the same shape', () => {
   const event = { type: 'event_msg', payload: { type: 'token_count', info: { total_token_usage: { total_tokens: 900 }, last_token_usage: { total_tokens: 300 }, model_context_window: 1000 } } };
-  assert.equal(usedText(rollout([event]).used), '900 tokens, context 30% full');
+  { const { tokens, context, window } = rollout([event]).used; assert.deepEqual([tokens, context, window], [900, 300, 1000]); }
   const sum = {};
   copilot(sum, { type: 'session.usage_record', data: { usage: { inputTokens: 1200, outputTokens: 300 } } });
   copilot(sum, { type: 'session.usage_checkpoint', data: { totalPremiumRequests: 1 } });
-  assert.equal(usedText(sum), '1.5K tokens, 1.5K in context, 1 premium request');
+  assert.deepEqual([sum.tokens, sum.context, sum.requests], [1500, 1500, 1]);
   assert.deepEqual(claudePlan({ rate_limits_available: true, subscription_type: 'pro', rate_limits: { limits: [{ kind: 'session', percent: 80, resets_at: '2030-01-01T00:00:00Z' }] } }),
     { plan: 'pro', limits: [{ label: '5 hours', used: 80, resets: Date.parse('2030-01-01T00:00:00Z') }] });
   assert.equal(claudePlan({ rate_limits_available: false }), null);

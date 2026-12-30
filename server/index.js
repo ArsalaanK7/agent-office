@@ -2,15 +2,13 @@ import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createApp } from './app.js';
-import { alive, readJson, run, useLoginPath, writePrivate } from './lib.js';
+import { alive, readJson, useLoginPath, writePrivate } from './lib.js';
 import { createOffice, officeDir } from './office.js';
 
-const inApp = process.argv.includes('--in-app'), quiet = inApp || process.argv.includes('--no-open');
+const inApp = process.argv.includes('--in-app');
 const dir = officeDir(), file = f => path.join(dir, f);
-const show = async url => {
-  console.log(`Agent Office is open at ${url}`);
-  if (!quiet) await run('/usr/bin/open', [url]).catch(() => console.log('Open that link in your browser.'));
-};
+// The Mac app reads its address and token from this line.
+const show = url => console.log(`Agent Office is open at ${url}`);
 
 const token = (() => {
   try { const t = fs.readFileSync(file('token'), 'utf8').trim(); if (/^[\w-]{40,}$/.test(t)) return t; } catch { /* first start */ }
@@ -24,7 +22,7 @@ const link = port => `http://127.0.0.1:${port}/?token=${token}`;
 const running = readJson(file('live.json'));
 if (running && alive(running.pid)) {
   const ok = await fetch(`http://127.0.0.1:${running.port}/api/state`, { headers: { cookie: `agent_office=${token}` }, signal: AbortSignal.timeout(3000) }).then(r => r.ok, () => false);
-  if (ok) { await show(link(running.port)); process.exit(); }
+  if (ok) { show(link(running.port)); process.exit(); }
 }
 
 // Tools started without a folder of their own look around where they start. In the home folder that made macOS ask
@@ -51,7 +49,7 @@ app.server.on('listening', async () => {
   writePrivate(file('live.json'), JSON.stringify({ port, token: hookToken, pid: process.pid }));
   office.listening(`http://127.0.0.1:${port}/delegate`);
   await office.run();
-  await show(link(port));
+  show(link(port));
 });
 app.server.listen(port, '127.0.0.1');
 

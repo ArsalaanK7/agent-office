@@ -1,4 +1,4 @@
-// The rooms and furniture as one small picture at art size: `draw` in web/world.js.
+// The rooms and furniture as one small picture at art size.
 import AppKit
 
 let SHARED = ["desk": "Front desk", "break": "Break room", "meeting": "Meeting room", "dev": "Developer room"]

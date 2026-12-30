@@ -84,7 +84,7 @@ export function createDevRoom({ at, project, start, message, turnOver, shells, c
   };
   // Without a place there is nothing to look at, except for the ports, which belong to the whole Mac, and the summary, which is about the user.
   const run = (table, what, b, second) => {
-    if (!Object.hasOwn(table, what)) throw new Problem('There is nothing here. Reload the page.', 404);
+    if (!Object.hasOwn(table, what)) throw new Problem('There is nothing here.', 404);
     return ['ports', 'stopport', 'summary'].includes(what) ? table[what](null, second) : place(b).then(p => table[what](p, second));
   };
   return {

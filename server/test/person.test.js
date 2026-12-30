@@ -5,7 +5,7 @@ import path from 'node:path';
 import { after, test } from 'node:test';
 import { createSettings } from '../settings.js';
 import { tempDir } from '../pretend/helpers.js';
-import { person } from '../../web/person.js';
+import { person } from '../pretend/person.js';
 
 const dirs = [], temp = () => (dirs.push(tempDir()), dirs.at(-1));
 after(() => dirs.forEach(d => fs.rmSync(d, { recursive: true, force: true })));

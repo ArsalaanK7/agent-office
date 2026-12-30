@@ -67,7 +67,7 @@ export function createTerminals({ dir }) {
   // -> { id }. `args` runs one program instead of a shell, started by the login shell so that it is found.
   async function open({ folder, args, title }) {
     if (!isDir(folder)) throw new Problem('That folder is not there. Pick another one.');
-    if (args !== undefined && !(Array.isArray(args) && args.length && args.every(a => typeof a === 'string' && !a.includes('\0')))) throw new Problem('That command was not understood. Reload the page and try again.');
+    if (args !== undefined && !(Array.isArray(args) && args.length && args.every(a => typeof a === 'string' && !a.includes('\0')))) throw new Problem('That command was not understood. Quit Agent Office and open it again.');
     const bin = await helper(dir);
     if (closed) throw new Problem('Agent Office is closing. Open it again first.', 503);
     if (all.size >= MOST) throw new Problem(`${MOST} terminals are open. Close one first.`, 409);
@@ -109,7 +109,7 @@ export function createTerminals({ dir }) {
     },
     input(id, { text }) {
       const t = find(id);
-      if (typeof text !== 'string') throw new Problem('That was not understood. Reload the page and try again.');
+      if (typeof text !== 'string') throw new Problem('That was not understood. Quit Agent Office and open it again.');
       if (!t.ended) t.proc.stdin.write(text);
       return { ok: true };
     },

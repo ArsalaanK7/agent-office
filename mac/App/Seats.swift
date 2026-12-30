@@ -1,4 +1,10 @@
-// Who sits together: the same rules as makeSeating in web/logic.js, which says what every field is for.
+// Who sits together: by provider or by project.
+// Turns the list of agents into who sits together, by the places the server gave them. Every person, folder and table keeps
+// its position in the order for as long as it is there, whatever order the data arrives in; newcomers go to the end.
+// rooms = [{ id, provider, name, folders: [{ id, provider, name, teams: [{ id, boss: is the manager at its desk, helpers, hot, load, look }] }] }]
+// A room is a provider with a box per folder or, with groupBy 'folder', a project (provider null) with a box per provider (name '')
+// or, with split false, one box for all of them (provider null when they differ).
+// meetings = [{ id, people, hot }], rest = [{ id, name, people }]; hot = who in the team needs the user, load = how many are busy
 import Foundation
 
 struct Team: Equatable { var id: String; var boss = false; var helpers: [String] = []; var hot: [String] = []; var load = 0; var look = 0; var more = 0 } // more: helpers left out because the room is too full

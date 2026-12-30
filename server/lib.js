@@ -27,7 +27,7 @@ export const plain = s => clip(String(s ?? '')
   .replace(/\*\*|__|`/g, ''), 1200);
 
 // The last reply with its Markdown kept, for the pop-up to lay out.
-export const lastWords = s => { s = String(s ?? '').trim(); return s.length > 3000 ? s.slice(0, 2999) + '…' : s; };
+export const lastWords = s => { s = String(s ?? '').trim(); return s.length > 10_000 ? s.slice(0, 9999) + '…' : s; };
 
 // Why an agent could not go on, from its tool's own words: its chat is full, the plan or credits are used up, or something else.
 export const limitOf = s => (/context (window|length|limit)|prompt is too long|maximum context|input is too long|ran out of room/i.test(s) ? 'context'

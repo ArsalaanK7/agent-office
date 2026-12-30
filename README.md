@@ -29,7 +29,7 @@ You need a Mac with Apple silicon (M1 or newer) and macOS 14 or later.
 
 **Update:** in the `agent-office` folder run `git pull`, then `mac/build.sh`, quit the app and drag the new one over the old one.
 
-The window is native Swift (`mac/App`); the engine (`server`) runs inside it. Without the app, run `node server/index.js`: the same office opens in your browser. Close the terminal window to stop it. Agents you started here stop with it, and a message brings them back.
+The window is native Swift (`mac/App`); the engine (`server`) runs inside it.
 
 To use it on another Mac, copy this folder there. Your settings stay on each Mac, in `~/.agent-office`.
 
@@ -64,15 +64,13 @@ The room in the office (the basement in the tower), or **Developer room** at the
 - **Summary**: what you did on GitHub today, yesterday or in the last 7 days, in all your repositories: pull requests opened, merged, closed and reviewed, and pushes with their commits. It is made when you press **Make summary**, through your own `gh`, by fixed rules and without a model. **Copy** it, or press **Send to an agent** and then **Send** to have one do something with it; only that uses a model.
 - **Tools**: opens the folder in Finder, VS Code, PyCharm or IntelliJ IDEA, and starts Bruno, MongoDB Compass and Docker, whichever are installed. It also shows the folder's Python. **Add a button** makes your own: an app that opens the folder, or a command that runs in the terminal.
 
-In the Mac app's tower, an agent's screen shows a paper plane while it opens a pull request, and a smile for ten minutes after the pull request of its branch is merged. For that, Agent Office asks GitHub through your `gh` every two minutes about each branch an agent is on.
+In the tower, an agent's screen shows a paper plane while it opens a pull request, and a smile for ten minutes after the pull request of its branch is merged. For that, Agent Office asks GitHub through your `gh` every two minutes about each branch an agent is on.
 
 A file named in a chat or a response (`src/app.ts:12`) opens in **Files** at that line, or in the editor you pick under **Settings**, **Tools**, **Open files in**. Web addresses can be clicked.
 
 All of this is read by fixed rules from git, `gh`, macOS and your own command line tools, and uses no model. A model runs only when you press a button that asks an agent.
 
-The browser version has Git, Terminal and Tools. The other pages are in the Mac app only.
-
-**Your developer.** The person in the room is yours to dress: in the Mac app, **Settings**, **Developer** (top, bottom, hair, facial hair, glasses, skin, shoes, and their colours). A rubber duck or a robot can stand there instead. A click on them opens the room.
+**Your developer.** The person in the room is yours to dress: **Settings**, **Developer** (top, bottom, hair, facial hair, glasses, skin, shoes, and their colours). A rubber duck or a robot can stand there instead. A click on them opens the room.
 
 **Tests.** Agent Office suggests a command from the project's own files (a Makefile, `package.json`, `pyproject.toml` and so on). If it finds none, **Ask an agent to fill it in** has the cheapest small model you have look for it, or another one you pick. The command is saved per project and only ever runs when you press **Run tests**.
 
@@ -82,17 +80,17 @@ The browser version has Git, Terminal and Tools. The other pages are in the Mac 
 
 **Command+F**, or the magnifying glass at the top, looks through the app's own screens, the agents in the office, the files and terminals you have open, and what you and the agents said in every chat. Pick a result with the mouse or the arrow keys and Return. A chat that is not in the office is brought back first. In the file editor Command+F finds in that file; **Command+Shift+F** searches everything from there too.
 
-It compares letters and nothing else: no model is asked, and the same words find the same things in the same order. Several words must all be in one message. It shows at most 30 chats found by name and 30 by what was said, newest first, and says when there may be more. Chats of opencode and Grok Build that were not started or continued here since Agent Office opened are found by name only. Search is in the Mac app only.
+It compares letters and nothing else: no model is asked, and the same words find the same things in the same order. Several words must all be in one message. It shows at most 30 chats found by name and 30 by what was said, newest first, and says when there may be more. Chats of opencode and Grok Build that were not started or continued here since Agent Office opened are found by name only.
 
 ## Two agents in one folder
 
-Two agents that change the same copy of a repository can overwrite each other. Agent Office warns you when that happens, and **Ask it to use its own worktree** on an agent sends it a fixed message about it. An agent you start while another one works in the same copy is told to make its own worktree first.
+Two agents that change the same copy of a repository can overwrite each other. An agent's pop-up says who else is at work in its copy. An agent you start while another one works in the same copy is told to make its own worktree first.
 
 ## Skills and MCP servers
 
 Type `/` in any message or task box and pick a skill. If the agent's tool does not have that skill, its text is sent along instead.
 
-Agents use the MCP servers their own tool already has. Servers added in Settings > MCP servers go to every agent started here, whichever tool runs it. They are kept in a private file in `~/.agent-office`, and the page only sees their names. While an agent uses an MCP server, a helper in a hard hat sits next to it, named after the server.
+Agents use the MCP servers their own tool already has. Servers added in Settings > MCP servers go to every agent started here, whichever tool runs it. They are kept in a private file in `~/.agent-office`, and the window only sees their names. While an agent uses an MCP server, a helper in a hard hat sits next to it, named after the server.
 
 ## Ask me or Auto
 
@@ -108,11 +106,11 @@ No mode skips every check. In opencode, agents started here use these rules inst
 
 While Agent Office is not in front, a small card in the corner of the screen tells you when an agent needs you or is done. Allow or deny, pick an answer or type a reply right there, or click the card to open the agent. A card that needs you stays until you answer or close it; good news leaves by itself after 12 seconds.
 
-Settings > Alerts and breaks says when you want one (needs me or is done, needs me, never) and can make them look like Mac notifications. They are Agent Office's own cards, so Focus and Do Not Disturb do not hold them back. For chats started in another window you only get one when you can answer it here. Alerts are in the Mac app only.
+Settings > Alerts and breaks says when you want one (needs me or is done, needs me, never) and can make them look like Mac notifications. They are Agent Office's own cards, so Focus and Do Not Disturb do not hold them back. For chats started in another window you only get one when you can answer it here.
 
 ## Start later
 
-Under **Start** in the New agent form (Mac app), pick **At a time**, or **When Claude Code resets** if your plan has run out. That starts one minute after the limit resets. It waits for the short limit (5 hours for Claude Code), or for the weekly or monthly one where a plan has no shorter one, and is offered for every tool that says when. A task with a time can repeat every day, on weekdays or every week. Everything is checked when you schedule it and again when it starts.
+Under **Start** in the New agent form, pick **At a time**, or **When Claude Code resets** if your plan has run out. That starts one minute after the limit resets. It waits for the short limit (5 hours for Claude Code), or for the weekly or monthly one where a plan has no shorter one, and is offered for every tool that says when. A task with a time can repeat every day, on weekdays or every week. Everything is checked when you schedule it and again when it starts.
 
 Scheduled tasks are listed above the form, with **Start now**, **Edit** and **Remove**. Edit puts the task back in the form, where everything about it can be changed. If this Mac slept or Agent Office was closed at the time, the task starts once, as soon as both are back. One that could not start says why. A single one then waits for you, a repeating one goes on at its next time. Scheduling itself uses no model; the agent you scheduled does.
 
@@ -135,7 +133,7 @@ What agents are told is about keeping costs down: read little, answer briefly, d
 
 For agents in a git folder: branch and number of changed files, the changes themselves, commit, and a pull request through your own `gh` (run `gh auth login` once). The description comes from the repository's template; "Ask the agent to fill this in" is the only part that uses a model. Looking never runs anything a folder names. Commit and push are ordinary git, so your hooks and signing apply.
 
-**Reviews** are started by you: pick who reviews, how (built in or one of your skills) and 1 to 5 rounds. What the reviewer is asked in the first round and in later ones can be changed in Settings > Instructions (Mac app); a skill such as a code review skill replaces the first text for that review, and the last choice is remembered. The loop stops at a clean review, the last round, Stop, an error, or when you send either agent a message.
+**Reviews** are started by you: pick who reviews, how (built in or one of your skills) and 1 to 5 rounds. What the reviewer is asked in the first round and in later ones can be changed in Settings > Instructions; a skill such as a code review skill replaces the first text for that review, and the last choice is remembered. The loop stops at a clean review, the last round, Stop, an error, or when you send either agent a message.
 
 ## Usage
 

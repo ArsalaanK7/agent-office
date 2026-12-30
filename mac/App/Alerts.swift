@@ -14,6 +14,9 @@ import SwiftUI
     // Every state of the engine comes by here, with the agents of the one before it.
     func hear(_ store: Store, _ before: [Agent], _ now: [Agent]) {
         self.store = store
+        #if DEV
+        return // made-up agents raise no cards over the user's screen; "alert:" in Dev.swift still does
+        #endif
         let was = Dictionary(before.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a }), here = Dictionary(now.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         let left = ids.filter { id in here[id].map { !$0.isBusy } ?? false } // back at work: nothing to say any more
         let news = NSApp.isActive ? [] : now.filter { isNews(was[$0.id], $0, store.settings.alerts, inReview: store.review($0.review)?.isGoing == true) }.map(\.id)

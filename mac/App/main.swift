@@ -24,9 +24,15 @@ final class OfficeWindow: NSWindow {
         (window as! OfficeWindow).back = { [store] in store.back() }
         window.isReleasedWhenClosed = false
         window.center()
+        #if !DEV
         window.setFrameAutosaveName("main")
+        #endif
+        #if DEV
+        window.setFrameOrigin(NSPoint(x: -20000, y: -20000)); window.orderBack(nil) // a test build draws out of sight and leaves the screen and the keyboard alone
+        #else
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+        #endif
         store.bringForward = { [weak self] in self?.window.deminiaturize(nil); self?.window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true) }
         #if DEV
         if Dev.start(self) { return }
@@ -172,7 +178,11 @@ func find(_ title: String, _ action: NSTextFinder.Action, _ key: String, _ mods:
 let app = NSApplication.shared
 let office = MainActor.assumeIsolated { App() }
 app.delegate = office
+#if DEV
+app.setActivationPolicy(.accessory)
+#else
 app.setActivationPolicy(.regular)
+#endif
 let bar = NSMenu()
 bar.addItem(menu("Agent Office", [
     item("About Agent Office", #selector(NSApplication.orderFrontStandardAboutPanel(_:))), .separator(),

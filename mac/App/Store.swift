@@ -37,7 +37,6 @@ struct TerminalOrder: Equatable { var id = UUID(); var folder: String?; var agen
     var panelShows: Bool { panelOpen && !(narrow && covered) }
     var readNotice = ""
     var readWarnings: [String] = [] // usage warnings the user has put away
-    var readShares = ""       // the warning about a shared copy that was read
     @ObservationIgnored let prefs = Prefs()
     @ObservationIgnored var api: API?
     // Set by the scene: where a worker stands, from the top left of the world, and bringing one into view.
@@ -84,9 +83,6 @@ struct TerminalOrder: Equatable { var id = UUID(); var folder: String?; var agen
         (gone.gone, gone.status, gone.ask, gone.review, gone.can, gone.why) = (true, "idle", nil, nil, Can(), "This agent has left the office. You find its chat in History.")
         return gone
     }
-    // Two that work in one copy of a repository, until the user has read that.
-    func sharesKey(_ a: Agent) -> String { ([a.id] + a.shares).sorted().joined(separator: " ") }
-    var crowded: Agent? { agents.first { !$0.shares.isEmpty && sharesKey($0) != readShares } }
     func project(_ folder: String?) -> Project { folder.flatMap { settings.projects[$0] } ?? Project() }
     var waiting: [String] { roll(seats).filter { byId[$0]?.waits == true } }
     var routes: [Route] { state?.providers.compactMap { p in p.route.map { Route(provider: p.id, harness: $0.harness, account: $0.account, model: $0.model) } } ?? [] }
@@ -156,7 +152,7 @@ struct TerminalOrder: Equatable { var id = UUID(); var folder: String?; var agen
         replies = changed
         prefs["replies", [:]] = replies
     }
-    // Gives every agent one of n looks and never takes it back. The same rules as assignLooks in web/logic.js.
+    // Gives every agent one of n looks and never takes it back.
     private func assignLooks(_ agents: [Agent]) {
         let n = max(1, theme.file.workers.looks), room = { (a: Agent) in a.parentId.flatMap { self.byId[$0]?.id } ?? a.id }
         func hash(_ s: String) -> Int { Int(s.unicodeScalars.reduce(UInt32(7)) { ($0 &* 31) &+ $1.value } % 9973) }

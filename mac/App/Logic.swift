@@ -1,4 +1,4 @@
-// What the state means, without any view: words, and what the user can do to an agent. The same rules as web/logic.js.
+// What the state means, without any view: words, and what the user can do to an agent.
 import Foundation
 
 func plural(_ n: Int, _ one: String, _ many: String? = nil) -> String { "\(n) \(n == 1 ? one : many ?? one + "s")" }

@@ -1,4 +1,4 @@
-// The office itself: web/world.js on layers. One small picture of the rooms blown up by the graphics chip, and a layer for each
+// The office itself: drawn on layers. One small picture of the rooms blown up by the graphics chip, and a layer for each
 // worker and sign, so that nothing as large as the window is ever kept in memory.
 import AppKit
 import SwiftUI
@@ -522,7 +522,7 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
         let sprite = t.sprite(who, scale: s, backing: backing), x = spot("worker \(w.id)")
         f.layer.frame = box
         f.sprite = sprite
-        f.asleep = who.status == "idle" && w.kind != .rest // duller outside the break room, as in web/world.js
+        f.asleep = who.status == "idle" && w.kind != .rest // duller outside the break room
         f.body.bounds = CGRect(origin: .zero, size: sprite.size)
         f.body.position = CGPoint(x: (desk ? 4 * s : 0) + sprite.size.width / 2, y: box.height - (desk ? 3 * s : 0) - sprite.size.height / 2)
         f.show(lit: hovered === x, sharp: t.fine == 1)

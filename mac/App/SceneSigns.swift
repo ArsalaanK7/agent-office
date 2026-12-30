@@ -1,4 +1,4 @@
-// What stands on the signs and where: `words` and `sign` in web/world.js with their rules in web/style.css, laid out as small pieces.
+// What stands on the signs and where: laid out as small pieces.
 import AppKit
 
 // A plain plate, with an edge if `border` is set, a prop, or something drawn. `key` changes whenever the drawing does. Rects are in points from the top left of the scene.
@@ -142,7 +142,7 @@ final class Spot: NSAccessibilityElement {
         guard let title = g.kind == .table ? (review != nil ? who.map(\.title) ?? "Review" : a.map(\.title) ?? "Meeting") : a?.title else { return ([], []) }
         let team = g.kind == .name ? teamsOf(seats).first { $0.id == g.id } : nil
         let note: String = switch g.kind {
-        case .table: review.map { "Round \($0.round) of \($0.rounds), \(["reviewing": "reviewing", "fixing": "fixing", "paused": "waits for you"][$0.status] ?? $0.status)" } ?? (a.map(\.step).flatMap { $0.isEmpty ? nil : $0 } ?? "Working together")
+        case .table: review.map { "Round \($0.round)/\($0.rounds), \(["paused": "your turn"][$0.status] ?? $0.status)" } ?? (a.map(\.step).flatMap { $0.isEmpty ? nil : $0 } ?? "Working together")
         case .seat: a?.project ?? ""
         default: team?.boss == false && box.width > 340 ? ["meeting": "in the meeting room", "break": "in the break room"][a?.place ?? ""] ?? "" : ""
         }

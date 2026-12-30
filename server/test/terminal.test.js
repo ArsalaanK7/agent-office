@@ -58,11 +58,10 @@ test('no terminal route works without the cookie, from another site or under ano
   assert.match(id, /^[0-9a-f]{32}$/);
 });
 
-test('only the terminal page may be framed, and only by us', async () => {
+test('the terminal page has a strict policy and nobody may frame it', async () => {
   const policy = async p => (await office.call('GET', p)).headers.get('content-security-policy');
-  assert.match(await policy('/'), /frame-ancestors 'none'/);
-  assert.doesNotMatch(await policy('/'), /unsafe/);
-  assert.match(await policy('/terminal.html'), /script-src 'self';.*frame-ancestors 'self'/);
+  assert.match(await policy('/terminal.html'), /default-src 'none'; script-src 'self';.*frame-ancestors 'none'/);
+  assert.match(await policy('/api/state'), /default-src 'none'; frame-ancestors 'none'/);
 });
 
 test('a shell in the folder: typing, size, order, a second look, and closing', async () => {

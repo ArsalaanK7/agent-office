@@ -42,7 +42,7 @@ struct Agent: Decodable, Equatable, Identifiable {
     var ask: Ask?; var can: Can?; @L var why: String; var permission: String?; @L var owned: Bool
     @L var model: String; @L var modelLabel: String; @L var level: String; @L var startedAt: Double; @L var updatedAt: Double
     @L var shares: [String] // who works in the same copy of the repository right now
-    var git: GitInfo?; @L var merged: Double; var review: String?; var reviewOf: String?; var used: Used?
+    var git: GitInfo?; @L var merged: Double; var review: String?; var used: Used?
     // Only here: a task is on its way to it; it has left while the user was looking.
     @L var starting: Bool; @L var gone: Bool
     @L var pinned: String
@@ -55,7 +55,7 @@ struct Harness: Decodable, Equatable, Identifiable {
     @L var label: String; @L var cli: String; @L var installed: Bool; @L var version: String; @L var canStart: Bool; @L var connected: Bool
     @L var needsConnect: Bool; @L var why: String; var app: ToolApp?; var auto: AutoMode?; @L var readOnly: Bool
 }
-struct Model: Decodable, Equatable, Identifiable { let id: String; @L var label: String; @L var tier: String; @L var local: Bool; @L var off: Bool; var size: Double? }
+struct Model: Decodable, Equatable, Identifiable { let id: String; @L var label: String; @L var local: Bool; @L var off: Bool; var size: Double? }
 struct Way: Decodable, Equatable, Identifiable {
     @L var harness: String; @L var account: String; @L var label: String; @L var ready: Bool; @L var why: String; @L var models: [Model]
     var id: String { "\(harness)|\(account)" }

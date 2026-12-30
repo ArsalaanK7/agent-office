@@ -18,6 +18,7 @@ import { buildProviders, findOption, HARNESSES, levelOf, makerOf, modelFor, prov
 import { AGAIN, BUILT_IN } from './review.js';
 import { createReviews } from './reviews.js';
 import { search } from './search.js';
+import { createReplies } from './replies.js';
 import { createSettings, WINDOWS } from './settings.js';
 import { todayOf, track, warningsOf } from './budget.js';
 import { skills, spellOut } from './skills.js';
@@ -118,11 +119,12 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
   // The Claude app makes a new folder for every chat without a project. Nobody picks one of those again.
   const isScratch = f => f.includes('/Application Support/Claude/scratch-workspaces/');
   const isPrivate = f => !!f && f.startsWith(file('folders') + path.sep);
+  const replyOf = createReplies((a, before) => logOf(a, before), () => onChange());
   function dress(a) {
     const provider = providerOf(a.model, a.harness, infos[a.harness]?.models?.find(m => m.id === a.model)?.label);
     return {
-      account: '', parentId: null, model: '', line: '', said: '', mcp: '', ask: null, why: '', owned: false, permission: null, ...a, steps: a.steps || [], plan: a.plan || [],
-      ...(a.status === 'error' && { said: a.line, limit: limitOf(a.line) }), // what stopped it is the last word
+      account: '', parentId: null, model: '', line: '', mcp: '', ask: null, why: '', owned: false, permission: null, ...a, steps: a.steps || [], plan: a.plan || [],
+      said: replyOf(a), ...(a.status === 'error' && { said: a.line, limit: limitOf(a.line) }), // what stopped it is the last word
       role: a.role || 'Manager', name: a.name || 'New chat', where: a.folder || '',
       can: { steer: false, queue: false, send: false, answer: false, stop: false, open: false, permission: false, rename: true, ...a.can, readOnly: LOCKS.includes(a.harness) && !!(a.owned || a.closed) },
       cli: { label: a.cli?.label || '', command: a.cli?.command || '' }, cliArgs: a.cli?.args,

@@ -1,5 +1,5 @@
 // The developer: a person made of the parts in web/developer.json, coloured by the user and drawn the way each theme draws
-// its own people. web/person.js follows the same rules.
+// its own people. server/pretend/person.js follows the same rules for the tests.
 import AppKit
 import SwiftUI
 

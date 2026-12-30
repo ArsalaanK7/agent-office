@@ -13,13 +13,14 @@ struct Popup: View {
     var body: some View { Group { if let a = store.agent(id) ?? last.map(store.current) { content(a) } }.onChange(of: store.agent(id), initial: true) { _, now in if let now { last = now } }.onChange(of: id) { _, _ in stopping = false; context = false; plan = false } }
 
     @ViewBuilder private func content(_ a: Agent) -> some View {
-        let t = store.theme!, said = clean(a.status == "error" || a.said.isEmpty ? a.line : a.said)
+        let t = store.theme!, said = clean(a.status == "error" || (a.said.isEmpty && !a.isBusy && !a.asks) ? a.line : a.said) // at work without an earlier reply: nothing yet
         VStack(alignment: .leading, spacing: 14) {
             let about = VStack(alignment: .leading, spacing: 6) {
                 NamePlate(agent: a).id(a.id)
                 HStack(spacing: 10) { StatusChip(agent: a); if let l = a.limit { PropView(name: "flag.\(l)") } }
                 HStack(spacing: 8) { MarkView(provider: a.provider, harness: a.harness); Hint(a.runs).lineLimit(1).help(a.runs) }
                 Hint([a.project, a.git.map { "on \($0.branch)" } ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")).lineLimit(1).help(a.folder ?? "")
+                if !a.shares.isEmpty { Hint("In the same copy as \(a.shares.compactMap { store.agent($0)?.title }.formatted(.list(type: .and)))").lineLimit(2).help("They can overwrite each other's changes.") }
                 if hasUsage(a) { ContextButton(agent: a, open: $context) }
             }.frame(idealWidth: 220, maxWidth: .infinity, alignment: .leading)
             let tools = HStack(spacing: 2) {

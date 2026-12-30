@@ -1,4 +1,4 @@
-// The local web server: hands out the page and the API, and keeps everyone else out.
+// The local server: gives the Mac app the API and the terminal page, and keeps everyone else out.
 import { timingSafeEqual } from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -6,13 +6,13 @@ import path from 'node:path';
 import { Problem } from './lib.js';
 
 const WEB = path.join(import.meta.dirname, '../web');
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
 const HEADERS = {
-  'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-src 'self'; frame-ancestors 'none'",
+  'content-security-policy': "default-src 'none'; frame-ancestors 'none'",
   'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'cross-origin-resource-policy': 'same-origin', 'cache-control': 'no-store',
 };
-// The terminal's display sets styles from script, so it lives in a frame of its own with a policy of its own.
-const TERMINAL = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
+// The one page there is, for the terminals of the Mac app. What draws them sets styles from script.
+const TERMINAL = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+const PAGE = { '/terminal.html': 'text/html', '/terminal.js': 'text/javascript', '/vendor/xterm.js': 'text/javascript', '/vendor/xterm.css': 'text/css' };
 const same = (a, b) => typeof a === 'string' && a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
 export function createApp({ office, token, hookToken }) {
@@ -45,7 +45,7 @@ export function createApp({ office, token, hookToken }) {
       const v = JSON.parse(Buffer.concat(parts).toString() || '{}');
       if (v && typeof v === 'object' && !Array.isArray(v)) return v;
     } catch { /* below */ }
-    throw new Problem('That request was not understood. Reload the page and try again.');
+    throw new Problem('That request was not understood. Quit Agent Office and open it again.');
   }
 
   async function api(req, res, [what, id, verb, more], query) {
@@ -101,7 +101,7 @@ export function createApp({ office, token, hookToken }) {
       if (what === 'pick-folder') return send(res, 200, await o.pickFolder());
       if (what === 'refresh') return send(res, 200, await o.refresh());
     }
-    throw new Problem('There is nothing here. Reload the page.', 404);
+    throw new Problem('There is nothing here.', 404);
   }
 
   // Claude Code sessions report here through hook.js. A page in a browser never can: it would send an Origin.
@@ -128,12 +128,9 @@ export function createApp({ office, token, hookToken }) {
     }
   }
 
-  function page(res, url) {
-    const file = path.join(WEB, path.normalize(decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname)));
-    if (!file.startsWith(WEB + path.sep) || file.includes('\0') || !TYPES[path.extname(file)]) throw new Problem('There is nothing here.', 404);
-    let data;
-    try { data = fs.readFileSync(file); } catch { throw new Problem('There is nothing here.', 404); }
-    send(res, 200, data, { 'content-type': TYPES[path.extname(file)], ...(file === path.join(WEB, 'terminal.html') && { 'content-security-policy': TERMINAL }) });
+  function page(res, { pathname }) {
+    if (!Object.hasOwn(PAGE, pathname)) throw new Problem('There is nothing here.', 404);
+    send(res, 200, fs.readFileSync(path.join(WEB, pathname)), { 'content-type': `${PAGE[pathname]}; charset=utf-8`, 'content-security-policy': TERMINAL });
   }
 
   const server = http.createServer(async (req, res) => {
@@ -144,11 +141,8 @@ export function createApp({ office, token, hookToken }) {
       const url = new URL(req.url, `http://${host}`);
       if (req.method === 'POST' && url.pathname === '/hook') return await hook(req, res);
       if (req.method === 'POST' && url.pathname === '/delegate') return await delegate(req, res);
-      if (req.method === 'GET' && url.pathname === '/' && same(url.searchParams.get('token') ?? undefined, token)) {
-        return send(res, 302, '', { location: '/', 'set-cookie': `agent_office=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000` });
-      }
       const cookie = req.headers.cookie?.match(/(?:^|;\s*)agent_office=([^;]*)/)?.[1];
-      if (!same(cookie, token)) throw new Problem('Open Agent Office from the link it printed when it started.', 401);
+      if (!same(cookie, token)) throw new Problem('Quit Agent Office and open it again.', 401);
       if (req.method === 'POST' ? req.headers.origin !== `http://${host}` : req.method !== 'GET') throw new Problem('Not allowed.', 403);
       if (url.pathname.startsWith('/api/')) await api(req, res, url.pathname.slice(5).split('/').map(decodeURIComponent), url.searchParams);
       else page(res, url);

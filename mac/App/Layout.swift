@@ -1,5 +1,17 @@
-// Pure geometry for both worlds, in art pixels: a port of web/layout.js, which explains the rules. mac/test/run.sh holds the
-// two against each other, so keep the order of every sum and comparison.
+// Pure geometry for both worlds, in art pixels. mac/test/run.sh holds it against recorded pictures, so keep the order of every
+// sum and comparison.
+// crew = what Seating.arrange returns
+// o = { w, h      visible area; w is never exceeded
+//       head      height of a room's sign, tag of a one-line name, tag2 of a name with its folder under it, name of a manager's with what it does under it (office)
+//       minRoom   narrowest space that still fits a readable name
+//       box       { boss, helper, rest, meet, desk, plus } sizes { w, h }
+//       size      { <prop>: [w, h] }
+//       seats     the theme's places at a table: [[x from the table's left edge, faces left]]
+//       all       true for a maximised room: no front desk or break room around it
+//       last      the cuts of the picture on screen, so that small changes stay small
+//       most      tower: how high it may get by scrolling
+//       ...the theme's office or tower settings }
+// Both return { w, h, ok: does it fit in what is allowed (the window, o.most), boxes, workers, tables, signs, props, cuts }.
 import Foundation
 
 enum Geometry {
@@ -54,7 +66,7 @@ enum Geometry {
 
     static let EDGE = 3, GAP = 3, PAD = 3, AIR = 4, LINES = 14
     static let STEP = (24.0, 14.0), HUGE = 1e7
-    static let FLOOR = ["plant", "shelf", "beanbag", "lamp", "cactus"], WALL = ["window", "art", "board", "clock"], ONE: Set = ["coffee", "game", "clock", "door", "snackbar", "cooler", "vending", "bench", "fountain", "aquarium", "pingpong"]
+    static let FLOOR = ["plant", "shelf", "beanbag", "lamp", "cactus"], WALL = ["window", "art", "board", "clock"], ONE: Set = ["sofa", "coffee", "game", "clock", "door", "snackbar", "cooler", "vending", "bench", "fountain", "aquarium", "pingpong"]
 
     // ---- arithmetic as JavaScript does it
     static func over(_ a: Int, _ b: Int) -> Int { let q = a / b; return a % b != 0 && (a < 0) != (b < 0) ? q - 1 : q } // Math.floor(a / b)
@@ -108,7 +120,7 @@ enum Geometry {
         if size["window"] == nil { size["window"] = size["window.morning"] }
         return size
     }
-    // What a window of px by py gives at each scale: the same numbers as `layout` in web/world.js.
+    // What a window of px by py gives at each scale.
     static func setup(_ t: ThemeFile, tower: Bool, _ px: Double, _ py: Double) -> (Double) -> Options {
         func dims(_ p: Pose) -> Size { Size(w: Int(p.w), h: Int(p.h)) }
         let size = sizesOf(t.props), boss = dims(t.workers.boss)
@@ -544,7 +556,8 @@ enum Geometry {
         // By threes, something on the wall, something on the floor and something on the wall, as often as the space asks for it.
         let sets = max(1, min(4, Int((Double(free) / (2 * Double(o.boss.w))).rounded(.down)))) // free space gets decor sets, denser than before
         func some(_ n: Int) -> [Block?] { [pick(WALL, 2 * n), (look + n) % 3 != 0 ? pick(["plant"], 0) : pick(["shelf", "plant"], look >> 2), pick(WALL, 2 * n + 1)] }
-        let extras: [Block] = (must ? musts("desk", o) : []) + (0..<sets).flatMap(some).compactMap { $0 }
+        let lounge = must && Double(free) > 3.5 * Double(o.boss.w) ? [pick(["sofa"], 0), pick(["art", "clock"], 0), pick(["fountain"], 0)].compactMap { $0 } : [] // a wide front desk is a lobby
+        let extras: [Block] = (must ? musts("desk", o) : []) + lounge + (0..<sets).flatMap(some).compactMap { $0 }
         var fits: [Block] = []
         for p in extras where sum(fits + [p], { $0.w + (must ? 2 : 3) * AIR }) <= free && !fits.contains(where: { $0.name == p.name && (must || ONE.contains(p.name)) }) { fits.append(p) }
         if sets == 1 { fits = fits.ranked { WALL.contains($0.name) ? 0 : 1 } } // what stands on the floor goes to the far end

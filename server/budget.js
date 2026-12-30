@@ -1,6 +1,6 @@
 // The user's own warnings and stops for each plan, and how much of a plan went today. No tool reports the latter,
 // so it is added up from one reading to the next.
-import { count } from '../web/logic.js';
+const compact = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }), count = n => compact.format(n);
 
 const dayOf = now => new Date(now).toDateString();
 const short = label => /^\d+ ?h/i.test(label); // a window of hours comes and goes many times a day

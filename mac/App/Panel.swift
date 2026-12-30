@@ -267,16 +267,6 @@ private struct AgentsPage: View {
                 }
             }
             HStack { Text(all.isEmpty ? "Nobody is here yet." : shown == 0 ? "No agents match. Clear the search or the filters." : picking ? "Pick who to remove." : shown == all.count ? plural(shown, "agent") : "\(shown) of \(plural(all.count, "agent"))"); Spacer(); if !bosses.isEmpty { if !picking && store.anyoneToReview { Button("Start a review") { store.sheet = .review(nil) }.buttonStyle(.quiet) }; Button(picking ? "Cancel" : "Remove several") { picking.toggle(); picked = [] }.buttonStyle(.quiet) } }
-            DisclosureGroup("What the icons mean", isExpanded: $legend) {
-                VStack(alignment: .leading, spacing: 6) {
-                    ForEach(Self.LEGEND, id: \.self) { status in
-                        HStack(spacing: 10) {
-                            PropView(name: "legend.\(status)").frame(width: 32).accessibilityHidden(true)
-                            Text(STATUS[status] ?? status)
-                        }.accessibilityElement(children: .combine)
-                    }
-                }.frame(maxWidth: .infinity, alignment: .leading).padding(.top, 6)
-            }
             Outcome(store, "removed")
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 26) {
@@ -294,6 +284,16 @@ private struct AgentsPage: View {
                         }
                     }
                     if !picking && find.isEmpty && byProvider.isEmpty && byHarness.isEmpty { section("Left the office", t.muted) { LeftLately() } }
+                    if !picking { DisclosureGroup("What the icons mean", isExpanded: $legend) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            ForEach(Self.LEGEND, id: \.self) { status in
+                                HStack(spacing: 10) {
+                                    PropView(name: "legend.\(status)").frame(width: 32).accessibilityHidden(true)
+                                    Text(STATUS[status] ?? status)
+                                }.accessibilityElement(children: .combine)
+                            }
+                        }.frame(maxWidth: .infinity, alignment: .leading).padding(.top, 6)
+                    }.padding(.horizontal, 18) }
                 }.padding(.vertical, 4)
             }.padding(.horizontal, -18) // the headings run from edge to edge
             if picking { Button(picked.isEmpty ? "Remove" : "Remove \(plural(picked.count, "agent"))") { store.sheet = .remove(Array(picked)); picking = false }.buttonStyle(.pixel(.go, wide: true)).disabled(picked.isEmpty) }
@@ -486,10 +486,12 @@ struct PlanSummary: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) { MarkView(provider: p.provider, harness: p.id); Heading([p.label, p.plan.isEmpty ? "" : "\(p.plan.prefix(1).uppercased())\(p.plan.dropFirst()) plan"].filter { !$0.isEmpty }.joined(separator: ", ")) }
             ForEach(p.limits) { l in
-                Text([l.label, "\(Int(l.used.rounded()))% used", l.used >= 90 ? "nearly gone" : "", resets(l.resets)].filter { !$0.isEmpty }.joined(separator: ", ")).font(reading(15))
+                HStack { Text(l.label); Spacer(); Text("\(Int(l.used.rounded()))% used\(l.used >= 90 ? ", nearly gone" : "")") }.font(reading(15)).accessibilityElement(children: .combine)
                 GeometryReader { g in ZStack(alignment: .leading) { Color(t.panel2); Color(l.used >= 90 ? t.bad : t.good).frame(width: g.size.width * min(1, l.used / 100)) } }.frame(height: 10).accessibilityHidden(true)
+                let back = resets(l.resets)
+                if !back.isEmpty { Hint(back.prefix(1).uppercased() + back.dropFirst()).padding(.bottom, 6) }
             }
-            if !p.limits.isEmpty { Text("Today, \(Int(p.today.rounded()))% used").font(reading(15)) }
+            if !p.limits.isEmpty { HStack { Text("Today"); Spacer(); Text("\(Int(p.today.rounded()))% used") }.font(reading(15)).accessibilityElement(children: .combine) }
             ForEach(p.warnings) { Outcome($0.text, bad: true) }
             Hint("\(p.limits.isEmpty ? spentText(p) + " " : "")Read \({ $0.prefix(1).lowercased() + $0.dropFirst() }(when(p.at)))")
         }.frame(maxWidth: .infinity, alignment: .leading)

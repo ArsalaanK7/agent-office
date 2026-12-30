@@ -1,4 +1,4 @@
-// The cases of web/prose.test.js.
+// How the text of agents is read.
 import Foundation
 
 @main enum Check {

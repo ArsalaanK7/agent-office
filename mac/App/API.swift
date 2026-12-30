@@ -1,4 +1,4 @@
-// Talks to the engine on this Mac, the way the page in a browser would.
+// Talks to the engine on this Mac.
 import Foundation
 
 struct Trouble: LocalizedError { let text: String; var status = 0; var errorDescription: String? { text } }

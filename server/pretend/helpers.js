@@ -29,13 +29,13 @@ export function pretendMac(dir) {
   };
 }
 
-// Starts the real server in a temp folder and talks to it like the page does.
+// Starts the real server in a temp folder and talks to it like the app does.
 export async function startOffice(env = {}) {
   const dir = tempDir(), home = path.join(dir, 'office');
   let proc, out, url, origin, token;
   async function launch() {
     out = '';
-    proc = spawn(process.execPath, [path.join(import.meta.dirname, '../index.js'), '--no-open'], { env: cleanEnv({ AGENT_OFFICE_HOME: home, ...env }), stdio: ['ignore', 'pipe', 'pipe'] });
+    proc = spawn(process.execPath, [path.join(import.meta.dirname, '../index.js')], { env: cleanEnv({ AGENT_OFFICE_HOME: home, ...env }), stdio: ['ignore', 'pipe', 'pipe'] });
     proc.stdout.on('data', d => { out += d; });
     proc.stderr.on('data', d => { out += d; });
     url = await until('the server to start', () => { if (proc.exitCode !== null) throw new Error(out); return out.match(/http:\/\/\S+/)?.[0]; }, 30_000);

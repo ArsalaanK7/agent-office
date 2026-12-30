@@ -1,4 +1,4 @@
-// The sign with a model's level: `plate` in web/theme.js.
+// The sign with a model's level.
 import AppKit
 
 @MainActor enum Plate {

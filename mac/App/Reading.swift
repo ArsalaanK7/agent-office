@@ -1,4 +1,4 @@
-// Reads the text of agents: a little Markdown, diffs, and the pages of a chat. No views, so mac/test/prose.sh checks it by itself. The same rules as web/prose.js.
+// Reads the text of agents: a little Markdown, diffs, and the pages of a chat. No views, so mac/test/prose.sh checks it by itself.
 import Foundation
 
 private struct Find {

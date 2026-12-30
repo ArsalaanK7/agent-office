@@ -31,18 +31,12 @@ test('only this computer, only our own names, only with the token', async () => 
   assert.equal((await raw('GET', '/api/state', { ...good, host: 'evil.example' })).statusCode, 403);
   assert.equal((await raw('GET', '/api/state', { ...good, host: `evil.example:${new URL(office.origin).port}` })).statusCode, 403);
   for (const c of [undefined, 'agent_office=', 'agent_office=wrong', `other=${office.token}`]) {
-    for (const p of ['/api/state', '/api/events', '/', '/app.js']) assert.equal((await raw('GET', p, { host: host(), ...(c && { cookie: c }) })).statusCode, 401, `${c} ${p}`);
+    for (const p of ['/api/state', '/api/events', '/', '/terminal.js']) assert.equal((await raw('GET', p, { host: host(), ...(c && { cookie: c }) })).statusCode, 401, `${c} ${p}`);
   }
   assert.equal((await raw('GET', '/?token=wrong', { host: host() })).statusCode, 401);
   const listening = execFileSync('/usr/sbin/lsof', ['-nP', '-a', '-p', String(office.proc.pid), '-iTCP', '-sTCP:LISTEN'], { encoding: 'utf8' });
   assert.match(listening, /127\.0\.0\.1:/);
   assert.doesNotMatch(listening, /\*:|\[::/);
-});
-
-test('the link trades its token for a strict cookie', async () => {
-  const r = await raw('GET', `/?token=${office.token}`, { host: host() });
-  assert.deepEqual([r.statusCode, r.headers.location], [302, '/']);
-  assert.match(r.headers['set-cookie'][0], /HttpOnly; SameSite=Strict/);
 });
 
 test('changes need our own Origin', async () => {
@@ -64,14 +58,11 @@ test('the hook door takes only the hook token, and never a browser', async () =>
   assert.equal((await raw('POST', '/hook', { host: host(), cookie: cookie() }, '{}')).statusCode, 403);
 });
 
-test('the page is served from web/ only, with a strict policy', async () => {
-  const page = await office.call('GET', '/');
-  assert.equal(page.status, 200);
-  assert.match(page.headers.get('content-security-policy'), /default-src 'none'; script-src 'self';/);
-  assert.doesNotMatch(page.headers.get('content-security-policy'), /unsafe/);
-  for (const p of ['/../server/index.js', '/..%2fserver%2findex.js', '/%2e%2e/package.json', '/%00', '/..%2f..%2f..%2fetc%2fpasswd', '/themes']) {
+test('nothing is handed out but the terminal page and what it needs', async () => {
+  for (const p of ['/terminal.html', '/terminal.js', '/vendor/xterm.js', '/vendor/xterm.css']) assert.equal((await office.call('GET', p)).status, 200, p);
+  for (const p of ['/', `/?token=${office.token}`, '/index.html', '/themes/index.json', '/cat.json', '/constructor', '/../server/index.js', '/..%2fserver%2findex.js', '/%2e%2e/package.json', '/%00', '/themes']) {
     const r = await raw('GET', p, { host: host(), cookie: cookie() });
-    assert.ok([400, 404].includes(r.statusCode), `${p} ${r.statusCode}`);
+    assert.equal(r.statusCode, 404, `${p} ${r.statusCode}`);
   }
 });
 

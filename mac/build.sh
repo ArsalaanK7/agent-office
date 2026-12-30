@@ -43,7 +43,7 @@ clang -O2 -target arm64-apple-macos14.0 mac/pty.c -o "$app/Contents/MacOS/pty" #
 strip -x "$app/Contents/MacOS/pty"
 cp package.json "$app/Contents/Resources/"
 rsync -a --exclude test --exclude pretend server "$app/Contents/Resources/"
-rsync -a --exclude '*.test.js' --exclude 'mock.js*' web "$app/Contents/Resources/"
+rsync -a web "$app/Contents/Resources/"
 
 if [[ -f mac/icon.png ]]; then
   icons="$(mktemp -d)/icon.iconset"
