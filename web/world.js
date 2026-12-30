@@ -101,10 +101,11 @@ export function createWorld(app) {
       fill(t.css['--line'], b.x, b.y, b.w, b.h);
       const dirt = m.boxes.find((r) => r.id === 'dev'); // the ground shows through the tower, over the basement
       if (dirt) { tile('ground', b.x, ground, b.w, gh); tile('earth', b.x, ground + gh, b.w, dirt.y - ground - gh); }
-      for (const l of m.lifts) { // a shaft is a run of lift sprites lined up on its bottom, cut off at the top
-        ctx.save(); ctx.beginPath(); ctx.rect(l.x, l.y, l.w, l.h); ctx.clip();
-        for (let j = l.y + l.h - t.props.lift[3]; j + t.props.lift[3] > l.y; j -= t.props.lift[3]) put('lift', l.x, j);
-        ctx.restore();
+      for (const l of m.lifts) { // one unbroken shaft (the sprite's top row, stretched), with doors only at its floors: top and bottom
+        const [sx, sy, sw, sh] = t.props.lift;
+        stamp(ctx, t, [sx, sy, sw, 1], l.x, l.y, l.w, l.h);
+        put('lift', l.x, l.y + l.h - sh);
+        put('lift', l.x, l.y);
       }
       for (const r of m.boxes) {
         const c = colour(r);
