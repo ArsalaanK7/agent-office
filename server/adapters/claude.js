@@ -109,7 +109,7 @@ export default ctx => {
     const tools = ctx.tools(rec), mcp = tools?.mcp, servers = { ...tools?.more, ...(mcp && { office: { ...mcp, alwaysLoad: true } }) };
     rec.compactWindow ??= ctx.compactWindow();
     const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose',
-      '--permission-prompt-tool', 'stdio', '--permission-mode', mode(rec), ...(rec.model ? ['--model', rec.model] : []),
+      '--permission-prompt-tool', 'stdio', '--permission-mode', mode(rec), ...(rec.model ? ['--model', rec.model] : []), ...(rec.effort ? ['--effort', rec.effort] : []),
       ...(rec.readOnly ? ['--disallowedTools=Edit,Write,NotebookEdit'] : []),
       ...(tools?.note ? [`--append-system-prompt=${tools.note}`] : []),
       // The secret goes through a private file, because command lines can be read by other programs.
@@ -377,6 +377,8 @@ export default ctx => {
       for (const id of strangers.keys()) if (!open.has(id) && !seen.has(`claude:${id}`)) { const x = strangers.get(id); x.wake?.(null); x.pending.forEach(p => p.drop()); strangers.delete(id); }
       return out;
     },
+
+    efforts: () => ['low', 'medium', 'high', 'xhigh', 'max'],
 
     async start({ folder, task, model, name, extra }) {
       const rec = ctx.own({ id: randomUUID() }, { ...extra, harness: 'claude', model, folder, name });

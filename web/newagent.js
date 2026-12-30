@@ -9,7 +9,7 @@ export function createNewAgent(app) {
   const task = $('new-task'), name = $('new-name'), status = $('new-status'), start = $('new-start');
   let route = null, started = null, sending = false, mode = null;
   const model = createModelPicker(app, { recent: true, pick: (e) => { route = e; draw(); } });
-  const folder = createFolderPicker(app, { changed: () => tell('') });
+  const folder = createFolderPicker(app, { changed: () => { tell(''); draw(); } });
   const modes = choices('Permissions', [], (m) => { mode = m; draw(); });
   $('new-model').append(model.node);
   $('new-folder').append(folder.node);
@@ -22,11 +22,13 @@ export function createNewAgent(app) {
   task.addEventListener('input', () => { remember('task', task.value); tell(''); });
 
   // The auto-compact windows this model can be given. The field is only there when there is something to choose.
-  const windows = new Map(), size = $('new-window');
+  const windows = new Map(), size = $('new-window'), effort = $('new-effort');
   function drawWindows() {
-    const key = route && new URLSearchParams({ harness: route.harness, model: route.model ?? '' }).toString(), items = windows.get(key);
-    if (key && !items) { windows.set(key, []); app.api.call('GET', `/windows?${key}`).then((r) => { windows.set(key, r.items); drawWindows(); }, () => windows.delete(key)); }
+    const key = route && new URLSearchParams({ harness: route.harness, model: route.model ?? '' }).toString(), got = windows.get(key), items = got?.items, efforts = got?.efforts;
+    if (key && !got) { windows.set(key, {}); app.api.call('GET', `/windows?${key}`).then((r) => { windows.set(key, r); drawWindows(); }, () => windows.delete(key)); }
     $('new-window-field').hidden = !items?.length;
+    $('new-effort-field').hidden = !efforts?.length;
+    if (efforts?.length) fill(effort, [['', 'Let the tool decide'], ...efforts.map((e) => [e, e])]);
     const usual = app.state.settings.compactWindow;
     if (items?.length) fill(size, [['', usual ? `As in Settings, ${count(usual)}` : 'Let the tool decide'], ...items.map((n) => [String(n), `${count(n)} tokens`])]);
   }
@@ -45,6 +47,7 @@ export function createNewAgent(app) {
     if (!app.state) return;
     defaults();
     folder.draw();
+    $('new-tree-field').hidden = !folder.value;
     const why = model.draw(route, 'Choose a model'), { settings, providers } = app.state, mine = app.provider(settings.provider), h = app.harness(route?.harness), able = h?.auto?.available !== false;
     const note = !providers.some(isReady) ? 'Nothing on this Mac can start agents yet. Open Settings to see what is missing.'
       : why ? `This model is not ready. ${why}` : !route && mine && !isReady(mine) ? `${mine.label} is your default, but it is not ready. ${mine.options.find((o) => o.why)?.why ?? ''}` : '';
@@ -65,9 +68,10 @@ export function createNewAgent(app) {
     start.setAttribute('aria-disabled', 'true');
     tell('Starting');
     try {
-      const { id } = await app.api.call('POST', '/agents', { provider: route.provider, harness: route.harness, account: route.account ?? '', ...(route.model && { model: route.model }), folder: folder.value, task: text, ...(name.value.trim() && { name: name.value.trim() }), ...(!$('new-window-field').hidden && size.value && { compactWindow: +size.value }), permission: draw() });
+      const { id } = await app.api.call('POST', '/agents', { provider: route.provider, harness: route.harness, account: route.account ?? '', ...(route.model && { model: route.model }), folder: folder.value, task: text, ...(name.value.trim() && { name: name.value.trim() }), ...(!$('new-window-field').hidden && size.value && { compactWindow: +size.value }), ...(!$('new-effort-field').hidden && effort.value && { effort: effort.value }), permission: draw(), ...(folder.value && $('new-tree').checked && { worktree: true }) });
       if (task.value.trim() === text) { task.value = name.value = ''; remember('task', ''); }
       mode = null;
+      $('new-tree').checked = false;
       fit();
       tell('Started. It walks in now.');
       app.goWhenHere(id);

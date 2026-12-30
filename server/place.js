@@ -1,5 +1,5 @@
 // Who sits where (SPEC section 4), in one pure function. The page only draws what this says.
-import { LEAVE, MINUTE } from './lib.js';
+import { DOZE, LEAVE, MINUTE } from './lib.js';
 
 export const atWork = a => ['working', 'thinking', 'question', 'input', 'alert'].includes(a.status);
 const finished = a => a.status === 'done' || a.status === 'idle';
@@ -26,7 +26,7 @@ export function sharing(agents, rootOf, reviews = []) {
 
 export const running = r => ['reviewing', 'fixing', 'paused'].includes(r.status);
 
-// Returns the agents still in the scene, each with `place` and `table`. A finished manager stays at its desk for `breakMinutes`, then rests for `restMinutes` (0: never leaves).
+// Returns the agents still in the scene, each with `place` and `table`. A finished manager sleeps at its desk for `breakMinutes`, then rests for `restMinutes` (0: never leaves).
 export function seat(agents, { now = Date.now(), breakMinutes = 15, restMinutes = 60, reviews = [], sent = {}, pinned = {} } = {}) {
   const seats = new Map(); // id -> table, for the meeting room
   // Everybody stays a little after a meeting is over, so that the room does not come and go with every short errand.
@@ -41,7 +41,7 @@ export function seat(agents, { now = Date.now(), breakMinutes = 15, restMinutes 
     for (const a of [m, ...others]) seats.set(a.id, table);
   }
   const busyCrew = new Set(agents.filter(a => a.parentId && atWork(a)).map(a => a.parentId));
-  const tooOld = a => restMinutes > 0 && now - a.updatedAt > (breakMinutes + restMinutes) * MINUTE;
+  const tooOld = a => restMinutes > 0 && now - a.updatedAt > DOZE + (breakMinutes + restMinutes) * MINUTE;
   const out = agents.flatMap(a => {
     const table = seats.get(a.id) || null, at = place => [{ ...a, place, table, pinned: pinned[a.id] || '' }];
     if (table) return at('meeting');
@@ -51,7 +51,7 @@ export function seat(agents, { now = Date.now(), breakMinutes = 15, restMinutes 
     if (pinned[a.id]) return at(pinned[a.id]);
     if (tooOld(a)) return [];
     // `sent`: the user moved it there. New activity is newer than that, so it goes back to its desk.
-    return at(sentAway(a) || finished(a) && now - a.updatedAt >= breakMinutes * MINUTE ? 'break' : 'desk');
+    return at(sentAway(a) || finished(a) && now - a.updatedAt >= DOZE + breakMinutes * MINUTE ? 'break' : 'desk');
   });
   const here = new Set(out.map(a => a.id));
   return out.filter(a => !a.parentId || here.has(a.parentId));

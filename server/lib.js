@@ -11,6 +11,7 @@ export class Problem extends Error {
 
 export const home = (...p) => path.join(os.homedir(), ...p);
 export const MINUTE = 60_000;
+export const DOZE = MINUTE; // a finished agent sits up this long, then sleeps
 export const RECENT = 30 * MINUTE; // sessions stay listed this long after their last activity
 export const LEAVE = 3 * MINUTE; // finished employees leave after this
 

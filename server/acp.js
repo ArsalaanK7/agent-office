@@ -6,6 +6,8 @@ import { autoAllows } from './rules.js';
 import { planOf, STEPS } from './steps.js';
 
 const HELLO = { protocolVersion: 1, clientInfo: { name: 'agent-office', version: '0.1.0' }, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false, elicitation: { form: {} } } };
+const thinking = s => (s?.configOptions || []).find(o => o.category === 'thought_level');
+const values = o => (o?.options || []).flatMap(x => x.options || [x]).map(x => x.value);
 const text = c => (c?.type === 'text' ? c.text : '');
 const modelPicker = s => (s?.configOptions || []).find(o => o.category === 'model' || o.id === 'model');
 // Models a tool offers for a session, from either of the two places ACP puts them.
@@ -46,10 +48,13 @@ export const acpAdapter = tool => ctx => {
 
   async function settings(rec, session) {
     const picker = modelPicker(session);
+    let now = session; // what is on offer changes with the model
     if (rec.model) {
-      if (picker) await rec.conn.request('session/set_config_option', { sessionId: rec.id, configId: picker.id, value: rec.model }, MINUTE);
+      if (picker) now = await rec.conn.request('session/set_config_option', { sessionId: rec.id, configId: picker.id, value: rec.model }, MINUTE);
       else await rec.conn.request('session/set_model', { sessionId: rec.id, modelId: rec.model }, MINUTE);
     } else rec.model = picker?.currentValue || session?.models?.currentModelId || '';
+    const think = thinking(now?.configOptions ? now : session);
+    if (rec.effort && values(think).includes(rec.effort)) await rec.conn.request('session/set_config_option', { sessionId: rec.id, configId: think.id, value: rec.effort }, MINUTE);
     // Never inherit a mode that works without asking.
     if (tool.askMode && session?.modes?.availableModes?.some(m => m.id === tool.askMode)) await rec.conn.request('session/set_mode', { sessionId: rec.id, modeId: tool.askMode }, MINUTE);
   }
@@ -191,6 +196,18 @@ export const acpAdapter = tool => ctx => {
     return (tool.model ? models.map(tool.model) : models).map(m => (away?.has(m.id.split('/')[0].toLowerCase()) ? { ...m, remote: true } : m));
   }
 
+  // The efforts a model takes, asked once in a session nobody sees. None where the tool has no such setting.
+  const asked = new Map();
+  function efforts(model) {
+    if (!which(tool.bin)) return [];
+    if (!asked.has(model)) asked.set(model, aside({}, async (session, conn) => {
+      const picker = modelPicker(session);
+      const now = model && picker ? await conn.request('session/set_config_option', { sessionId: session.sessionId, configId: picker.id, value: model }, MINUTE) : session;
+      return values(thinking(now?.configOptions ? now : session)).filter(v => v !== 'default');
+    }).catch(() => { asked.delete(model); return []; }));
+    return asked.get(model);
+  }
+
   // These tools do not say which window holds which chat, so any window of theirs counts.
   // shortcut: this can refuse although another chat is open there, ask the tool itself once it can tell
   const inUse = async () => ((await ps()).some(p => !p.tty.startsWith('?') && programs(p.command).includes(tool.bin)) ? `${tool.cli} is open in a terminal, maybe with this chat. Close it there first.` : '');
@@ -240,6 +257,7 @@ export const acpAdapter = tool => ctx => {
     plan: tool.plan && (() => tool.plan(which(tool.bin), ctx)),
     history: async () => (which(tool.bin) && await tool.history?.(ctx)) || [],
     parse: tool.parse,
+    efforts,
     async start({ folder, task, model, account, name, extra }) {
       const draft = { ...extra, folder, model, children: new Map(), calls: new Map(), whole: true };
       const conn = await connect(draft);

@@ -29,7 +29,7 @@ This is the contract between three builders (engine, art, interface). It replace
 1. **Meeting room**, only while one of these is true; the room does not exist otherwise:
    - a manager has a working employee from a **different provider**: the manager and those employees sit at one table; its other employees stay at their desks;
    - a **review** is running (section 9): the developer agent and its reviewer sit at one table.
-2. **Break room**: a manager that finished at least `settings.breakMinutes` ago (default 15; choices 1, 5, 15, 30, 60), for `settings.restMinutes` after that (default 60; choices 15 minutes, 1 hour, 4 hours, 1 day, always). After that it leaves the scene and is found in History. A finished manager the user pinned (to its desk or to the break room) stays there for good instead.
+2. **Break room**: a manager that has slept (a minute after it finished) for at least `settings.breakMinutes` (default 15; choices 1, 5, 15, 30, 60), for `settings.restMinutes` after that (default 60; choices 15 minutes, 1 hour, 4 hours, 1 day, always). After that it leaves the scene and is found in History. A finished manager the user pinned (to its desk or to the break room) stays there for good instead.
 3. **Its provider's room**: everyone else. Finished employees leave after 3 minutes.
 The engine computes this once as `place: "desk"|"break"|"meeting"` plus `table: <id>`, in one pure tested function. The interface only draws it.
 
@@ -112,7 +112,7 @@ Form, in this order: a large task box (8 lines or more, grows, focused), model p
 ## 9. Code work **NEW**
 Everything here is fixed code using `git` and `gh`. Looking is read-only. Anything that changes a repository happens only on the user's click, and shows first exactly what it will do.
 **Seeing the work**
-- Every agent in a git folder shows its branch and how many files have changed. Agents often work in their own git worktree: group them under the main repository's folder and name, show the worktree's branch, and always read, review and commit in the agent's own worktree. The app does not create worktrees; that is the agents' business. It lists them, and takes one away on the user's click (section 11, Worktrees).
+- Every agent in a git folder shows its branch and how many files have changed. Agents often work in their own git worktree: group them under the main repository's folder and name, show the worktree's branch, and always read, review and commit in the agent's own worktree. The app does not create worktrees; that is the agents' business. "Use a worktree" on the front desk (`worktree: true` in `POST /api/agents`) only adds a sentence to the task that asks the agent to make one. It lists them, and takes one away on the user's click (section 11, Worktrees).
 - **Changes**: file list with added and removed lines, and the diff, split by file, against the last commit including new files. Large or binary files are named, not shown.
 
 **Commit and pull request**, both in the Changes tab
@@ -192,7 +192,7 @@ Seats: `x` runs from the table's left edge to the visible `meet` box; the first 
 - **Opening.** `openWith: { <provider>: <harness>|"" }` and `terminal: cli|here` replace `openIn`. `POST .../open { in: app|cli|shell }`. A tool that is not the chat's own opens a new chat in the folder. `harnesses[].cli` names each command line.
 - **Running out.** `agent.limit: usage|context|null`, by fixed words in the tool's own error (`limitOf`). `said` is that error then.
 - **MCP outfits.** `agent.mcp`: the MCP server used in the current turn, or "Agent Office" for a helper started through the delegate tool. Drawn with the rows `<provider>.<kind>.mcp`.
-- **Auto-compact window.** `compactWindow` (0: the tool decides) replaces `compactAt`; also a field of `POST /api/agents`. `GET /api/windows?harness=&model=` -> `{ items }`, only sizes the model can hold.
+- **Auto-compact window.** `compactWindow` (0: the tool decides) replaces `compactAt`; also a field of `POST /api/agents`. `GET /api/windows?harness=&model=` -> `{ items, efforts }`, only sizes the model can hold, and the efforts it takes (none where the tool has no such setting; ACP tools say it as their `thought_level` option; `effort` in `POST /api/agents`).
 - **Rooms.** `splitRooms: false` seats a whole project together. `breakMinutes` 1 to 300, `restMinutes` 0 to 300.
 - **Own buttons.** `shortcuts:[{ kind: app|command, name, what }]`; `POST /api/dev/open { shortcut }` runs `open -a` with the saved name only.
 - **Plans.** Also from Antigravity (`agy usage --json`), Copilot (`account.getQuota` of its headless server) and opencode (`spent`: tokens today, no limits).

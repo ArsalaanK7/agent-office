@@ -151,7 +151,7 @@ export default ctx => {
     const servers = { ...Object.fromEntries(Object.entries(more).map(([name, s]) => [name, s.url ? { url: s.url, http_headers: s.headers } : s])), ...(mcp && { office: { ...mcp, tool_timeout_sec: 35 * 60, default_tools_approval_mode: 'approve' } }) };
     return {
       ...(note && { developerInstructions: note }),
-      config: { features: { default_mode_request_user_input: true }, // Never more than the model can hold, or the service would refuse the chat.
+      config: { features: { default_mode_request_user_input: true }, ...(rec.effort && { model_reasoning_effort: rec.effort }), // Never more than the model can hold, or the service would refuse the chat.
         ...(size && size <= most(rec.model) && { model_context_window: size, model_auto_compact_token_limit: Math.round(size * 0.9) }), ...(Object.keys(servers).length && { mcp_servers: servers }) },
     };
   }
@@ -236,6 +236,7 @@ export default ctx => {
       }
       return out;
     },
+    efforts: model => (models().find(m => m.slug === model)?.supported_reasoning_levels || []).map(l => l.effort),
     async start({ folder, task, model, name, extra }) {
       const rec = { ...extra, folder, model }, conn = await connect(rec, folder);
       try {

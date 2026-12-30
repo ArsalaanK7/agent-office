@@ -66,8 +66,9 @@
         <textarea id="new-task" class="big" rows="8" placeholder="Describe the task. The more it knows, the better it works."></textarea>
         <div class="field"><h3>Model</h3><div id="new-model"></div></div>
         <div id="new-note" class="warn" hidden><p></p><button type="button" id="new-fix">Open Settings</button></div>
-        <div class="field"><h3>Folder</h3><div id="new-folder"></div></div>
+        <div class="field"><h3>Folder</h3><div id="new-folder"></div><label class="check" id="new-tree-field"><input type="checkbox" id="new-tree"><span>Use a worktree<small>It works in its own copy of the repository, on a new branch. For git folders.</small></span></label></div>
         <div class="field"><label for="new-name">Name <span class="hint">if you like</span></label><input id="new-name" type="text" maxlength="80" placeholder="Else it is named after its task" autocomplete="off" spellcheck="false"></div>
+        <div class="field" id="new-effort-field" hidden><label for="new-effort">Effort</label><select id="new-effort"></select></div>
         <div class="field" id="new-window-field" hidden><label for="new-window">Auto-compact window</label><select id="new-window"></select></div>
         <div class="field"><h3>Permissions</h3><div id="new-mode"></div><p id="new-auto" class="hint"></p></div>
       </div>
@@ -180,7 +181,7 @@
         <label for="mcp-text">Add a server</label><textarea id="mcp-text" class="big" rows="5" spellcheck="false" placeholder='{ "mcpServers": { "name": { "command": "npx", "args": ["..."] } } }'></textarea>
         <div class="main-row"><button type="button" id="mcp-add" class="go">Add</button></div><p id="mcp-note" role="status"></p></div></div>
     <div id="staff" role="tabpanel" aria-labelledby="tab-staff">
-      <div class="field"><h3><label for="break">Go to the break room after</label></h3><p class="hint">How long a finished agent stays at its desk with nothing new to do. 1 to 300 minutes.</p><div class="minutes-row"><input id="break" class="minutes" type="text" inputmode="numeric" maxlength="3" autocomplete="off"><span class="hint">minutes</span></div><p id="break-note" role="status"></p></div>
+      <div class="field"><h3><label for="break">Go to the break room after</label></h3><p class="hint">How long a finished agent sleeps at its desk before it goes. 1 to 300 minutes.</p><div class="minutes-row"><input id="break" class="minutes" type="text" inputmode="numeric" maxlength="3" autocomplete="off"><span class="hint">minutes</span></div><p id="break-note" role="status"></p></div>
       <div class="field"><h3><label for="rest">Rest in the break room for</label></h3><p class="hint">Finished agents wait there. After this time you find it in History. Up to 300 minutes, and 0 keeps them there.</p><div class="minutes-row"><input id="rest" class="minutes" type="text" inputmode="numeric" maxlength="3" autocomplete="off"><span class="hint">minutes</span></div><p id="rest-note" role="status"></p></div>
       <div class="field"><h3>Permissions</h3><p class="hint">What new agents start with. You can change it for each one.</p><ul id="modes"></ul><p id="modes-none" class="hint"></p></div>
       <div class="field"><h3>Helpers</h3><p class="hint">Helpers cost extra, so agents you start here are told to use one only when a task really needs it.</p>
