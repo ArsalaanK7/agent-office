@@ -560,7 +560,7 @@ function squeeze(crew, gone, o, floors) {
 // Lays a world out as large as everyone fits, or a step smaller when that gives clearly better shaped rooms. If even the
 // smallest scale is too large, the scene scrolls a little: a tower up to three windows high, an office floor up to one and a
 // half. Then first the wall goes, then people are left out by the rules above, and only then the scene grows further.
-// The tower stays at three quarters of the usual scale or more. A maximised room shrinks further and scrolls only at the end.
+// The tower stays at three quarters of the usual scale or more, unless that would leave somebody out. A maximised room shrinks further and scrolls only at the end.
 // setup(scale) gives `o`. The scale and height in use are kept until a larger scale or a lower floor fits with room to spare.
 export function fit(world, crew, base, setup, { step = 1, all = false, last = null } = {}) {
   const { lift, box: { boss: { w: desk } } } = setup(base), high = Math.min(Math.round(base * 1.5), Math.floor(240 / desk)), least = Math.min(base, Math.ceil((lift ? 80 : 90) / desk / step) * step); // a manager's desk is 90 to 240 pixels wide, or 80 in the tower, where floors on floors need the height
@@ -582,17 +582,19 @@ export function fit(world, crew, base, setup, { step = 1, all = false, last = nu
     if (now.cost === undefined) break; // the tower looks the same at every scale
   }
   if (best) return best;
-  // Before anybody is left out, the scene gets higher than the window.
-  const { h } = setup(low), room = all ? {} : tower ? { most: 3 * h } : { h: Math.floor(h * 1.5) };
-  for (const more of all ? [] : tower ? [room] : [{ h: Math.floor(h * 1.25) }, room]) {
-    if (more.h && last?.s === low && last.h > more.h && !spare(low, more.h)) continue;
-    const now = lay(low, crew, more), points = (now.cost ?? 0) - (now.kept ? 0.5 : 0);
+  // Before anybody is left out, the scene gets higher than the window, and the tower also smaller again, down to `least`.
+  const end = tower ? least : low, { h } = setup(end), room = all ? {} : tower ? { most: 3 * h } : { h: Math.floor(h * 1.5) }, ways = [];
+  if (tower) for (let s = low; s >= least; s -= step) ways.push([s, { most: 3 * setup(s).h }]);
+  else if (!all) ways.push([low, { h: Math.floor(h * 1.25) }], [low, room]);
+  for (const [s, more] of ways) {
+    if (tower ? last && s > last.s && !lay(s, crew, { most: Math.floor(more.most * 0.9) }).ok : last?.s === s && last.h > more.h && !spare(s, more.h)) continue;
+    const now = lay(s, crew, more), points = (now.cost ?? 0) - (now.kept ? 0.5 : 0);
     if (!now.ok) continue;
     if (!best || points < score - 0.2) { best = now; score = points; }
     if (score <= 0.35) break; // else a little higher may give much better shaped rooms
   }
   if (best) return best;
-  const bare = (gone) => ({ gone, ...lay(low, without(crew, gone), { ...room, wall: 0 }) });
+  const bare = (gone) => ({ gone, ...lay(end, without(crew, gone), { ...room, wall: 0 }) });
   let out = bare(NOBODY);
   if (!all) {
     const less = (from) => { const gone = squeeze(crew, from.gone, from.o, from.floors); return gone && bare(gone); };
@@ -607,7 +609,7 @@ export function fit(world, crew, base, setup, { step = 1, all = false, last = nu
       if (now.ok && (now.cost ?? 0) <= Math.max(0.35, out.cost ?? 0)) out = now; else misses++;
     }
   }
-  for (let h = out.o.most ?? out.o.h; !out.ok; h = Math.ceil(h * 1.12)) out = lay(low, out.crew, tower ? { most: h } : { h });
+  for (let h = out.o.most ?? out.o.h; !out.ok; h = Math.ceil(h * 1.12)) out = lay(end, out.crew, tower ? { most: h } : { h });
   return out;
 }
 

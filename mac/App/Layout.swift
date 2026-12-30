@@ -711,7 +711,7 @@ enum Geometry {
     // Lays a world out as large as everyone fits, or a step smaller when that gives clearly better shaped rooms. If even the
     // smallest scale is too large, the scene scrolls a little: a tower up to three windows high, an office floor up to one and a
     // half. Then first the wall goes, then people are left out by the rules above, and only then the scene grows further.
-    // The tower stays at three quarters of the usual scale or more. A maximised room shrinks further and scrolls only at the end.
+    // The tower stays at three quarters of the usual scale or more, unless that would leave somebody out. A maximised room shrinks further and scrolls only at the end.
     // setup(scale) gives the options. The scale and height in use are kept until a larger scale or a lower floor fits with room to spare.
     static func fit(_ world: (Seats, Options) -> Picture, _ crew: Seats, _ base: Double, step: Double = 1, all: Bool = false, last: Picture? = nil, _ setup: (Double) -> Options) -> Picture {
         let usual = setup(base), desk = Double(usual.boss.w), high = min(Double(round(base * 1.5)), (240 / desk).rounded(.down)), least = min(base, ((usual.lift > 0 ? 80 : 90) / desk / step).rounded(.up) * step) // a manager's desk is 90 to 240 pixels wide, or 80 in the tower, where floors on floors need the height
@@ -742,19 +742,23 @@ enum Geometry {
             if now.cost == nil { break } // the tower looks the same at every scale
         }
         if let best { return best }
-        // Before anybody is left out, the scene gets higher than the window.
-        let h = setup(low).h, half = Int((Double(h) * 1.5).rounded(.down))
+        // Before anybody is left out, the scene gets higher than the window, and the tower also smaller again, down to `least`.
+        let end = tower ? least : low, h = setup(end).h, half = Int((Double(h) * 1.5).rounded(.down))
         func room(_ o: inout Options) { if tower { o.most = 3 * h } else if !all { o.h = half } }
-        for more in all ? [] : tower ? [3 * h] : [Int((Double(h) * 1.25).rounded(.down)), half] {
-            if !tower, let last, last.s == low, last.h > more, !spare(low, more) { continue }
-            let now = lay(low, crew) { if tower { $0.most = more } else { $0.h = more } }
+        var ways: [(s: Double, more: Int)] = []
+        if tower { ways = stride(from: low, through: least, by: -step).map { ($0, 3 * setup($0).h) } }
+        else if !all { ways = [(low, Int((Double(h) * 1.25).rounded(.down))), (low, half)] }
+        for (s, more) in ways {
+            if tower, let last, s > last.s, !lay(s, crew, { $0.most = Int((Double(more) * 0.9).rounded(.down)) }).ok { continue }
+            if !tower, let last, last.s == s, last.h > more, !spare(s, more) { continue }
+            let now = lay(s, crew) { if tower { $0.most = more } else { $0.h = more } }
             let points = (now.cost ?? 0) - (now.kept ? 0.5 : 0)
             if !now.ok { continue }
             if best == nil || points < score - 0.2 { best = now; score = points }
             if score <= 0.35 { break } // else a little higher may give much better shaped rooms
         }
         if let best { return best }
-        func bare(_ gone: Gone) -> Picture { let p = lay(low, without(crew, gone)) { room(&$0); $0.wall = 0 }; p.gone = gone; return p }
+        func bare(_ gone: Gone) -> Picture { let p = lay(end, without(crew, gone)) { room(&$0); $0.wall = 0 }; p.gone = gone; return p }
         var out = bare(Gone())
         if !all {
             func less(_ from: Picture) -> Picture? { squeeze(crew, from.gone, from.o, from.floors).map(bare) }
@@ -775,7 +779,7 @@ enum Geometry {
             }
         }
         var grown = tower ? out.o.most : out.o.h
-        while !out.ok { out = lay(low, out.crew) { if tower { $0.most = grown } else { $0.h = grown } }; grown = Int((Double(grown) * 1.12).rounded(.up)) }
+        while !out.ok { out = lay(end, out.crew) { if tower { $0.most = grown } else { $0.h = grown } }; grown = Int((Double(grown) * 1.12).rounded(.up)) }
         return out
     }
 }

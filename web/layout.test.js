@@ -178,6 +178,17 @@ test('scrolls before it shrinks or leaves anybody out, and stays as it is', () =
   assert.equal(run(office, n, floor).h, floor.h);
 });
 
+test('tower: gets smaller again before it leaves anybody out', () => {
+  for (const t of themes.filter((t) => [4, 6].includes(t.scale))) for (const n of [40, 120]) {
+    // `least` as fit() has it, and what fits there in three windows.
+    const c = crew(n, 1, 5), at = setup(t, true, 1020, 833), desk = at(t.scale).box.boss.w, least = Math.min(t.scale, Math.ceil(160 / desk) / 2);
+    const out = fit(tower, c, t.scale, at, { step: 0.5 }), o = at(least), small = tower(c, { ...o, most: 3 * o.h });
+    if (small.ok) assert.equal(out.workers.length, n + 1, `${t.id}, ${n}`);
+    else assert.ok(out.s === least && out.h <= 3 * o.h + o.size.roof[1], `${t.id}, ${n}: scale ${out.s}`);
+    assert.deepEqual(fit(tower, c, t.scale, at, { step: 0.5, last: out }).workers, out.workers);
+  }
+});
+
 test('too full: managers first, then the busiest, and the numbers add up', () => {
   const t = themes[0], c = crew(120, 0, 1), out = fit(office, c, t.scale, setup(t, false, 1020, 833), { step: 0.5 });
   const shown = out.workers.filter((w) => w.kind === 'boss').length, more = out.signs.find((s) => s.kind === 'room' && s.id === 'p0').more;
