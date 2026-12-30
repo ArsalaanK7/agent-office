@@ -170,7 +170,7 @@ private struct ToolsPage: View {
         let all = store.state?.harnesses ?? [], rest = all.filter { !$0.installed }
         VStack(alignment: .leading, spacing: 18) {
             ForEach(all.filter(\.installed)) { tool($0) }
-            HStack(spacing: 12) { Button("Look again") { Task { await store.change("again", busy: "Looking", done: "Up to date.") { try await $0.call("POST", "/refresh") } } }.buttonStyle(.pixel(.plain, small: true)); Outcome(store, "again") }
+            HStack(spacing: 12) { Button("Re-check installed tools") { Task { await store.change("again", busy: "Looking", done: "Up to date.") { try await $0.call("POST", "/refresh") } } }.buttonStyle(.pixel(.plain, small: true)); Outcome(store, "again") }
             if !rest.isEmpty { Fold("Not installed: \(rest.count)", open: $missing) { ForEach(rest) { tool($0) } } }
         }.field("On this Mac")
     }
