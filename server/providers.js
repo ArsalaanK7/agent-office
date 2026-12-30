@@ -78,7 +78,7 @@ export function buildProviders(infos, routes = {}, off = []) {
         if (providerOf(m.id, harness, m.label) !== id) continue;
         const key = keyOf({ harness, account: m.account });
         if (ways.get(key)?.some(x => x.id === m.id)) continue; // Copilot lists "auto" twice
-        ways.set(key, [...(ways.get(key) || []), { id: m.id, label: m.label || m.id, tier: tierOf(m.id, isLocal(m.id) && !m.remote), local: isLocal(m.id) && !m.remote, ...(off.includes(m.id) && { off: true }) }]);
+        ways.set(key, [...(ways.get(key) || []), { id: m.id, label: m.label || m.id, tier: tierOf(m.id, isLocal(m.id) && !m.remote), local: isLocal(m.id) && !m.remote, ...(m.size && { size: m.size }), ...(off.includes(m.id) && { off: true }) }]);
       }
     }
     const options = [...ways].map(([key, models]) => {

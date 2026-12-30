@@ -14,7 +14,7 @@ const modelPicker = s => (s?.configOptions || []).find(o => o.category === 'mode
 export const modelsOf = s => (modelPicker(s)?.options || []).flatMap(o => o.options || [o]).map(o => ({ id: o.value, label: o.name }))
   .concat((modelPicker(s) ? [] : s?.models?.availableModels || []).map(m => ({ id: m.modelId, label: m.name })));
 
-// tool: { id, bin, args, env(rec)?, cli, install, login, resume(id), askMode?, logins?(bin), model?(m), remote?(folder), others?(window), history?(ctx), log?(session, before), parse?(rows), goesOn?, forget?(bin, id, ctx), forgot?, app? }
+// tool: { id, bin, args, env(rec)?, cli, install, login, resume(id), askMode?, logins?(bin), model?(m), local?(), remote?(folder), others?(window), history?(ctx), log?(session, before), parse?(rows), goesOn?, forget?(bin, id, ctx), forgot?, app? }
 export const acpAdapter = tool => ctx => {
   const mine = () => [...ctx.owned.values()].filter(r => r.harness === tool.id);
   const cli = id => ({ label: tool.cli, command: [tool.bin, ...tool.resume(id)].join(' '), args: [tool.bin, ...tool.resume(id)] });
@@ -182,18 +182,18 @@ export const acpAdapter = tool => ctx => {
   }
 
   // What the user can run here, in the tool's own words. Some lists come a moment after the session, once a login has been checked.
-  async function offers(bin) {
+  async function offers(bin, local) {
     const rec = {}, logins = await tool.logins?.(bin) || [];
     const models = await aside(rec, async session => {
       let got = modelsOf(session);
-      for (let i = 0; i < 40 && logins.some(l => !got.some(m => m.id.startsWith(`${l}/`))); i++) {
+      for (let i = 0; i < 40 && (logins.some(l => !got.some(m => m.id.startsWith(`${l}/`))) || [...local.keys()].some(id => !got.some(m => m.id === id))); i++) {
         await new Promise(ok => setTimeout(ok, 250));
         if (rec.offer) got = modelsOf(rec.offer);
       }
       return got;
     });
     const away = await tool.remote?.(rec.folder || ctx.empty());
-    return (tool.model ? models.map(tool.model) : models).map(m => (away?.has(m.id.split('/')[0].toLowerCase()) ? { ...m, remote: true } : m));
+    return (tool.model ? models.map(tool.model) : models).map(m => (away?.has(m.id.split('/')[0].toLowerCase()) ? { ...m, remote: true } : local.has(m.id) ? { ...m, size: local.get(m.id) } : m));
   }
 
   // The efforts a model takes, asked once in a session nobody sees. None where the tool has no such setting.
@@ -219,13 +219,16 @@ export const acpAdapter = tool => ctx => {
     async info(again) {
       const bin = which(tool.bin);
       if (!bin) { known.at = 0; return { installed: false, why: tool.install }; }
+      // Models on this Mac come and go without the tool saying so, so they are looked at every time.
+      const local = await tool.local?.() || new Map(), here = [...local.keys()].join();
+      const short = !known.models.length || [...local.keys()].some(id => !known.models.some(m => m.id === id));
       // Asking a tool what it offers starts it for a moment, so ask rarely once it is ready.
-      if (again || Date.now() - known.at > (known.models.length ? 30 : 2) * MINUTE) {
+      if (again || here !== known.here || Date.now() - known.at > (short ? 2 : 30) * MINUTE) {
         const version = known.version || (await run(bin, ['--version']).catch(() => '')).match(/\d+(\.\d+)+(-[\w.]+)?/)?.[0] || '';
         try {
-          const models = await offers(bin);
-          known = { at: Date.now(), version, models, why: models.length ? '' : tool.login };
-        } catch (e) { known = { at: Date.now(), version, models: [], why: e instanceof Problem ? e.message : tool.login }; }
+          const models = await offers(bin, local);
+          known = { at: Date.now(), here, version, models, why: models.length ? '' : tool.login };
+        } catch (e) { known = { at: Date.now(), here, version, models: [], why: e instanceof Problem ? e.message : tool.login }; }
       }
       return { installed: true, version: known.version, canStart: known.models.length > 0, models: known.models, why: known.why };
     },

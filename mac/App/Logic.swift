@@ -119,20 +119,22 @@ func actions(_ a: Agent, _ parent: Agent?) -> Acts {
 
 // ---- models
 struct PickItem: Identifiable, Equatable { var id: String, label: String, quiet = "", group = ""; var route: Route? = nil }
+// A model's file is the least memory it takes; a long chat takes more.
+private func onMac(_ m: Model, _ way: String) -> String { m.size.map { String(format: "On this Mac, needs %.1f GB+ of RAM", $0 / 1e9) } ?? "On this Mac, via \(way)" }
 // Everything the model picker can offer: one entry per model and way to run it, only what works on this Mac now.
 func modelEntries(_ state: OfficeState, _ order: [String], only: String? = nil, using: [Route] = []) -> [PickItem] {
     var out: [PickItem] = []
     for id in order where only == nil || only == id {
         guard let p = state.providers.first(where: { $0.id == id }) else { continue }
         for o in p.options where o.ready {
-            func entry(_ model: String, _ label: String, _ local: Bool = false) {
+            func entry(_ model: String, _ label: String, _ local: Model? = nil) {
                 let r = Route(provider: p.id, harness: o.harness, account: o.account, model: model)
-                out.append(PickItem(id: r.id, label: label, quiet: "\(local ? "On this Mac, " : "")via \(o.label)", group: p.label, route: r))
+                out.append(PickItem(id: r.id, label: label, quiet: local.map { onMac($0, o.label) } ?? "via \(o.label)", group: p.label, route: r))
             }
             // What the tool picks by itself could be a model that is switched off.
             let plain = Route(provider: p.id, harness: o.harness, account: o.account)
             if o.models.isEmpty || (!o.models.contains { $0.off || $0.id == "auto" } && using.contains { $0.id == plain.id }) { entry("", "\(o.label) auto") }
-            for m in o.models where !m.off { entry(m.id, m.id == "auto" ? "\(o.label) auto" : m.label, m.local) }
+            for m in o.models where !m.off { entry(m.id, m.id == "auto" ? "\(o.label) auto" : m.label, m.local ? m : nil) }
         }
     }
     return out
@@ -142,7 +144,7 @@ func readRoute(_ state: OfficeState, _ r: Route?) -> (item: PickItem, why: Strin
     guard let r, !r.harness.isEmpty else { return nil }
     let o = state.providers.first { $0.id == r.provider }?.options.first { $0.id == r.wayId }, m = o?.models.first { $0.id == r.model }, way = o?.label ?? r.harness
     let label = r.model.isEmpty || r.model == "auto" ? "\(way) auto" : m?.label ?? r.model
-    return (PickItem(id: r.id, label: label, quiet: "\(m?.local == true ? "On this Mac, " : "")via \(way)", route: r), o?.ready == true ? "" : o.map { $0.why }.flatMap { $0.isEmpty ? nil : $0 } ?? "It is not set up on this Mac any more.")
+    return (PickItem(id: r.id, label: label, quiet: m.flatMap { $0.local ? onMac($0, way) : nil } ?? "via \(way)", route: r), o?.ready == true ? "" : o.map { $0.why }.flatMap { $0.isEmpty ? nil : $0 } ?? "It is not set up on this Mac any more.")
 }
 
 let PHASES: [(id: String, label: String)] = [("dawn", "Dawn"), ("morning", "Morning"), ("afternoon", "Afternoon"), ("dusk", "Dusk"), ("evening", "Evening"), ("night", "Night"), ("latenight", "Late night")]

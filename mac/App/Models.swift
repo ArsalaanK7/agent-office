@@ -55,7 +55,7 @@ struct Harness: Decodable, Equatable, Identifiable {
     @L var label: String; @L var cli: String; @L var installed: Bool; @L var version: String; @L var canStart: Bool; @L var connected: Bool
     @L var needsConnect: Bool; @L var why: String; var app: ToolApp?; var auto: AutoMode?; @L var readOnly: Bool
 }
-struct Model: Decodable, Equatable, Identifiable { let id: String; @L var label: String; @L var tier: String; @L var local: Bool; @L var off: Bool }
+struct Model: Decodable, Equatable, Identifiable { let id: String; @L var label: String; @L var tier: String; @L var local: Bool; @L var off: Bool; var size: Double? }
 struct Way: Decodable, Equatable, Identifiable {
     @L var harness: String; @L var account: String; @L var label: String; @L var ready: Bool; @L var why: String; @L var models: [Model]
     var id: String { "\(harness)|\(account)" }

@@ -141,6 +141,9 @@ export const routeId = (r) => (r ? `${r.provider}|${optionId(r)}|${r.model ?? ''
 export const isReady = (p) => p.options.some((o) => o.ready);
 const optionOf = (state, r) => state.providers.find((p) => p.id === r.provider)?.options.find((o) => optionId(o) === optionId(r));
 
+// A model's file is the least memory it takes; a long chat takes more.
+const onMac = (m, way) => (m.size ? `On this Mac, needs ${(m.size / 1e9).toFixed(1)} GB+ of RAM` : `On this Mac, via ${way}`);
+
 // Everything the model picker can offer: one entry per model and way to run it, only what works on this Mac now.
 // A route may leave the model to the tool; that is an entry too, as long as something uses it.
 export function modelEntries(state, order, { only, using = [] } = {}) {
@@ -153,7 +156,7 @@ export function modelEntries(state, order, { only, using = [] } = {}) {
       const plain = { ...base, model: '', label: `${o.label} auto` };
       // What the tool picks by itself could be a model that is switched off.
       if (!o.models.length || (!o.models.some((m) => m.off || m.id === 'auto') && using.some((r) => routeId(r) === routeId(plain)))) entries.push(plain);
-      for (const m of o.models.filter((x) => !x.off)) entries.push({ ...base, model: m.id, label: m.id === 'auto' ? `${o.label} auto` : m.label, ...(m.local && { quiet: `On this Mac, via ${o.label}` }) });
+      for (const m of o.models.filter((x) => !x.off)) entries.push({ ...base, model: m.id, label: m.id === 'auto' ? `${o.label} auto` : m.label, ...(m.local && { quiet: onMac(m, o.label) }) });
     }
   }
   return entries.map((e) => ({ ...e, id: routeId(e) }));
@@ -162,7 +165,7 @@ export function modelEntries(state, order, { only, using = [] } = {}) {
 export function readRoute(state, r) {
   if (!r?.harness) return null;
   const p = state.providers.find((x) => x.id === r.provider), o = optionOf(state, r), m = o?.models.find((x) => x.id === r.model);
-  return { label: m?.label ?? (r.model || `${o?.label ?? r.harness} auto`), quiet: `${m?.local ? 'On this Mac, via' : 'via'} ${o?.label ?? r.harness}`, why: o?.ready ? '' : o?.why || 'It is not set up on this Mac any more.' };
+  return { label: m?.label ?? (r.model || `${o?.label ?? r.harness} auto`), quiet: m?.local ? onMac(m, o.label) : `via ${o?.label ?? r.harness}`, why: o?.ready ? '' : o?.why || 'It is not set up on this Mac any more.' };
 }
 
 // ---- time of day

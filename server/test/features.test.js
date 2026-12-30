@@ -1,3 +1,4 @@
+import { createServer } from 'node:http';
 // The fixed rules, and git and gh on temp repositories with a stand-in gh. No model, no network.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -5,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { after, test } from 'node:test';
 import { about as claudeAbout, chat } from '../adapters/claude.js';
-import { awayFrom } from '../adapters/opencode.js';
+import { awayFrom, ollamaModels } from '../adapters/opencode.js';
 import { noteOf, offerOf, tierOf } from '../delegation.js';
 import * as git from '../git.js';
 import { createHistory, pageOf } from '../history.js';
@@ -356,4 +357,12 @@ test('a model that is switched off is never chosen for a new agent', () => {
   assert.equal(p.route.model, 'haiku');
   assert.equal(modelFor('anthropic', option, ''), 'haiku');
   assert.deepEqual(offerOf([p], { elsewhere: true }, 'openai').map(m => m.model), ['haiku']);
+});
+
+test('Ollama models on this Mac come with their size, embedding ones left out', async () => {
+  const srv = createServer((req, res) => res.end(JSON.stringify({ models: [{ name: 'a:1b', size: 5, capabilities: ['completion'] }, { name: 'e', size: 1, capabilities: ['embedding'] }] })));
+  await new Promise(ok => srv.listen(0, '127.0.0.1', ok));
+  assert.deepEqual([...await ollamaModels({ OLLAMA_HOST: `127.0.0.1:${srv.address().port}` })], [['ollama/a:1b', 5]]);
+  srv.close();
+  assert.equal((await ollamaModels({ OLLAMA_HOST: '192.168.1.9' })).size, 0);
 });

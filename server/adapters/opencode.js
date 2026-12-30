@@ -114,6 +114,17 @@ export function awayFrom(documents, env = {}) {
   if (env.OLLAMA_HOST && !onThisMac(env.OLLAMA_HOST)) away.add('ollama');
   return away;
 }
+// What Ollama on this Mac has to chat with, and how big each is. Empty when it is not running.
+export async function ollamaModels(env = process.env) {
+  const host = env.OLLAMA_HOST || '127.0.0.1:11434';
+  if (!onThisMac(host)) return new Map();
+  try {
+    const url = new URL(host.includes('://') ? host : `http://${host}`);
+    if (!url.port && !host.includes('://')) url.port = '11434';
+    const { models } = await (await fetch(new URL('/api/tags', url), { signal: AbortSignal.timeout(2000) })).json();
+    return new Map(models.filter(m => m.capabilities?.includes('completion') ?? true).map(m => [`ollama/${m.name}`, m.size]));
+  } catch { return new Map(); }
+}
 async function remote(folder) {
   try { return awayFrom(JSON.parse(await run(which('opencode'), ['debug', 'config', '--standalone'], { cwd: folder })), process.env); }
   // Settings that cannot be read prove nothing, so nothing counts as on this Mac.
@@ -129,6 +140,7 @@ export function spentToday(rows, now = Date.now()) {
 export default acpAdapter({
   plan: async () => ({ plan: 'free models', limits: [], spent: spentToday((await api('/api/session?limit=200&archived=false&order=desc')).data || []) }),
   remote,
+  local: ollamaModels,
   id: 'opencode', bin: 'opencode', args: ['acp'], cli: 'opencode',
   // A reviewer may not edit at all.
   env: rec => rules([['*', 'ask'], ...LOOK.map(a => [a, 'allow']), ['read', 'ask', '*.env'], ['office_delegate', 'allow'], ...(rec.readOnly ? [['edit', 'deny']] : [])]),
