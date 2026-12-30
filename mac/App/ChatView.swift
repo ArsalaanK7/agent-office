@@ -103,7 +103,7 @@ struct ChatView: View {
                 }
             }.frame(maxWidth: .infinity, alignment: .leading)
             StatusChip(agent: a)
-            Opener(agent: a, part: .menu).fixedSize()
+            Opener(agent: a, menu: true).fixedSize()
         }.padding(.horizontal, 20).padding(.vertical, 8)
     }
 }

@@ -256,35 +256,33 @@ struct PermissionSwitch: View {
 
 // The chat in its tool's app or command line, and a plain terminal in its folder. Settings can send a provider's agents to another tool.
 struct Opener: View {
-    enum Part { case main, rest, menu } // main and rest: the pop-up's button and its More menu. menu: the chat header's one button listing all
     @Environment(Store.self) var store
     let agent: Agent
-    var part: Part? = nil // nil is a row of all the ways
-    static func ways(_ agent: Agent, _ store: Store) -> (here: Agent, list: [(id: String, label: String, done: String)])? {
-        let boss = store.agent(agent.parentId), chat = agent.may.open ? agent : boss?.may.open == true ? boss : nil // an employee is reached through its manager
-        let chosen = store.harness(store.settings.openWith[agent.provider]), h = chosen?.installed == true ? chosen : store.harness(agent.harness)
-        guard !agent.gone, let here = chat ?? (agent.folder != nil ? agent : nil) else { return nil }
-        var list: [(id: String, label: String, done: String)] = []
-        if chat != nil || h?.id != agent.harness {
-            if let app = h?.app, app.installed { list.append(("app", app.label, "Opening the \(app.label).")) }
-            if let cli = h?.cli, !cli.isEmpty { list.append(("cli", cli, "Opening \(cli).")) }
-        }
-        list.append(("shell", "Terminal", "Opening a terminal."))
-        return (here, list)
-    }
+    var menu = false // the chat header's one button that lists the ways, instead of a row of them
     var body: some View {
-        if let (here, list) = Self.ways(agent, store) {
-            let first = list.first { $0.id == "cli" } ?? list[0]
-            let buttons = ForEach(list, id: \.id) { go(here, $0, $0.label).buttonStyle(.pixel(.plain, small: true)) }
-            switch part {
-            case .main: go(here, first, "Open in \(first.label)").buttonStyle(.pixel(.plain, small: true, wide: true))
-            case .rest: ForEach(list.filter { $0.id != first.id }, id: \.id) { go(here, $0, "Open in \($0.label)") }
-            case .menu: Menu { buttons } label: { Text("Open in").fixedSize() }.menuStyle(.button).buttonStyle(.pixel(.plain, small: true, wide: true)).menuIndicator(.hidden)
-            case nil: ViewThatFits(in: .horizontal) { HStack(spacing: 8) { Hint("Open in").fixedSize(); buttons }; VStack(alignment: .leading, spacing: 8) { Hint("Open in"); buttons } }.accessibilityElement(children: .contain).accessibilityLabel("Open in")
+        let boss = store.agent(agent.parentId), chat = agent.may.open ? agent : boss?.may.open == true ? boss : nil // an employee is reached through its manager
+        let chosen = store.harness(store.settings.openWith[agent.provider]), foreign = chosen?.installed == true && chosen?.id != agent.harness, h = foreign ? chosen : store.harness(agent.harness)
+        // One of ours at work holds its own chat. The buttons stay in sight, and work again when it is done.
+        let held = chat == nil && !foreign && agent.owned && agent.parentId == nil && (agent.isBusy || agent.asks)
+        if !agent.gone, let here = chat ?? (agent.folder != nil ? agent : nil) {
+            let buttons = Group {
+                if chat != nil || foreign || held {
+                    Group {
+                        if let cli = h?.cli, !cli.isEmpty { go(here, "cli", cli, "Opening \(cli).") }
+                        if let app = h?.app, app.installed { go(here, "app", app.label, "Opening the \(app.label).") }
+                    }.disabled(held).help(held ? "It is at work here. Wait until it is done, or stop it." : "")
+                }
+                go(here, "shell", "Terminal", "Opening a terminal.")
+            }
+            if menu { Menu { buttons } label: { Text("Open in").fixedSize() }.menuStyle(.button).buttonStyle(.pixel(.plain, small: true, wide: true)).menuIndicator(.hidden) } else {
+                VStack(alignment: .leading, spacing: 8) {
+                    Hint(held ? "Open in, once it is done" : "Open in")
+                    ViewThatFits(in: .horizontal) { HStack(spacing: 10) { buttons.fixedSize() }; VStack(alignment: .leading, spacing: 8) { buttons } }
+                }.accessibilityElement(children: .contain).accessibilityLabel("Open in")
             }
         }
     }
-    private func go(_ here: Agent, _ way: (id: String, label: String, done: String), _ title: String) -> some View {
-        Button(title) { Task { await store.run(agent.id, "", "open", ["in": way.id], to: here.id, done: way.done) } }
+    private func go(_ here: Agent, _ where_: String, _ label: String, _ done: String) -> some View {
+        Button(label) { Task { await store.run(agent.id, "", "open", ["in": where_], to: here.id, done: done) } }.buttonStyle(.pixel(.plain, small: true))
     }
 }
