@@ -76,6 +76,8 @@ test('auto: only the plainly harmless goes through', () => {
   for (const c of ['ls', 'ls -la src', 'pwd', 'cat src/a.js', 'head -n 5 src/a.js', 'grep -rn todo src', 'git status', 'git diff --stat', 'git log --oneline -5', 'echo hi']) assert.equal(harmless(c, dir), true, c);
   for (const c of ['rm a', 'ls; rm a', 'ls && rm a', 'ls | sh', 'cat a > b', 'cat $(which sh)', 'cat `x`', 'ls *', "cat 'a'", 'cat ~/.ssh/id_rsa', 'cat /etc/passwd', 'cat ../x', 'ls away', 'cat dangling', 'cat .env', 'cat .env.local', 'cat server.pem', 'grep -R x .', 'grep -f/etc/x y',
     'git push', 'git diff --output=x', 'git diff --ext-diff', 'git -C / status', 'git show HEAD:.env', 'git', 'node x.js', 'rg x', 'find . -delete', 'ls\nrm a', '']) assert.equal(harmless(c, dir), false, c);
+  for (const c of ['git --no-pager status --short && git --no-pager diff -- src/a.js', 'git status; echo ok']) assert.equal(harmless(c, dir), true, c);
+  for (const c of ['ls && rm a', 'ls; node x.js', 'ls &&', 'ls & rm a', 'ls || rm a', 'git diff -- ../x']) assert.equal(harmless(c, dir), false, c);
   const ok = (kind, more) => autoAllows({ kind, ...more }, dir);
   assert.equal(ok('edit', { locations: [{ path: path.join(dir, 'src/a.js') }] }), true);
   assert.equal(ok('read', { rawInput: { filePath: 'new.txt' } }), true);

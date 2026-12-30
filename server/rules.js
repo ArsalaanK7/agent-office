@@ -30,15 +30,18 @@ export function inside(folder, name) {
 const GIT = { status: ['--short', '--porcelain', '-s', '-b'], diff: ['--stat', '--cached', '--staged', '--name-only', '--name-status', '-p'], log: ['--oneline', '--stat', '--name-only', '--name-status', '-p'], show: ['--stat', '--oneline', '--name-only', '--name-status'] };
 const SIMPLE = { ls: /^-[1aAlhtrSF]+$/, pwd: /^-[LP]$/, cat: /^-[nbs]+$/, head: /^-([nc]|\d+)$/, tail: /^-([nc]|\d+)$/, wc: /^-[lwcm]+$/, grep: /^-[rniIlLcowvxEFHhAB0-9]+$/, echo: /^-[neE]+$/ };
 
+// Commands joined by && or ; pass when each would pass alone.
+export const harmless = (command, folder) => typeof command === 'string' && command.split(/&&|;/).every(part => plainly(part, folder));
+
 // One program from a short list with plain words only: no shell signs, quotes, globs or paths outside the folder.
-export function harmless(command, folder) {
-  if (typeof command !== 'string' || !/^[\w./:=,@+ -]+$/.test(command)) return false;
+function plainly(command, folder) {
+  if (!/^[\w./:=,@+ -]+$/.test(command)) return false;
   const [program, ...args] = command.trim().split(/ +/);
   if (program === 'git') {
-    const [sub, ...rest] = args;
+    const [sub, ...rest] = args[0] === '--no-pager' ? args.slice(1) : args;
     if (!Object.hasOwn(GIT, sub)) return false;
     // `rev:path` and `:/` reach files by another spelling.
-    return rest.every(a => (a.startsWith('-') ? GIT[sub].includes(a) || /^-\d+$/.test(a) : !a.includes(':') && inside(folder, a)));
+    return rest.every(a => (a.startsWith('-') ? a === '--' || GIT[sub].includes(a) || /^-\d+$/.test(a) : !a.includes(':') && inside(folder, a)));
   }
   if (!Object.hasOwn(SIMPLE, program)) return false;
   if (program === 'echo') return true;
