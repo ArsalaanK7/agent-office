@@ -76,7 +76,7 @@ private struct FrontDesk: View {
                     if !efforts.isEmpty || folderPath != nil {
                         HStack(alignment: .bottom, spacing: 24) {
                             if !efforts.isEmpty { Drop(label: "Effort", options: [("", "Let the tool decide")] + efforts.map { ($0, $0) }, value: form.effort) { form.effort = $0 }.field("Effort") }
-                            if folderPath != nil { Check(label: "Use a worktree", hint: "It works in its own copy of the repository, on a new branch. For git folders.", on: form.worktree) { form.worktree = $0 }.frame(maxWidth: .infinity, alignment: .leading) }
+                            if folderPath != nil { Check(label: "Use a worktree", on: form.worktree) { form.worktree = $0 }.frame(maxWidth: .infinity, alignment: .leading) }
                         }
                     }
                     FolderPicker(value: form.folder) { form.folder = $0; status = ("", false) }.field("Folder")
