@@ -70,7 +70,7 @@ All of this is read by fixed rules from git, `gh`, macOS and your own command li
 
 The browser version has Git, Terminal and Tools. The other pages are in the Mac app only.
 
-**Your developer.** The person in the room is yours to dress: in the Mac app, **Settings**, **Developer** (top, bottom, hair, facial hair, glasses, skin, shoes, and their colours and patterns). A click on them opens the room.
+**Your developer.** The person in the room is yours to dress: in the Mac app, **Settings**, **Developer** (top, bottom, hair, facial hair, glasses, skin, shoes, and their colours and patterns). A rubber duck or a robot can stand there instead. A click on them opens the room.
 
 **Tests.** Agent Office suggests a command from the project's own files (a Makefile, `package.json`, `pyproject.toml` and so on). If it finds none, **Ask an agent to fill it in** has the cheapest small model you have look for it, or another one you pick. The command is saved per project and only ever runs when you press **Run tests**.
 

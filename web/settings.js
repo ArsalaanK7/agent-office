@@ -269,6 +269,8 @@ export function createSettings(app) {
   $('group').append(groups.node);
   const pets = choices('Pet cat', [{ id: 'ginger', label: 'Ginger' }, { id: 'calico', label: 'Calico' }, { id: 'grey', label: 'Grey and white' }], (cat) => change('pet', () => app.save({ cat })));
   $('pet').append(pets.node);
+  const whos = choices('Who is in the room', [{ id: 'person', label: 'Person' }, { id: 'duck', label: 'Rubber duck' }, { id: 'robot', label: 'Robot' }], (who) => change('developer', () => app.save({ developer: { who } })));
+  $('developer-who').append(whos.node);
   fill($('time'), [['auto', "Follow this Mac's clock"], ...Object.entries(PHASES)]);
   $('time').onchange = () => app.setTime($('time').value);
   // A character or an icon, for each provider in the theme that is on.
@@ -295,6 +297,7 @@ export function createSettings(app) {
   function drawLook() {
     pets.draw(app.state.settings.cat ?? 'ginger');
     note($('pet-note'), 'pet');
+    whos.draw(app.state.settings.developer.who);
     $('developer-shown').checked = app.state.settings.developerShown !== false;
     note($('developer-note'), 'developer');
     $('split').checked = app.state.settings.splitRooms !== false; $('split').disabled = app.state.settings.groupBy !== 'folder';

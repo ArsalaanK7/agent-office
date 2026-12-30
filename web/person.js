@@ -11,7 +11,7 @@ const near = (c, list) => { // the hue counts more than the light
 
 // What the letters of a layer are painted with: o outline, k eye, s skin, a the colour of the part, b the lines in it, d the second colour.
 // 'gear' and 'boots' are what a theme adds, in its own colours.
-function colours(t, look, layer) {
+function colours(t, look, layer, figure) {
   if (layer === 'gear' || layer === 'boots') return { o: rgb(t.ink), ...Object.fromEntries(Object.entries(t.gear).map(([k, v]) => [k, rgb(v)])) };
   const ink = rgb(t.ink), ground = t.ground && rgb(t.ground), hairy = ['hairBack', 'hair', 'beard'].includes(layer); // a theme with a ground draws lines
   const tone = (c) => (ground ? (luma(c) < 50 ? ground : Math.min(...c) > 200 ? ink : hairy ? c : times(c, Math.max(1, 160 / luma(c)))) : luma(c) <= luma(ink) ? ink : t.palette ? near(c, t.palette) : c);
@@ -24,6 +24,10 @@ function colours(t, look, layer) {
   };
   const m = { o: ink, k: eye, s: skin };
   if (layer === 'glasses') { const c = ground ? rgb(look.glasses.color) : tone(rgb(look.glasses.color)); return { ...m, a: gap(c, skin) >= 60 ? c : eye }; }
+  if (figure) { // the duck and the robot, in colours of their own
+    const main = role(rgb(figure[0])), d = tone(rgb(figure[1]));
+    return { ...m, ...main, k: ground || ink, d: `${d}` === `${main.a}` ? main.b : d };
+  }
   if (layer === 'top' || layer === 'bottom') {
     const apart = (c, other) => (t.palette && `${c.a}` === `${other}` ? role(c.b) : c); // few colours: two of the user's may come out as one
     const own = role(rgb(look[layer].color)), main = layer === 'bottom' ? apart(own, tone(rgb(look.top.color))) : own;
@@ -36,11 +40,13 @@ function colours(t, look, layer) {
 export function person(art, theme, look, frame = 0) {
   const id = art.themes[theme] ? theme : 'original', t = art.themes[id], { size: [w, h], parts } = art.sets[t.set], data = t.ground ? null : new Uint8ClampedArray(w * h * 4);
   let svg = '';
+  const figure = art.figures[look.who]; // not a person
   for (const layer of art.order) {
-    const kind = { hairBack: look.hair.kind, hair: look.hair.kind, beard: look.beard, glasses: look.glasses.kind, top: look.top.kind, bottom: look.bottom.kind, gear: id, boots: id }[layer] ?? 'all';
+    if ((layer === 'stand' || layer === 'figure') !== !!figure) continue;
+    const kind = { stand: look.who, figure: look.who, hairBack: look.hair.kind, hair: look.hair.kind, beard: look.beard, glasses: look.glasses.kind, top: look.top.kind, bottom: look.bottom.kind, gear: id, boots: id }[layer] ?? 'all';
     const part = parts[layer]?.[`${kind} ${look[layer]?.pattern}`] ?? parts[layer]?.[kind], down = art.still.includes(layer) ? 0 : t.shift[frame];
     if (!part) continue;
-    const m = colours(t, look, layer);
+    const m = colours(t, look, layer, figure);
     if (!data) { svg += `<g transform="translate(.5 ${down + 0.5})">${part[0].replace(/\{(.)\}/g, (_, c) => hex(m[c]))}</g>`; continue; }
     part.forEach((row, y) => { if (y + down < h) for (let x = 0; x < row.length; x++) if (row[x] !== '.') data.set([...m[row[x]], 255], ((y + down) * w + x) * 4); });
   }

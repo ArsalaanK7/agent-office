@@ -99,6 +99,7 @@ extension Project: Blank { static var blank: Project { Project() } }
 struct Developer: Codable, Hashable {
     struct Part: Codable, Hashable { var kind: String, color: String }
     struct Cloth: Codable, Hashable { var kind: String, color: String, second: String, pattern: String }
+    var who = "person" // or duck, robot
     var skin = "#c68642", hair = Part(kind: "waves", color: "#2b1b14"), beard = "none", glasses = Part(kind: "none", color: "#1b1626")
     var top = Cloth(kind: "hoodie", color: "#2f7d73", second: "#f6f2e4", pattern: "plain")
     var bottom = Cloth(kind: "jeans", color: "#3d5a8c", second: "#e0a43a", pattern: "plain"), shoes = "#f6f2e4"

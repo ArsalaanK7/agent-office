@@ -7,7 +7,7 @@ import SwiftUI
     struct Art: Decodable {
         struct Style: Decodable { let set: String, ink: String, fine: Int, shift: [Int]; let ground: String?, palette: [String]?, skins: [String]?, shade: [String: String]?, gear: [String: String]? }
         struct Drawings: Decodable { let size: [Int]; let parts: [String: [String: [String]]] }
-        let order: [String], still: [String]; let themes: [String: Style]; let sets: [String: Drawings]
+        let order: [String], still: [String]; let figures: [String: [String]]; let themes: [String: Style]; let sets: [String: Drawings]
     }
     static let art: Art? = (try? Data(contentsOf: Bundle.main.resourceURL!.appendingPathComponent("web/developer.json"))).flatMap { try? JSONDecoder().decode(Art.self, from: $0) }
     private static var kept: [String: [CGImage]] = [:]
@@ -73,6 +73,10 @@ import SwiftUI
         case "glasses":
             let own = rgb(d.glasses.color), c = ground == nil ? tone(own) : own
             return with(["a": gap(c, skin) >= 60 ? c : eye])
+        case "stand", "figure": // the duck and the robot, in colours of their own
+            guard let own = art?.figures[d.who] else { return m }
+            let main = role(rgb(own[0])), second = tone(rgb(own[1]))
+            return with(main).merging(["k": ground ?? ink, "d": second == main["a"] ? main["b"]! : second]) { $1 }
         case "top", "bottom":
             func apart(_ c: [Character: RGB], _ other: RGB?) -> [Character: RGB] { t.palette != nil && c["a"] == other ? role(c["b"]!) : c } // few colours: two of the user's may come out as one
             let cloth = layer == "top" ? d.top : d.bottom, own = role(rgb(cloth.color)), main = layer == "bottom" ? apart(own, tone(rgb(d.top.color))) : own
@@ -84,8 +88,9 @@ import SwiftUI
     // ---- drawing
     private static func layers(_ art: Art, _ s: Art.Drawings, _ d: Developer, _ theme: String, _ down: Int) -> [(layer: String, part: [String], down: Int)] {
         art.order.compactMap { layer in
+            guard ["stand", "figure"].contains(layer) == (art.figures[d.who] != nil) else { return nil }
             let cloth = layer == "top" ? d.top : layer == "bottom" ? d.bottom : nil, pattern = cloth?.pattern ?? "plain"
-            let kind = switch layer { case "hair", "hairBack": d.hair.kind; case "beard": d.beard; case "glasses": d.glasses.kind; case "gear", "boots": theme; default: cloth?.kind ?? "all" }
+            let kind = switch layer { case "stand", "figure": d.who; case "hair", "hairBack": d.hair.kind; case "beard": d.beard; case "glasses": d.glasses.kind; case "gear", "boots": theme; default: cloth?.kind ?? "all" }
             guard let kinds = s.parts[layer], let part = kinds["\(kind) \(pattern)"] ?? kinds[kind] else { return nil }
             return (layer, part, art.still.contains(layer) ? 0 : down)
         }
@@ -164,8 +169,10 @@ struct DeveloperEditor: View {
             HStack(alignment: .top, spacing: 20) {
                 VStack(spacing: 10) {
                     PersonView(look: d, theme: store.theme, space: CGSize(width: 190, height: 290)).background(Color(store.theme.panel2)).accessibilityElement().accessibilityLabel("Preview of your developer")
-                    Button("Surprise me") { draft = SURPRISES.filter { $0 != d }.randomElement() }.buttonStyle(.pixel)
-                    Button("Start over") { draft = Developer() }.buttonStyle(.quiet)
+                    if d.who == "person" {
+                        Button("Surprise me") { draft = SURPRISES.filter { $0 != d }.randomElement() }.buttonStyle(.pixel)
+                        Button("Start over") { draft = Developer() }.buttonStyle(.quiet)
+                    }
                 }
                 ScrollView { choices(d).padding(.trailing, 14).frame(maxWidth: .infinity, alignment: .leading) }.frame(height: 500)
             }
@@ -184,6 +191,12 @@ struct DeveloperEditor: View {
 
     private func set(_ change: (inout Developer) -> Void) { var d = now; change(&d); draft = d }
     private func choices(_ d: Developer) -> some View {
+        VStack(alignment: .leading, spacing: 18) {
+            group("Who is in the room") { pick("Who is in the room", [("person", "Person"), ("duck", "Rubber duck"), ("robot", "Robot")], d.who) { k in set { $0.who = k } } }
+            if d.who == "person" { person(d) }
+        }
+    }
+    private func person(_ d: Developer) -> some View {
         VStack(alignment: .leading, spacing: 18) {
             group("Skin tone") { colours("Skin tone", SKIN, d.skin) { c in set { $0.skin = c } } }
             cloth("Top", "top", d.top, \.top, [("hoodie", "Hoodie"), ("shirt", "Button-up"), ("sweater", "Sweater")])
