@@ -47,7 +47,7 @@ struct Popup: View {
             } else if !a.gone {
                 HStack(spacing: 10) {
                     Button { store.openChat(a.id) } label: { Text("Open chat").fixedSize() }.buttonStyle(.pixel(.plain, small: true, wide: true))
-                    Opener(agent: a, menu: true)
+                    Opener(agent: a, part: .main)
                     if let g = a.git, g.changed > 0 { Button { store.openDev(agent: a.id, tab: "git") } label: { Text(plural(g.changed, "change")).fixedSize() }.buttonStyle(.pixel(.plain, small: true, wide: true)) }
                     if a.may.stop { Button { stopping = true } label: { Text("Stop").fixedSize() }.buttonStyle(.pixel(.plain, small: true, wide: true)) }
                 }
@@ -64,10 +64,11 @@ struct Popup: View {
     // What is needed now and then, so that the window itself shows only what the agent is doing.
     @ViewBuilder private func more(_ a: Agent) -> some View {
         let mode = a.permission ?? "", mine = a.parentId == nil && !a.gone, tests = mine && !a.isBusy && !a.asks && a.git != nil && !store.project(a.folder).test.isEmpty
-        if tests || canRest(a) || !mode.isEmpty {
+        if tests || canRest(a) || !mode.isEmpty || (Opener.ways(a, store)?.list.count ?? 0) > 1 {
             Menu {
                 if tests { Button("Run tests") { store.runTests(a) } }
                 if canRest(a) { Button("Send to break room") { Task { await store.run(a.id, "rest", [:], done: "Sent to the break room.") } } }
+                Opener(agent: a, part: .rest)
                 if !mode.isEmpty {
                     Section("Permissions") {
                         ForEach(permissionOptions(store.harness(a.harness), off: a.may.permission ? "" : "This cannot be changed while it runs.")) { o in

@@ -5,13 +5,14 @@ sys.dont_write_bytecode=True
 from concurrent.futures import ProcessPoolExecutor
 from px import *
 from crew import STATES, KINDS, PROVIDERS, PHASES, LOOKS, BADGE
+from extras import DECOR
 import handheld, icon, icons, library, lineart, neon, original, retro, space
 HERE=pathlib.Path(__file__).resolve().parent; OUT=HERE.parent/'web'/'themes'; PREVIEW=HERE/'preview'
 ROW=lambda f,row: f.replace('#',row).replace('*',row.split('.')[0]) # a sheet holds all of a provider, or with # one person
 THEMES=[m.THEME for m in(original,retro,handheld,space,library,neon,lineart)]; N=len(STATES)
 def rows_of(crew): return [f'{p}.{k}.{i}' for p in PROVIDERS for k in KINDS for i in [*range(crew.looks),'mcp']]+['desk.boss']
 def office_of(crew): return [r for r in rows_of(crew) if r.split('.')[1] in('boss','helper')] # who sits on a sofa or at a table looks the same in both worlds, and is only in the tower's sheet
-NEED=['wallTile','floorTile','ground','earth','lift','roof','door','clock','board','shelf','plant','coffee','game','snackbar','cooler','vending','beanbag','sofa','fountain','rack','bench','table','art','front']+[f'{a}.{p}' for a in('room','level') for p in PROVIDERS+['break','meeting','dev']]+[f'{a}.{p}' for a in('skyTile','window') for p in PHASES]+['badge.'+h for h in BADGE]+['mark.'+p for p in PROVIDERS]+['say.question','say.input','say.done','say.idle','flag.usage','flag.context']
+NEED=['wallTile','floorTile','ground','earth','lift','roof','door','clock','board','shelf','plant','coffee','game','snackbar','cooler','vending','beanbag','sofa','fountain','rack','bench','aquarium','lamp','cactus','pingpong','table','art','front']+[f'{a}.{p}' for a in('room','level') for p in PROVIDERS+['break','meeting','dev']]+[f'{a}.{p}' for a in('skyTile','window') for p in PHASES]+['badge.'+h for h in BADGE]+['mark.'+p for p in PROVIDERS]+['say.question','say.input','say.done','say.idle','flag.usage','flag.context']
 CSS=['--bg','--panel','--panel2','--ink','--muted','--line','--accent','--accentInk','--good','--bad']
 
 def parts(row): p=row.split('.'); return p[0],p[1],p[2] if p[2:]==['mcp'] else int(p[2]) if len(p)>2 else 0
@@ -78,7 +79,7 @@ def build(t):
     j={k:t[k] for k in('id','name','scale','css','fonts','provider','phases')}
     j['workers']=dict(cell=list(crew.cell),frames=crew.frames,fps=t['fps'],looks=crew.looks,officeImage=people[0],towerImage=people[1],rows=rows_of(crew),officeRows=office_of(crew),states=STATES,**{k:box([office,tower],crew,k) for k in KINDS}); j['workers']['meet']['say']=dict(zip('xywh',(*crew.SAY,*at['say.done'][2:])))
     j['icons']=dict(image='icons.png',cell=[cw,cw],frames=len(t['icon'].get('frames',range(icons.FRAMES))),fps=t['icon'].get('fps',icons.FPS),rows=PROVIDERS,states=STATES); j['meeting']=dict(seats=[[x*f,left] for x,left in seats(at['table'][2]//f,j['workers']['meet']['w']//f)])
-    j['props']=at; j['office']={**t['office'],'breakProps':t['breakProps']}; j['tower']={**t['tower'],'breakProps':t['breakProps']}
+    j['props']=at; j['office']={**t['office'],'breakProps':t['breakProps']+DECOR}; j['tower']={**t['tower'],'breakProps':t['breakProps']}
     j=scaled(j,1/f)
     for name,(x,y,pw,ph) in crew.PLATE.items(): # from the pose's box, like the overlay that goes there
         k=name.removesuffix('Tower'); b=j['workers'][k]; b['plate' if k==name else 'towerPlate']=[x-b['x'],y-b['y'],pw,ph]

@@ -15,7 +15,7 @@ export function createPopup(app) {
   const icon = el('canvas'), via = el('span'), where = el('p', { className: 'where' }), last = el('div', { className: 'prose', tabIndex: 0 }), says = framed('Last response', last), mine = el('div', { className: 'prose', tabIndex: 0 }), wrote = framed('Last message', mine), body = el('div', { className: 'body' });
   const usage = el('b'), bar = el('meter', { min: 0, max: 100, low: 70, high: 90, optimum: 0, 'aria-hidden': 'true' }), facts = el('ul');
   const context = el('details', { className: 'context' }, el('summary', {}, usage, bar), facts, button('Change the auto-compact window', () => app.settings.open('defaults'), 'quiet'));
-  const act = talk.view(body, { resized: () => position() }), review = el('div'), mode = talk.permission(), opener = talk.opener();
+  const act = talk.view(body, { resized: () => position() }), review = el('div'), mode = talk.permission(), opener = talk.opener({ popup: true });
   const chat = button('Open chat', () => app.chat.open(agent.id), 'strong'), ask = button('Code review', () => app.reviews.open(agent.id));
   const git = button('', () => app.dev.open({ agent: agent.id, tab: 'git' }));
   const remove = el('button', { type: 'button', className: 'close trash', title: 'Remove', 'aria-label': 'Remove this agent', onclick: () => app.panel.remove(agent.id) }), stop = button('Stop', () => { stopping = true; update(); sure.lastChild.focus(); });
@@ -24,15 +24,14 @@ export function createPopup(app) {
   const room = (to) => (to === 'break' ? 'break room' : 'desk');
   const pin = button('', () => { box.focus({ preventScroll: true }); const next = agent.pinned ? '' : agent.place; talk.run(agent.id, '', () => talk.post(agent.id, 'pin', { to: next }), next ? `Pinned to the ${room(next)}.` : 'Unpinned.'); }, 'close pin');
   // What is needed now and then, so that the window itself shows only what the agent is doing.
-  const more = el('details', { className: 'pin-menu' }, el('summary', { className: 'close dots', title: 'More', 'aria-label': 'More' }), el('div', {}, rest, mode.node));
-  const ways = el('details', { className: 'pin-menu up' }, el('summary', {}, 'Open in'), el('div', {}, opener.node));
-  for (const menu of [more, ways]) {
+  const more = el('details', { className: 'pin-menu' }, el('summary', { className: 'close dots', title: 'More', 'aria-label': 'More' }), el('div', {}, rest, opener.node, mode.node));
+  for (const menu of [more]) {
     menu.addEventListener('focusout', (e) => { if (!menu.contains(e.relatedTarget)) menu.open = false; });
     menu.addEventListener('click', (e) => { if (e.target.closest('button')) menu.open = false; });
   }
   const sure = el('div', { className: 'pair', role: 'group', 'aria-label': 'Stop this agent?' },
     button('Yes, stop it', () => { stopping = false; talk.run(agent.id, '', () => talk.post(agent.id, 'stop'), 'Stopped.'); }, 'bad'), button('Keep it going', () => { stopping = false; update(); stop.focus(); }));
-  const acts = el('div', { className: 'pair' }, chat, ways, git, stop);
+  const acts = el('div', { className: 'pair' }, chat, opener.main, git, stop);
   box.append(
     el('header', {}, face, el('div', {}, name.node, el('div', { className: 'state' }, chip, out), el('p', { className: 'via' }, icon, via), where), pin, remove, more, el('button', { type: 'button', className: 'close', 'aria-label': 'Close', onclick: () => app.close() })),
     context, wrote, says, review, body,
@@ -88,12 +87,11 @@ export function createPopup(app) {
     setText(git, a.git?.changed ? plural(a.git.changed, 'change') : '');
     mode.draw(a);
     opener.draw(a);
-    ways.hidden = opener.node.hidden;
     ask.hidden = stopping || !app.reviews.can(a);
     remove.hidden = !!a.parentId || a.gone;
     if (!a.can?.stop) stopping = false;
     stop.hidden = !a.can?.stop;
-    more.hidden = mode.node.hidden && rest.hidden;
+    more.hidden = mode.node.hidden && rest.hidden && opener.node.hidden;
     sure.hidden = !stopping;
     acts.hidden = stopping || [...acts.children].every((n) => n.hidden);
     position();
@@ -128,7 +126,7 @@ export function createPopup(app) {
       if (!agent) return;
       stopping = false;
       read = ''; wrote.hidden = true;
-      context.open = more.open = ways.open = false;
+      context.open = more.open = false;
       box.hidden = false;
       document.body.classList.add('talking');
       act.draw(null);

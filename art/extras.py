@@ -49,6 +49,34 @@ def fountain(c,w,h):
     g.box(m-2,t,4,h-t-b+2,o,c['shade']); g.box(w//5,t,w-2*(w//5),5,o,c['case'],1); g.rect(w//5+2,t+1,w-2*(w//5)-4,1,c['water'])
     for x in(w//5+1,w-w//5-2): g.rect(x,t+5,1,h-t-b-5,c['water'])
     g.box(0,h-b,w,b,o,c['case'],1); g.rect(2,h-b+1,w-4,2,c['water']); g.rect(4,h-b+1,3,1,c['paper']); g.rect(1,h-2,w-2,1,c['shade']); return g
+def aquarium(c,w,h):
+    """A fish tank on its cabinet."""
+    g=Img(w,h); o=c['o']; y=h*3//5
+    g.box(0,0,w,y,o,c['water']); g.rect(1,1,w-2,2,c['case']); g.rect(2,y-3,w-4,2,c['shade'])
+    for n,(x,j) in enumerate(((w//5,y//3),(w*3//5,y//2),(w*2//5,y*2//3))): g.rect(x,j,4,3,c['goods'][n]); g.rect(x-2 if n%2 else x+4,j,2,3,c['goods'][n]); g.px(x+(2 if n%2 else 1),j+1,o)
+    for x in(w-6,w-4): g.rect(x,y//2+(x%3),1,y//2-3,c['beanDark'])
+    g.box(1,y-1,w-2,h-y+1,o,c['wood']); g.rect(w//2,y+1,1,h-y-3,o); g.rect(w//2-3,(y+h)//2,2,1,c['top']); g.rect(w//2+2,(y+h)//2,2,1,c['top']); return g
+def lamp(c,w,h):
+    """A floor lamp."""
+    g=Img(w,h); o=c['o']; m=w//2; s=h//4
+    for j in range(s): k=m-2-(m-2)*j//s; g.rect(k,j,w-2*k,1,c['goods'][1]); g.px(k,j,o); g.px(w-k-1,j,o)
+    g.rect(m-3,0,6+w%2,1,o); g.rect(0,s,w,1,o); g.rect(m-1,s+1,2,h-s-4,o); g.box(m-4,h-3,8+w%2,3,o,c['case']); return g
+def cactus(c,w,h):
+    """A tall cactus with two arms, in a pot."""
+    g=Img(w,h); o=c['o']; m=w//2; p=h//4; a=max(3,w//4)
+    g.box(m-a//2-1,0,a+2,h-p+1,o,c['beanDark'],1); g.box(0,h//4,a,h//4,o,c['beanDark'],1); g.box(0,h//2-3,m,3,o,c['beanDark'])
+    g.box(w-a,h//8,a,h//4,o,c['beanDark'],1); g.box(m,h*3//8-3,w-m,3,o,c['beanDark'])
+    for j in range(3,h-p-2,4): g.px(m,j,c['paper'])
+    g.box(1,h-p,w-2,p,o,c['goods'][0]); g.box(0,h-p,w,3,o,c['goods'][0]); return g
+def pingpong(c,w,h):
+    """A table tennis table, two bats and a ball on it."""
+    g=Img(w,h); o=c['o']; y=h*2//5
+    g.box(w//2-1,y-6,3,7,o,c['paper'])
+    for x,n in((5,0),(w-11,2)): g.box(x,y-7,6,6,o,c['goods'][n],1); g.rect(x+2,y-1,2,1,o)
+    g.box(w//2+6,y-11,3,3,o,c['paper'])
+    g.box(0,y,w,5,o,c['beanDark']); g.rect(1,y+1,w-2,1,c['paper'])
+    for x in(4,w-7): g.box(x,y+4,3,h-y-4,o,c['case'])
+    g.rect(6,h-5,w-12,1,o); return g
 def rack(c,w,h):
     """A server rack, a light or two on every unit."""
     g=Img(w,h); o=c['o']; g.box(0,0,w,h-1,o,c['case']); g.rect(2,h-1,3,1,o); g.rect(w-5,h-1,3,1,o); g.box(2,2,w-4,h-5,o,c['glass'])
@@ -72,7 +100,8 @@ def cellar(h,brick,seam,pipe,shine,floor,line):
 def earth(soil,fleck):
     """What is around the basement."""
     g=Img(32,16,soil); [g.rect(x,y,w,1,fleck) for x,y,w in((3,2,2),(14,5,3),(25,3,1),(8,10,1),(20,12,2),(29,9,2),(2,14,1))]; return g
-BIG=dict(sofa=(50,23),fountain=(28,30),snackbar=(46,32),cooler=(13,33),vending=(24,37),beanbag=(27,19),rack=(22,38),bench=(42,33)); SMALL=dict(sofa=(38,18),fountain=(22,24),snackbar=(34,25),cooler=(11,26),vending=(18,30),beanbag=(20,14),rack=(16,29),bench=(32,25))
+BIG=dict(sofa=(50,23),fountain=(28,30),snackbar=(46,32),cooler=(13,33),vending=(24,37),beanbag=(27,19),rack=(22,38),bench=(42,33),aquarium=(36,30),lamp=(15,34),cactus=(16,28),pingpong=(44,24)); SMALL=dict(sofa=(38,18),fountain=(22,24),snackbar=(34,25),cooler=(11,26),vending=(18,30),beanbag=(20,14),rack=(16,29),bench=(32,25),aquarium=(28,24),lamp=(11,26),cactus=(12,20),pingpong=(34,19))
 TINY=dict(sofa=(30,14),fountain=(18,19),snackbar=(28,18),cooler=(11,20),vending=(15,21),beanbag=(16,11),rack=(12,20),bench=(24,19))
 BREAK=['snackbar','cooler','vending','beanbag','coffee','game','plant']
+DECOR=['fountain','aquarium','lamp','cactus','pingpong'] # for the office view only
 def extras(size,**c): return {k:globals()[k](c,*wh) for k,wh in size.items()}

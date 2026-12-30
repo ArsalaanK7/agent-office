@@ -240,10 +240,12 @@ export function createTalk(app) {
   }
 
   // ---- the chat in its tool's app or command line, and a plain terminal in its folder
-  function opener() {
+  // With `popup`, one way is a button of its own (`main`) and `node` holds the others.
+  function opener({ popup = false } = {}) {
     const node = el('div', { className: 'opener', role: 'group', 'aria-label': 'Open in' });
+    const main = popup ? button('') : null;
     let shape = '';
-    return { node, draw(a) {
+    return { node, main, draw(a) {
       const boss = app.agent(a.parentId), chat = a.can?.open ? a : boss?.can?.open ? boss : null; // an employee is reached through its manager
       // Settings can send a provider's agents to another tool.
       const chosen = app.harness(app.state.settings.openWith?.[a.provider]), h = chosen?.installed ? chosen : app.harness(a.harness), here = chat ?? (a.folder && !a.gone ? a : null);
@@ -251,14 +253,17 @@ export function createTalk(app) {
       const now = JSON.stringify([a.id, here?.id, ways]);
       if (now === shape) return;
       shape = now;
-      node.hidden = !here || a.gone;
-      if (node.hidden) return;
+      const first = popup ? ways.find(([where]) => where === 'cli') ?? ways[0] : null, others = ways.filter((w) => w !== first);
+      node.hidden = !here || a.gone || !others.length;
+      if (main) main.hidden = !here || a.gone;
+      if (!here || a.gone) return;
       const go = (where, label) => run(a.id, '', async () => {
         const r = await post(here.id, 'open', { in: where });
         if (r.terminal) app.dev.terminal(r.terminal);
         return r;
       }, `Opening ${where === 'app' ? `the ${label}` : where === 'cli' ? label : 'a terminal'}.`);
-      node.replaceChildren(el('span', { className: 'hint' }, 'Open in'), ...ways.map(([where, label]) => button(label, () => go(where, label))));
+      if (main) { setText(main, `Open in ${first[1]}`); main.onclick = () => go(...first); }
+      node.replaceChildren(...(popup ? [] : [el('span', { className: 'hint' }, 'Open in')]), ...others.map(([where, label]) => button(popup ? `Open in ${label}` : label, () => go(where, label), popup ? 'quiet' : '')));
     } };
   }
 
