@@ -4,7 +4,7 @@ import { gh, reach } from './pr.js';
 
 const LOG = 40_000;
 const STATES = { success: 'passed', failure: 'failed', error: 'failed', timed_out: 'failed', startup_failure: 'failed', action_required: 'failed', cancelled: 'stopped', aborted: 'stopped', skipped: 'skipped', neutral: 'skipped', not_built: 'skipped', stale: 'skipped', unstable: 'failed' };
-export const stateOf = (result, busy = false) => (busy || !result ? 'running' : STATES[String(result).toLowerCase()] || 'running');
+const stateOf = (result, busy = false) => (busy || !result ? 'running' : STATES[String(result).toLowerCase()] || 'running');
 
 // Everything that reported on a commit, as GitHub lists it. Jenkins reports there too.
 export const rollup = list => {

@@ -53,19 +53,6 @@ export async function openApp(app) {
   try { await run('/usr/bin/open', ['-a', app]); } catch { throw new Problem('The app did not open. Open it yourself from your Applications folder.', 502); }
 }
 
-// The normal macOS folder window, on top of everything. Choosing there is itself the permission. '' when cancelled.
-export const pickFolder = () => js(`ObjC.import('AppKit');
-  function run() {
-    const app = $.NSApplication.sharedApplication;
-    app.setActivationPolicy($.NSApplicationActivationPolicyAccessory);
-    const p = $.NSOpenPanel.openPanel;
-    p.canChooseFiles = false; p.canChooseDirectories = true; p.canCreateDirectories = true;
-    p.message = 'Choose a folder for the new agent'; p.prompt = 'Choose';
-    p.level = $.NSModalPanelWindowLevel;
-    app.activateIgnoringOtherApps(true);
-    return p.runModal == $.NSModalResponseOK ? p.URL.path.js : '';
-  }`, [], 10 * 60_000);
-
 export async function trash(files) {
   const failed = await js(`ObjC.import('Foundation');
     function run(files) { return files.filter(f => !$.NSFileManager.defaultManager.trashItemAtURLResultingItemURLError($.NSURL.fileURLWithPath(f), null, null)).join('\\n'); }`, files);

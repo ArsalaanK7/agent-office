@@ -38,7 +38,7 @@ export function podOf(p) {
   return { name: p.metadata.name, status, state: status === 'Succeeded' ? 'done' : status === 'Running' && ready === wanted ? 'good' : stuck || ['Failed', 'Unknown', 'Evicted'].includes(status) ? 'bad' : 'waiting',
     ready, wanted, restarts: all.reduce((n, c) => n + (c.restartCount || 0), 0), since: at(p.status?.startTime || p.metadata.creationTimestamp), containers: (p.spec?.containers || []).map(c => c.name) };
 }
-export function workloadOf(w) {
+function workloadOf(w) {
   const s = w.status || {}, daemon = w.kind === 'DaemonSet', wanted = daemon ? s.desiredNumberScheduled || 0 : w.spec?.replicas ?? 1, ready = (daemon ? s.numberReady : s.readyReplicas) || 0;
   return { name: w.metadata.name, kind: w.kind, ready, wanted, state: ready >= wanted ? 'good' : ready ? 'waiting' : 'bad', image: (w.spec?.template?.spec?.containers || []).map(c => c.image).join(', ') };
 }

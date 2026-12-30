@@ -127,11 +127,13 @@ It does not wake a Mac that sleeps, so a task scheduled for the night needs one 
 
 Every agent started here is told to work alone and to start a helper only when a task really needs one, because each helper costs extra. Settings > Helpers has three switches for when it does. **Use cheaper helpers** has it pick a cheaper model. **Use models on this Mac** adds local ones: install [Ollama](https://ollama.com), download a model, and use opencode, which finds it by itself. An Ollama model is offered as a helper only if it can use tools and holds at least 16,000 tokens (`num_ctx`). **Use my other providers too** tells agents about every other model you have; they decide whether to use one, and whoever they pick sees the task and your code. Untick single models under Settings > Providers. The helper shows as its employee, at most three at once, with the same Ask or Auto, and it hands nothing further on. Small and local models get no helpers.
 
-What agents are told is about keeping costs down: read little, answer briefly, do the work alone. It is under Settings > Instructions, and you can change both texts.
+What agents are told is about keeping costs down: read little, answer briefly, do the work alone. It is under Settings > Instructions, where you can change the texts.
 
 ## Code work
 
 For agents in a git folder: branch and number of changed files, the changes themselves, commit, and a pull request through your own `gh` (run `gh auth login` once). The description comes from the repository's template; "Ask the agent to fill this in" is the only part that uses a model. Looking never runs anything a folder names. Commit and push are ordinary git, so your hooks and signing apply.
+
+**Secrets.** Before a commit or a push from the Git page, Agent Office looks for passwords and keys in it, by fixed rules: files such as `.env`, private keys, and the tokens of AWS, GitHub, GitLab, Google, Slack, Stripe, npm, Azure storage and AI providers. If it finds one, nothing is committed or pushed, and it says in which file and line. A push checks every commit that is not on `origin` yet. A password without such a known form is not recognised, and what an agent or you commit in a terminal is not checked. If the find is wrong, use a terminal.
 
 **Reviews** are started by you: pick who reviews, how (built in or one of your skills) and 1 to 5 rounds. What the reviewer is asked in the first round and in later ones can be changed in Settings > Instructions; a skill such as a code review skill replaces the first text for that review, and the last choice is remembered. The loop stops at a clean review, the last round, Stop, an error, or when you send either agent a message.
 
@@ -149,7 +151,7 @@ Every chat from every tool, newest first.
 
 A chat you started in another window comes into the office only after **you typed a message** in it. Opening or resuming one, scripted runs such as `claude -p`, and messages from other agents bring nobody in. Going back in a Claude chat leaves an older copy of it behind; only the newest copy shows.
 
-A chat that finished falls asleep at its desk after a minute, stays there for 15 minutes, then rests in the break room for an hour (Settings > Alerts and breaks changes both), then waits in History, where **Bring back** puts it in the office again. **Pin to desk** and **Pin to break room**, under the pin at the top of an agent's pop-up, keep it there until you unpin or remove it (while working it is at its desk). Names you give agents are kept by Agent Office.
+A chat that finished falls asleep at its desk after a minute, stays there for 15 minutes, then rests in the break room for an hour (Settings > Alerts and breaks changes all three), then waits in History, where **Bring back** puts it in the office again. **Pin to desk** and **Pin to break room**, under the pin at the top of an agent's pop-up, keep it there until you unpin or remove it (while working it is at its desk). Names you give agents are kept by Agent Office.
 
 ## Sign in first
 
@@ -166,7 +168,7 @@ In Settings, choose what runs each kind of agent, for example Gemini through ope
 
 ## Connect Claude
 
-Claude chats you start in another window are shown, but you can only watch them. **Connect** in Settings lets you message and answer them here too. It adds a few hooks to your Claude settings file and keeps a copy of the old file next to it. While Agent Office is closed the hooks do nothing. Turn Connect off to remove them.
+Claude chats you start in another window are shown, but you can only watch them. **Connect** in Settings > Tools lets you message and answer them here too. It adds a few hooks to your Claude settings file and keeps a copy of the old file next to it. While Agent Office is closed the hooks do nothing. Turn Connect off to remove them.
 
 If your company manages Claude Code's hooks, Connect is not available. Everything else works.
 

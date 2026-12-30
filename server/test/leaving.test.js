@@ -163,12 +163,6 @@ test('open: command line or app, by setting or by choice, with the exact link', 
   for (const h of ['copilot', 'opencode', 'antigravity', 'grok']) assert.ok((apps[h].why || apps[h].note).endsWith('.'), h);
 });
 
-test('the folder window: a folder, or null when cancelled', async () => {
-  assert.deepEqual(await office.pickFolder(), { folder: null });
-  mac.folder = work;
-  assert.deepEqual(await office.pickFolder(), { folder: work });
-});
-
 test('settings: time of day, no folder, where chats open', () => {
   office.changeSettings({ time: 'latenight', folder: 'none', openWith: { openai: 'codex' } });
   const { time, folder, openWith } = office.state().settings;

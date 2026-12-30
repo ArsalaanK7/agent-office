@@ -229,6 +229,37 @@ test('git: changes, worktrees, and a normal commit on a new branch', async () =>
   assert.equal(run(work, 'status', '--porcelain').trim(), '?? blob.bin');
 });
 
+test('git: a secret stops a commit and a push, and is never repeated', async () => {
+  const { dir, work } = repo(), bare = path.join(dir, 'bare.git'), aws = 'AKIA' + 'Q7ZXW2M4N8R5T1VB', token = 'ghp_' + 'a1B2c3D4e5'.repeat(4);
+  execFileSync('git', ['init', '-q', '--bare', bare]);
+  run(work, 'remote', 'add', 'origin', bare);
+  const stopped = (files, where) => assert.rejects(git.commit(work, { files, message: 'm', branch: 'not-made' }), e => where.test(e.message) && !e.message.includes(aws) && !e.message.includes(token));
+  put(path.join(work, 'a.txt'), `one\n++ b/x\n${aws}\n`);
+  await stopped(['a.txt'], /Nothing was committed[\s\S]*a\.txt, line 3: an AWS access key/);
+  put(path.join(work, 'new file.txt'), `\n${token}`);
+  await stopped(['new file.txt'], /new file\.txt, line 2: a GitHub token/);
+  put(path.join(work, 'app/.env.local'), 'A=b\n');
+  await stopped(['app/.env.local'], /app\/\.env\.local: a file that usually/);
+  run(work, 'add', 'new file.txt');
+  await stopped(['new file.txt'], /new file\.txt, line 2: a GitHub token/);
+  assert.equal(run(work, 'branch', '--list', 'not-made'), '', 'no branch is left behind');
+
+  // Others that are not picked, and names and words that only look alike, are no reason to stop.
+  put(path.join(work, '.env.example'), `KEY=AKIA${'IOSFODNN7'}EXAMPLE\nclass=sk-some-long-css-class-name-that-goes-on\n`);
+  await git.commit(work, { files: ['.env.example'], message: 'Fine' });
+  await git.push(work, 'main');
+
+  // Made in a terminal and taken out again: the commit would still be sent.
+  run(work, 'config', 'log.showRoot', 'false'); run(work, 'config', 'diff.noprefix', 'true');
+  run(work, 'commit', '-qam', 'Oops'); put(path.join(work, 'a.txt'), 'one\n'); run(work, 'rm', '-qf', 'new file.txt'); run(work, 'commit', '-qam', 'Out again');
+  await assert.rejects(git.push(work, 'main'), e => /Nothing was pushed[\s\S]*a\.txt, line 3, in commit \w+: an AWS/.test(e.message) && /new file\.txt, line 2/.test(e.message) && !e.message.includes(aws));
+  assert.notEqual(run(bare, 'rev-parse', 'main'), run(work, 'rev-parse', 'main'));
+  run(work, 'reset', '-q', '--hard', 'origin/main'); put(path.join(work, 'a.txt'), 'three\n');
+  await git.commit(work, { files: ['a.txt'], message: 'Clean' });
+  await git.push(work, 'main');
+  assert.equal(run(bare, 'rev-parse', 'main'), run(work, 'rev-parse', 'main'));
+});
+
 test('pull requests: templates and titles by fixed rules', () => {
   const root = temp(), outside = path.join(temp(), 'secret.md');
   put(path.join(root, '.GitHub/Pull_Request_Template.md'), '## Changes\n<!-- what -->\n## Testing\n');

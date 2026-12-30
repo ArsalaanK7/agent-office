@@ -24,8 +24,7 @@ final class API {
             r.setValue("application/json", forHTTPHeaderField: "Content-Type")
             r.httpBody = try? JSONSerialization.data(withJSONObject: body)
         }
-        // The folder window stays open as long as the user likes.
-        r.timeoutInterval = path == "/pick-folder" ? 600 : 90
+        r.timeoutInterval = 90
         return r
     }
     private static let session: URLSession = {

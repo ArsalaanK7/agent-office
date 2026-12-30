@@ -165,7 +165,7 @@ private struct PullView: View {
                 if let log = logs[key], !log.bad {
                     ScrollView { Text(linked(log.text)).font(.system(size: 12, design: .monospaced)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(8) }.frame(height: 240).background(Color(t.panel))
                     Button("Send to an agent") { store.sheet = .hand(Hand(title: "Send the failed log", text: log.text, say: "The check \(c.name) failed on pull request #\(n), branch \(p.branch). Find out why.", folder: place.folder)) }.buttonStyle(.pixel)
-                } else if let log = logs[key] { Outcome(log.text, bad: true) } else { Hint("Getting the log") }
+                } else if let log = logs[key] { Outcome(log.text, bad: true) } else { Hint("Reading the log") }
             }
         }.padding(10).background(Color(t.bg))
     }

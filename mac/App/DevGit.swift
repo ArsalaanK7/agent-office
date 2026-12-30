@@ -183,7 +183,7 @@ struct ChangesView: View {
                         Image(systemName: "arrowtriangle.right.fill").font(.system(size: 9)).rotationEffect(.degrees(open ? 90 : 0))
                         (Text(f.path[..<cut]).foregroundStyle(Color(t.muted)) + Text(f.path[cut...]).fontWeight(.semibold)).font(.system(size: 13, design: .monospaced)).lineLimit(1).truncationMode(.head).frame(maxWidth: .infinity, alignment: .leading)
                         Group {
-                            if let state = ["added": "New", "new": "New", "deleted": "Deleted", "renamed": "Renamed", "conflict": "Conflict"][f.status] { Text(state).foregroundStyle(Color(t.muted)) }
+                            if let state = ["added": "New", "new": "New", "deleted": "Deleted", "conflict": "Conflict"][f.status] { Text(state).foregroundStyle(Color(t.muted)) }
                             if f.added > 0 { Text("+\(f.added)").foregroundStyle(Color(t.good)) }
                             if f.removed > 0 { Text("-\(f.removed)").foregroundStyle(Color(t.bad)) }
                         }.font(reading(13)).fixedSize()
@@ -201,7 +201,7 @@ struct ChangesView: View {
             let whole = s.whole.contains(f.path) || all.count <= Self.many
             if sides { SidesView(lines: whole ? all : Array(all.prefix(Self.many)), path: f.path) } else { DiffView(diff: laid(f.path, all, whole, s, t)) }
             if !whole { Button("Show all \(all.count) lines") { s.whole.insert(f.path) }.buttonStyle(.pixel(.plain, small: true)).padding(8) }
-        } else { Hint(Self.why[f.note] ?? (s.lines[f.path] != nil || f.status == "renamed" ? "Nothing in it changed." : "This file is too large or not text, so it is not shown here.")).padding(12) }
+        } else { Hint(Self.why[f.note] ?? (s.lines[f.path] != nil ? "Nothing in it changed." : "This file is too large or not text, so it is not shown here.")).padding(12) }
     }
     private func laid(_ path: String, _ all: [DiffLine], _ whole: Bool, _ s: Changes, _ t: Theme) -> DiffText {
         let key = "\(whole) \(t.id)"

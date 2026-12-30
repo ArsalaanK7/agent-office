@@ -98,7 +98,6 @@ export function createApp({ office, token, hookToken }) {
       if (what === 'mcp') return send(res, 200, o.changeMcp(b));
       if (what === 'settings') return send(res, 200, o.changeSettings(b));
       if (what === 'connect' && id) return send(res, 200, await o.connect(id, b.on));
-      if (what === 'pick-folder') return send(res, 200, await o.pickFolder());
       if (what === 'refresh') return send(res, 200, await o.refresh());
     }
     throw new Problem('There is nothing here.', 404);

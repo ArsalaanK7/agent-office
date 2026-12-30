@@ -27,7 +27,7 @@ export function templates(root) {
 }
 
 export const titleOf = (commits, branch) => (commits.length === 1 ? commits[0] : branch.split('/').pop().replace(/[-_]+/g, ' ').replace(/^./, c => c.toUpperCase()));
-export const plainBody = commits => `## Summary\n\n\n## Changes\n\n${commits.map(c => `- ${c}`).join('\n')}\n\n## Testing\n\n`;
+const plainBody = commits => `## Summary\n\n\n## Changes\n\n${commits.map(c => `- ${c}`).join('\n')}\n\n## Testing\n\n`;
 
 // The commit titles go under a template's "Changes" heading. Nothing already there is touched.
 export function fillIn(body, commits) {
@@ -104,7 +104,7 @@ export async function create(folder, { base, title, body, draft, pushOnly }) {
   if (pushOnly && !info.existing) throw new Problem('There is no open pull request for this branch yet. Create one.', 409);
   if (!info.existing) {
     if (!info.bases.includes(base)) throw new Problem('Pick the base branch from the list.');
-    if (typeof body !== 'string') throw new Problem('The description is missing. Open Changes again.');
+    if (typeof body !== 'string') throw new Problem('The description is missing. Write one first.');
   }
   const { root } = await git.where(folder);
   await git.push(root, info.branch);

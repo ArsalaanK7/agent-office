@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { clip, isDir, Problem, run, which } from './lib.js';
+import { secretFiles, secretsInDiff, secretsInText } from './secrets.js';
 
 const SAFE = ['--no-pager', '--no-optional-locks', '--literal-pathspecs', '-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null', '-c', 'core.pager=cat', '-c', 'diff.external=', '-c', 'core.quotePath=false', '-c', 'log.showSignature=false'];
 const ENV = { GIT_NO_LAZY_FETCH: '1', GIT_TERMINAL_PROMPT: '0', GIT_PAGER: 'cat', LC_ALL: 'C' };
@@ -13,11 +14,11 @@ const BIG_FILE = 200_000, BIG_LINES = 3000;
 const git = (folder, args, opts = {}) => run(which('git') || 'git', ['-C', folder, ...args], { timeout: 15_000, env: ENV, ...opts });
 
 // A repository can name programs as "filters", which git runs while comparing files. Each one found is switched off.
-export async function look(folder, args) {
+export async function look(folder, args, opts) {
   const names = await git(folder, [...SAFE, 'config', '--list', '--name-only', '-z']).catch(() => '');
   const off = [...new Set(names.split('\0').filter(n => /^filter\..*\.(clean|smudge|process|required)$/is.test(n)))]
     .flatMap(n => ['-c', /\.required$/i.test(n) ? `${n}=false` : `${n}=`]);
-  return git(folder, [...SAFE, ...off, ...args]);
+  return git(folder, [...SAFE, ...off, ...args], opts);
 }
 
 // { root: this worktree, main: the repository it belongs to }, or null outside git.
@@ -145,6 +146,38 @@ export async function toReview(folder) {
   return `The changes are too long to show here. Read these files, compared with ${base === 'HEAD' ? 'the last commit' : `commit ${base.slice(0, 12)}`}:\n\n${names.join('\n')}`;
 }
 
+// ---- secrets: what is about to leave is read first, and a find stops it
+// shortcut: files git takes for binary, files over 10 MB and the merging itself in merge commits are not read, look there too when one ever slips through.
+const LINES = ['-U0', '--no-ext-diff', '--no-textconv', '--no-renames', '--ignore-submodules=all', '--no-color', '--src-prefix=a/', '--dst-prefix=b/'], LONG = { timeout: 60_000 };
+function stop(what, found, how) {
+  if (!found.length) return;
+  const most = 10, all = [...new Set(found)];
+  throw new Problem(`${what} This looks like a secret:\n\n${all.slice(0, most).join('\n')}${all.length > most ? `\nand ${all.length - most} more` : ''}\n\n${how}`, 409);
+}
+const unread = (what, how) => () => { throw new Problem(`${what} It could not be checked for secrets, which can happen when it is very large. ${how}`, 409); };
+async function checkFiles(root, s, files) {
+  const what = 'Nothing was committed.', how = 'If it belongs in the repository all the same, commit in a terminal.', picked = s.files.filter(f => files.includes(f.path));
+  const fresh = picked.filter(f => f.status === 'new'), old = picked.filter(f => f.status !== 'new' && f.status !== 'deleted').map(f => f.path);
+  const found = secretFiles(picked.filter(f => f.status === 'new' || f.status === 'added').map(f => f.path));
+  for (const f of fresh) {
+    const file = path.join(root, f.path), at = fs.lstatSync(file, { throwIfNoEntry: false });
+    if (!at?.isFile() || at.size > 10 << 20) continue;
+    const data = fs.readFileSync(file);
+    if (!data.includes(0)) found.push(...secretsInText(f.path, data.toString('utf8')));
+  }
+  const base = s.head === '(initial)' ? EMPTY_TREE : 'HEAD';
+  for (let i = 0; i < old.length; i += 200) found.push(...secretsInDiff(await look(root, ['diff', ...LINES, base, '--', ...old.slice(i, i + 200)], LONG).catch(unread(what, how))));
+  stop(what, found, `Take it out, or untick the file. ${how}`);
+}
+// Every commit that origin does not have yet: one that was undone later would still be sent.
+async function checkCommits(folder, branch) {
+  const what = 'Nothing was pushed.', how = 'If it may be sent all the same, push in a terminal.', which = [`refs/heads/${branch}`, '--not', '--remotes=origin', '--'];
+  const log = (...args) => look(folder, ['-c', 'log.showRoot=true', 'log', ...args, ...which], LONG).catch(unread(what, how));
+  const names = (await log('--format=', '--name-only', '--no-renames', '--diff-filter=A', '-z')).split('\0').map(n => n.trim()).filter(Boolean);
+  const found = [...secretFiles(names), ...secretsInDiff(await log('-p', '--format=commit %h', ...LINES))];
+  stop(what, found, `A new commit that takes it out is not enough, because the old one is sent too. Take it out of the commit itself, for example with git rebase. ${how}`);
+}
+
 const failed = what => e => { throw new Problem(`${what}\n\n${`${e.out || ''}${e.err || e.message}`.slice(-4000)}`, 409); };
 const HANDS = { timeout: 5 * 60_000, env: { GIT_TERMINAL_PROMPT: '0' } };
 
@@ -153,8 +186,9 @@ export async function commit(folder, { files, message, branch }) {
   const at = await where(folder);
   if (!at) throw new Problem('This folder is not a git repository.', 409);
   if (typeof message !== 'string' || !message.trim()) throw new Problem('Write a commit message first.');
-  const changed = new Set((await status(at.root)).files.map(f => f.path));
-  if (!Array.isArray(files) || !files.length || !files.every(f => changed.has(f))) throw new Problem('Tick the files to commit. If they changed just now, open Changes again.');
+  const now = await status(at.root), changed = new Set(now.files.map(f => f.path));
+  if (!Array.isArray(files) || !files.length || !files.every(f => changed.has(f))) throw new Problem('Tick the files to commit. If they changed just now, press Look again.');
+  await checkFiles(at.root, now, files);
   const plain = (args, more) => git(at.root, ['--literal-pathspecs', ...args], { ...HANDS, ...more });
   if (branch) {
     const bad = 'That is not a usable branch name. Try another.';
@@ -169,8 +203,10 @@ export async function commit(folder, { files, message, branch }) {
   return { ok: true };
 }
 
-export const push = (folder, branch) => git(folder, ['push', '--set-upstream', 'origin', `refs/heads/${branch}:refs/heads/${branch}`], HANDS)
-  .catch(failed('The push did not go through.'));
+export async function push(folder, branch) {
+  await checkCommits(folder, branch);
+  return git(folder, ['push', '--set-upstream', 'origin', `refs/heads/${branch}:refs/heads/${branch}`], HANDS).catch(failed('The push did not go through.'));
+}
 
 // ---- worktrees: the copies of a repository, and taking one away
 const inside = (file, folder) => file === folder || file.startsWith(folder + path.sep);

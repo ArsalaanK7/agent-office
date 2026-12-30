@@ -33,7 +33,7 @@ const ACCOUNTS = {
   'github-copilot': 'GitHub Copilot', 'claude-agent': 'Claude Agent', openai: 'OpenAI', anthropic: 'Anthropic', google: 'Google',
   xai: 'xAI', openrouter: 'OpenRouter', ollama: 'Ollama', lmstudio: 'LM Studio', opencode: 'OpenCode Zen',
 };
-export const accountName = id => ACCOUNTS[id] || id;
+const accountName = id => ACCOUNTS[id] || id;
 export const via = (harness, account) => HARNESSES[harness] + (account ? `, ${accountName(account)}` : '');
 
 // Ways worth listing before they are set up, so Settings can say what each one needs. The order means nothing: ready ones go first.

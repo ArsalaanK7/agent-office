@@ -28,7 +28,7 @@ function byProgram(t) {
   }
   return programs.get(t.log);
 }
-export function codexTurn({ type, payload: p }) {
+function codexTurn({ type, payload: p }) {
   if (type === 'response_item') return p.type === 'message' && p.role !== 'assistant' ? null : 'work';
   if (type !== 'event_msg') return null;
   if (/^(task_complete|turn_aborted)$/.test(p.type)) return 'end';

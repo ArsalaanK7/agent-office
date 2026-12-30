@@ -16,7 +16,7 @@ export async function ask(root, args, input) {
     throw Object.assign(new Problem(`GitHub said no. ${clip(said || e.err || e.message, 400)}`, 502), { out: e.out });
   }
 }
-export async function onGitHub(root) {
+async function onGitHub(root) {
   const why = root ? await reach(root) : 'This folder is not a git repository.';
   if (why) throw new Problem(why, 409);
 }

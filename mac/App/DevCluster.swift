@@ -180,7 +180,7 @@ private struct Where: View {
         }.padding(12).background(Color(t.bg))
     }
     private func logButton(_ name: String, containers: [String]) -> some View {
-        Button(logs[name] == nil ? "Logs" : "Hide logs") { if logs[name] == nil { readLog(name, containers.count > 1 ? containers[0] : "", false) } else { logs[name] = nil } }.buttonStyle(.quiet).fixedSize().accessibilityLabel("\(logs[name] == nil ? "Logs" : "Hide logs") of \(name)")
+        Button(logs[name] == nil ? "Show the log" : "Hide the log") { if logs[name] == nil { readLog(name, containers.count > 1 ? containers[0] : "", false) } else { logs[name] = nil } }.buttonStyle(.quiet).fixedSize().accessibilityLabel("\(logs[name] == nil ? "Show the log" : "Hide the log") of \(name)")
     }
     @ViewBuilder private func logView(_ name: String, containers: [String], restarted: Bool) -> some View {
         if let log = logs[name] {

@@ -29,7 +29,7 @@ This is the contract between three builders (engine, art, interface). It replace
 1. **Meeting room**, only while one of these is true; the room does not exist otherwise:
    - a manager has a working employee from a **different provider**: the manager and those employees sit at one table; its other employees stay at their desks;
    - a **review** is running (section 9): the developer agent and its reviewer sit at one table.
-2. **Break room**: a manager that has slept (`settings.sleepMinutes` after it finished, default 1, 1 to 300; it is greyed out from then on) for at least `settings.breakMinutes` (default 15; choices 1, 5, 15, 30, 60), for `settings.restMinutes` after that (default 60; choices 15 minutes, 1 hour, 4 hours, 1 day, always). After that it leaves the scene and is found in History. A finished manager the user pinned (to its desk or to the break room) stays there for good instead.
+2. **Break room**: a manager that has slept (`settings.sleepMinutes` after it finished, default 1, 1 to 300; it is greyed out from then on) for at least `settings.breakMinutes` (default 15; 1 to 300), for `settings.restMinutes` after that (default 60; up to 300, and 0 means always). After that it leaves the scene and is found in History. A finished manager the user pinned (to its desk or to the break room) stays there for good instead.
 3. **Its provider's room**: everyone else. Finished employees leave after 20 seconds, ones that failed after 3 minutes.
 The engine computes this once as `place: "desk"|"break"|"meeting"` plus `table: <id>`, in one pure tested function. The interface only draws it.
 
@@ -57,10 +57,9 @@ GET /api/state {
   providers:[{ id,label,route,options:[{ harness,account,label,ready,why,models:[{id,label,tier,local}] }] }],
   folders, recentModels, settings }
 settings {
-  provider, folder ("" last used | "none" | path), theme, world, time, openIn:{<harness>:"cli"|"app"}, setupDone,
+  provider, folder ("" last used | "none" | path), theme, world, time, openWith:{<provider>:<harness>}, terminal:"cli"|"here", setupDone,
   breakMinutes, restMinutes, permission:{<harness>:"ask"|"auto"},                                            NEW
-  delegate:{ cheaper:true, local:false, elsewhere:false },                                                      NEW
-  characters:{ <theme>:{ <provider>:"person"|"icon" } } }                                      NEW
+  delegate:{ cheaper:true, local:false, elsewhere:false } }                                                      NEW
 ```
 Gone: `desk`, OpenRouter, everything that let a model run the front desk.
 
@@ -77,7 +76,7 @@ POST /api/agents/:id/open { in? } | /stop | /remove { deleteChat }
 GET  /api/history?q=&provider=&folder=&before=   { items:[{ id,provider,label,harness,via,name,folder,project,updatedAt,removed }], before }   NEW, replaces /api/hidden
 POST /api/history/:id/activate               puts that chat in the break room, ready for a task          NEW
 GET  /api/agents/:id/changes                 { branch, base, files:[{ path, status, added, removed }], diff } read-only git       NEW
-POST /api/routes/:provider | /api/settings | /api/connect/:harness | /api/pick-folder | /api/refresh
+POST /api/routes/:provider | /api/settings | /api/connect/:harness | /api/refresh
 ```
 Security stays as built: 127.0.0.1 only, token in a private file and an HttpOnly strict cookie, Host and Origin checks, strict CSP, argument arrays only, existing folders only, agent text rendered as text, Trash rather than erase, never delete a chat that is open or busy elsewhere.
 
@@ -115,7 +114,7 @@ Everything here is fixed code using `git` and `gh`. Looking is read-only. Anythi
 - **Changes**: file list with added and removed lines, and the diff, split by file, against the last commit including new files. Large or binary files are named, not shown.
 
 **Commit and pull request**, both in the Changes tab
-- **Commit**: tick files (all ticked), write a message, Commit. A normal `git commit`, so the user's own signing, identity and hooks apply; a failing hook shows its output and keeps the message. On the repository's default branch, offer a new branch first with a name the user can edit.
+- **Commit**: tick files (all ticked), write a message, Commit. A normal `git commit`, so the user's own signing, identity and hooks apply; a failing hook shows its output and keeps the message. Secrets (`server/secrets.js`) stop a commit before anything is made, and a push before anything is sent: the push reads every commit that `origin` does not have. The answer names file, line and kind, never the secret. There is no way past it in the app; a terminal is. On the repository's default branch, offer a new branch first with a name the user can edit.
 - **Create pull request**: base branch, title, description, draft or ready, then one button that pushes the branch and opens the pull request with `gh`. It shows the link afterwards. If a pull request already exists for the branch, show and link that instead, with "Push new commits".
 - **The description is filled in by fixed rules.** Use the repository's own template if there is one, found where GitHub looks: `pull_request_template.md` in the root, `docs/` or `.github/` in any letter case, or one of several in a `PULL_REQUEST_TEMPLATE/` folder, which the user picks from. Without one: a short default with Summary, Changes (the commit titles) and Testing. The title starts as the only commit's title, else the branch name in words. Nothing is ever dropped from a template.
 - **Optional: "Ask <agent> to fill this in".** Only on click. Sends the agent one fixed message holding the template and asking for the finished title and description between two fixed marker lines; the app reads what is between them into the form. The user can still edit everything. If the markers are missing, the form stays as it was and says so. Nothing is posted until the user presses Create.
@@ -144,7 +143,6 @@ State: `reviews:[{ id, developerId, reviewerId, skill, rounds, round, status: re
 - Push new commits to an existing pull request: `POST .../pr { pushOnly: true }` -> `{ url }`. Any other body without a title is refused, so nothing is ever pushed by an empty request.
 - `POST /api/history/:id/activate` also brings back removed chats; `/restore` goes away.
 - A review that stops or pauses says why in `why`.
-- `state.delegation.via = { <provider>: { harness, account, label } }`: how that provider's helpers would run, for Settings to name.
 - Read-only reviewing: `agent.can.readOnly` (existing reviewers) and `harnesses[].readOnly` (new ones) say whether the app can make it read-only; `false` means only the prompt asks. Each review has `readOnly`. An existing reviewer must be idle.
 
 **Usage.** A fourth side panel tab, **Usage**: each plan's limits as a meter with percent used and when it resets, then the chats in the office by tokens used. The pop-up and chat head show the same line per chat. All of it is what the tools themselves report, never a model call: plan limits from Claude Code (`get_usage`, the data behind `/usage`) and Codex (`account/rateLimits/read`), asked at most every 5 minutes and on refresh; per chat from Claude transcripts, Codex rollouts, Copilot event files and opencode's session list. Nothing is shown where a tool says nothing.
@@ -175,14 +173,14 @@ Seats: `x` runs from the table's left edge to the visible `meet` box; the first 
 - **Delegation.** `delegate.elsewhere` replaces `others`: off, nothing leaves the agent's own company; on, the agent is told every ready model of the other providers that is not in `modelsOff` and chooses by itself. The engine still checks each `delegate` call against that list.
 - **What agents are told.** `settings.told` (how to answer, for every agent the user talks to) and `settings.handoff` (how to hand on work). `null` means the text in `server/delegation.js`. `state.delegation = { told, handoff, note, offer:[{ id, label, models }] }`. Both are about keeping costs down and nothing else. Reviewers and helpers get only `handoff`, which is said to every agent, whatever the switches. `settings.reviewer`: the built-in review's text, `null` for `BUILT_IN` in `server/review.js` (also `state.delegation.reviewer`), never blank. `settings.reviewAgain`: the same for later rounds, `AGAIN`, with or without a skill. The changes, "Change nothing" and the last line the loop reads are always added after them.
 - **Agent.** `said`: the last whole reply with its Markdown, at most 10,000 characters. While it works that is the reply of the turn before (`server/replies.js`), never what it says on the way. `from`: whose model, for "from X via Y". `used.compact`: the tokens at which the tool sums the chat up.
-- **Settings.** `groupBy: provider|folder`, `compactAt` (0: the tool decides), `openIn` also takes `here`.
+- **Settings.** `groupBy: provider|folder`, `compactWindow` (0: the tool decides), `terminal: cli|here`.
 - **Rooms.** `groupBy: folder` gives one room per project with a box per provider in it. The front desk, break room, meeting room and developer room always hold at least a plant; the break room always has its snack bar.
 - **Steady rooms.** A meeting lasts 20 seconds (`GONE`) longer than its employees' work, and 3 minutes (`LEAVE`) longer than the last step of its review, unless the user sends the manager away. A new room takes the place of an emptied one, else a part of the room where that costs least; one that has outgrown its place moves alone. The picture is cut anew only when none of that fits (`follow` in `Layout.swift`).
 - **Basement.** In the tower the developer room is the basement: a floor of its own under the street, lower than the others, in the brick of `level.dev` with the tile `earth` around it. `ground` in the layout's answer is where the street lies. A maximised room has none.
 - **Pop-up.** A click anywhere else in the window closes it, after that click did what it does (`ClickAway` in `RootView.swift`). Not the click that only wakes the window or closes a list.
 - **Furniture and signs.** Rooms get another line of furniture wherever one fits in height (`lineUp`), the front desk's room also a column beside the desk. In the tower a room's sign is a solid bar in its full colour. Who sleeps outside the break room is drawn duller.
 - **Break room in the tower.** The front desk and the break room each have a full floor. The break room stays on one: the tower takes its full width, then a smaller scale, before sofas go on upstairs.
-- **Scrolling before shrinking.** The tower stays at three quarters of the theme's usual scale or more (less only in a window too narrow for that) and scrolls, with everybody in it up to three windows high. Where that would leave somebody out, it gets smaller again, down to the smallest readable scale. An office floor at its smallest scale grows to 1.25 or 1.5 windows, wall kept, before anybody is left out or when rooms would get badly shaped. Only past those heights do the rules of "Too full" apply. A maximised room is as before (`fit` in `web/layout.js`).
+- **Scrolling before shrinking.** The tower stays at three quarters of the theme's usual scale or more (less only in a window too narrow for that) and scrolls, with everybody in it up to three windows high. Where that would leave somebody out, it gets smaller again, down to the smallest readable scale. An office floor at its smallest scale grows to 1.25 or 1.5 windows, wall kept, before anybody is left out or when rooms would get badly shaped. Only past those heights do the rules of "Too full" apply. A maximised room is as before (`fit` in `mac/App/Layout.swift`).
 - **Developer room.** Git (moved out of the chat view), Terminal, Tools. `GET /api/dev`, `POST /api/dev/open`, `GET /api/terminals`, `GET /api/terminals/events`, `POST /api/terminals`, `/api/terminals/:id/input|size|close`. A shell runs in `mac/pty.c`, which ends with the server. xterm.js in `web/vendor` is the one library in the project; it lives in `web/terminal.html`, the only page the server hands out.
 - **MCP servers.** `server/mcp.js`, `POST /api/mcp { add: <json> } | { remove: <name> }`, `state.mcp = [{ name, what }]`. Only names and program or host ever reach the page.
 - **Skills.** `/name` at the start of a task or message becomes the tool's own way to start that skill.

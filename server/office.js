@@ -714,11 +714,6 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
     return { ok: true };
   }
 
-  async function pickFolder() {
-    const folder = await mac.pickFolder().catch(() => { throw new Problem('The folder window did not open. Type the folder instead.', 502); });
-    return { folder: folder || null };
-  }
-
   async function connect(id, on) {
     const a = adapters[id];
     if (!a?.connect) throw new Problem(`${HARNESSES[id] || 'That tool'} does not need connecting.`, 404);
@@ -774,7 +769,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
   return {
     ...room, later,
     changeMcp: ({ add, remove }) => { const r = typeof remove === 'string' ? mcp.remove(remove) : mcp.add(add); onChange(); return r; },
-    windows, dir, state, start: b => start(b), setRoute, changeSettings, refresh, message, asked, answer: reply, stop, open, remove, pickFolder, connect, log,
+    windows, dir, state, start: b => start(b), setRoute, changeSettings, refresh, message, asked, answer: reply, stop, open, remove, connect, log,
     rename: (id, { name }) => rename(id, name ?? ''),
     rest, pin, permission, history, search: find, activate, changes, commit, pr, createPr, fillPr, delegate,
     review: b => reviews.create(b), stopReview: id => reviews.stop(id), skills: folder => ({ items: skills(folder).map(({ file, ...s }) => s) }),

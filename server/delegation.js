@@ -9,7 +9,7 @@ export const isLocal = id => /^(ollama|lmstudio)\//i.test(id || '') && !/[:-]clo
 export const tierOf = (id, local = isLocal(id)) => (local ? 'local' : SMALL.test(id || '') ? 'small' : TOP.test(id || '') ? 'top' : 'middle');
 
 // How a provider's helpers are run: the chosen route, else the first way listed that is ready.
-export function wayOf(p) {
+function wayOf(p) {
   const cloud = o => o?.ready && o.models.some(m => !m.local && !m.off);
   const chosen = p.options.find(o => o.harness === p.route?.harness && o.account === p.route?.account);
   // A route that only holds models on this Mac says nothing about where cloud work should go.

@@ -11,7 +11,7 @@ const values = o => (o?.options || []).flatMap(x => x.options || [x]).map(x => x
 const text = c => (c?.type === 'text' ? c.text : '');
 const modelPicker = s => (s?.configOptions || []).find(o => o.category === 'model' || o.id === 'model');
 // Models a tool offers for a session, from either of the two places ACP puts them.
-export const modelsOf = s => (modelPicker(s)?.options || []).flatMap(o => o.options || [o]).map(o => ({ id: o.value, label: o.name }))
+const modelsOf = s => (modelPicker(s)?.options || []).flatMap(o => o.options || [o]).map(o => ({ id: o.value, label: o.name }))
   .concat((modelPicker(s) ? [] : s?.models?.availableModels || []).map(m => ({ id: m.modelId, label: m.name })));
 
 // tool: { id, bin, args, env(rec)?, cli, install, login, resume(id), askMode?, logins?(bin), model?(m), local?(), remote?(folder), others?(window), history?(ctx), log?(session, before), parse?(rows), goesOn?, forget?(bin, id, ctx), forgot?, app? }
