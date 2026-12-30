@@ -8,7 +8,7 @@ enum Geometry {
     enum BoxKind: String { case room, folder, shared }
     enum SignKind: String { case room, folder, name, seat, table, plus }
     struct Options {
-        var w = 0, h = 0, head = 0, tag = 0, tag2 = 0, minRoom = 0
+        var w = 0, h = 0, head = 0, tag = 0, tag2 = 0, minRoom = 0, most = 0 // most: tower, how high it may get by scrolling
         var size: [String: Size] = [:]
         var seats: [(x: Int, flip: Bool)] = []
         var boss = Size(), helper = Size(), rest = Size(), meet = Size(), desk = Size(), plus = Size()
@@ -610,9 +610,10 @@ enum Geometry {
         let slim = min(full, max(2 * o.minRoom + 1, Int((Double(full) * (o.all ? 1 : 0.86)).rounded(.down))))
         func high(_ n: Int) -> Int { street + low + (n - under) * pitch }
         var inner = slim, floors = build(inner)
-        if high(floors.count) + roof > o.h || crew.rooms.contains(where: { r in floors.filter { $0[0].room == r.id }.count > 1 }) { let more = build(full); if more.count < floors.count { inner = full; floors = more } }
+        // One that scrolls is always full width, so that it does not change back and forth.
+        if high(floors.count) + roof > o.h || crew.rooms.contains(where: { r in floors.filter { $0[0].room == r.id }.count > 1 }) { let more = build(full); if more.count < floors.count || o.most > 0 { inner = full; floors = more } }
 
-        let ok = high(floors.count) <= o.h, h = max(o.h, high(floors.count) + (ok ? 0 : roof)), w = inner + side, left = over(o.w - w, 2), cellar = under * max(low, min(o.floor + o.head, o.h - street - (floors.count - under) * pitch)), ground = h - street - cellar // as high as a floor when there is height left
+        let fits = high(floors.count) <= o.h, ok = fits || high(floors.count) + roof <= o.most, h = max(o.h, high(floors.count) + (fits ? 0 : roof)), w = inner + side, left = over(o.w - w, 2), cellar = under * max(low, min(o.floor + o.head, o.h - street - (floors.count - under) * pitch)), ground = h - street - cellar // as high as a floor when there is height left
         let out = Picture(w: o.w, h: h)
         out.ground = ground; out.ok = ok; out.need = Double(high(floors.count)) / Double(o.h)
         var named: [String: Int] = [:], count: [String: Int] = [:] // room -> its lowest floor, which has the button to maximise it
@@ -708,10 +709,12 @@ enum Geometry {
     }
 
     // Lays a world out as large as everyone fits, or a step smaller when that gives clearly better shaped rooms. If even the
-    // smallest scale is too large, first the wall goes, then people are left out by the rules above, and only then the scene
-    // grows past the window. setup(scale) gives the options. The scale in use is kept until the next one up fits with room to spare.
+    // smallest scale is too large, the scene scrolls a little: a tower up to three windows high, an office floor up to one and a
+    // half. Then first the wall goes, then people are left out by the rules above, and only then the scene grows further.
+    // The tower stays at three quarters of the usual scale or more, unless that would leave somebody out. A maximised room shrinks further and scrolls only at the end.
+    // setup(scale) gives the options. The scale and height in use are kept until a larger scale or a lower floor fits with room to spare.
     static func fit(_ world: (Seats, Options) -> Picture, _ crew: Seats, _ base: Double, step: Double = 1, all: Bool = false, last: Picture? = nil, _ setup: (Double) -> Options) -> Picture {
-        let usual = setup(base), desk = Double(usual.boss.w), high = min(Double(round(base * 1.5)), (240 / desk).rounded(.down)), low = min(base, ((usual.lift > 0 ? 80 : 90) / desk / step).rounded(.up) * step) // a manager's desk is 90 to 240 pixels wide, or 80 in the tower, where floors on floors need the height
+        let usual = setup(base), desk = Double(usual.boss.w), high = min(Double(round(base * 1.5)), (240 / desk).rounded(.down)), least = min(base, ((usual.lift > 0 ? 80 : 90) / desk / step).rounded(.up) * step) // a manager's desk is 90 to 240 pixels wide, or 80 in the tower, where floors on floors need the height
         func lay(_ s: Double, _ who: Seats, _ more: (inout Options) -> Void = { _ in }) -> Picture {
             var o = setup(s)
             o.all = all; o.last = last?.s == s ? last?.cuts : nil
@@ -721,11 +724,16 @@ enum Geometry {
             return p
         }
         func wide(_ o: Options) -> Bool { o.w >= 4 * (EDGE + PAD) + o.lift + max(o.minRoom, crew.meetings.isEmpty ? 0 : o.size["table"]?.w ?? 0, o.lift > 0 && !all ? sum(musts("dev", withDeveloper(o))) { $0.w + AIR } : 0, o.boss.w, o.helper.w, o.rest.w, o.meet.w, o.desk.w, o.plus.w) } // the basement is one room
+        let tower = usual.lift > 0 && !all
+        var low = tower ? max(least, min(high, (base * 0.75 / step).rounded(.up) * step)) : least
+        while low > least && !wide(setup(low)) { low -= step }
+        let scrolled = !all && last.map { $0.h > setup($0.s).h } ?? false
+        func spare(_ s: Double, _ h: Int) -> Bool { lay(s, crew, { $0.h = Int((Double(h) * 0.9).rounded(.down)) }).ok }
         var best: Picture?, top = 0.0, score = Double.infinity, s = high
         while s >= low && (best == nil || s >= top * 0.6) {
             defer { s -= step }
             let o = setup(s)
-            if !wide(o) || (last != nil && s > last!.s && !lay(s, crew, { $0.h = Int((Double(o.h) * 0.9).rounded(.down)) }).ok) { continue }
+            if !wide(o) || (last != nil && (s > last!.s || scrolled) && !spare(s, o.h)) { continue }
             let now = lay(s, crew)
             if !now.ok { continue }
             if best == nil { top = s }
@@ -734,7 +742,23 @@ enum Geometry {
             if now.cost == nil { break } // the tower looks the same at every scale
         }
         if let best { return best }
-        func bare(_ gone: Gone) -> Picture { let p = lay(low, without(crew, gone)) { $0.wall = 0 }; p.gone = gone; return p }
+        // Before anybody is left out, the scene gets higher than the window, and the tower also smaller again, down to `least`.
+        let end = tower ? least : low, h = setup(end).h, half = Int((Double(h) * 1.5).rounded(.down))
+        func room(_ o: inout Options) { if tower { o.most = 3 * h } else if !all { o.h = half } }
+        var ways: [(s: Double, more: Int)] = []
+        if tower { ways = stride(from: low, through: least, by: -step).map { ($0, 3 * setup($0).h) } }
+        else if !all { ways = [(low, Int((Double(h) * 1.25).rounded(.down))), (low, half)] }
+        for (s, more) in ways {
+            if tower, let last, s > last.s, !lay(s, crew, { $0.most = Int((Double(more) * 0.9).rounded(.down)) }).ok { continue }
+            if !tower, let last, last.s == s, last.h > more, !spare(s, more) { continue }
+            let now = lay(s, crew) { if tower { $0.most = more } else { $0.h = more } }
+            let points = (now.cost ?? 0) - (now.kept ? 0.5 : 0)
+            if !now.ok { continue }
+            if best == nil || points < score - 0.2 { best = now; score = points }
+            if score <= 0.35 { break } // else a little higher may give much better shaped rooms
+        }
+        if let best { return best }
+        func bare(_ gone: Gone) -> Picture { let p = lay(end, without(crew, gone)) { room(&$0); $0.wall = 0 }; p.gone = gone; return p }
         var out = bare(Gone())
         if !all {
             func less(_ from: Picture) -> Picture? { squeeze(crew, from.gone, from.o, from.floors).map(bare) }
@@ -754,8 +778,8 @@ enum Geometry {
                 if now.ok && now.cost ?? 0 <= max(0.35, out.cost ?? 0) { out = now } else { misses += 1 }
             }
         }
-        var h = out.o.h
-        while !out.ok { out = lay(low, out.crew) { $0.h = h }; h = Int((Double(h) * 1.12).rounded(.up)) }
+        var grown = tower ? out.o.most : out.o.h
+        while !out.ok { out = lay(end, out.crew) { if tower { $0.most = grown } else { $0.h = grown } }; grown = Int((Double(grown) * 1.12).rounded(.up)) }
         return out
     }
 }

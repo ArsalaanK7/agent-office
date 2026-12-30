@@ -275,6 +275,7 @@ export function createWorld(app) {
     const a = app.agent(id);
     return find(workers, id) ?? (a && (find(workers, a.parentId) ?? find(signs, `room ${roomOf(a)} 1`)));
   };
+  view.style.scrollbarGutter = 'stable'; // else a scrollbar that takes room changes the width, which can change the picture and take it away again
   new ResizeObserver(() => { render(); app.popup?.place(); }).observe(view);
   view.addEventListener('scroll', () => app.popup?.place(), { passive: true });
   return { render, node, sign: (table) => find(signs, `table ${table} 1`), get big() { return big; }, back: () => maximise(null) };

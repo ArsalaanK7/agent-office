@@ -39,6 +39,11 @@ const windows = [[390, 700], [644, 701], [1020, 833], [1440, 833], [2140, 1300]]
 
 for (const [name, world] of Object.entries({ office, tower })) {
   const lay = (t, c, [px, py], more) => fit(world, c, t.scale, setup(t, name === 'tower', px, py), { step: 0.5, ...more });
+  // A small crew scrolls at most a little: the tower keeps its scale and gets higher instead, the office floor grows by half.
+  const little = (out, t, win, at) => {
+    must(out.h * out.s <= win[1] * (name === 'tower' ? 3 : 1.5), () => `${at}: scrolls far, ${(out.h * out.s) / win[1]} windows`);
+    if (name === 'tower') must(out.s >= Math.ceil(t.scale * 1.5) / 2, () => `${at}: too small`);
+  };
   const sound = (out, c, at) => {
     const all = [...out.boxes, ...out.workers, ...out.tables, ...out.signs, ...out.props];
     must(out.w <= out.o.w, () => `${at}: wider than the window`);
@@ -72,7 +77,7 @@ for (const [name, world] of Object.entries({ office, tower })) {
       for (const id of ['break', 'dev']) must(out.boxes.some((b) => b.id === id), () => `${at}: no ${id} room`);
       if (name === 'office') { const d = out.boxes.find((b) => b.id === 'desk'); must(out.boxes.every((b) => b.x >= d.x && b.y + b.h <= d.y + d.h), () => `${at}: the front desk is not bottom left`); }
       if (win[0] >= 1020 && n < 4) must(roll(c).length + 1 === out.workers.length, () => `${at}: hidden without need`);
-      if (win[0] >= 1020 && n <= 10) must(out.h * out.s <= win[1], () => `${at}: has to scroll`);
+      if (win[0] >= 1020 && n <= 10) little(out, t, win, at);
     }
   });
 
@@ -82,7 +87,7 @@ for (const [name, world] of Object.entries({ office, tower })) {
       const c = crew(n, mix, 5, 'folder'), out = lay(t, c, win), at = `by folder: ${name}, ${t.id}, ${win.join('x')}, ${n} agents, mix ${mix}, scale ${out.s}`;
       sound(out, c, at);
       for (const b of out.boxes.filter((x) => x.kind === 'folder')) must(b.room.startsWith('folder:') && PROVIDERS.includes(b.provider), () => `${at}: ${JSON.stringify(b)}`);
-      if (win[0] >= 1020 && n <= 10) must(out.h * out.s <= win[1], () => `${at}: has to scroll`);
+      if (win[0] >= 1020 && n <= 10) little(out, t, win, at);
     }
   });
 
@@ -93,7 +98,7 @@ for (const [name, world] of Object.entries({ office, tower })) {
       sound(out, c, at);
       must(c.rooms.every((r) => r.folders.length === 1), () => `${at}: more than one box in a room`);
       must(!out.signs.some((s) => s.kind === 'folder' && name === 'office'), () => `${at}: a sign for a box inside`);
-      if (win[0] >= 1020 && n <= 10) must(out.h * out.s <= win[1], () => `${at}: has to scroll`);
+      if (win[0] >= 1020 && n <= 10) little(out, t, win, at);
       for (const { id } of n === 10 ? c.rooms : []) { const one = only(c, id), big = lay(t, one, win, { all: true }); sound(big, one, `${at}, ${id} alone`); assert.deepEqual(big.workers.map((w) => w.id).sort(), roll(one).sort()); }
     }
   });
@@ -160,6 +165,27 @@ test('tower: manager at the left, employees in a line to the right, folders side
     row.forEach((w, i) => { if (i) must(w.x >= row[i - 1].x + row[i - 1].w && w.y + w.h === row[0].y + row[0].h, () => `${at}: not one line`); });
     const [a, b] = out.boxes.filter((x) => x.kind === 'folder');
     must(b && (b.y < a.y || b.x >= a.x + a.w), () => `${at}: folders`);
+  }
+});
+
+test('scrolls before it shrinks or leaves anybody out, and stays as it is', () => {
+  const t = themes[0], run = (world, n, last) => fit(world, crew(n, 1, 5), t.scale, setup(t, world === tower, 1440, 833), { step: 0.5, last });
+  const high = run(tower, 20);
+  assert.ok(high.s >= t.scale * 0.75 && high.h * high.s > 833 && high.h * high.s <= 3 * 833 && high.workers.length === 21, `${high.s}, ${high.h * high.s}`);
+  assert.deepEqual(run(tower, 20, high).workers, high.workers);
+  const n = [...Array(60).keys()].find((n) => { const m = run(office, n + 1); return m.h * m.s > 833; }) + 1, floor = run(office, n);
+  assert.ok(floor.h * floor.s <= 1.5 * 833 && floor.o.wall > 0 && floor.workers.length === n + 1, `${n} agents: ${floor.h * floor.s}`);
+  assert.equal(run(office, n, floor).h, floor.h);
+});
+
+test('tower: gets smaller again before it leaves anybody out', () => {
+  for (const t of themes.filter((t) => [4, 6].includes(t.scale))) for (const n of [40, 120]) {
+    // `least` as fit() has it, and what fits there in three windows.
+    const c = crew(n, 1, 5), at = setup(t, true, 1020, 833), desk = at(t.scale).box.boss.w, least = Math.min(t.scale, Math.ceil(160 / desk) / 2);
+    const out = fit(tower, c, t.scale, at, { step: 0.5 }), o = at(least), small = tower(c, { ...o, most: 3 * o.h });
+    if (small.ok) assert.equal(out.workers.length, n + 1, `${t.id}, ${n}`);
+    else assert.ok(out.s === least && out.h <= 3 * o.h + o.size.roof[1], `${t.id}, ${n}: scale ${out.s}`);
+    assert.deepEqual(fit(tower, c, t.scale, at, { step: 0.5, last: out }).workers, out.workers);
   }
 });
 
