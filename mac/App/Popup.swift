@@ -21,8 +21,8 @@ struct Popup: View {
                 HStack(spacing: 10) { StatusChip(agent: a); if let l = a.limit { PropView(name: "flag.\(l)") } }
                 if a.pr == "changes" { ChangesChip() }
                 HStack(spacing: 8) { MarkView(provider: a.provider, harness: a.harness); Hint(a.runs).lineLimit(1).help(a.runs) }
-                Hint([a.project, a.git.map { "on \($0.branch)" } ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")).lineLimit(1).help(a.folder ?? "")
-                if !a.shares.isEmpty { Hint("In the same copy as \(a.shares.compactMap { store.agent($0)?.title }.formatted(.list(type: .and)))").lineLimit(2).help("They can overwrite each other's changes.") }
+                let where_ = [a.project, a.git.map { "on \($0.branch)" } ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")
+                if !where_.isEmpty { Text(where_).font(reading(15, .semibold)).foregroundStyle(Color(t.ink)).lineLimit(1).textSelection(.enabled).help(a.folder ?? "") }
                 if hasUsage(a) { ContextButton(agent: a, open: $context) }
             }.frame(idealWidth: 220, maxWidth: .infinity, alignment: .leading)
             let tools = HStack(spacing: 2) {

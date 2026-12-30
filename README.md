@@ -84,7 +84,7 @@ It compares letters and nothing else: no model is asked, and the same words find
 
 ## Two agents in one folder
 
-Two agents that change the same copy of a repository can overwrite each other. An agent's pop-up says who else is at work in its copy. An agent you start while another one works in the same copy is told to make its own worktree first.
+Two agents that change the same copy of a repository can overwrite each other. An agent you start while another one works in the same copy is told to make its own worktree first.
 
 ## Skills and MCP servers
 
