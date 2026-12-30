@@ -45,6 +45,7 @@ struct Agent: Decodable, Equatable, Identifiable {
     var git: GitInfo?; var review: String?; var reviewOf: String?; var used: Used?
     // Only here: a task is on its way to it; it has left while the user was looking.
     @L var starting: Bool; @L var gone: Bool
+    @L var pinned: String
 }
 
 struct ToolApp: Decodable, Equatable { @L var installed: Bool; @L var label: String; @L var why: String; @L var note: String }

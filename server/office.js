@@ -57,6 +57,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
   let sent = readJson(file('sent.json'), {}); // id -> its last activity when the user sent it to the break room
   let kept = readJson(file('kept.json'), {}); // id -> when the user brought it back or sent it a message from here
   const keep = id => { kept = { ...kept, [id]: Date.now() }; writePrivate(file('kept.json'), JSON.stringify(kept)); };
+  let pinned = readJson(file('pinned.json'), {}); // id -> 'desk' or 'break', where the user keeps that manager
   const secrets = new Map(), starting = new Map(), fills = new Map();
   let delegateUrl = '';
   const index = createIndex(file('history.json'));
@@ -71,7 +72,8 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
     dir, owned, save, trash: files => mac.trash(files), index, tools,
     kept: id => kept[id] || 0,
     // How long a finished chat stays in the office.
-    window: () => (settings.values.restMinutes ? (settings.values.breakMinutes + settings.values.restMinutes) * MINUTE : Infinity),
+    // A pinned one stays for good. `id` may be `tool:`, for a list that takes one window for all its chats.
+    window: id => (settings.values.restMinutes && !Object.keys(pinned).some(p => (id.endsWith(':') ? p.startsWith(id) : p === id)) ? (settings.values.breakMinutes + settings.values.restMinutes) * MINUTE : Infinity),
     privateJson(name, value) { const f = file(`mcp/${name}.json`); writePrivate(f, JSON.stringify(value)); return f; },
     // An empty folder, for the moments a tool must start somewhere but should find nothing. Chats in it are never shown.
     aside: file('empty'),
@@ -250,7 +252,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
   const doing = (a, hat) => (hat ? { step: '', steps: [], plan: [] } : { step: a.status === 'thinking' ? 'Thinking' : a.status === 'working' ? a.steps.at(-1) || 'Working' : '' });
   const rootOf = where => (where && git.known(where)?.root) || '', shared = () => sharing(agents, rootOf, reviews.list);
   function state() {
-    const seated = seat(shaped(), { breakMinutes: settings.values.breakMinutes, restMinutes: settings.values.restMinutes, reviews: reviews.list, sent });
+    const seated = seat(shaped(), { breakMinutes: settings.values.breakMinutes, restMinutes: settings.values.restMinutes, reviews: reviews.list, sent, pinned });
     const shares = shared();
     return {
       agents: seated.map(({ cliArgs, program, where, hat, ...a }) => ({ ...a, ...doing(a, hat), shares: shares.get(a.id) || [] })),
@@ -354,6 +356,16 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
     if (a.parentId || busy(a) || agents.some(k => k.parentId === id && busy(k))) throw new Problem('It is still at work.', 409);
     sent = { ...sent, [id]: a.updatedAt };
     writePrivate(file('sent.json'), JSON.stringify(sent));
+    onChange();
+    return { ok: true };
+  }
+
+  function pin(id, { to }) {
+    if (!['desk', 'break', ''].includes(to)) throw new Problem('Pin it to the desk or to the break room.');
+    if (agent(id).parentId) throw new Problem('Employees stay with their manager. Pin the manager instead.');
+    pinned = { ...pinned, [id]: to };
+    if (!to) delete pinned[id];
+    writePrivate(file('pinned.json'), JSON.stringify(pinned));
     onChange();
     return { ok: true };
   }
@@ -720,7 +732,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
     changeMcp: ({ add, remove }) => { const r = typeof remove === 'string' ? mcp.remove(remove) : mcp.add(add); onChange(); return r; },
     windows, dir, state, start: b => start(b), setRoute, changeSettings, refresh, message, apart, answer: reply, stop, open, remove, pickFolder, connect, log,
     rename: (id, { name }) => rename(id, name ?? ''),
-    rest, permission, history, search: find, activate, changes, commit, pr, createPr, fillPr, delegate,
+    rest, pin, permission, history, search: find, activate, changes, commit, pr, createPr, fillPr, delegate,
     review: b => reviews.create(b), stopReview: id => reviews.stop(id), skills: folder => ({ items: skills(folder).map(({ file, ...s }) => s) }),
     listening: url => { delegateUrl = url; },
     hook: (input, signal) => adapters.claude?.hook(input, signal) ?? null,

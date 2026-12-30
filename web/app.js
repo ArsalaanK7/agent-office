@@ -184,7 +184,7 @@ function ingest() {
   if (!latest) return;
   const agents = latest.agents.map((a) => {
     // Nobody with an unread reply is shown in the break room.
-    if (!expected.has(a.id)) return a.place === 'break' && unread(replies, a) ? { ...a, place: 'desk' } : a;
+    if (!expected.has(a.id)) return a.place === 'break' && !a.pinned && unread(replies, a) ? { ...a, place: 'desk' } : a;
     if (isBusy(a) || asks(a) || Date.now() > expected.get(a.id)) { expected.delete(a.id); return a; }
     return { ...a, status: 'working', place: a.place === 'break' ? 'desk' : a.place, starting: true };
   });
