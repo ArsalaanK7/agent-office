@@ -15,7 +15,7 @@ import AppKit
         guard a.count == 4 else { return nil }
         var word = level.uppercased().filter { font[$0] != nil }
         if wide(word.count) > a[2] { word = String(word.prefix(3)) }
-        let w = wide(word.count), m = min(a[3], 9), h = m % 2 == 0 ? m - 1 : m // an odd height puts the letters exactly in the middle
+        let w = wide(word.count), m = min(a[3], 9), h = m.truncatingRemainder(dividingBy: 2) == 0 ? m - 1 : m // an odd height puts the letters exactly in the middle
         guard !word.isEmpty, w <= a[2] else { return nil }
         let rect = CGRect(x: a[0] + ((a[2] - w) / 2).rounded(.down), y: a[1] + ((a[3] - h) / 2).rounded(.down), width: w, height: h)
         let key = "\(t.id) \(provider) \(word) \(h)"
