@@ -17,7 +17,7 @@ test('one part of the developer keeps the rest, and only known kinds and colours
   s.set({ developer: { beard: 'goatee', top: { color: '#ABCDEF' } } });
   const now = createSettings(dir).values.developer;
   assert.deepEqual(now, { ...usual, glasses: { ...usual.glasses, kind: 'round' }, beard: 'goatee', top: { ...usual.top, color: '#ABCDEF' } });
-  for (const bad of [null, 'x', { hat: 'cap' }, { skin: 'red' }, { skin: '#12345' }, { beard: 'long' }, { hair: 'curls' }, { hair: { kind: 'mohawk' } }, { top: { kind: 'jeans' } }, { top: { size: 1 } }, { bottom: { pattern: 'zigzag' } }, { shoes: { color: '#000000' } }, { glasses: { toString: '#000000' } }]) {
+  for (const bad of [null, 'x', { hat: 'cap' }, { who: 'cat' }, { skin: 'red' }, { skin: '#12345' }, { beard: 'long' }, { hair: 'curls' }, { hair: { kind: 'mohawk' } }, { top: { kind: 'jeans' } }, { top: { size: 1 } }, { bottom: { pattern: 'zigzag' } }, { shoes: { color: '#000000' } }, { glasses: { toString: '#000000' } }]) {
     assert.throws(() => s.set({ developer: bad }), /look/, JSON.stringify(bad));
   }
   assert.deepEqual(s.values.developer, now);
@@ -40,13 +40,14 @@ test('every theme draws the developer, at the size the room keeps and in step wi
     const { workers } = read(`themes/${id}/theme.json`), { set, fine, shift } = art.themes[id], { size } = art.sets[set];
     assert.ok(size[0] / fine <= Math.ceil(workers.boss.h * 3 / 5) && size[1] / fine <= Math.ceil(workers.boss.h * 4 / 5), `${id}: larger than its place`);
     assert.equal(shift.length, workers.frames, id);
-    assert.notEqual(drawn(id, usual, 0), drawn(id, usual, shift.length - 1), `${id}: stands still`);
+    for (const who of ['person', 'duck', 'robot']) assert.notEqual(drawn(id, with_({ who }), 0), drawn(id, with_({ who }), shift.length - 1), `${id}: the ${who} stands still`);
   }
 });
 
 test('every choice of a part looks like no other, in every theme', () => {
   const cloth = (part, kinds) => kinds.map(kind => with_({ [part]: { ...usual[part], kind } })), patterns = part => ['plain', 'stripes', 'checks', 'dots'].map(pattern => with_({ [part]: { ...usual[part], pattern } }));
   const choices = {
+    who: ['person', 'duck', 'robot'].map(who => with_({ who })),
     hair: ['waves', 'curls', 'crop', 'buzz', 'bob', 'long', 'bun', 'none'].map(kind => with_({ hair: { ...usual.hair, kind } })), beard: ['none', 'goatee', 'full'].map(beard => with_({ beard })),
     glasses: ['none', 'round', 'square', 'browline'].map(kind => with_({ glasses: { ...usual.glasses, kind } })), top: cloth('top', ['hoodie', 'shirt', 'sweater']), bottom: cloth('bottom', ['jeans', 'slacks', 'skirt']), 'top pattern': patterns('top'), 'bottom pattern': patterns('bottom'),
   };

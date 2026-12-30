@@ -1,6 +1,7 @@
 """The developer room's person: one drawing, made for Line Art, in the user's colours.
 Three sets of parts: `line` for Line Art itself, and the same drawing in pixels half as large as the agents' own: `pixel`, and `small` for the themes with small people.
 Some themes add a little of their own: `gear`, and `boots` on the shoes.
+Instead of the person there can be a rubber duck or a robot, `stand` with `figure` on it.
 Writes web/developer.json and art/preview/developer.png (drawn here by the same rules the app follows)."""
 import json, pathlib
 from types import SimpleNamespace
@@ -9,7 +10,8 @@ from lineart import BG, F, INK, LineArt, Pen
 import handheld, library, lineart, neon, original, retro, space
 MAKERS=[m.THEME for m in(original,retro,handheld,space,library,neon,lineart)]
 HAIRS=['waves','curls','crop','buzz','bob','long','bun','none']; PATTERNS=['plain','stripes','checks','dots']
-ORDER=['hairBack','bottom','shoes','boots','top','gear','head','beard','hair','glasses']
+ORDER=['stand','figure','hairBack','bottom','shoes','boots','top','gear','head','beard','hair','glasses']
+FIGURES=dict(duck=['#ffd23f','#f28c28'],robot=['#9fb0c3','#5fe3ff']) # a and d of those who are not a person
 CUT=dict(curls='curly',crop='short',none='bald')
 
 # ---- the drawing, 78 by 108. Roles: o outline, k eye, s skin, a the colour of the part, b the lines in it, d the second colour.
@@ -81,8 +83,16 @@ def line():
             else: [g.go(q*8,52,q*8,66,c=B) for q in(-1,1)]; g.go(-a,50,a,50,c=D,w=2)
         return draw
     def shoes(g): [g.path([(q*2,64),(q*13,64),(q*18,71),(q*2,71)],A) for q in(-1,1)]
+    def duck(g): g.path([(-20,42),(-32,54),(-26,71),(0,71),(24,71),(31,58),(33,38),(18,49),(2,46)],A,soft=True); g.path([(-8,55),(4,51),(20,55),(12,66),(-4,66)],A,B,soft=True)
+    def duckHead(g): g.path([(-20,28),(-31,29),(-34,34),(-29,38),(-18,38)],D,soft=True); g.disc(-7,30,17,A); g.go(-30,33,-22,33,c=INK); g.path([(-15,23),(-12,23),(-12,28),(-15,28)],K,K)
+    def treads(g): g.rect(-5,48,10,12,B); [(g.box(q,57,19,15,INK,A,4),g.go(q+4,64,q+14,64,c=B,w=3)) for q in(-21,2)]
+    def robot(g):
+        g.go(0,-21,0,-13,w=2); g.disc(0,-24,4,D); [g.box(q,-3,6,10,INK,A) for q in(-23,17)]; g.box(-18,-13,36,29,INK,A,4); g.box(-13,-6,26,12,INK,D,2); [g.rect(q,-3,4,6,K) for q in(-8,4)]; g.go(-7,11,7,11,c=B,w=2)
+        g.box(-5,16,10,6,INK,A)
+        for q in(-1,1): g.path([(q*17,25),(q*27,28),(q*27,42),(q*20,42),(q*17,36)],A); g.box(-28 if q<0 else 18,42,10,8,INK,D,2)
+        g.box(-18,21,36,31,INK,A,3); g.box(-10,27,20,12,INK,D); g.go(-7,33,-3,33,0,30,3,36,6,33,c=K); [g.rect(q,44,4,3,B) for q in(-9,-2,5)]
     dress=lambda f,kinds: {k+(p!='plain')*f' {p}':tape(f(k,p)) for k in kinds for p in PATTERNS}
-    return dict(hairBack={k:t for k in HAIRS if (t:=hair(k,0))},bottom=dress(bottom,('jeans','slacks','skirt')),shoes=dict(all=tape(shoes)),top=dress(top,('hoodie','shirt','sweater')),head=dict(all=tape(head)),
+    return dict(stand=dict(duck=tape(duck),robot=tape(treads)),figure=dict(duck=tape(duckHead),robot=tape(robot)),hairBack={k:t for k in HAIRS if (t:=hair(k,0))},bottom=dress(bottom,('jeans','slacks','skirt')),shoes=dict(all=tape(shoes)),top=dress(top,('hoodie','shirt','sweater')),head=dict(all=tape(head)),
         beard={k:tape(beard(k)) for k in('goatee','full')},hair={k:t for k in HAIRS if (t:=hair(k,1))},glasses={k:tape(rims(k)) for k in('round','square','browline')})
 
 # What a theme adds to him, painted with themes[...]['gear'].
@@ -122,6 +132,7 @@ def colours(t,ch,layer):
         b=tone(shade(a)); return dict(a=a,b=b if b!=a else tone(times(a,.5,.5,.5)))
     m=dict(o=ink,k=eye,s=skin)
     if layer=='glasses': c=hx(ch['glasses']['color']); c=c if line else tone(c); return {**m,'a':c if gap(c,skin)>=60 else eye}
+    if layer in('stand','figure'): a,d=map(hx,FIGURES[ch['who']]); main=role(a); d=tone(d); return {**m,**main,'k':ground if line else ink,'d':main['b'] if d==main['a'] else d}
     if layer in('top','bottom'):
         apart=lambda c,other: role(c['b']) if 'palette' in t and c['a']==other else c # few colours: two of the user's may come out as one
         main=role(hx(ch[layer]['color'])); main=apart(main,tone(hx(ch['top']['color']))) if layer=='bottom' else main
@@ -129,8 +140,9 @@ def colours(t,ch,layer):
     return {**m,**role(hx(ch['shoes'] if layer=='shoes' else ch['hair']['color']))}
 def compose(data,theme,ch,frame=0):
     t=data['themes'][theme]; s=data['sets'][t['set']]; line=t['set']=='line'; g=(Pen if line else Img)(*s['size'])
-    kinds=dict(hairBack=ch['hair']['kind'],hair=ch['hair']['kind'],beard=ch['beard'],glasses=ch['glasses']['kind'],top=ch['top']['kind'],bottom=ch['bottom']['kind'],gear=theme,boots=theme)
+    kinds=dict(stand=ch['who'],figure=ch['who'],hairBack=ch['hair']['kind'],hair=ch['hair']['kind'],beard=ch['beard'],glasses=ch['glasses']['kind'],top=ch['top']['kind'],bottom=ch['bottom']['kind'],gear=theme,boots=theme)
     for l in data['order']:
+        if (l in('stand','figure'))==(ch['who']=='person'): continue
         kind=kinds.get(l,'all'); parts=s['parts'].get(l,{}); part=parts.get(f"{kind} {ch[l]['pattern']}" if l in('top','bottom') else kind) or parts.get(kind); down=0 if l in data['still'] else t['shift'][frame]
         if not part: continue
         m=colours(t,ch,l)
@@ -140,19 +152,20 @@ def compose(data,theme,ch,frame=0):
 
 # ---- the preview: people of every theme with the developer beside them, all skins, and clothes
 SKINS=['#f7d7c4','#f0c2a0','#e0ac69','#c68642','#a86f3d','#8d5524','#6b3f1f','#4a2c17']
-USUAL=dict(skin='#c68642',hair=dict(kind='waves',color='#2b1b14'),beard='none',glasses=dict(kind='none',color='#1b1626'),top=dict(kind='hoodie',color='#2f7d73',second='#f6f2e4',pattern='plain'),bottom=dict(kind='jeans',color='#3d5a8c',second='#e0a43a',pattern='plain'),shoes='#f6f2e4')
+USUAL=dict(who='person',skin='#c68642',hair=dict(kind='waves',color='#2b1b14'),beard='none',glasses=dict(kind='none',color='#1b1626'),top=dict(kind='hoodie',color='#2f7d73',second='#f6f2e4',pattern='plain'),bottom=dict(kind='jeans',color='#3d5a8c',second='#e0a43a',pattern='plain'),shoes='#f6f2e4')
 def look(**kw): return {k:{**v,**(kw.get(k,{}) if isinstance(kw.get(k,{}),dict) else {'kind':kw[k]})} if isinstance(v,dict) else kw.get(k,v) for k,v in USUAL.items()}
 def looks():
     hair=('#2b1b14','#1b1626','#c1622d','#5a3822','#d9b56a','#2b1b14','#8a4b2a','#1b1626'); cloth=lambda k,c,p='plain',d='#f6f2e4': dict(kind=k,color=c,second=d,pattern=p)
     yield [look(hair=dict(kind=k,color=c),skin=SKINS[i]) for k,c,i in zip(HAIRS,hair,(3,5,0,1,0,3,2,4))]
     yield [look(skin=k,hair=dict(kind='crop',color='#1b1626'),bottom='skirt') for k in SKINS]+[look(skin=k,hair=dict(kind='buzz',color='#1b1626' if i%2 else '#5a3822'),beard=('none','full','goatee')[i%3],glasses=('round','square','browline')[i%3]) for i,k in enumerate(SKINS)]
+    yield [look(who=k) for k in FIGURES]
     yield [look(hair='crop',top=cloth(t,c,p),bottom=cloth(b,'#3d5a8c',q,'#e0a43a')) for t,c in(('hoodie','#a8463c'),('shirt','#e0a43a'),('sweater','#7a4b7d')) for b,p,q in(('jeans','plain','plain'),('slacks','stripes','plain'),('skirt','checks','dots'),('jeans','dots','stripes'))]+[look(hair='crop',top=cloth(t,c,d='#3d5a8c'),bottom=cloth(b,c),shoes=c) for t,b,c in(('hoodie','slacks','#2e2b38'),('shirt','skirt','#2e2b38'),('shirt','slacks','#f6f2e4'),('sweater','jeans','#f6f2e4'))]
 def grown(g,k): r=Img(g.w*k,g.h*k); r.b=[[c for c in q for _ in range(k)] for q in g.b for _ in range(k)]; return r
 def sheet(data,path):
-    """Every theme in the pixels of its own developer, 450 by 127 art units of it."""
+    """Every theme in the pixels of its own developer, 450 by 165 art units of it."""
     rows=[]
     for m in MAKERS:
-        t=data['themes'][m['id']]; f=t['fine']; k=f//getattr(m['crew'],'fine',1); g=Img(450*f,126*f); g.tile(grown(m['props']()['room.dev'],k),0,0,g.w,g.h); cw,ch=(v*k for v in m['crew'].cell); x=0
+        t=data['themes'][m['id']]; f=t['fine']; k=f//getattr(m['crew'],'fine',1); g=Img(450*f,164*f); g.tile(grown(m['props']()['room.dev'],k),0,0,g.w,g.h); cw,ch=(v*k for v in m['crew'].cell); x=0
         for p,kind,i in(('anthropic','boss',0),('openai','boss',4),('other','boss',3),('open','rest',1)): g.blit(grown(m['crew'].draw(p,kind,i,*(('idle',0,'tower') if kind=='rest' else ('working',0,'office'))),k),x,50*f-ch); x+=cw+f
         w,h=data['sets'][t['set']]['size']
         for j,row in enumerate(looks()):
@@ -163,6 +176,6 @@ if __name__=='__main__':
     root=pathlib.Path(__file__).resolve().parent.parent
     parts=line(); each=lambda f: {l:{k:f(p) for k,p in kinds.items()} for l,kinds in parts.items()}
     sets=dict(pixel=dict(size=[WIDE,HIGH],parts=each(pixels)|{l:{k:pixels(p) for k,p in v.items()} for l,v in GEAR.items()}),small=dict(size=[38,52],parts=each(lambda p: pixels(p,38,52))),line=dict(size=[78,108],parts=parts))
-    data=dict(order=ORDER,still=['bottom','shoes','boots'],themes={k:{a:b for a,b in t.items() if b} for k,t in THEME.items()},sets=sets); sheet(data,root/'art'/'preview'/'developer.png')
+    data=dict(order=ORDER,figures=FIGURES,still=['stand','bottom','shoes','boots'],themes={k:{a:b for a,b in t.items() if b} for k,t in THEME.items()},sets=sets); sheet(data,root/'art'/'preview'/'developer.png')
     sets['line']={**sets['line'],'parts':each(lambda p: [svg(p)])}
     (root/'web'/'developer.json').write_text(json.dumps(data,separators=(',',':'))+'\n')
