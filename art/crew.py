@@ -27,13 +27,13 @@ BOW=["oo...oo","orororo","orrorro","orororo","oo...oo"]
 MARK={'question':(3,2,[".rrr.","rr.rr","...rr","..rr.",".....","..rr."]),'input':(2,2,["rr......",".rr.....","..rr....",".rr.....","rr..rrrr"]),'alert':(5,2,["rr","rr","rr","..","rr"]),'error':(4,3,["r..r",".rr.",".rr.","r..r"]),'done':(3,3,[".....g","....g.","g..g..",".gg..."]),'idle':(4,3,["zzzz","..z.",".z..","zzzz"])}
 # A thought: the same cloud as the icon, with a puff that leads to the head
 CLOUD=["....oooo.....","...offffooo..","..offffffffo.",".ooffffffffo.","offfffffffffo","offfffffffffo","offfffffffffo","offfffffffffo",".ooooooooooo.","..oo.........",".offo........","..oo........."]
-# One sign per harness, our own shapes: pen, code brackets, lift-off, bolt, plug, paper plane, gear
+# One sign per harness, our own shapes: pen, code brackets, lift-off, bolt, plug, gear. Copilot has the face with goggles people know it by
 BADGE={'claude':[".......x.","......xxx",".....xxx.","....xxx..","...xxx...","..xxx....",".x.x.....",".xx......","x........"],
 'codex':[".........","..x...x..",".xx...xx.","xx.....xx","x.......x","xx.....xx",".xx...xx.","..x...x..","........."],
 'antigravity':["....x....","...xxx...","..xxxxx..",".xxxxxxx.","...xxx...","...xxx...",".........","xxxxxxxxx","........."],
 'grok':["....xxxx.","...xxxx..","..xxxx...",".xxxxxxx.","....xxx..","...xxx...","...xx....","..xx.....","..x......"],
 'opencode':["..x...x..","..x...x..","xxxxxxxxx","xxxxxxxxx",".xxxxxxx.","..xxxxx..","....x....","....x....","....xxx.."],
-'copilot':["........x","......xxx","....xxxx.","..xxx.xx.","xxxx.xxx.","..xx.xx..","...x.xx..","...xx.x..","...x....."],
+'copilot':["..xx.xx..",".x..x..x.",".x..x..x.","xxxx.xxxx","x.......x","x..x.x..x","x..x.x..x","xx.....xx","..xxxxx.."],
 'other':["...x.x...",".xxxxxxx.",".xxxxxxx.","xxx...xxx",".xx...xx.","xxx...xxx",".xxxxxxx.",".xxxxxxx.","...x.x..."]}
 # The marks of icons.py at the size of a badge: whose model it is
 TINYMARK={'anthropic':["....x....",".x..x..x.","..x.x.x..","...xxx...","xxxxxxxxx","...xxx...","..x.x.x..",".x..x..x.","....x...."],

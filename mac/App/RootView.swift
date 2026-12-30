@@ -102,7 +102,7 @@ private struct TopBar: View {
         return HStack(spacing: 10) {
             Choices(label: "World", options: [Choice(id: "office", label: "Office"), Choice(id: "tower", label: "Tower")], value: store.world) { store.setWorld($0) }.fixedSize()
             Button(n > 0 ? "\(n) \(n == 1 ? "needs" : "need") you" : "All good") { store.nextWaiting() }.buttonStyle(.bare).foregroundStyle(Color(n > 0 ? t.accent : t.muted)).overlay { if n > 0 { Rectangle().stroke(Color(t.accent), lineWidth: 2) } }.disabled(n == 0).help(n > 0 ? "Go to the next one (Command+J)" : "")
-            HStack(spacing: 14) { ForEach(shown) { PlanRing(plan: $0) } }.padding(.horizontal, 6).accessibilityElement(children: .contain).accessibilityLabel("Plan usage")
+            HStack(spacing: 28) { ForEach(shown) { PlanRing(plan: $0) } }.padding(.horizontal, 6).accessibilityElement(children: .contain).accessibilityLabel("Plan usage")
             Spacer(minLength: 4)
             button("Developer room", "hammer.fill", words, .pixel, key: "Command+Shift+D") { store.dev == nil ? store.openDev() : (store.dev = nil) }.accessibilityAddTraits(store.dev != nil ? .isSelected : [])
             button("New agent", "plus", words, .go, key: "Command+N") { store.newAgent() }
@@ -123,8 +123,8 @@ private struct PlanRing: View {
     var body: some View {
         let t = store.theme!, colour = t.provider(plan.provider)?.main ?? t.good, used = plan.limits.map(\.used).max() ?? 0, says = plan.limits.isEmpty ? spentText(plan) : plan.limits.map { [$0.label, "\(Int($0.used.rounded()))% used", resets($0.resets)].filter { !$0.isEmpty }.joined(separator: ", ") }.joined(separator: "\n")
         Button { store.show("usage") } label: {
-            HStack(spacing: 7) {
-                MarkView(provider: plan.provider).overlay(Color(colour)).mask(MarkView(provider: plan.provider))
+            HStack(spacing: 6) {
+                MarkView(provider: plan.provider, harness: plan.id).overlay(Color(colour)).mask(MarkView(provider: plan.provider, harness: plan.id))
                 ZStack {
                     Circle().stroke(Color(t.panel2), lineWidth: 4)
                     Circle().trim(from: 0, to: min(used, 100) / 100).stroke(Color(colour), style: StrokeStyle(lineWidth: 4, lineCap: .butt)).rotationEffect(.degrees(-90))

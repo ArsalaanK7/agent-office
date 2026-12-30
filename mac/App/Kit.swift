@@ -188,7 +188,7 @@ struct PropView: View {
     let name: String; var scale: CGFloat = 2
     var body: some View { if let img = store.theme.prop(name), let s = store.theme.propSize(name) { Image(decorative: img, scale: 1).resizable().interpolation(store.theme.fine > 1 ? .high : .none).frame(width: s.width * scale, height: s.height * scale) } }
 }
-struct MarkView: View { @Environment(Store.self) var store; let provider: String; var scale: CGFloat = 2; var body: some View { PropView(name: store.theme.markName(provider), scale: scale).accessibilityHidden(true) } }
+struct MarkView: View { @Environment(Store.self) var store; let provider: String; var harness = ""; var scale: CGFloat = 2; var body: some View { PropView(name: store.theme.markName(provider, harness), scale: scale).accessibilityHidden(true) } }
 struct BadgeView: View { @Environment(Store.self) var store; let harness: String; var scale: CGFloat = 2; var body: some View { PropView(name: store.theme.badgeName(harness), scale: scale).accessibilityHidden(true) } }
 // One worker, moving. `height`: about how tall it should be; it is shown in whole steps of the art size.
 struct SpriteView: View {

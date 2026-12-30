@@ -17,7 +17,7 @@ struct Popup: View {
             let about = VStack(alignment: .leading, spacing: 6) {
                 NamePlate(agent: a).id(a.id)
                 HStack(spacing: 10) { StatusChip(agent: a); if let l = a.limit { PropView(name: "flag.\(l)") } }
-                HStack(spacing: 8) { MarkView(provider: a.provider); Hint(a.runs) }
+                HStack(spacing: 8) { MarkView(provider: a.provider, harness: a.harness); Hint(a.runs) }
                 Hint([a.project, a.git.map { "on \($0.branch)" } ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")).help(a.folder ?? "")
             }.frame(idealWidth: 220, maxWidth: .infinity, alignment: .leading)
             let tools = HStack(spacing: 14) {

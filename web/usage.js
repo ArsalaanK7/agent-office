@@ -1,6 +1,6 @@
 import { $, el, setText, sync, when } from './dom.js';
 import { count, titleOf, usedText } from './logic.js';
-import { mark } from './theme.js';
+import { badge, mark } from './theme.js';
 
 const at = new Intl.DateTimeFormat(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' });
 const day = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' });
@@ -27,7 +27,7 @@ export function drawPlans(app, box) {
     n.style.setProperty('--used', `${used}%`);
     n.classList.toggle('low', used >= 90);
     setText(n.children[1], spent || String(used)); setText(n.lastChild, p.label);
-    if (app.theme) { mark(n.firstChild, app.theme, p.provider); n.style.setProperty('--ring', app.theme.provider[p.provider]?.main ?? 'var(--good)'); }
+    if (app.theme) { if (p.id === 'copilot') badge(n.firstChild, app.theme, p.id); else mark(n.firstChild, app.theme, p.provider); n.style.setProperty('--ring', app.theme.provider[p.provider]?.main ?? 'var(--good)'); }
     n.title = `${p.label}\n` + (p.limits.map((l) => [l.label, `${Math.round(l.used)}% used`, resets(l.resets)].filter(Boolean).join(', ')).join('\n') || spentText(p));
     n.setAttribute('aria-label', `Plan usage of ${n.title.replace(/\n/g, '. ')}`);
   });

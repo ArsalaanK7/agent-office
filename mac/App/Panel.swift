@@ -303,7 +303,7 @@ private struct Row: View {
                 }
                 Spacer(minLength: 4)
                 if let l = a.limit { PropView(name: "flag.\(l)") }
-                MarkView(provider: a.provider)
+                MarkView(provider: a.provider, harness: a.harness)
             }.padding(8).background(Color(on || over ? t.panel2 : .clear)).overlay(alignment: .leading) { if on { Color(t.accent).frame(width: 4) } }.contentShape(Rectangle())
         }.buttonStyle(.plain).onHover { over = $0 }.help("\(a.title), \(a.runs)").accessibilityAddTraits(on ? .isSelected : [])
     }
@@ -321,7 +321,7 @@ private struct PastRow: View {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 2) { Text(x.name.isEmpty ? "Chat without a title" : x.name).lineLimit(1); Hint([x.removed ? "Removed" : "", x.project, x.label, when(x.updatedAt)].filter { !$0.isEmpty }.joined(separator: ", ")) }
                 Spacer(minLength: 8)
-                MarkView(provider: x.provider).help("via \(x.via)")
+                MarkView(provider: x.provider, harness: String(x.id.prefix { $0 != ":" })).help("via \(x.via)")
             }
             HStack(spacing: 10) { Button("Bring back") { bring(task: false) }.buttonStyle(.pixel(.plain, small: true)).accessibilityLabel("Bring back \(x.name)"); Button("Give it a task") { bring(task: true) }.buttonStyle(.quiet).accessibilityLabel("Give \(x.name) a task") }
         }.padding(.vertical, 10).padding(.horizontal, 8).overlay(alignment: .bottom) { Color(store.theme.panel2).frame(height: 2) }
@@ -414,7 +414,7 @@ private struct UsagePage: View {
                 if plans.isEmpty { Hint("No plan limits to show. Tools share them once you are signed in.") }
                 ForEach(plans) { p in
                     VStack(alignment: .leading, spacing: 6) {
-                        HStack(spacing: 8) { MarkView(provider: p.provider); Heading([p.label, p.plan.isEmpty ? "" : "\(p.plan.prefix(1).uppercased())\(p.plan.dropFirst()) plan"].filter { !$0.isEmpty }.joined(separator: ", ")) }
+                        HStack(spacing: 8) { MarkView(provider: p.provider, harness: p.id); Heading([p.label, p.plan.isEmpty ? "" : "\(p.plan.prefix(1).uppercased())\(p.plan.dropFirst()) plan"].filter { !$0.isEmpty }.joined(separator: ", ")) }
                         ForEach(p.limits) { l in
                             Text([l.label, "\(Int(l.used.rounded()))% used", l.used >= 90 ? "nearly gone" : "", resets(l.resets)].filter { !$0.isEmpty }.joined(separator: ", ")).font(reading(15))
                             GeometryReader { g in ZStack(alignment: .leading) { Color(t.panel2); Color(l.used >= 90 ? t.bad : t.good).frame(width: g.size.width * min(1, l.used / 100)) } }.frame(height: 10).accessibilityHidden(true)

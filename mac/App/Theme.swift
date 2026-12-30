@@ -113,7 +113,8 @@ struct Who: Equatable { var provider: String; var kind = "boss"; var look = 0; v
     }
     func propSize(_ name: String) -> CGSize? { file.props[name].map { CGSize(width: $0[2], height: $0[3]) } }
     func phased(_ name: String, _ phase: String) -> String { file.props["\(name).\(phase)"] != nil ? "\(name).\(phase)" : name }
-    func markName(_ provider: String) -> String { file.props["mark.\(provider)"] != nil ? "mark.\(provider)" : "mark.other" }
+    // Copilot is no maker of models, so where nobody knows whose model it runs, its own face stands there.
+    func markName(_ provider: String, _ harness: String = "") -> String { provider == "other" && harness == "copilot" ? badgeName(harness) : file.props["mark.\(provider)"] != nil ? "mark.\(provider)" : "mark.other" }
     func badgeName(_ harness: String) -> String { file.props["badge.\(harness)"] != nil ? "badge.\(harness)" : "badge.other" }
 
     func pose(_ kind: String) -> Pose { switch kind { case "helper": file.workers.helper; case "rest": file.workers.rest; case "meet": file.workers.meet; default: file.workers.boss } }
