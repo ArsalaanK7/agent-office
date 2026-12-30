@@ -89,8 +89,8 @@ private struct FrontDesk: View {
     }
     // After the click or key that asked for it, which would take the cursor away again.
     private func soon() { Task { try? await Task.sleep(for: .milliseconds(80)); focus = true } }
-    // What the picked model's own tool says about its plan, as far as it resets some time from now.
-    private var limits: [Limit] { store.state?.plans.first { $0.id == form.route?.harness }?.limits.filter { $0.resets + 60_000 > Date().timeIntervalSince1970 * 1000 } ?? [] }
+    // The one reset of the picked model's plan worth waiting for: the short one, or the weekly one where a plan has no other.
+    private var limits: [Limit] { store.state?.plans.first { $0.id == form.route?.harness }.map { p in Array((p.limits.filter { !$0.label.hasPrefix("This week") } + p.limits).prefix(1)).filter { $0.resets + 60_000 > Date().timeIntervalSince1970 * 1000 } } ?? [] }
     private var due: Double? { form.start == "at" ? form.at.timeIntervalSince1970 * 1000 : limits.first { $0.id == form.start }.map { $0.resets + 60_000 } } // nil: now
     private var repeats: String { form.start == "at" ? form.every : "" }
     private var startField: some View {
