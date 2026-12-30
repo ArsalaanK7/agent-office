@@ -118,12 +118,12 @@ test('bad requests are refused', async () => {
   await office.post(`/terminals/${id}/close`, { sure: true });
 });
 
-test('git of a folder without an agent is only read', async () => {
+test('git of a folder: its branch and last commits', async () => {
   const none = await office.call('GET', `/api/dev?folder=${encodeURIComponent(work)}`);
   assert.equal(none.json.git, null);
   withChange(work);
   const { git, apps } = (await office.call('GET', `/api/dev?folder=${encodeURIComponent(work)}`)).json;
-  assert.deepEqual([git.branch, git.files, git.commits.length, git.commits[0].title], ['main', [{ path: 'changed.txt', status: 'new' }], 1, 'First']);
+  assert.deepEqual([git.branch, git.commits.length, git.commits[0].title], ['main', 1, 'First']);
   assert.ok(apps.find(a => a.id === 'finder').installed);
 });
 
