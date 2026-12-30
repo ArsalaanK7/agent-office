@@ -149,6 +149,8 @@ State: `reviews:[{ id, developerId, reviewerId, skill, rounds, round, status: re
 - Read-only reviewing: `agent.can.readOnly` (existing reviewers) and `harnesses[].readOnly` (new ones) say whether the app can make it read-only; `false` means only the prompt asks. Each review has `readOnly`. An existing reviewer must be idle.
 
 **Usage.** A fourth side panel tab, **Usage**: each plan's limits as a meter with percent used and when it resets, then the chats in the office by tokens used. The pop-up and chat head show the same line per chat. All of it is what the tools themselves report, never a model call: plan limits from Claude Code (`get_usage`, the data behind `/usage`) and Codex (`account/rateLimits/read`), asked at most every 5 minutes and on refresh; per chat from Claude transcripts, Codex rollouts, Copilot event files and opencode's session list. Nothing is shown where a tool says nothing.
+
+**Usage warnings and stops.** `settings.usage: { <plan id>: { day, dayStop, cycle, cycleStop } }`, percent of the plan (tokens a day for a plan without limits), 0 is off. `cycle` holds for every limit of a plan until it resets; `day` is what was added since midnight to its longer limits, summed between readings in `usage.json` (`server/budget.js`). Each plan in the state has `today` and `warnings: [{ id, level: warn|stop, text }]`. At a stop, starting and messaging on that tool are refused, except with a model on this Mac. Set under a ring in the top bar or in Settings > Usage.
 State: `plans:[{ id:<harness>, label, plan, at, limits:[{ label, used, resets }] }]`; an agent's `used: null | { tokens, context?, window?, requests?, cost? }`, where `tokens` counts everything read and written, cached included.
 
 ## 10. Themes (art contract)
@@ -236,7 +238,7 @@ The Mac app is Swift (`mac/App/*.swift`, no packages, compiled by `swiftc`), so 
 - `Store` holds the engine's state and what the window adds (who is selected, drafts, unread replies, looks). Views read it and call it. `Prefs` keeps what only this window remembers in `~/.agent-office/window.json`.
 - `Theme` reads the same theme folders. Sheets are cut to the frames on screen and let go again; never keep a whole sheet or a view-sized bitmap.
 - The rules in `Logic.swift`, `Seats.swift` and `Layout.swift` are ports of `web/logic.js` and `web/layout.js`. Change both, and run `mac/test`.
-- Worktrees, Files, Pull requests, Checks, Servers, Cluster, Summary, search everything, alerts, starting later and the setting to stay awake exist only here, not on the page in `web/`.
+- Worktrees, Files, Pull requests, Checks, Servers, Cluster, Summary, search everything, alerts, usage warnings, starting later and the setting to stay awake exist only here, not on the page in `web/`.
 - Narrow windows: the top bar turns its words into pictures, then shows only the fullest plan. Under 900 points the side panel steps aside while a pop-up, a chat or the developer room is open.
 - Escape and Command+W take one step back (sheet, developer room, chat, pop-up). Only with nothing open does Command+W close the window, which quits the app.
 - What was picked in the front desk's form stays until an agent has started with it, whatever tab is shown meanwhile.

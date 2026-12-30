@@ -19,6 +19,7 @@ import { AGAIN, BUILT_IN } from './review.js';
 import { createReviews } from './reviews.js';
 import { search } from './search.js';
 import { createSettings, WINDOWS } from './settings.js';
+import { todayOf, track, warningsOf } from './budget.js';
 import { skills, spellOut } from './skills.js';
 import { createTerminals } from './terminal.js';
 
@@ -58,6 +59,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
   let kept = readJson(file('kept.json'), {}); // id -> when the user brought it back or sent it a message from here
   const keep = id => { kept = { ...kept, [id]: Date.now() }; writePrivate(file('kept.json'), JSON.stringify(kept)); };
   let pinned = readJson(file('pinned.json'), {}); // id -> 'desk' or 'break', where the user keeps that manager
+  let days = readJson(file('usage.json'), {}); // plan -> what has gone of it today
   const secrets = new Map(), starting = new Map(), fills = new Map();
   let delegateUrl = '';
   const index = createIndex(file('history.json'));
@@ -165,7 +167,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
     for (const a of Object.values(adapters)) {
       if (!a.plan || !infos[a.id]?.canStart || (!again && Date.now() - plans[a.id]?.at < PLAN_AGE)) continue;
       const p = plans[a.id] = { ...plans[a.id], at: Date.now() };
-      a.plan().then(got => { if (got) Object.assign(p, got, { read: Date.now() }); if (!closed) onChange(); }, e => { if (process.env.AGENT_OFFICE_DEBUG) console.error(a.id, e); });
+      a.plan().then(got => { if (got) { Object.assign(p, got, { read: Date.now() }); days = { ...days, [a.id]: track(days[a.id], p.limits) }; writePrivate(file('usage.json'), JSON.stringify(days)); } if (!closed) onChange(); }, e => { if (process.env.AGENT_OFFICE_DEBUG) console.error(a.id, e); });
     }
   }
 
@@ -252,6 +254,17 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
   // What it is at right now, for the line above it. A helper in a hard hat only stands for its manager's work.
   const doing = (a, hat) => (hat ? { step: '', steps: [], plan: [] } : { step: a.status === 'thinking' ? 'Thinking' : a.status === 'working' ? a.steps.at(-1) || 'Working' : '' });
   const rootOf = where => (where && git.known(where)?.root) || '', shared = () => sharing(agents, rootOf, reviews.list);
+  const planList = () => Object.entries(plans).filter(([id, p]) => p.limits && infos[id]?.canStart).map(([id, { plan, limits, spent, read }]) => {
+    const one = { id, provider: providerOf('', id), label: HARNESSES[id], plan, limits, ...(spent !== undefined && { spent }), at: read }, today = todayOf(days[id]);
+    return { ...one, today, warnings: warningsOf(one, settings.values.usage[id], today) };
+  });
+  // The user's own stop. A model on this Mac costs no plan anything.
+  // shortcut: one plan for each tool, also where it has a second sign-in.
+  function within(harness, model) {
+    if (providers().some(p => p.options.some(o => o.harness === harness && o.models.some(m => m.id === model && m.local)))) return;
+    const stop = planList().find(p => p.id === harness)?.warnings.find(w => w.level === 'stop');
+    if (stop) throw new Problem(stop.text, 409);
+  }
   function state() {
     const seated = seat(shaped(), { breakMinutes: settings.values.breakMinutes, restMinutes: settings.values.restMinutes, reviews: reviews.list, sent, pinned });
     const shares = shared();
@@ -261,7 +274,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
         const { installed, version, canStart, connected, needsConnect, why } = infos[id];
         return { id, label: HARNESSES[id], cli: CLI[id].label, installed, version, canStart, connected, needsConnect, why: broken[id] || why, app: appOf(id), auto: AUTO[id], readOnly: LOCKS.includes(id) };
       }),
-      plans: Object.entries(plans).filter(([id, p]) => p.limits && infos[id]?.canStart).map(([id, { plan, limits, spent, read }]) => ({ id, provider: providerOf('', id), label: HARNESSES[id], plan, limits, ...(spent !== undefined && { spent }), at: read })),
+      plans: planList(),
       settings: settings.values,
       editors: editors || [],
       recentModels: settings.recentModels,
@@ -319,6 +332,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
   // `words` says what the agent is sent for a given tool, when that differs from the task shown. `more` is set on its record.
   async function start(body, words, more = {}) {
     const { provider, folder, task, option, model, given, permission, compactWindow, effort, worktree } = checked(body, words);
+    within(option.harness, model);
     const spelled = words ? task : spellOut(task, option.harness, folder || ''), sent = worktree ? `${spelled}\n\n${APART}` : spelled;
     const own = folder === null && file(`folders/${randomBytes(6).toString('hex')}`);
     if (own) fs.mkdirSync(own, { recursive: true, mode: 0o700 });
@@ -498,6 +512,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
   async function send(id, words, when) {
     const a = agent(id), adapter = adapters[a.harness];
     if (!(a.can.send || a.can.queue || a.can.steer)) throw new Problem(a.why || 'It cannot take messages here. Open its chat instead.', 409);
+    within(a.harness, a.model);
     const rec = ours(id) || (a.closed && await takeOver(a));
     if (!rec) keep(id);
     // Tools that cannot be steered read new messages only between turns.

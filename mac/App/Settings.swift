@@ -26,7 +26,7 @@ private struct UsualModel: View {
 }
 
 struct SettingsSheet: View {
-    static let tabs = [(id: "defaults", label: "New agents"), ("staff", "Alerts and breaks"), ("helpers", "Helpers"), ("texts", "Instructions"), ("providers", "Providers"), ("tools", "Tools"), ("mcp", "MCP servers"), ("look", "Look"), ("developer", "Developer")]
+    static let tabs = [(id: "defaults", label: "New agents"), ("staff", "Alerts and breaks"), ("usage", "Usage limits"), ("helpers", "Helpers"), ("texts", "Instructions"), ("providers", "Providers"), ("tools", "Tools"), ("mcp", "MCP servers"), ("look", "Look"), ("developer", "Developer")]
     @Environment(Store.self) var store
     @State var page: String
     var body: some View {
@@ -41,6 +41,7 @@ struct SettingsSheet: View {
                         case "tools": ToolsPage()
                         case "mcp": McpPage()
                         case "staff": StaffPage()
+                        case "usage": LimitsPage()
                         case "helpers": HelpersPage()
                         case "texts": TextsPage()
                         case "look": LookPage()
@@ -318,6 +319,68 @@ private struct LookPage: View {
         Outcome(store, "look")
     }
     private func set(_ ids: [String], _ kind: String) { store.save("cast", ["characters": [store.theme.id: Dictionary(uniqueKeysWithValues: ids.map { ($0, kind) })]]) }
+}
+
+private let limitsHint = "Empty is off. A warning tells you. At a stop, Agent Office starts no agent and sends no message on that plan; what is already running goes on. Plans are read every 5 minutes. Today counts from midnight, while Agent Office runs."
+
+private struct LimitsPage: View {
+    @Environment(Store.self) var store
+    var body: some View {
+        let plans = store.state?.plans ?? []
+        Hint(plans.isEmpty ? "No plan limits to show. Tools share them once you are signed in." : limitsHint)
+        ForEach(plans) { p in
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) { MarkView(provider: p.provider, harness: p.id); Heading(p.label) }
+                Hint(p.limits.isEmpty ? spentText(p) : (p.limits.map { "\($0.label) \(Int($0.used.rounded()))%" } + ["today \(Int(p.today.rounded()))%"]).joined(separator: ", "))
+                PlanLimits(plan: p, hint: false)
+            }
+        }
+    }
+}
+
+// The four numbers of one plan. A plan that only counts tokens has days, not cycles.
+struct PlanLimits: View {
+    @Environment(Store.self) var store
+    let plan: Plan
+    var hint = true
+    var body: some View {
+        let tokens = plan.limits.isEmpty
+        VStack(alignment: .leading, spacing: 8) {
+            Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 8) {
+                GridRow { Color.clear.gridCellUnsizedAxes([.horizontal, .vertical]); Text("Warn at"); Text("Stop at") }
+                row("Each day", "day", tokens)
+                if !tokens { row("Each cycle", "cycle", false) }
+            }.font(reading(15))
+            Outcome(store, "usage \(plan.id)")
+            if hint { Hint(limitsHint) }
+        }
+    }
+    private func row(_ name: String, _ key: String, _ tokens: Bool) -> some View {
+        GridRow {
+            Text(name)
+            LimitBox(plan: plan.id, key: key, tokens: tokens, label: "\(plan.label), \(name.lowercased()), warn at")
+            LimitBox(plan: plan.id, key: key + "Stop", tokens: tokens, label: "\(plan.label), \(name.lowercased()), stop at")
+        }
+    }
+}
+// Saved when the user leaves the box, presses Return or closes what it is in.
+private struct LimitBox: View {
+    @Environment(Store.self) var store
+    let plan: String, key: String, tokens: Bool, label: String
+    @State private var text = ""
+    @FocusState private var focus: Bool
+    private var now: Int { store.settings.usage[plan]?[key] ?? 0 }
+    var body: some View {
+        HStack(spacing: 6) {
+            TextField("", text: $text).textFieldStyle(.plain).font(reading(16)).padding(.horizontal, 8).frame(width: tokens ? 110 : 60, height: 32).focused($focus).modifier(Boxed(focused: focus)).onSubmit(save).accessibilityLabel("\(label), \(tokens ? "tokens" : "percent")")
+            Text(tokens ? "tokens" : "%")
+        }.onChange(of: now, initial: true) { _, n in if !focus { text = n == 0 ? "" : String(n) } }.onChange(of: focus) { _, on in if !on { save() } }.onDisappear(perform: save)
+    }
+    private func save() {
+        let typed = text.trimmingCharacters(in: .whitespaces)
+        guard let n = typed.isEmpty ? 0 : Int(typed), n >= 0, tokens || n <= 100 else { store.notes["usage \(plan)"] = (tokens ? "Type a whole number of tokens, or leave it empty." : "Type a number from 1 to 100, or leave it empty.", true); return }
+        if n != now { store.save("usage \(plan)", ["usage": [plan: [key: n]]]) }
+    }
 }
 
 struct SetupSheet: View {

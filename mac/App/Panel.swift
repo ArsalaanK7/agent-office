@@ -447,20 +447,14 @@ private struct HistoryPage: View {
 private struct UsagePage: View {
     @Environment(Store.self) var store
     var body: some View {
-        let t = store.theme!, plans = store.state?.plans ?? [], used = store.agents.filter { $0.used?.tokens ?? 0 > 0 }.sorted { $0.used!.tokens! > $1.used!.tokens! }
+        let plans = store.state?.plans ?? [], used = store.agents.filter { $0.used?.tokens ?? 0 > 0 }.sorted { $0.used!.tokens! > $1.used!.tokens! }
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 Heading("Your plans", 17)
                 if plans.isEmpty { Hint("No plan limits to show. Tools share them once you are signed in.") }
+                else { Button("Warnings and limits") { store.sheet = .settings("usage") }.buttonStyle(.quiet) }
                 ForEach(plans) { p in
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack(spacing: 8) { MarkView(provider: p.provider, harness: p.id); Heading([p.label, p.plan.isEmpty ? "" : "\(p.plan.prefix(1).uppercased())\(p.plan.dropFirst()) plan"].filter { !$0.isEmpty }.joined(separator: ", ")) }
-                        ForEach(p.limits) { l in
-                            Text([l.label, "\(Int(l.used.rounded()))% used", l.used >= 90 ? "nearly gone" : "", resets(l.resets)].filter { !$0.isEmpty }.joined(separator: ", ")).font(reading(15))
-                            GeometryReader { g in ZStack(alignment: .leading) { Color(t.panel2); Color(l.used >= 90 ? t.bad : t.good).frame(width: g.size.width * min(1, l.used / 100)) } }.frame(height: 10).accessibilityHidden(true)
-                        }
-                        Hint("\(p.limits.isEmpty ? spentText(p) + " " : "")Read \({ $0.prefix(1).lowercased() + $0.dropFirst() }(when(p.at)))")
-                    }.padding(.bottom, 10)
+                    PlanSummary(plan: p).padding(.bottom, 10)
                 }
                 Heading("Chats in the office", 17)
                 Hint("Tokens count everything a chat has read and written, so the same text read again counts again.")
@@ -468,6 +462,25 @@ private struct UsagePage: View {
                 ForEach(used) { a in Button { store.go(a.id) } label: { VStack(alignment: .leading, spacing: 2) { Text(a.title).lineLimit(1); Hint("\(a.label), \(usedText(a.used))") }.frame(maxWidth: .infinity, alignment: .leading).padding(8).contentShape(Rectangle()) }.buttonStyle(.plain) }
             }.padding(18)
         }
+    }
+}
+
+// One plan: what is gone of each of its limits, and of it today. For the panel and under a ring in the top bar.
+struct PlanSummary: View {
+    @Environment(Store.self) var store
+    let plan: Plan
+    var body: some View {
+        let t = store.theme!, p = plan
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) { MarkView(provider: p.provider, harness: p.id); Heading([p.label, p.plan.isEmpty ? "" : "\(p.plan.prefix(1).uppercased())\(p.plan.dropFirst()) plan"].filter { !$0.isEmpty }.joined(separator: ", ")) }
+            ForEach(p.limits) { l in
+                Text([l.label, "\(Int(l.used.rounded()))% used", l.used >= 90 ? "nearly gone" : "", resets(l.resets)].filter { !$0.isEmpty }.joined(separator: ", ")).font(reading(15))
+                GeometryReader { g in ZStack(alignment: .leading) { Color(t.panel2); Color(l.used >= 90 ? t.bad : t.good).frame(width: g.size.width * min(1, l.used / 100)) } }.frame(height: 10).accessibilityHidden(true)
+            }
+            if !p.limits.isEmpty { Text("Today, \(Int(p.today.rounded()))% used").font(reading(15)) }
+            ForEach(p.warnings) { Outcome($0.text, bad: true) }
+            Hint("\(p.limits.isEmpty ? spentText(p) + " " : "")Read \({ $0.prefix(1).lowercased() + $0.dropFirst() }(when(p.at)))")
+        }.frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
