@@ -1,9 +1,14 @@
 import { $, button, el, fill, modal, setText, sync } from './dom.js';
-import { statusOf, asks, isBusy, plural, roll, runs, titleOf, waits } from './logic.js';
+import { STATUS, statusOf, asks, isBusy, plural, roll, runs, titleOf, waits } from './logic.js';
 import { asIcon, mark, paint } from './theme.js';
 import { clean, roundsOf } from './review.js';
 
 const TRASH = ['claude', 'copilot']; // their chats are files, so they can be put back; the other tools delete for good
+// The legend of the status icons: each sample is the real sprite of the theme, so it always matches the art.
+const LEGEND = [
+  ['working', 'The mark with a ring running round it.'], ['thinking', 'A cloud.'], ['question', 'A question mark.'], ['input', 'A prompt.'],
+  ['alert', 'An exclamation mark.'], ['done', 'A tick.'], ['idle', 'Zs: asleep at its desk.'], ['error', 'A cross.'],
+];
 const list = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
 
 // The Agents page: everyone by provider and folder, who needs the user on top, and the ways to give a task, rename and remove.
@@ -58,7 +63,18 @@ export function createAgents(app) {
     for (const b of acts.children) b.hidden = b === task ? !free : !on || (b === rename && !a.can?.rename);
   }
 
+  function drawLegend() {
+    const list = $('legend-list');
+    if (list.childElementCount || !app.theme) return;
+    for (const [status, says] of LEGEND) {
+      const face = el('span', { className: 'face' }, el('span', { className: 'sprite' }));
+      paint(face, app.theme, { provider: 'other', kind: 'boss', status, scale: 2, icon: true });
+      list.append(el('li', {}, face, el('span', {}, el('b', {}, STATUS[status]), ' ', says)));
+    }
+  }
+
   function draw() {
+    drawLegend();
     const { agents, providers, harnesses } = app.state, { seats } = app;
     const known = (a) => (providers.some((p) => p.id === a.provider) ? a.provider : 'other');
     // Only what is in use gets a filter or a heading, and one of a kind gets neither.

@@ -162,6 +162,10 @@ canvas { image-rendering: pixelated; flex: none; }
 h2 input { margin: -6px 0; }
 .where, .via { color: var(--muted); font: 400 16px/1.35 var(--text); }
 .via { display: flex; align-items: center; gap: 8px; }
+#legend { margin: 8px 0; }
+#legend-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+#legend-list li { display: flex; align-items: center; gap: 10px; }
+#legend-list b { font-weight: 400; color: var(--ink); }
 .chip { flex: none; padding: 7px 10px; line-height: 1; white-space: nowrap; background: var(--panel2); }
 .chip.hot { background: var(--accent); color: var(--accentInk); }
 .close { width: 44px; padding: 0; margin: -8px -8px 0 0; background: none; flex: none; display: grid; place-items: center; }
