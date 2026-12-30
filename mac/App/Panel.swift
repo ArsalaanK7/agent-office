@@ -239,6 +239,12 @@ private struct AgentsPage: View {
     @State private var picking = false
     @State private var picked: Set<String> = []
     @State private var opened: String?
+    @State private var legend = false
+    // The status icons: each sample is the theme's own sprite, so it always matches the art.
+    private static let LEGEND = [
+        ("working", "The mark with a ring running round it."), ("thinking", "A cloud."), ("question", "A question mark."), ("input", "A prompt."),
+        ("alert", "An exclamation mark."), ("done", "A tick."), ("idle", "Zs: asleep at its desk."), ("error", "A cross."),
+    ]
     private struct Group: Identifiable { let id: String, label: String; let folders: [(name: String, bosses: [Agent])] }
 
     private func known(_ a: Agent) -> String { store.provider(a.provider) != nil ? a.provider : "other" }
@@ -265,6 +271,16 @@ private struct AgentsPage: View {
                 }
             }
             HStack { Text(all.isEmpty ? "Nobody is here yet." : shown == 0 ? "No agents match. Clear the search or the filters." : picking ? "Pick who to remove." : shown == all.count ? plural(shown, "agent") : "\(shown) of \(plural(all.count, "agent"))"); Spacer(); if !bosses.isEmpty { if !picking && store.anyoneToReview { Button("Start a review") { store.sheet = .review(nil) }.buttonStyle(.quiet) }; Button(picking ? "Cancel" : "Remove several") { picking.toggle(); picked = [] }.buttonStyle(.quiet) } }
+            DisclosureGroup("What the icons mean", isExpanded: $legend) {
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(Self.LEGEND, id: \.0) { status, says in
+                        HStack(spacing: 10) {
+                            SpriteView(who: Who(provider: "other", kind: "boss", look: 0, status: status, world: store.world, icon: true, mcp: false), height: 44)
+                            Text("\(STATUS[status] ?? status). \(says)")
+                        }.accessibilityElement(children: .combine)
+                    }
+                }.frame(maxWidth: .infinity, alignment: .leading).padding(.top, 6)
+            }
             Outcome(store, "removed")
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 26) {

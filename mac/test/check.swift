@@ -56,15 +56,16 @@ func news() throws -> Int {
         for (n, c) in input.cases.enumerated() {
             if themes[c.theme] == nil { themes[c.theme] = try JSONDecoder().decode(ThemeFile.self, from: Data(contentsOf: web.appendingPathComponent("themes/\(c.theme)/theme.json"))) }
             let t = themes[c.theme]!, isTower = c.world == "tower", seating = Seating(), right = all[n]["out"] as! [[String: Any]]
-            var last: Geometry.Picture?, was = ""
+            var last: Geometry.Picture?, was = "", stays: [String: Int]?
             for (i, step) in c.steps.enumerated() {
                 let at = "case \(n) step \(i) (\(c.theme), \(c.world), \(Int(c.px))x\(Int(c.py)), \(step.agents.count) agents, \(c.groupBy) \(c.split), \(step.big ?? "everyone"))"
                 let seats = seating.arrange(step.agents, input.providers, groupBy: c.groupBy, split: c.split), big = step.big ?? "", one = big.isEmpty ? nil : only(seats, big), from = Date()
-                let now = Geometry.fit(isTower ? Geometry.tower : Geometry.office, one ?? seats, Double(t.scale), step: c.step, all: one != nil, last: was == big ? last : nil, Geometry.setup(t, tower: isTower, c.px, c.py))
+                let now = Geometry.fit(isTower ? Geometry.tower : Geometry.office, one ?? seats, Double(t.scale), step: c.step, all: one != nil, last: was == big ? last : nil, was: one == nil ? stays : nil, Geometry.setup(t, tower: isTower, c.px, c.py))
                 let ms = Date().timeIntervalSince(from) * 1000
                 spent += ms; layouts += 1
                 if ms > slowest.0 { slowest = (ms, right[i]["ms"] as! Double, at) }
                 (last, was) = (now, big)
+                if one == nil && isTower { stays = now.stays }
                 if let d = differs(right[i]["seats"]!, plain(seats), "seats") ?? differs(right[i]["order"]!, roll(seats), "roll") ?? differs(right[i]["lay"]!, flat(now), "layout") { wrong += 1; if wrong <= 12 { print("\(at)\n    \(d)") } }
             }
         }

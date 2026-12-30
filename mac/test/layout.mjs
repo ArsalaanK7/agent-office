@@ -53,10 +53,11 @@ const cases = [];
 let spent = 0;
 function add(theme, world, [px, py], groupBy, split, steps, step = 0.5) {
   const t = themes[theme % themes.length], seating = makeSeating();
-  let last = null, was = '';
+  let last = null, was = '', stays = null;
   const out = steps.map(({ agents, big = '' }) => {
     const seats = seating(agents, PROVIDERS, groupBy, split), crew = (big && only(seats, big)) || seats, all = !!big && crew !== seats, from = performance.now();
-    last = fit({ office, tower }[world], crew, t.scale, setup(t, world === 'tower', px, py), { step, all, last: was === big ? last : null });
+    last = fit({ office, tower }[world], crew, t.scale, setup(t, world === 'tower', px, py), { step, all, last: was === big ? last : null, was: all ? null : stays });
+    if (!all && last.stays) stays = last.stays;
     was = big;
     const ms = performance.now() - from;
     spent += ms;

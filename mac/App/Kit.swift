@@ -107,7 +107,7 @@ struct Framed<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) { content }.frame(maxWidth: .infinity, alignment: .leading).padding(EdgeInsets(top: 18, leading: 14, bottom: 14, trailing: 14))
             .overlay(Rectangle().stroke(Color(store.theme.muted), lineWidth: 2)).padding(.top, 8)
-            .overlay(alignment: .topLeading) { Text(label).font(store.theme.head(15)).fontWeight(.bold).foregroundStyle(Color(store.theme.ink)).padding(.horizontal, 6).background(Color(store.theme.panel)).padding(.leading, 10) }
+            .overlay(alignment: .topLeading) { Text(label).font(store.theme.head(15)).fontWeight(.bold).foregroundStyle(Color(store.theme.ink)).shadow(color: Color(store.theme.ink), radius: 0, x: 1).padding(.horizontal, 6).background(Color(store.theme.panel)).padding(.leading, 10) }
             .accessibilityElement(children: .contain).accessibilityLabel(label)
     }
 }

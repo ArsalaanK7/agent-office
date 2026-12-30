@@ -108,6 +108,7 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
     private let stage = CALayer(), ground = CALayer(), before = CALayer(), sparks = CALayer(), santa = CALayer(), ufo = CALayer(), ship = CALayer(), signs = CALayer(), people = CALayer(), tables = CALayer(), plates = CALayer(), steps = CALayer(), glow = CALayer(), ring = CALayer()
     private let jobs = OperationQueue()
     private var planned: Plan?, shown: Plan?, last: Geometry.Picture?, art: Art?
+    private var stays: [String: Int]? // who is on which floor of the tower, kept while other views are shown
     private let developer = SpriteLayer(), cat = SpriteLayer()
     private var figures: [String: Figure] = [:], signLayers: [String: CALayer] = [:], rooms: [String: CGRect] = [:]
     private var spots: [String: Spot] = [:], order: [Spot] = [], rects: [CGRect] = []
@@ -219,10 +220,10 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
         let plan = Plan(theme: theme.id, tower: tower, size: size, step: window?.backingScaleFactor ?? 2 >= 2 ? 0.5 : 1, big: one == nil ? nil : store.big, crew: quiet)
         if plan != planned {
             planned = plan
-            let job = Job(), setup = Geometry.setup(theme.file, tower: tower, size.width, size.height), scale = Double(theme.file.scale), before = shown?.sameplace(plan) == true ? last : nil
+            let job = Job(), setup = Geometry.setup(theme.file, tower: tower, size.width, size.height), scale = Double(theme.file.scale), before = shown?.sameplace(plan) == true ? last : nil, was = one == nil ? stays : nil
             jobs.cancelAllOperations()
             jobs.addOperation {
-                job.picture = Geometry.fit(tower ? Geometry.tower : Geometry.office, crew, scale, step: plan.step, all: plan.big != nil, last: before, setup)
+                job.picture = Geometry.fit(tower ? Geometry.tower : Geometry.office, crew, scale, step: plan.step, all: plan.big != nil, last: before, was: was, setup)
                 job.done.signal()
                 DispatchQueue.main.async { if job.picture != nil, self.shown != self.planned { self.arrived(job, plan); self.watching = false; self.watch() } }
             }
@@ -237,6 +238,7 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
         job.picture = nil
         let clip = scroll.contentView, was = shown, high = frame.height, bottom = high - clip.bounds.minY - max(clip.bounds.height, was?.size.height ?? 0) // a window that just got lower still starts at the same top
         (last, shown) = (m, plan)
+        if plan.big == nil && plan.tower { stays = m.stays }
         let wide = CGFloat(m.w) * m.s, tall = CGFloat(m.h) * m.s
         setFrameSize(CGSize(width: plan.size.width, height: max(tall, plan.size.height)))
         CATransaction.begin(); CATransaction.setDisableActions(true)
