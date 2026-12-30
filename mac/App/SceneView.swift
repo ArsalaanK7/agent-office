@@ -108,7 +108,7 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
     private let stage = CALayer(), ground = CALayer(), before = CALayer(), signs = CALayer(), people = CALayer(), tables = CALayer(), plates = CALayer(), steps = CALayer(), glow = CALayer(), ring = CALayer()
     private let jobs = OperationQueue()
     private var planned: Plan?, shown: Plan?, last: Geometry.Picture?, art: Art?
-    private let developer = SpriteLayer()
+    private let developer = SpriteLayer(), cat = SpriteLayer()
     private var figures: [String: Figure] = [:], signLayers: [String: CALayer] = [:], rooms: [String: CGRect] = [:]
     private var spots: [String: Spot] = [:], order: [Spot] = [], rects: [CGRect] = []
     private var hovered: Spot?, pressed: Spot?, byKey = false
@@ -266,6 +266,12 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
             (x.look, x.label, x.help, x.rect, x.act) = (.button, "Developer", "Developer room. Git, terminal and tools", box.offsetBy(dx: left, dy: 0), { [store] in store.openDev() })
             here.append(x)
         } else { developer.removeFromSuperlayer() }
+        // Beside the developer, paws on the floor line, never out of the room. It is only a picture, so it takes no clicks.
+        if let p = m.props.first(where: { $0.name == "developer" }), let room = m.boxes.first(where: { $0.id == "dev" }), let sprite = Cat.sprite(store.settings.cat, fps: t.file.workers.fps, scale: s) {
+            people.addSublayer(cat)
+            cat.frame = CGRect(x: min((CGFloat(p.x) + CGFloat(p.w) / 2).rounded(.down) + 10, CGFloat(room.x + room.w) - 16) * s, y: (CGFloat(p.y + p.h) - 13) * s, width: sprite.size.width, height: sprite.size.height)
+            cat.show(sprite, sharp: true)
+        } else { cat.removeFromSuperlayer() }
         // The tables come last: they stand in front of the people.
         tables.show(m.tables.map { Piece(CGRect(x: CGFloat($0.x) * s, y: CGFloat($0.y) * s, width: CGFloat($0.w) * s, height: CGFloat($0.h) * s), prop: t.prop("table")) }, backing, sharp: sharp)
 

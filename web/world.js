@@ -27,7 +27,17 @@ export function createWorld(app) {
     image.onload = () => { if (app.theme !== theme) return; c.width = parseFloat(c.style.width) * devicePixelRatio; c.height = parseFloat(c.style.height) * devicePixelRatio; ctx.drawImage(image, 0, 0, c.width, c.height); };
     image.src = 'data:image/svg+xml,' + encodeURIComponent(svg);
   };
-  const beat = () => { if (!document.hidden && !still.matches) { tick++; pose(); } setTimeout(beat, 1000 / (app.theme?.workers.fps ?? 2)); };
+  // The cat of the developer room: web/cat.json has its frames, the colours of each coat and the order of the frames.
+  let cat = null;
+  const purr = () => {
+    const c = workers.querySelector('.cat');
+    if (!c || !cat) return;
+    const colours = { ...cat.colours, ...(cat.coats[app.state?.settings.cat] ?? cat.coats.ginger) }, ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, c.width, c.height);
+    cat.frames[still.matches ? 0 : cat.seq[tick % cat.seq.length]].forEach((row, y) => [...row].forEach((k, x) => { if (k !== '.') { ctx.fillStyle = colours[k]; ctx.fillRect(x, y, 1, 1); } }));
+  };
+  const beat = () => { if (!document.hidden && !still.matches) { tick++; pose(); purr(); } setTimeout(beat, 1000 / (app.theme?.workers.fps ?? 2)); };
+  fetch('cat.json').then((r) => (r.ok ? r.json() : null)).then((j) => { if (!j) return; cat = j; purr(); });
   fetch('developer.json').then((r) => (r.ok ? r.json() : null)).then((j) => { if (!j) return; art = j; render(); beat(); });
 
   // Laying out takes a moment, so it is only done when someone came, went, moved, or the window changed.
@@ -262,8 +272,9 @@ export function createWorld(app) {
     for (const g of m.signs) { const k = `${g.kind} ${g.id}`; twins[k] = (twins[k] ?? 0) + 1; g.key = `${k} ${twins[k]}`; }
     sync(signs, m.signs, (g) => g.key, makeSign, (n, g) => sign(n, g, m));
     // The tables come last: they stand in front of the people.
-    sync(workers, [...m.boxes.filter((b) => b.id === 'dev').map((b) => ({ ...b, kind: 'dev' })), ...m.workers, ...m.props.filter((p) => p.name === 'developer').map((p) => ({ ...p, id: 'developer', kind: 'developer' })), ...m.tables.map((x) => ({ ...x, id: `table ${x.id}`, kind: 'table' }))], (w) => w.id, (w) => {
+    sync(workers, [...m.boxes.filter((b) => b.id === 'dev').map((b) => ({ ...b, kind: 'dev' })), ...m.workers, ...m.props.filter((p) => p.name === 'developer').map((p) => ({ ...p, id: 'developer', kind: 'developer' })), ...m.props.filter((p) => p.name === 'developer').map((p) => ({ ...p, id: 'cat', kind: 'cat' })), ...m.tables.map((x) => ({ ...x, id: `table ${x.id}`, kind: 'table' }))], (w) => w.id, (w) => {
       if (w.kind === 'table') return el('canvas', { className: 'table' });
+      if (w.kind === 'cat') return el('canvas', { className: 'cat', width: 16, height: 13, ariaHidden: 'true' });
       if (w.kind === 'dev') return el('button', { type: 'button', className: 'worker dev', title: 'Developer room. Git, terminal and tools', ariaLabel: 'Developer room. Git, terminal and tools', onclick: () => app.dev?.open() });
       if (w.kind === 'developer') return el('button', { type: 'button', className: 'worker developer', title: 'Developer', ariaLabel: 'Developer', onclick: () => app.dev?.open() }, el('canvas'));
       const desk = w.id === 'desk';
@@ -272,6 +283,11 @@ export function createWorld(app) {
       return n;
     }, (n, w) => {
       if (w.kind === 'dev') return at(n, w, m.s);
+      if (w.kind === 'cat') { // beside the developer, paws on the floor line, never out of the room
+        const room = m.boxes.find((b) => b.id === 'dev');
+        at(n, { x: Math.min(Math.floor(w.x + w.w / 2) + 10, room.x + room.w - 16), y: w.y + w.h - 13, w: 16, h: 13 }, m.s);
+        return purr();
+      }
       if (w.kind === 'developer') {
         at(n, w, m.s);
         if (!art) return;

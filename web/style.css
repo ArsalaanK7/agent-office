@@ -143,6 +143,7 @@ canvas { image-rendering: pixelated; flex: none; }
 .worker.dev:hover { box-shadow: inset 0 0 0 4px var(--accent); }
 .worker.dev:focus-visible { outline-offset: -3px; }
 .worker .front { position: absolute; left: 0; bottom: 0; }
+#workers .cat { position: absolute; pointer-events: none; image-rendering: pixelated; }
 .worker.developer canvas { position: absolute; bottom: 0; image-rendering: pixelated; }
 .worker .say, .worker .plate, #workers .table { position: absolute; pointer-events: none; }
 .worker .plate { image-rendering: pixelated; }

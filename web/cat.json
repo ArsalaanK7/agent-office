@@ -1,0 +1,12 @@
+{
+"colours":{"k":"#2b1b14","e":"#1b1626","n":"#e8788a"},
+"coats":{"ginger":{"name":"Ginger","o":"#e8923c","a":"#bf6420","b":"#e8923c","w":"#f8dfb8"},"calico":{"name":"Calico","o":"#f6f2e4","a":"#e0832f","b":"#4a3b40","w":"#f6f2e4"},"grey":{"name":"Grey and white","o":"#8a8f9c","a":"#6f7482","b":"#8a8f9c","w":"#f6f2e4"}},
+"seq":[0,0,0,1,0,1,0,0,2,0,0,0,0,1,1,0,0,0,2,0,0,1,0,1,0,0,0,0,2,0,3,3,3,4,4,4,3,3,3,4,4,4,3,3,3,4,4,4],
+"frames":[
+["................","..k...k.........","..kk.kk.........","..kokbk.........",".kaoaobk........",".koeooeok.......",".kwwnwwok.......","..kwwwok........","..kwwoook.......","..kwwoaaok...kk.","..kwoooaaok..kok","..kwokobbbokkok.","..kwwkwwkkkkkk.."],
+["................","..k...k.........","..kk.kk.........","..kokbk.........",".kaoaobk........",".koeooeok.......",".kwwnwwok....kk.","..kwwwok.....kok","..kwwoook.....ok","..kwwoaaok....ok","..kwoooaaok..ok.","..kwokobbbokkok.","..kwwkwwkkkkkk.."],
+["................","..k...k.........","..kk.kk.........","..kokbk.........",".kaoaobk........",".kokookok.......",".kwwnwwok.......","..kwwwok........","..kwwoook.......","..kwwoaaok...kk.","..kwoooaaok..kok","..kwokobbbokkok.","..kwwkwwkkkkkk.."],
+["................","................","................","................","................","................","................","..k..k..........",".kok.kokkkkk....",".kaoaaoooaaook..",".kkkokkoobbbaok.",".kwwnwwooooooook","..kkkkkkkkkkkkk."],
+["................","................","................","................","................","................","................",".......kkkk.....","..k..k.koookk...",".kok.kokoaaook..",".kaoaaoobbbaook.",".kwwnwwooooooook","..kkkkkkkkkkkkk."]
+]
+}

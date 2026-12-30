@@ -112,6 +112,7 @@ struct OfficeSettings: Decodable, Equatable {
     @L var groupBy = ""; var splitRooms: Bool?; var told: String?; var handoff: String?; var reviewer: String?; var reviewAgain: String?; @L var compactWindow = 0; @L var awake = ""
     @L var projects: [String: Project] = [:]; var errand: Route?; @L var alerts = ""; @L var macAlerts = false
     var developer: Developer?
+    @L var cat = "" // empty: ginger
 }
 struct Offer: Decodable, Equatable, Identifiable { let id: String; @L var label: String; @L var models: [String] }
 struct Delegation: Decodable, Equatable { @L var told = ""; @L var handoff = ""; @L var reviewer = ""; @L var reviewAgain = ""; @L var note = ""; @L var offer: [Offer] = [] }

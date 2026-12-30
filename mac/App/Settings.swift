@@ -271,6 +271,10 @@ private struct LookPage: View {
         }.field("Rooms", hint: "One room for each provider, or one for each project with everyone who works on it.")
         Drop(label: "Time of day", options: [("auto", "Follow this Mac's clock")] + PHASES.map { ($0.id, $0.label) }, value: store.time) { store.setTime($0) }.frame(maxWidth: 340).field("Time of day", hint: "The light in the office and the sky outside change through the day.")
         ThemeCards().field("Theme")
+        VStack(alignment: .leading, spacing: 8) {
+            Choices(label: "Pet cat", options: [Choice(id: "ginger", label: "Ginger"), Choice(id: "calico", label: "Calico"), Choice(id: "grey", label: "Grey and white")], value: store.settings.cat.isEmpty ? "ginger" : store.settings.cat) { store.save("pet", ["cat": $0]) }
+            Outcome(store, "pet")
+        }.field("Pet cat", hint: "It lives in the developer room.")
         VStack(alignment: .leading, spacing: 10) {
             let first = providers.first.map { cast($0.id) } ?? ""
             HStack { Text("Everyone"); Spacer(); Choices(label: "Everyone", options: kinds, value: providers.allSatisfy { cast($0.id) == first } ? first : "") { set(providers.map(\.id), $0) } }

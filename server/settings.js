@@ -8,7 +8,7 @@ import { findOption, HARNESSES, PROVIDERS } from './providers.js';
 
 const EMPTY = { provider: '', folder: '', theme: '', world: '', time: 'auto', openWith: {}, terminal: 'cli', filesIn: '', shortcuts: [], setupDone: false,
   breakMinutes: 15, restMinutes: 60, permission: {}, delegate: { local: false, cheaper: true, elsewhere: false }, characters: {}, review: { skill: '', rounds: 1 }, modelsOff: [],
-  groupBy: 'provider', splitRooms: true, told: null, handoff: null, reviewer: null, reviewAgain: null, compactWindow: 0, projects: {}, errand: null, awake: 'off', alerts: 'all', macAlerts: false,
+  groupBy: 'provider', splitRooms: true, told: null, handoff: null, reviewer: null, reviewAgain: null, compactWindow: 0, projects: {}, errand: null, awake: 'off', alerts: 'all', macAlerts: false, cat: 'ginger',
   developer: { skin: '#c68642', hair: { kind: 'waves', color: '#2b1b14' }, beard: 'none', glasses: { kind: 'none', color: '#1b1626' },
     top: { kind: 'hoodie', color: '#2f7d73', second: '#f6f2e4', pattern: 'plain' }, bottom: { kind: 'jeans', color: '#3d5a8c', second: '#e0a43a', pattern: 'plain' }, shoes: '#f6f2e4' } }; // told, handoff, reviewer, reviewAgain: null means our own words. errand: the model for small jobs, null: the cheapest
 // Auto-compact windows a new agent can be given, in tokens. 0: the tool decides.
@@ -65,10 +65,12 @@ const FITS = {
   projects: v => every(v, (folder, p) => path.isAbsolute(folder) && every(p, (k, x) => Object.hasOwn(PROJECT, k) && PROJECT[k](x))),
   errand: v => v === null || (isWay(v) && Object.hasOwn(PROVIDERS, v.provider)),
   developer: v => every(v, fitsPart),
+  cat: oneOf('ginger', 'calico', 'grey'),
   alerts: v => ['all', 'asks', 'off'].includes(v),
   macAlerts: v => typeof v === 'boolean',
 };
 const WRONG = {
+  cat: 'Pick a cat from the list.',
   provider: 'Pick a provider from the list.', folder: 'That folder does not exist. Pick another folder.', theme: 'That theme does not exist. Pick one from the list.',
   world: 'Pick Office or Tower.', time: 'Pick a time of day from the list.', openWith: 'Pick a tool from the list.', terminal: 'Pick where terminals open.', filesIn: 'Pick where files open from the list.', shortcuts: 'Give each button a name of its own, and an app or a command.', splitRooms: 'Turn that on or off.', setupDone: 'That setting has a value it cannot have.',
   breakMinutes: 'Type a number of minutes from 1 to 300.', restMinutes: 'Type a number of minutes from 0 to 300.', permission: 'Pick Ask me or Auto.', delegate: 'Turn that helper setting on or off.', characters: 'Pick Character or Icon.', review: 'Pick 1 to 5 rounds.',
