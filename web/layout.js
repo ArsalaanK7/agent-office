@@ -444,7 +444,36 @@ export function tower(crew, given) {
     const first = [...(t.boss ? seats([t.id], 'boss', boss) : []), ...(t.more ? [{ id: t.id, kind: 'plus', n: t.more, ...plus }] : [])], per = (w) => Math.max(0, Math.floor((w - AIR) / (helper.w + AIR)));
     const near = Math.max(first.length ? 0 : 1, per(inner - sum(first, (b) => b.w + AIR))), parts = [[...first, ...seats(t.helpers.slice(0, near), 'helper', helper)]];
     for (const ids of chunks(t.helpers.slice(near), Math.max(1, per(inner)))) parts.push(seats(ids, 'helper', helper));
-    return parts.map((blocks) => ({ id: t.id, blocks, w: Math.min(inner, Math.max(o.minRoom, sum(blocks, (b) => b.w + AIR) + AIR)) }));
+    return parts.map((blocks) => part(t, blocks, inner));
+  };
+  const part = (t, blocks, inner) => ({ id: t.id, blocks, look: t.look, w: Math.min(inner, Math.max(o.minRoom, sum(blocks, (b) => b.w + AIR) + AIR)) });
+  const folderCell = (r, f) => ({ id: f.id, kind: 'folder', room: r.id, name: r.name, provider: f.provider, text: f.name, w: 0, teams: [] });
+  const keyOf = (room, b) => `${room} ${b.kind === 'plus' ? '+' : ''}${b.id}`;
+  // Where there was a tower already, everybody stays on their floor. Newcomers, and whoever no longer fits theirs, take free space or a new floor.
+  const restack = (inner) => {
+    const people = crew.rooms.flatMap((r, i) => r.folders.flatMap((f) => f.teams.flatMap((t) => teamCells(t, Infinity).flatMap((c) => c.blocks).map((b) => ({ r, i, f, t, b, was: o.was.get(keyOf(r.id, b)) })))));
+    const fits = (list) => list.length === 1 || new Set(list.map((p) => p.f)).size + sum([...new Set(list.map((p) => p.t))], (t) => part(t, list.filter((p) => p.t === t).map((p) => p.b), inner).w) <= inner;
+    const old = new Map(), late = [];
+    let moved = 0;
+    for (const p of people) {
+      if (p.was === undefined) { late.push(p); continue; }
+      const floor = old.get(p.was) ?? old.set(p.was, []).get(p.was);
+      if (!floor.length || fits([...floor, p])) floor.push(p); else { late.push(p); moved++; }
+    }
+    const floors = [...old].sort((a, b) => a[0] - b[0]).map(([, list]) => list);
+    for (const p of late) {
+      const near = (same) => floors.find((list) => list.some(same) && fits([...list, p]));
+      let floor = near((q) => q.t === p.t) ?? near((q) => q.f === p.f) ?? near((q) => q.r === p.r);
+      // A new project moves in next to the one before it. A provider has its floors to itself.
+      if (!floor && !p.r.provider && !floors.some((list) => list.some((q) => q.r === p.r))) floor = near((q) => q.i < p.i && !q.r.provider);
+      if (floor) floor.push(p);
+      else floors.splice(floors.findLastIndex((list) => list.some((q) => q.i <= p.i)) + 1, 0, [p]);
+    }
+    const cells = floors.map((list) => crew.rooms.flatMap((r) => r.folders.flatMap((f) => {
+      const teams = f.teams.flatMap((t) => { const mine = people.filter((p) => p.t === t && list.includes(p)); return mine.length ? [part(t, mine.map((p) => p.b), inner)] : []; });
+      return teams.length ? [{ ...folderCell(r, f), teams, w: sum(teams, (c) => c.w), look: teams[0].look }] : [];
+    })));
+    return Object.assign(cells, { moved });
   };
   const build = (inner) => {
     const floors = [], couch = sofas(crew.rest, o), perSofa = (w) => Math.max(0, Math.floor((w - AIR) / ((couch[0]?.w ?? rest.w) + AIR)));
@@ -459,33 +488,35 @@ export function tower(crew, given) {
       if (row) { row.at(-1).w += green; row.at(-1).plant = true; } else meets.push([{ id: 'meeting', kind: 'shared', w: inner, blocks: [plant], names: ['plant', 'shelf'] }]);
     }
     floors.push(...meets);
+    const shared = floors.length, stays = (all) => Object.assign(all, { stays: new Map(all.slice(shared).flatMap((cells, n) => cells.flatMap((c) => c.teams.flatMap((t) => t.blocks.map((b) => [keyOf(c.room, b), n]))))) });
+    if (o.was) { const own = restack(inner); return stays(Object.assign([...floors, ...own], { moved: own.moved })); }
     let floor = null, left = 0;
     const open = () => { floors.push(floor = []); left = inner; };
     for (const r of crew.rooms) {
       // A provider has its floors to itself. There can be many projects, so a small one moves in next to the last.
       if (r.provider || left < sum(teamsIn(r).flatMap((t) => teamCells(t, inner)), (c) => c.w) + r.folders.length) floor = null;
       for (const f of r.folders) {
-        const parts = f.teams.flatMap((t) => teamCells(t, inner).map((p) => ({ ...p, look: t.look })));
+        const parts = f.teams.flatMap((t) => teamCells(t, inner));
         let cell = null;
         if (!floor || (left < width(parts, 0) + 1 && (width(parts, 0) <= inner || left < parts[0].w + 1))) open();
         for (const p of parts) {
           if (left < p.w + (cell ? 0 : 1) && left < inner) { open(); cell = null; }
-          if (!cell) { floor.push(cell = { id: f.id, kind: 'folder', room: r.id, name: r.name, provider: f.provider, text: f.name, w: 0, teams: [], look: p.look }); left -= 1; }
+          if (!cell) { floor.push(cell = { ...folderCell(r, f), look: p.look }); left -= 1; }
           cell.teams.push(p); cell.w += p.w; left -= p.w;
         }
       }
     }
-    return floors;
+    return stays(floors);
   };
   // Only as wide as the crew needs: some sky stays beside the tower. Wider only when that saves floors that do not fit.
   const slim = Math.min(full, Math.max(2 * o.minRoom + 1, Math.floor(full * (o.all ? 1 : 0.86))));
   const high = (n) => street + dirt + low + (n - under) * pitch;
   let inner = slim, floors = build(inner);
   // One that scrolls is always full width, so that it does not change back and forth.
-  if (high(floors.length) + roof > o.h || rests(floors) > 1 || crew.rooms.some((r) => floors.filter((f) => f[0].room === r.id).length > 1)) { const more = build(full); if (more.length < floors.length || o.most) { inner = full; floors = more; } }
+  if (floors.moved || high(floors.length) + roof > o.h || rests(floors) > 1 || crew.rooms.some((r) => floors.filter((f) => f[0].room === r.id).length > 1)) { const more = build(full); if (more.length < floors.length || more.moved < floors.moved || o.most) { inner = full; floors = more; } }
 
   const fits = high(floors.length) <= o.h, ok = fits || high(floors.length) + roof <= (o.most ?? 0), cellar = under * Math.max(low, Math.min(o.floor + o.head, fits ? o.h - street - dirt - (floors.length - under) * pitch : Infinity)), h = Math.max(o.h, high(floors.length) + (fits ? 0 : cellar - low + roof)), w = inner + side, left = Math.floor((o.w - w) / 2), ground = h - street - cellar - dirt; // the basement is as high as a floor when there is height left, or the tower scrolls anyway
-  const out = { w: o.w, h, ground, ok, need: high(floors.length) / o.h, cost: !o.all && rests(floors) > 1 ? 1 : undefined, boxes: [], floors: {}, lifts: [], workers: [], tables: [], signs: [], props: [], cuts: {} };
+  const out = { w: o.w, h, ground, ok, need: high(floors.length) / o.h, stays: floors.stays, cost: !o.all && rests(floors) > 1 ? 1 : undefined, boxes: [], floors: {}, lifts: [], workers: [], tables: [], signs: [], props: [], cuts: {} };
   const named = new Map(); // room -> its lowest floor, which has the button to maximise it
   for (const row of floors) for (const id of new Set(row.map((c) => c.room ?? c.id))) out.floors[id] = (out.floors[id] ?? 0) + 1;
   floors.forEach((cells, n) => {
@@ -567,9 +598,9 @@ function squeeze(crew, gone, o, floors) {
 // half. Then first the wall goes, then people are left out by the rules above, and only then the scene grows further.
 // The tower stays at three quarters of the usual scale or more, unless that would leave somebody out. A maximised room shrinks further and scrolls only at the end.
 // setup(scale) gives `o`. The scale and height in use are kept until a larger scale or a lower floor fits with room to spare.
-export function fit(world, crew, base, setup, { step = 1, all = false, last = null } = {}) {
+export function fit(world, crew, base, setup, { step = 1, all = false, last = null, was = null } = {}) {
   const { lift, box: { boss: { w: desk } } } = setup(base), high = Math.min(Math.round(base * 1.5), Math.floor(240 / desk)), least = Math.min(base, Math.ceil((lift ? 80 : 90) / desk / step) * step); // a manager's desk is 90 to 240 pixels wide, or 80 in the tower, where floors on floors need the height
-  const lay = (s, who, more) => { const o = { ...setup(s), all, last: last?.s === s ? last.cuts : null, ...more }; return { s, o, crew: who, ...world(who, o) }; };
+  const lay = (s, who, more) => { const o = { ...setup(s), all, was, last: last?.s === s ? last.cuts : null, ...more }; return { s, o, crew: who, ...world(who, o) }; };
   const wide = (o) => o.w >= 4 * (EDGE + PAD) + (o.lift ?? 0) + Math.max(o.minRoom, crew.meetings.length && o.size.table[0], o.lift && !all ? sum(musts('dev', withDeveloper(o)), (p) => p.w + AIR) : 0, ...Object.values(o.box).map((b) => b.w)); // the basement is one room
   const tower = lift && !all;
   let low = tower ? Math.max(least, Math.min(high, Math.ceil((base * 0.75) / step) * step)) : least;
@@ -599,6 +630,7 @@ export function fit(world, crew, base, setup, { step = 1, all = false, last = nu
     if (score <= 0.35) break; // else a little higher may give much better shaped rooms
   }
   if (best) return best;
+  if (tower && was?.size) return fit(world, crew, base, setup, { step, all, last }); // better that people change floors than that anybody is left out
   const bare = (gone) => ({ gone, ...lay(end, without(crew, gone), { ...room, wall: 0 }) });
   let out = bare(NOBODY);
   if (!all) {

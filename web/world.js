@@ -10,7 +10,7 @@ const SHARED = { desk: 'Front desk', break: 'Break room', meeting: 'Meeting room
 export function createWorld(app) {
   const view = $('world'), scene = $('scene'), canvas = $('canvas'), before = $('before'), signs = $('signs'), workers = $('workers');
   const flags = {}, flagged = (t, kind) => (flags[t.id + kind] ??= `url(${flag(document.createElement('canvas'), t, kind).toDataURL()})`);
-  let drawn = '', last = null, phase = '', big = null, planned = '', high = 0, rooms = ''; // high: how high the view was, rooms: what stood where in the picture on the canvas
+  let drawn = '', last = null, phase = '', big = null, planned = '', high = 0, rooms = '', stays = null; // stays: who is on which floor of the tower, kept while other views are shown; high: how high the view was, rooms: what stood where in the picture on the canvas
 
   let letters = null; // the font of the signs on the desks
   fetch('plate.json').then((r) => (r.ok ? r.json() : null)).then((j) => { letters = j; render(); });
@@ -54,7 +54,8 @@ export function createWorld(app) {
       head: Math.ceil(38 / s), tag: Math.ceil(30 / s), tag2: Math.ceil(52 / s), name: Math.ceil(47 / s), minRoom: Math.ceil(188 / s), size, seats: t.meeting.seats,
       box: { boss: dims(W.boss), helper: dims(W.helper), rest: dims(W.rest), meet: dims(W.meet), desk: { w: Math.max(size.front[0], W.boss.w + 4), h: W.boss.h + 3 }, plus: { w: Math.ceil(48 / s), h: Math.ceil(38 / s) } },
       ...(isTower ? t.tower : t.office),
-    }), { step, all: !!big, last: last?.where === where ? last : null });
+    }), { step, all: !!big, last: last?.where === where ? last : null, was: big ? null : stays });
+    if (!big && m.stays) stays = m.stays;
     return { ...m, isTower, where };
   }
 

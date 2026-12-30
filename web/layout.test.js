@@ -331,3 +331,16 @@ test('skills: "/pony" finds ponytail:ponytail first', () => {
   assert.deepEqual(matching(items, 'pony').map((s) => s.name), ['ponytail:ponytail', 'ponytail:ponytail-review', 'happy-pony']);
   assert.equal(matching(items, 'zzz').length, 0);
 });
+
+test('tower: nobody changes floors when others come and go', () => {
+  const t = themes[0], a = (id, more) => ({ id, provider: PROVIDERS[0], folder: 'x', project: 'x', startedAt: id.length, place: 'desk', ...more });
+  const seat = makeSeating(), run = (list, was) => fit(tower, seat(list, PROVIDERS), t.scale, setup(t, true, 1440, 833), { step: 0.5, was });
+  const list = [a('boss'), ...Array.from({ length: 24 }, (_, i) => a(`boss/${i}`, { parentId: 'boss' }))];
+  const floorOf = (out) => new Map(out.workers.filter((w) => w.id.startsWith('boss')).map((w) => [w.id, out.stays.get(`${PROVIDERS[0]} ${w.id}`)]));
+  const first = run(list), was = floorOf(first);
+  assert.ok(new Set(was.values()).size > 1, 'needs two floors');
+  for (const next of [list.filter((x) => x.id !== 'boss/0'), [...list, a('other')]]) {
+    const out = run(next, first.stays);
+    for (const [id, n] of floorOf(out)) if (was.has(id)) assert.equal(n, was.get(id), id);
+  }
+});
