@@ -112,7 +112,7 @@ struct TalkBox: View {
             case .message:
                 Hint(act.why)
                 box(act.label, act.label == "Message" ? "Type a message" : "Type its next message", big: false) { message(act.buttons[0]) }
-                row { ForEach(Array(act.buttons.enumerated()), id: \.offset) { i, b in Button(b.text) { message(b) }.buttonStyle(.pixel(i == 0 ? .go : .plain, wide: true)) } }
+                row { ForEach(Array(act.buttons.enumerated()), id: \.offset) { i, b in Button(b.text) { message(b) }.buttonStyle(.pixel(i == 0 ? .go : .plain, small: chat, wide: !chat)) } }
             case .task:
                 if !chat { Heading("Give it a task") }
                 box("Give it a task", "What should it do next?", big: true) { act.can ? giveTask() : newInstead() }
@@ -133,7 +133,7 @@ struct TalkBox: View {
     }
     private func soon(_ when: @escaping () -> Bool) { Task { try? await Task.sleep(for: .milliseconds(80)); if when() { focus = true } } }
 
-    private func row<C: View>(@ViewBuilder _ c: () -> C) -> some View { HStack(spacing: 10, content: c) }
+    private func row<C: View>(@ViewBuilder _ c: () -> C) -> some View { HStack(spacing: 10, content: c).frame(maxWidth: .infinity, alignment: chat ? .trailing : .leading) }
     private func box(_ label: String, _ placeholder: String, big: Bool, _ send: @escaping () -> Void) -> some View {
         WriteBox(label: label, placeholder: placeholder, text: Binding(get: { store.draft(agent.id) }, set: { store.setDraft(agent.id, $0) }), lines: big && !chat ? 5...12 : 1...8, sendsOnReturn: chat || !big, folder: agent.folder, focused: $focus, send: send)
     }
@@ -149,11 +149,11 @@ struct TalkBox: View {
             if can { ForEach(ask.options) { o in option(ask, o) } }
             if typed || (can && !act.buttons.isEmpty) {
                 let send = { typed ? answer(ask) : message(act.buttons[0]) }
-                Text(!typed ? "Or say something else" : ask.options.isEmpty ? "Your answer" : ask.kind == "permission" ? "Or say what to do instead" : "Or type your own").font(store.theme.body())
-                box("Your answer", "Type here", big: false, send)
+                if !chat { Text(!typed ? "Or say something else" : ask.options.isEmpty ? "Your answer" : ask.kind == "permission" ? "Or say what to do instead" : "Or type your own").font(store.theme.body()) }
+                box("Your answer", !chat ? "Type here" : !typed ? "Or say something else" : ask.options.isEmpty ? "Your answer" : ask.kind == "permission" ? "Or say what to do instead" : "Or type your own", big: false, send)
                 row {
-                    if typed { Button("Send answer") { answer(ask) }.buttonStyle(.pixel(ask.options.isEmpty ? .go : .plain, wide: true)) }
-                    if !typed { ForEach(Array(act.buttons.enumerated()), id: \.offset) { _, b in Button(b.text) { message(b) }.buttonStyle(.pixel(.plain, wide: true)) } } // these would not answer the question
+                    if typed { Button("Send answer") { answer(ask) }.buttonStyle(.pixel(ask.options.isEmpty ? .go : .plain, small: chat, wide: !chat)) }
+                    if !typed { ForEach(Array(act.buttons.enumerated()), id: \.offset) { _, b in Button(b.text) { message(b) }.buttonStyle(.pixel(.plain, small: chat, wide: !chat)) } } // these would not answer the question
                 }
             }
         }

@@ -74,15 +74,12 @@ struct ChatView: View {
             GeometryReader { g in
                 VStack(spacing: 0) {
                     head(a)
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: 14) { PermissionSwitch(agent: a).fixedSize(); Opener(agent: a).fixedSize() }
-                        VStack(alignment: .trailing, spacing: 6) { PermissionSwitch(agent: a); Opener(agent: a) }
-                    }.padding(.horizontal, 20).padding(.vertical, 6).frame(maxWidth: .infinity, alignment: .trailing).background(Color(t.bg))
+                    Color(t.panel2).frame(height: 2)
                     Log(log: log, name: a.title, busy: a.isBusy ? a.statusText : "").overlay(alignment: .bottom) {
-                        if log.place.news { Button("New messages below") { log.place.news = false; log.place.end = true }.buttonStyle(.go).padding(.bottom, 12) }
+                        if !log.place.end { Button(log.place.news ? "New messages below" : "Jump to latest") { log.place.news = false; log.place.end = true }.buttonStyle(.pixel(log.place.news ? .go : .plain, small: true)).padding(.bottom, 12) }
                     }
                     Color(t.panel2).frame(height: 2)
-                    Capped(most: g.size.height * 0.6) { VStack(alignment: .leading, spacing: 12) { ReviewCard(agent: a); TalkBox(agent: a, chat: true) }.frame(maxWidth: 800).frame(maxWidth: .infinity).padding(EdgeInsets(top: 14, leading: 24, bottom: 18, trailing: 24)) }
+                    Capped(most: g.size.height * 0.6) { VStack(alignment: .leading, spacing: 12) { ReviewCard(agent: a); TalkBox(agent: a, chat: true); PermissionSwitch(agent: a).fixedSize() }.frame(maxWidth: 800).frame(maxWidth: .infinity).padding(EdgeInsets(top: 12, leading: 24, bottom: 14, trailing: 24)) }
                 }
             }
             .onChange(of: a, initial: true) { _, now in
@@ -96,7 +93,7 @@ struct ChatView: View {
     private func head(_ a: Agent) -> some View {
         HStack(spacing: 14) {
             BackButton { store.chat = nil }
-            SpriteView(who: store.who(a), height: 60)
+            SpriteView(who: store.who(a), height: 44)
             VStack(alignment: .leading, spacing: 4) {
                 NamePlate(agent: a, lines: 1)
                 HStack(spacing: 8) {
@@ -106,7 +103,8 @@ struct ChatView: View {
                 }
             }.frame(maxWidth: .infinity, alignment: .leading)
             StatusChip(agent: a)
-        }.padding(.horizontal, 20).padding(.vertical, 12)
+            Opener(agent: a, menu: true).fixedSize()
+        }.padding(.horizontal, 20).padding(.vertical, 8)
     }
 }
 struct BackButton: View {
