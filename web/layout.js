@@ -12,7 +12,7 @@
 //       ...the theme's office or tower settings }
 // Both return { w, h, ok: does it fit in what is allowed (the window, o.most), boxes, workers, tables, signs, props, cuts }.
 const EDGE = 3, GAP = 3, PAD = 3, AIR = 4, STEP = [24, 14], LINES = 14; // LINES: cuts across a box; the whole floor gets a finer grid
-const FLOOR = ['plant', 'shelf', 'beanbag'], WALL = ['window', 'art', 'board', 'clock'], ONE = ['coffee', 'game', 'clock', 'door', 'snackbar', 'cooler', 'vending', 'bench']; // ONE: a second one in a room looks odd
+const FLOOR = ['plant', 'shelf', 'beanbag'], WALL = ['window', 'art', 'board', 'clock'], ONE = ['sofa', 'fountain', 'coffee', 'game', 'clock', 'door', 'snackbar', 'cooler', 'vending', 'bench']; // ONE: a second one in a room looks odd
 
 const sum = (list, f) => list.reduce((n, x) => n + f(x), 0);
 const tallest = (list) => Math.max(0, ...list.map((x) => x.h));
@@ -421,7 +421,8 @@ function decorate(cell, o) {
   const pick = (list, n) => { const all = has(list); return all.length ? all[(cell.look + n) % all.length] : null; };
   // By threes, something on the wall, something on the floor and something on the wall, as often as the space asks for it.
   const sets = Math.max(1, Math.min(4, Math.floor(cell.free / (3.5 * o.box.boss.w)))), some = (n) => [pick(WALL, 2 * n), (cell.look + n) % 3 ? pick(['plant'], 0) : pick(['shelf', 'plant'], cell.look >> 2), pick(WALL, 2 * n + 1)];
-  const extras = [...(cell.must ? musts('desk', o) : []), ...Array.from({ length: sets }, (_, n) => some(n)).flat()].filter(Boolean), fits = [];
+  const lounge = cell.must && cell.free > 3.5 * o.box.boss.w ? [...has(['sofa']), pick(['art', 'clock'], 0), ...has(['fountain'])] : []; // a wide front desk is a lobby
+  const extras = [...(cell.must ? musts('desk', o) : []), ...lounge, ...Array.from({ length: sets }, (_, n) => some(n)).flat()].filter(Boolean), fits = [];
   for (const p of extras) if (sum([...fits, p], (q) => q.w + (cell.must ? 2 : 3) * AIR) <= cell.free && !fits.some((q) => q.name === p.name && (cell.must || ONE.includes(p.name)))) fits.push(p);
   if (sets === 1) fits.sort((p, q) => WALL.includes(q.name) - WALL.includes(p.name)); // what stands on the floor goes to the far end
   let space = cell.free - sum(fits, (p) => p.w), x = cell.w - cell.free;
