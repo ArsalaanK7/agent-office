@@ -157,7 +157,7 @@ final class Spot: NSAccessibilityElement {
         let font = t.bodyFont(g.kind == .name ? min(22, 1.05 * t.rem) : t.rem), l = letters(title, font, t.ink), n = letters(note, small, t.muted)
         let lead: CGFloat = out != nil || mail ? 34 : 0, high = 1.1 * font.pointSize + (g.kind == .name ? 4 : 3), noteHigh: CGFloat = 18 + (g.kind == .name ? 10 : 3)
         let side = icon.map { $0.width + 6 } ?? 0
-        var wide = lead + l.wide + 14, tail = note.isEmpty ? 0 : n.wide + (g.kind == .name ? 7 : 14)
+        var wide = lead + min(l.wide, 260) + 14, tail = note.isEmpty ? 0 : n.wide + (g.kind == .name ? 7 : 14) // a long title is cut off with dots
         // A plate with the name, `mid` its middle.
         func plate(_ x: CGFloat, _ mid: CGFloat, _ wide: CGFloat) {
             add(Piece(CGRect(x: x, y: mid - high / 2, width: wide, height: high), back: t.panel))
