@@ -153,7 +153,7 @@ struct Who: Equatable { var provider: String; var kind = "boss"; var look = 0; v
             let boxes = (0..<n).map { CGRect(x: CGFloat(state * n + $0) * cell[0] + part.minX, y: CGFloat(line) * cell[1] + part.minY, width: part.width, height: part.height) }
             sprites[key] = autoreleasepool { cells(name, boxes, across: cell[0] * CGFloat(n * states.count), pixels: scale * backing) } // a sheet is large: let go of it before the next one
         }
-        return Sprite(frames: sprites[key]!, fps: who.icon ? file.icons.fps : w.fps, size: size, rect: rect, flip: who.flip && !who.icon, key: key)
+        return Sprite(frames: sprites[key]!, fps: who.icon ? file.icons.fps : w.fps, size: size, rect: rect, flip: who.flip && !who.icon, key: "\(key) \(rect) \(who.flip)") // the dulled and lit copies are kept by this key, so it changes with the size too
     }
     private func cells(_ name: String, _ boxes: [CGRect], across: CGFloat, pixels: CGFloat) -> [CGImage] {
         let url = Self.folder.appendingPathComponent("\(id)/\(name)")
