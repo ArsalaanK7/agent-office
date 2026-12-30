@@ -28,7 +28,7 @@ def svg(strokes):
     return t
 # ---- the themes in pixels: parts drawn by hand at the agents' own size, one letter a pixel. {part: (first row, rows)}.
 # Roles as above, and t skin shadow, u skin light, c light on the part, e hair where it meets the skin.
-# A part that is the same on both sides is drawn as its left half with the middle column.
+# A part that is the same on both sides is drawn as its left half.
 CREW_HALF=dict(
  head=(3,"""
 .........oooo
@@ -38,56 +38,59 @@ CREW_HALF=dict(
 .....osssssss
 .....osssssss
 .....osssssss
+.....osssssss
 ....ossssksss
 ....otsssksss
-.....osssssst
 .....osssssss
+.....osssssst
 ......ossssss
-.......osssss
+......ossssss
 .......otssss
 ........ooooo"""),
  square=(9,"""
 .......aaaaa.
-.......auuuaa
-.......au.ua.
+.......a...aa
+.......a...a.
+.......a.s.a.
 .......aaaaa."""),
  round=(9,"""
 ........aaa..
-.......auuuaa
-.......au.ua.
+.......a...aa
+.......a...a.
+.......a.s.a.
 ........aaa.."""),
  browline=(9,"""
 ......aaaaaaa
-......aau.uaa
-.......au.uaa
+......aa...a.
+.......a...a.
+.......a.s.a.
 ........aaa.."""),
- goatee=(14,"""
+ goatee=(15,"""
+.........aaaa
+.........aatt
 ..........aaa
-..........att
-..........oaa
-...........oo"""),
- full=(11,"""
+..........ooo"""),
+ full=(12,"""
 ......a......
 ......a......
 ......aa.....
 ......aaaaaaa
 ......aaaaatt
 .......aaaaaa
-........aaaaa
-.........oooo"""),
- hoodie=(16,"""
-.....ooa.....
-.....oaaa....
-....oaabbbbtt
-...oaaaaabbbt
-...oaboaaadbb
-...oaaoaaadaa
-...oaaoaaadaa
-...oaaobbbbbb
-...obbobaaaaa
+........ooooo"""),
+ hoodie=(17,"""
+......oa.....
+.....oaca....
+....oaacbbbbb
+...oaaaacbbbb
+...oaobaaccbb
+...oaoaaaabcc
+...oaoaaaadaa
+...oaoaaaadaa
+...oaobbbbbbb
 ...ossobaaaaa
 ....ooobbbbbb"""),
- shirt=(16,"""
+ shirt=(17,"""
 .............
 .............
 .......ooccss
@@ -99,7 +102,7 @@ CREW_HALF=dict(
 ...oaaoaaaabd
 ...obboaaaabd
 ...ossobbbbbb"""),
- sweater=(16,"""
+ sweater=(17,"""
 .............
 .............
 .......oobbss
@@ -111,23 +114,20 @@ CREW_HALF=dict(
 ...oaaoaaaaaa
 ...obbobababa
 ...ossobababa"""),
- jeans=(27,"""
+ jeans=(28,"""
 ......oaaaaad
-......oaaaaab
 ......oaaaaoo
 ......obaaao.
 ......obaaao.
 ......occcco."""),
- slacks=(27,"""
+ slacks=(28,"""
 ......obbbbdd
 ......oaaaaaa
-.......oaabaa
 .......oabaoo
 .......oabao.
 .......oabao."""),
- skirt=(27,"""
-......obbbbbb
-.....oaabaaab
+ skirt=(28,"""
+.....oabaaabb
 ....oaabaaaab
 ....obbbbbbbb
 ........ossoo
@@ -138,186 +138,189 @@ CREW_HALF=dict(
 .....oooooooo"""))
 CREW_HAIR=dict(
  waves=(0,"""
-.......ooo....oooo.......
-.....ooaaaoooaaaaaoo.....
-....oaaaccaaaaaaccaaoo...
-..ooaaacaaaaccaaaacaaao..
-.oaaaaacaaacaaaaaaacaaao.
-.oaccaaaaaacaaaccaaaaaao.
-..oacaaaccaaaaacaaaccaao.
-.oaacaaacaaaaaacaaacaaao.
-.oaaao....ao.......oaaaao
-..oao...............oaao.
-.oaao...............ocao.
-.oaco...............oao..
-..oo.................o..."""),
+.........oooooooo.........
+.....ooooaaacccaaoooo.....
+....oaaaaoacaaacoaaaao....
+....oaccaaaaaaaaaaccao....
+...oocaaaaaaaaaaaaaacoo...
+..oaacaaaaaaaaaaaaaaacao..
+..oacaaaaaaaaaaaaaaaaaco..
+...ocaaaaaaaaaaaaaaaaao...
+..oaao..aa..aa..aa..oaao..
+..oaao..............oaao..
+...oo................oo...
+..oaao..............oaao..
+..oaao..............oaao..
+...oo................oo..."""),
  curls=(0,"""
-.........................
-.......oo..oooo..oo......
-.....ooaaooaaaaooaaoo....
-....oaccaaaccaaaccaaao...
-...oacaaacacaacacaaacao..
-..oaaaaccaaaccaaaccaaaao.
-..oaccacaacaacacaacaccao.
-...oacaaaccaaaaaccaaacao.
-..oaaaao.aao.oaao.oaaaao.
-..oacao.............ocao.
-...oao...............oao.
-....o.................o.."""),
+..........................
+.......oo..ooooo..oo......
+.....ooaaooaaaaaooaaoo....
+....oaccaaacccaaaccaaao...
+...oacaaacacaaacacaaacao..
+..oaaaaccaaacccaaaccaaaao.
+..oaccacaacaaacacaacaccao.
+...oacaaaccaaaaaaccaaacao.
+..oaaaao.aao..oaao.oaaaao.
+..oacao..............ocao.
+...oao................oao.
+....o..................o.."""),
  crop=(2,"""
-.........ooooooo.........
-.......ooaaaaaaaoo.......
-......oaaccaaaaaaao......
-.....oaacaaaaaaaaaao.....
-.....oaaaaaaaaaaaaao.....
-.....oaaaaaaaaaaaaao.....
-.....oaaaaa....aaaao.....
-.....oaa..........ao.....
-.....oa............o....."""),
+.........oooooooo.........
+.......ooaaaaaaaaoo.......
+......oaaccaaaaaaaao......
+.....oaacaaaaaaaaaaao.....
+.....oaaaaaaaaaaaaaao.....
+.....oaaaaaaaaaaaaaao.....
+.....oaaaaa.....aaaao.....
+.....oaa...........ao.....
+.....oa.............o....."""),
  buzz=(3,"""
-.........ooooooo.........
-.......ooababababoo......
-......oabababababao......
-.....oabababababababo....
-.....oaabababababaaao....
-.....oaa.........aao.....
-.....oa...........ao....."""),
+.........oooooooo.........
+.......ooababbababoo......
+......oabababbababao......
+.....oabababaababababo....
+.....oaabababbababaaao....
+.....oaa..........aao.....
+.....oa............ao....."""),
  bob=(2,"""
-.........ooooooo.........
-.......ooaaaaaaaoo.......
-.....ooaaccaaaaaaaoo.....
-....oaaacaaaaaaaaaaao....
-....oaaaaaaaaaaaaaaao....
-....oaaaaaaaaaaaaaaao....
-....oaaaaaaaaaaaaaaao....
-....oaaaa.........aaao...
-....oaa............aao...
-...oaaa............aaao..
-...oaca............acao..
-...oaca............acao..
-...oaaa............aaao..
-...oaaao..........oaaao..
-....ooo............ooo..."""),
+.........oooooooo.........
+.......ooaaaaaaaaoo.......
+.....ooaaccaaaaaaaaoo.....
+....oaaacaaaaaaaaaaaao....
+....oaaaaaaaaaaaaaaaao....
+....oaaaaaaaaaaaaaaaao....
+....oaaaaaaaaaaaaaaaao....
+....oaaaa..........aaao...
+....oaa.............aao...
+...oaaa.............aaao..
+...oaca.............acao..
+...oaca.............acao..
+...oaaa.............aaao..
+...oaaao...........oaaao..
+....ooo.............ooo..."""),
  long=(2,"""
-.........ooooooo.........
-.......ooaaaaaaaoo.......
-.....ooaaccaaaaaaaoo.....
-....oaaacaaaabaaaaaao....
-....oaaaaaaaabaaaaaao....
-....oaaaaaaabaaaaaaao....
-....oaaaaaaba..aaaaao....
-....oaaaaaa.......aaao...
-....oaaa...........aaao..
-....oaa.............aao..
-....oaa.............aao.."""),
+.........oooooooo.........
+.......ooaaaaaaaaoo.......
+.....ooaaccaaaaaaaaoo.....
+....oaaacaaaaabaaaaaao....
+....oaaaaaaaaabaaaaaao....
+....oaaaaaaabbaaaaaaao....
+....oaaaaaabaa..aaaaao....
+....oaaaaaa........aaao...
+....oaaa............aaao..
+....oaa..............aao..
+....oaa..............aao.."""),
  bun=(0,"""
-..........ooooo..........
-.........oaccaao.........
-.........oacaaao.........
-.........obbbbbo.........
-.......ooaaaaaaaoo.......
-......oaaccaaaaaaao......
-.....oaacaaaaaaaaaao.....
-.....oaaaaaaaaaaaaao.....
-.....oaaaaaaa..aaaao.....
-.....oaaaa.......aao.....
-.....oaa...........o.....
-.....oa.................."""))
+..........oooooo..........
+.........oacccaao.........
+.........oacaaaao.........
+.........obbbbbbo.........
+.......ooaaaaaaaaoo.......
+......oaaccaaaaaaaao......
+.....oaacaaaaaaaaaaao.....
+.....oaaaaaaaaaaaaaao.....
+.....oaaaaaaaa..aaaao.....
+.....oaaaa........aao.....
+.....oaa............o.....
+.....oa..................."""))
 CREW_BACK=dict(
  curls=(8,"""
-..oaaaao...........oaaao.
-..oacaao...........oacao.
-..oaaaao...........oaaao.
-...oooo.............ooo.."""),
+..oaaaao............oaaao.
+..oacaao............oacao.
+..oaaaao............oaaao.
+...oooo..............ooo.."""),
  long=(12,"""
-...oaaaaaaaaaaaaaaaaaao..
-...oaaaaaaaaaaaaaaaaaao..
-..oaacaaaaaaaaaaaaacaao..
-..oaacaaaaaaaaaaaaacaao..
-..oaacaaaaaaaaaaaaacaao..
-..oaaaaaaaaaaaaaaaaaaao..
-..oaacaaaaaaaaaaaaacaao..
-..oaacaaaaaaaaaaaaacaao..
-..oaaaaaaaaaaaaaaaaaaao..
-..oabaaaaaaaaaaaaaaabao..
-...ooooooooooooooooooo..."""))
+...oaaaaaaaaaaaaaaaaaaao..
+...oaaaaaaaaaaaaaaaaaaao..
+..oaacaaaaaaaaaaaaaacaao..
+..oaacaaaaaaaaaaaaaacaao..
+..oaacaaaaaaaaaaaaaacaao..
+..oaaaaaaaaaaaaaaaaaaaao..
+..oaacaaaaaaaaaaaaaacaao..
+..oaacaaaaaaaaaaaaaacaao..
+..oaaaaaaaaaaaaaaaaaaaao..
+..oabaaaaaaaaaaaaaaaabao..
+...oooooooooooooooooooo..."""))
 # the small people: flat, and the same face a size smaller
 POCKET_HALF=dict(
  head=(2,"""
 .......ooo
-.....oosss
-....ouusss
+.....oouss
+....osssss
+...ossssss
 ...ossssss
 ..osssksss
 ..osssksss
 ...ossssss
+...ossssst
 ...ossssss
-...ossssss
+....osssss
 ....osssss
 .....ooooo"""),
  square=(5,"""
 ....aaaaa.
-....auuuaa
-....au.ua.
+....a...aa
+....a...a.
+....a.s.a.
 ....aaaaa."""),
  round=(5,"""
 .....aaa..
-....auuuaa
-....au.ua.
+....a...aa
+....a...a.
+....a.s.a.
 .....aaa.."""),
  browline=(5,"""
 ...aaaaaaa
-....auuuaa
-....au.ua.
+....a...a.
+....a...a.
+....a.s.a.
 .....aaa.."""),
- goatee=(10,"""
+ goatee=(11,"""
 .......aaa
-.......att
-.......aaa
+.......aat
+........aa
 ........oo"""),
- full=(8,"""
+ full=(9,"""
 ...a......
 ...aa.....
 ....aaaaaa
 ....aaaaat
 .....aaaaa
-......oooo"""),
- hoodie=(13,"""
-....oaabss
-...oaaaabb
-..oaboadaa
-..oaaoadaa
-..oaaoabbb
-..ossoaaaa
+.....ooooo"""),
+ hoodie=(14,"""
+.....oaca.
+....oaccbb
+...oaaaacc
+..oaoaaada
+..oaoaaada
+..osoobbbb
 ...ooooooo"""),
- shirt=(13,"""
+ shirt=(14,"""
+..........
 ....oocdss
 ...oaaacdd
-..oaboaaab
-..oaaoaaab
-..oaaoaaab
-..ossoaaab
+..oaoaaaab
+..oaoaaaab
+..osoaaaab
 ...ooooooo"""),
- sweater=(13,"""
+ sweater=(14,"""
+..........
 ....oobbss
 ...oaaaabb
-..oaboaaaa
-..oaaoaaaa
-..oaaoaaaa
-..ossobaba
+..oaoaaaaa
+..oaoaaaaa
+..osobabab
 ...ooooooo"""),
- jeans=(20,"""
+ jeans=(21,"""
 ....oaaaad
-....oaaaao
 ....oaaao.
 ....occco."""),
- slacks=(20,"""
+ slacks=(21,"""
 ....obbbdd
 ....oabaaa
-.....oabao
 .....oabao"""),
- skirt=(20,"""
-....oaaaaa
+ skirt=(21,"""
 ...oaabaaa
 ..obbbbbbb
 ......osso"""),
@@ -326,97 +329,92 @@ POCKET_HALF=dict(
 ...ooooooo"""))
 POCKET_HAIR=dict(
  waves=(0,"""
-.....ooo..ooo......
-...ooaaaooaaaoo....
-..oaccaaaaaaccaoo..
-.oaacaaaccaaaacaao.
-oacaao.aa..caacaaao
-oaaao.........oaaao
-.oaco.........ocao.
-.oo.............oo.
-..o.............o.."""),
+.......oooooo.......
+....oooaccaaaooo....
+..ooaaaaaaaaaaaaoo..
+.oaaccaaaccaaaccaao.
+.oaao..aa..aa..oaao.
+oaao............oaao
+ocao............oaco
+.oo..............oo.
+oaao............oaao
+.oo..............oo."""),
  curls=(0,"""
-.....oo.ooo.oo.....
-...ooaaoaaaoaaoo...
-..oaccaaccaaccaao..
-.oacaacacaacacacao.
-oaaaao.ac..oacaaaao
-oaco...........ocao
-.oo.............oo."""),
+.....oo.oooo.oo.....
+...ooaaoaaaaoaaoo...
+..oaccaacccaaccaao..
+.oacaacacaaacacacao.
+oaaaao.ac...oacaaaao
+oaco............ocao
+.oo..............oo."""),
  crop=(0,"""
 
-.......ooooo.......
-.....ooaaaaaoo.....
-....oaccaaaaaao....
-...oaaaa....aaao...
-...oa.........ao..."""),
+.......oooooo.......
+.....ooaaaaaaoo.....
+....oaccaaaaaaao....
+...oaaaa.....aaao...
+...oa..........ao..."""),
  buzz=(1,"""
-.......ooooo.......
-.....oobababoo.....
-....oabababababo...
-...oabaa....aabao..
-...oa.........ao..."""),
+.......oooooo.......
+.....oobabbaboo.....
+....oababaabababo...
+...oabaa.....aabao..
+...oa..........ao..."""),
  bob=(0,"""
 
-.......ooooo.......
-.....ooaaaaaoo.....
-....oaccaaaaaao....
-..ooaaaaaa..aaaoo..
-..oaa.........aao..
-..oaa.........aao..
-..oaa.........aao..
-..oaa.........aao..
-..oca.........aco..
-..oaa.........aao..
-...oo.........oo..."""),
+.......oooooo.......
+.....ooaaaaaaoo.....
+....oaccaaaaaaao....
+..ooaaaaaaa..aaaoo..
+..oaa..........aao..
+..oaa..........aao..
+..oaa..........aao..
+..oaa..........aao..
+..oca..........aco..
+..oaa..........aao..
+...oo..........oo..."""),
  long=(0,"""
 
-.......ooooo.......
-.....ooaaaaaoo.....
-....oaccaaaaaao....
-..ooaaaaaa..aaaoo..
-..oaa.........aao..
-..oaa.........aao..
-..oaa.........aao..
-..oaa.........aao..
-..oaa.........aao..
-..oaa.........aao.."""),
+.......oooooo.......
+.....ooaaaaaaoo.....
+....oaccaaaaaaao....
+..ooaaaaaaa..aaaoo..
+..oaa..........aao..
+..oaa..........aao..
+..oaa..........aao..
+..oaa..........aao..
+..oaa..........aao..
+..oaa..........aao.."""),
  bun=(0,"""
-.......ooooo.......
-.......obbbo.......
-.....ooaaaaaoo.....
-....oaccaaaaaao....
-...oaaaaa...aaao...
-...oa.........ao..."""))
+.......oooooo.......
+.......obbbbo.......
+.....ooaaaaaaoo.....
+....oaccaaaaaaao....
+...oaaaaa....aaao...
+...oa..........ao..."""))
 POCKET_BACK=dict(
  curls=(5,"""
-.oaaao.......oaaao.
-.oacao.......oacao.
-..ooo.........ooo.."""),
+.oaaao........oaaao.
+.oacao........oacao.
+..ooo..........ooo.."""),
  long=(10,"""
-..oaaaaaaaaaaaaao..
-..oacaaaaaaaaacao..
-..oacaaaaaaaaacao..
-..oaaaaaaaaaaaaao..
-..oacaaaaaaaaacao..
-..oaaaaaaaaaaaaao..
-..oaaaaaaaaaaaaao..
-...ooooooooooooo..."""))
+..oaaaaaaaaaaaaaao..
+..oacaaaaaaaaaacao..
+..oacaaaaaaaaaacao..
+..oaaaaaaaaaaaaaao..
+..oacaaaaaaaaaacao..
+..oaaaaaaaaaaaaaao..
+..oaaaaaaaaaaaaaao..
+...oooooooooooooo..."""))
 # what a theme adds to him, in its own colours (themes[...]['gear']): a layer over the top and one over the shoes
 GEAR=dict(space=dict(gear=(23,"""
-..............1111
-..............1231
-..............1111"""),boots=(32,"""
-.......11111.11111""")),
- neon=dict(gear=(20,"""
-....1...............2
-....1...............2
-....1...............2
-....1...............2""")))
+..............111
+..............123"""),boots=(32,"""
+.......11111.11111""")))
 def pad(y,rows,w,h): assert all(len(r)<=w for r in rows),rows; p=['.'*w]*h; p[y:y+len(rows)]=[r.ljust(w,'.') for r in rows]; return p
 def drawn(w,h,half,hair,back,gear={}):
     """The parts of one set as full rows. Hair and beard that touch skin become `e`, so they stay apart from it."""
-    part=lambda d,mirror=False: pad(d[0],[r+r[-2::-1] if mirror else r for r in d[1][1:].split('\n')],w,h)
+    part=lambda d,mirror=False: pad(d[0],[r+r[::-1] if mirror else r for r in d[1][1:].split('\n')],w,h)
     m={k:part(v,True) for k,v in half.items()}; head=m['head']
     def edge(p):
         skin=lambda i,j: 0<=j<h and 0<=i<w and p[j][i]=='.' and head[j][i] in 'stuk'
@@ -480,7 +478,7 @@ C,L,Z,Q=handheld.A,handheld.B,handheld.C,handheld.E
 THEME={m['id']:dict(set='crew',fine=1,shift=[0,0,1,1],ink=getattr(m['crew'],'O',None)) for m in MAKERS}
 small=dict(set='pocket',fine=1,shift=[0,1])
 THEME['retro']=dict(small,ink=retro.INK); THEME['handheld']=dict(small,ink=C,palette=[C,L,Z,Q],skins=[L,Z,Q],shade={C:L,L:Z,Z:L,Q:Z}); THEME['lineart']=dict(set='line',fine=F,shift=[0,2],ink=INK,ground=BG)
-THEME['space']['gear']={'1':space.HULL,'2':'#ff5a4d','3':space.GLOW}; THEME['neon']['gear']={'1':neon.PINK,'2':neon.CYAN}
+THEME['space']['gear']={'1':space.HULL,'2':'#ff5a4d','3':space.GLOW}
 THEME['library'].update(palette=[hexs(c) for c in library.PALETTE],skins=[library.SKIN,library.PINE,library.OAK,library.BARK])
 WHITE=hx('#ffffff'); HAIRY=('hairBack','hair','beard')
 def luma(c): return (3*c[0]+4*c[1]+2*c[2])/9
@@ -552,7 +550,7 @@ def sheet(data,path):
     out.save(path)
 if __name__=='__main__':
     root=pathlib.Path(__file__).resolve().parent.parent
-    sets=dict(crew=dict(size=[25,35],parts=drawn(25,35,CREW_HALF,CREW_HAIR,CREW_BACK,GEAR)),pocket=dict(size=[19,26],parts=drawn(19,26,POCKET_HALF,POCKET_HAIR,POCKET_BACK)),line=dict(size=[78,108],parts=line()))
+    sets=dict(crew=dict(size=[26,35],parts=drawn(26,35,CREW_HALF,CREW_HAIR,CREW_BACK,GEAR)),pocket=dict(size=[20,26],parts=drawn(20,26,POCKET_HALF,POCKET_HAIR,POCKET_BACK)),line=dict(size=[78,108],parts=line()))
     data=dict(order=ORDER,still=['bottom','shoes','boots'],themes={k:{a:b for a,b in t.items() if b} for k,t in THEME.items()},sets=sets); sheet(data,root/'art'/'preview'/'developer.png')
     sets['line']['parts']={l:{k:[svg(p)] for k,p in kinds.items()} for l,kinds in sets['line']['parts'].items()}
     (root/'web'/'developer.json').write_text(json.dumps(data,separators=(',',':'))+'\n')
