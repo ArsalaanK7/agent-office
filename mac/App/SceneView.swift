@@ -33,6 +33,8 @@ private final class PieceLayer: CALayer {
     func show(_ p: Piece, _ backing: CGFloat, sharp: Bool) {
         frame = CGRect(x: (p.rect.minX * backing).rounded() / backing, y: (p.rect.minY * backing).rounded() / backing, width: (p.rect.width * backing).rounded() / backing, height: (p.rect.height * backing).rounded() / backing)
         backgroundColor = p.back?.cgColor
+        borderColor = p.border?.cgColor
+        borderWidth = p.border == nil ? 0 : 2
         if let prop = p.prop {
             shown = ""
             if contents as! CGImage? !== prop { contents = prop }
@@ -325,7 +327,7 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
             // Employees and people at a table have no name plate of their own.
             if let limit = a.limit, w.kind == .helper || w.kind == .meet {
                 let r = CGRect(x: box.width - 34, y: box.height - 30, width: 34, height: 30)
-                over.append(Piece(r, back: t.panel))
+                over.append(Piece(r, back: t.fill, border: t.edge))
                 if let f = SceneSigns(store: store, m: m, big: nil, seats: Seats()).flag(limit, r.insetBy(dx: 4, dy: 4)) { over.append(f) }
             }
             // Seen from the other side of the table a character is mirrored, but what its bubble says must not be.
@@ -399,7 +401,7 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
         for x in [was, now] {
             guard let x else { continue }
             if x.look == .worker { figures[String(x.key.dropFirst(7))]?.show(lit: x === now, sharp: t.fine == 1) }
-            if x.look == .table { for case let l as PieceLayer in signLayers["\(x.key) 1"]?.sublayers ?? [] where l.backgroundColor != nil { l.backgroundColor = (x === now ? t.panel2 : t.panel).cgColor } }
+            if x.look == .table { for case let l as PieceLayer in signLayers["\(x.key) 1"]?.sublayers ?? [] where l.borderWidth > 0 { (l.borderColor, l.borderWidth) = ((x === now ? t.accent : t.edge).cgColor, x === now ? 3 : 2) } }
         }
         glow.isHidden = now == nil || now?.look == .worker || now?.look == .table
         if let now, !glow.isHidden {

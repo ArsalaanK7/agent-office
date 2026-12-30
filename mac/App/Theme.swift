@@ -65,6 +65,8 @@ struct Who: Equatable { var provider: String; var kind = "boss"; var look = 0; v
     var id: String { file.id }
     let fine: CGFloat
     let bg, panel, panel2, ink, muted, line, accent, accentInk, good, bad: NSColor
+    // The plates on the scene: the title's fill, the one under it, and an edge that shows on every floor and wall.
+    let fill, fill2, edge: NSColor
     private var pictures: [String: CGImage] = [:]
     private var sprites: [String: [CGImage]] = [:]
     private lazy var propSheet: CGImage? = Self.image(Self.folder.appendingPathComponent("\(id)/props.png"))
@@ -75,6 +77,7 @@ struct Who: Equatable { var provider: String; var kind = "boss"; var look = 0; v
         func c(_ k: String) -> NSColor { NSColor(hex: file.css["--" + k] ?? "#888888") }
         (bg, panel, panel2, ink, muted) = (c("bg"), c("panel"), c("panel2"), c("ink"), c("muted"))
         (line, accent, accentInk, good, bad) = (c("line"), c("accent"), c("accentInk"), c("good"), c("bad"))
+        (fill, fill2, edge) = bg.light > 0.4 ? (panel, panel2, line) : (bg, panel, panel.blended(withFraction: 0.7, of: ink)!)
     }
     var isLight: Bool { bg.light > 0.4 }
     private func contrast(_ a: NSColor, _ b: NSColor) -> CGFloat { let (x, y) = (max(a.light, b.light), min(a.light, b.light)); return (x + 0.05) / (y + 0.05) }
