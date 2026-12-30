@@ -137,6 +137,16 @@ import AppKit
     static func pizza(_ r: CGRect) -> Piece {
         pixels(["...oooo...", "..oyyyyo..", ".oyrryyyo.", ".oyyryyyo.", "..oyyyoo..", "bbbbbbbbbb", "bbbbbbbbbb"], r, key: "pizza \(r.width)", ["o": .systemOrange, "y": .systemYellow, "r": .systemRed, "b": .systemBrown])
     }
+    // Pi Day: 14 March, by the local date. A pie on a manager's desk, and the digits of pi on a whiteboard.
+    static var piDay: Bool { let d = Calendar.current.dateComponents([.month, .day], from: Date()); return d.month == 3 && d.day == 14 }
+    static let pi = "3.14159265"
+    static func pie(_ r: CGRect) -> Piece {
+        pixels(["..oooooo..", "oorrwrrroo", "orrwrrwrro", "orrrrrrrro", "oooooooooo", "..gggggg..", ".gggggggg."], r, key: "pie \(r.width)", ["o": .systemOrange, "r": .systemRed, "w": .white, "g": .systemGray])
+    }
+    // The laser dot the cat chases, a red spot with a pale centre.
+    static func laser(_ r: CGRect) -> Piece {
+        pixels([".rr.", "rwwr", "rwwr", ".rr."], r, key: "laser \(r.width)", ["r": .systemRed, "w": .white])
+    }
     // New Year: 31 December and 1 January, by the local date.
     static var newYear: Bool { let d = Calendar.current.dateComponents([.month, .day], from: Date()); return (d.month == 12 && d.day == 31) || (d.month == 1 && d.day == 1) }
     // Each window bursts in turn, four frames out of six, starting at its own place in the cycle.

@@ -57,6 +57,7 @@ private struct World: View {
         GeometryReader { g in
             ZStack(alignment: .topLeading) {
                 SceneView().frame(maxWidth: .infinity, maxHeight: .infinity).accessibilityHidden(store.chat != nil || store.dev != nil)
+                if store.chat == nil && store.dev == nil { Plaque().frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing) }
                 if let id = store.chat { ChatView(id: id).id(id).frame(maxWidth: .infinity, maxHeight: .infinity).background(Color(store.theme.panel)) }
                 if store.dev != nil { DevRoom().frame(maxWidth: .infinity, maxHeight: .infinity).background(Color(store.theme.panel)) }
                 if let id = store.selected { popup(id, g.size) }
@@ -72,6 +73,16 @@ private struct World: View {
             .id(id).scrollBounceBehavior(.basedOnSize).frame(width: width, height: max(h, 60)).background(Color(store.theme.panel)).border(Color(store.theme.ink), width: 3).overlay(Rectangle().stroke(Color(store.theme.line), lineWidth: 4).padding(-2))
             .background(ClickAway { [store] in let n = store.opens; return { if store.selected == id && store.opens == n { store.selected = nil } } })
             .offset(x: at.x, y: at.y).accessibilityElement(children: .contain).accessibilityAddTraits(.isModal)
+    }
+}
+// Who made it, in the corner of the office and of the developer room: the initials, and the full line after a click.
+struct Plaque: View {
+    @Environment(Store.self) var store
+    @State private var whole = false
+    var body: some View {
+        let t = store.theme!
+        Button { whole.toggle() } label: { Text(whole ? Eggs.maker : Eggs.initials).font(reading(14, .semibold)).foregroundStyle(Color(t.ink)).padding(.horizontal, 10).padding(.vertical, 5).background(Color(t.panel)).border(Color(t.accent), width: 2).contentShape(Rectangle()) }
+            .buttonStyle(.plain).accessibilityLabel(Eggs.maker).help(Eggs.maker).padding(12)
     }
 }
 // A click elsewhere in the window: `pressed` is called when the mouse goes down outside this view, and what it returns when it
