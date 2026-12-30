@@ -80,6 +80,8 @@ def build(t):
     j['icons']=dict(image='icons.png',cell=[cw,cw],frames=len(t['icon'].get('frames',range(icons.FRAMES))),fps=t['icon'].get('fps',icons.FPS),rows=PROVIDERS,states=STATES); j['meeting']=dict(seats=[[x*f,left] for x,left in seats(at['table'][2]//f,j['workers']['meet']['w']//f)])
     j['props']=at; j['office']={**t['office'],'breakProps':t['breakProps']}; j['tower']={**t['tower'],'breakProps':t['breakProps']}
     j=scaled(j,1/f)
+    for name,(x,y,pw,ph) in crew.PLATE.items(): # from the pose's box, like the overlay that goes there
+        k=name.removesuffix('Tower'); b=j['workers'][k]; b['plate' if k==name else 'towerPlate']=[x-b['x'],y-b['y'],pw,ph]
     if f>1: j['fine']=f
     (d/'theme.json').write_text(json.dumps(j,separators=(',',':'))+'\n'); return office,tower,props
 
@@ -111,6 +113,8 @@ def check(t,office,tower,props):
                 for x in range(crew.looks+1):
                     for y in range(x): ok(differ(c[x],c[y])>=(min(24,24*cw*ch//1024) if kind!='helper' else 10),f'{p}.{kind}: looks {y} and {x} are twins ({differ(c[x],c[y])} pixels)')
     for k in KINDS: b=w[k]; ok(b['x']>=0 and b['y']>=0 and b['x']+b['w']<=cw and b['y']+b['h']<=ch,f'{k} box leaves the cell')
+    for k in KINDS:
+        for q in [w[k].get('plate')]+([w[k].get('towerPlate')] if k in('boss','helper') else []): ok(q and q[2]>=15 and q[3]>=7,f'{k} has no room for the level plate')
     ic=j['icons']; ok(size('icons.png')==(ic['cell'][0]*ic['frames']*N,ic['cell'][1]*len(PROVIDERS)) and ic['states']==STATES,'icons.png has the wrong size')
     marks=icons.sheet(**t['icon']); c=ic['cell'][0]; first={(p,st):marks.crop(i*ic['frames']*c,y*c,c,c) for y,p in enumerate(PROVIDERS) for i,st in enumerate(STATES)}
     for p in PROVIDERS:

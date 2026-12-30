@@ -45,6 +45,25 @@ const KNOWN = {
   open: ['opencode/ollama', 'opencode/openrouter'],
   other: [],
 };
+// The model level in a word, for the sign on a desk: Opus, Sol, Flash. '' when the model is unknown.
+const CLAUDE_LEVELS = ['opus', 'sonnet', 'haiku', 'fable', 'mythos'];
+// Only for OpenAI and Google: an open model's "flash" is not its level, its family name is.
+const LEVELS = ['astra', 'sol', 'terra', 'luna', 'nano', 'mini', 'codex', 'ultra', 'pro', 'lite', 'flash', 'neon', 'helium', 'hydrogen'];
+const capital = w => w[0].toUpperCase() + w.slice(1);
+export function levelOf(model, label = '') {
+  const id = String(model || '').toLowerCase().split('/').pop();
+  if (!id || /^<|^(auto|default|unknown)$/.test(id)) return '';
+  const name = String(label || model).split('/').pop();
+  const words = `${id} ${name.toLowerCase()}`.split(/[^a-z0-9]+/);
+  const provider = providerOf(model, '', label);
+  const family = [...CLAUDE_LEVELS, ...(provider === 'openai' || provider === 'google' ? LEVELS : [])].find(w => words.includes(w));
+  if (family) return capital(family);
+  const gpt = /^gpt-?(\d[\w.]*)/.exec(id);
+  if (gpt) return `GPT ${gpt[1]}`.slice(0, 8);
+  const word = name.split(/[\s\-_:()]+/).find(w => /[a-z]/i.test(w) && !/^big$/i.test(w)) || '';
+  return capital(/^[a-z]{3,}/i.exec(word)?.[0] || word || ' ').trim().slice(0, 8);
+}
+
 const keyOf = ({ harness, account }) => (account ? `${harness}/${account}` : harness);
 export const findOption = (options, way) => options.find(o => keyOf(o) === keyOf(way));
 

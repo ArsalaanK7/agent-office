@@ -1,6 +1,6 @@
 # Agent Office
 
-One window for every AI agent on this Mac. Each agent is a worker at a desk; its helpers sit with it. Click one to message it, answer it or open its chat. Start new ones from the Front Desk or the New agent button, which open the same form.
+One window for every AI agent on this Mac. Each agent is a worker at a desk; its helpers sit with it. Click one to message it, answer it or open its chat. Start new ones from the Front Desk or the New agent button, which open the same form. A small sign on the desk, sofa or table says which model it runs on: Opus, Sonnet, Sol, Luna and so on, or the family of an open model.
 
 It runs only on your computer. It needs Node 24 and nothing else. The app itself never asks a model anything: a model runs only when you start or schedule an agent, send it something, answer it, ask for a review or a pull request text, or when an agent hands work to a helper.
 

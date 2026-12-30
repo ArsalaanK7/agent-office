@@ -115,6 +115,38 @@ export const mark = (node, t, provider, scale = 2) => prop(node, t, t.props['mar
 // An empty battery or a full stack of paper: why an agent could not go on. Hidden when `kind` is empty.
 export const flag = (node, t, kind, scale = 2) => prop(node, t, `flag.${kind}`, scale);
 
+// The sign with a model's level (mac/App/Plate.swift is its twin): an art unit to each pixel of the font in plate.json, in
+// a finely drawn theme thin strokes between them. The first three letters when the word does not fit, nothing when those do not.
+export function plate(node, t, font, provider, level, [ax, ay, aw, ah]) {
+  const wide = (w) => 4 * w.length + 3;
+  let word = [...level.toUpperCase()].filter((c) => font[c]).join('');
+  if (wide(word) > aw) word = word.slice(0, 3);
+  node.hidden = !word || wide(word) > aw;
+  if (node.hidden) return null;
+  const f = t.fine ?? 1, w = wide(word), h = Math.min(ah, 9), main = (t.provider[provider] ?? t.provider.other).main, key = [t.id, provider, word, h].join();
+  if (node.dataset.shown !== key) {
+    node.dataset.shown = key;
+    node.width = w * f; node.height = h * f;
+    const ctx = node.getContext('2d'), fill = (c, ...r) => { ctx.fillStyle = c; ctx.fillRect(...r); };
+    fill(t.css['--line'], 0, 0, w * f, h * f);
+    fill(main, 1, 1, w * f - 2, h * f - 2);
+    const ink = inkOn(main, t), top = Math.floor((h - 5) / 2);
+    [...word].forEach((ch, i) => {
+      const on = (x, y) => font[ch][y]?.[x] === '#';
+      for (let y = 0; y < 5; y++) for (let x = 0; x < 3; x++) {
+        if (!on(x, y)) continue;
+        const px = (2 + 4 * i + x) * f, py = (top + y) * f;
+        if (f === 1) { fill(ink, px, py, 1, 1); continue; }
+        // To the right, down, and slanted only where no corner leads there.
+        const to = [[0, 0], on(x + 1, y) && [1, 0], on(x, y + 1) && [0, 1], ...[1, -1].map((d) => on(x + d, y + 1) && !on(x + d, y) && !on(x, y + 1) && [d, 1])];
+        for (const d of to) if (d) for (let k = 0; k <= f; k++) fill(ink, px + d[0] * k, py + d[1] * k, 2, 2);
+      }
+    });
+    node.style.imageRendering = f > 1 ? 'auto' : '';
+  }
+  return { x: ax + Math.floor((aw - w) / 2), y: ay + Math.floor((ah - h) / 2), w, h };
+}
+
 // How many rows at the bottom of the roof are solid from side to side.
 export function ledgeOf(t) {
   if (t.ledge) return t.ledge;

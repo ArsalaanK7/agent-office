@@ -3,7 +3,7 @@
 import AppKit
 import SwiftUI
 
-struct Pose: Decodable { let x: CGFloat, y: CGFloat, w: CGFloat, h: CGFloat; struct Box: Decodable { let x: CGFloat, y: CGFloat, w: CGFloat, h: CGFloat }; var say: Box? }
+struct Pose: Decodable { let x: CGFloat, y: CGFloat, w: CGFloat, h: CGFloat; struct Box: Decodable { let x: CGFloat, y: CGFloat, w: CGFloat, h: CGFloat }; var say: Box?; var plate: [CGFloat]?, towerPlate: [CGFloat]? }
 struct ThemeFile: Decodable {
     struct Fonts: Decodable { let head: String, body: String; let bodySize: CGFloat }
     struct Pair: Decodable { let main: String, dark: String }

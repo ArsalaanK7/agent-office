@@ -88,7 +88,7 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
     private final class Job: @unchecked Sendable { var picture: Geometry.Picture?; let done = DispatchSemaphore(value: 0) }
 
     let store: Store
-    private let stage = CALayer(), ground = CALayer(), before = CALayer(), signs = CALayer(), people = CALayer(), tables = CALayer(), steps = CALayer(), glow = CALayer(), ring = CALayer()
+    private let stage = CALayer(), ground = CALayer(), before = CALayer(), signs = CALayer(), people = CALayer(), tables = CALayer(), plates = CALayer(), steps = CALayer(), glow = CALayer(), ring = CALayer()
     private let jobs = OperationQueue()
     private var planned: Plan?, shown: Plan?, last: Geometry.Picture?, art: Art?
     private let developer = SpriteLayer()
@@ -106,7 +106,7 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
         layerContentsRedrawPolicy = .never
         focusRingType = .none
         jobs.maxConcurrentOperationCount = 1; jobs.qualityOfService = .userInitiated
-        for l in [ground, before, signs, people, tables, steps, glow, ring] { stage.addSublayer(l) }
+        for l in [ground, before, signs, people, tables, plates, steps, glow, ring] { stage.addSublayer(l) }
         ground.contentsGravity = .resize; before.contentsGravity = .resize
         ring.borderWidth = 3
         setAccessibilityRole(.group); setAccessibilityLabel("Agents at work")
@@ -233,8 +233,9 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
             here.append(x)
         }
         kept = []
+        var atTable: [Piece] = [] // their signs, which the table must not hide
         for w in m.workers {
-            guard let x = worker(w, m, t, s, backing) else { continue }
+            guard let x = worker(w, m, t, s, backing, &atTable) else { continue }
             kept.insert(w.id); here.append(x)
         }
         for (id, f) in figures where !kept.contains(id) { f.layer.removeFromSuperlayer(); figures[id] = nil }
@@ -250,6 +251,7 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
         } else { developer.removeFromSuperlayer() }
         // The tables come last: they stand in front of the people.
         tables.show(m.tables.map { Piece(CGRect(x: CGFloat($0.x) * s, y: CGFloat($0.y) * s, width: CGFloat($0.w) * s, height: CGFloat($0.h) * s), prop: t.prop("table")) }, backing, sharp: sharp)
+        plates.show(atTable, backing, sharp: sharp)
 
         // What each manager is doing hangs over its head, in front of the cloud that says it thinks.
         let doing = m.signs.compactMap { maker.step($0, self) }
@@ -295,7 +297,7 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
         art = now
         ground.contents = SceneArt(theme: t, m: m, isTower: shown!.tower, phase: store.phase).draw()
     }
-    private func worker(_ w: Geometry.Person, _ m: Geometry.Picture, _ t: Theme, _ s: CGFloat, _ backing: CGFloat) -> Spot? {
+    private func worker(_ w: Geometry.Person, _ m: Geometry.Picture, _ t: Theme, _ s: CGFloat, _ backing: CGFloat, _ atTable: inout [Piece]) -> Spot? {
         let desk = w.kind == .desk, box = CGRect(x: CGFloat(w.x) * s, y: CGFloat(w.y) * s, width: CGFloat(w.w) * s, height: CGFloat(w.h) * s)
         var who = Who(provider: "desk", world: store.world), label = "Front desk. Start a new agent", over: [Piece] = [], on = false, act = { [store] in store.newAgent() }
         if !desk {
@@ -314,6 +316,12 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
             // Seen from the other side of the table a character is mirrored, but what its bubble says must not be.
             if w.kind == .meet, w.flip, !who.icon, let at = t.pose("meet").say, let p = t.prop("say.\(who.status)"), let size = t.propSize("say.\(who.status)") {
                 over.insert(Piece(CGRect(x: box.width - (at.x + at.w) * s, y: (at.y - t.pose("meet").y) * s, width: size.width * s, height: size.height * s), prop: p), at: 0)
+            }
+            // What level of model it runs on. Helpers in the hard hat are only a picture of their manager's work.
+            let pose = t.pose(w.kind.rawValue)
+            if !who.icon, !a.level.isEmpty, !a.id.hasSuffix("/mcp"), let area = (store.world == "tower" ? pose.towerPlate : nil) ?? pose.plate, let p = Plate.make(t, provider: a.provider, level: a.level, area: area) {
+                let r = CGRect(x: w.flip ? box.width - p.rect.maxX * s : p.rect.minX * s, y: p.rect.minY * s, width: p.rect.width * s, height: p.rect.height * s)
+                if w.kind == .meet { atTable.append(Piece(r.offsetBy(dx: box.minX, dy: box.minY), prop: p.image)) } else { over.append(Piece(r, prop: p.image)) }
             }
             if on { over.append(Piece(CGRect(x: 0, y: box.height, width: box.width, height: 5), back: t.accent)) }
         } else if let p = t.prop("front"), let size = t.propSize("front") { // the receptionist sits behind the counter

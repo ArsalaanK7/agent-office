@@ -2,7 +2,7 @@ import { $, el, setText, sync } from './dom.js';
 import { fit, office, sizesOf, tower } from './layout.js';
 import { asks, describe, isBusy, only, plural, teamsOf, titleOf } from './logic.js';
 import { person } from './person.js';
-import { asIcon, flag, inkOn, ledgeOf, mark, paint, phased, prop, stamp } from './theme.js';
+import { asIcon, flag, inkOn, ledgeOf, mark, paint, phased, plate, prop, stamp } from './theme.js';
 
 const SHARED = { desk: 'Front desk', break: 'Break room', meeting: 'Meeting room', dev: 'Developer room' };
 
@@ -11,6 +11,9 @@ export function createWorld(app) {
   const view = $('world'), scene = $('scene'), canvas = $('canvas'), before = $('before'), signs = $('signs'), workers = $('workers'), step = devicePixelRatio >= 2 ? 0.5 : 1;
   const flags = {}, flagged = (t, kind) => (flags[t.id + kind] ??= `url(${flag(document.createElement('canvas'), t, kind).toDataURL()})`);
   let drawn = '', last = null, phase = '', big = null, planned = '';
+
+  let letters = null; // the font of the signs on the desks
+  fetch('plate.json').then((r) => (r.ok ? r.json() : null)).then((j) => { letters = j; render(); });
 
   // The developer in the developer room, moving in step with the agents. Frame 0 alone with less motion.
   let art = null, tick = 0;
@@ -182,12 +185,12 @@ export function createWorld(app) {
     const s = m.s, t = app.theme, desk = w.kind === 'desk';
     // On a sofa the name above belongs to the button too, so there is as much to click as at a desk.
     at(n, w.kind === 'rest' ? { ...w, y: w.y - m.o.tag2, h: w.h + m.o.tag2 } : w, s);
-    let who, label;
+    let who, label, agent = null;
     if (desk) {
       who = { provider: 'desk', kind: 'boss', status: 'working' };
       label = 'Front desk. Start a new agent';
     } else {
-      const a = app.agent(w.id);
+      const a = agent = app.agent(w.id);
       who = { provider: a.provider, kind: w.kind, look: app.look(a.id), flip: w.flip, status: w.kind === 'rest' ? 'idle' : a.status, icon: asIcon(t, app.state.settings, a.provider), mcp: !!a.mcp };
       label = describe(a) + (a.mcp ? `, using ${a.mcp} (MCP)` : '') + (app.unread(a) ? ', new reply' : '');
       n.setAttribute('aria-pressed', String(app.selected === a.id));
@@ -203,10 +206,19 @@ export function createWorld(app) {
     // Seen from the other side of the table a character is mirrored, but what its bubble says must not be.
     const say = w.flip && !who.icon && t.props[`say.${who.status}`] && `say.${who.status}`;
     if (w.kind === 'meet') {
-      const bubble = n.children[1] ?? n.appendChild(el('canvas', { className: 'say' })), { say: at, y } = t.workers.meet;
+      const bubble = n.querySelector('.say') ?? n.appendChild(el('canvas', { className: 'say' })), { say: at, y } = t.workers.meet;
       bubble.hidden = !say;
       if (say) { prop(bubble, t, say, s); bubble.style.left = (w.w - at.x - at.w) * s + 'px'; bubble.style.top = (at.y - y) * s + 'px'; }
-    } else if (!desk) n.children[1]?.remove();
+    } else n.querySelector('.say')?.remove();
+    // What level of model it runs on. Helpers in the hard hat are only a picture of their manager's work.
+    const body = t.workers[w.kind], area = agent?.level && letters && !who.icon && !agent.hat && !agent.id.endsWith('/mcp') && ((app.world === 'tower' && body.towerPlate) || body.plate);
+    let tab = n.querySelector('.plate');
+    if (area) {
+      tab ??= n.appendChild(el('canvas', { className: `plate` }));
+      const at = plate(tab, t, letters, who.provider, agent.level, area);
+      tab.classList.toggle('over', w.kind === 'meet'); // the table stands in front of the people, not of their signs
+      if (at) Object.assign(tab.style, { left: (w.flip ? w.w - at.x - at.w : at.x) * s + 'px', bottom: (w.h - at.y - at.h) * s + 'px', width: at.w * s + 'px', height: at.h * s + 'px' });
+    } else tab?.remove();
     if (desk) { const win = n.firstChild.style; win.left = 4 * s + 'px'; win.bottom = 3 * s + 'px'; prop(n.lastChild, t, 'front', s); } // the receptionist sits behind the counter
   }
 

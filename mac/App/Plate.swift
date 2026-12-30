@@ -1,0 +1,49 @@
+// The sign with a model's level: `plate` in web/theme.js.
+import AppKit
+
+@MainActor enum Plate {
+    private static let font: [Character: [String]] = {
+        let data = try? Data(contentsOf: Bundle.main.resourceURL!.appendingPathComponent("web/plate.json"))
+        let rows = data.flatMap { try? JSONDecoder().decode([String: [String]].self, from: $0) } ?? [:]
+        return Dictionary(uniqueKeysWithValues: rows.compactMap { k, v in k.first.map { ($0, v) } })
+    }()
+    private static var kept: [String: CGImage] = [:]
+
+    // The picture and where it goes in the pose's box, in art units. The first three letters when the word does not fit, nothing when those do not.
+    static func make(_ t: Theme, provider: String, level: String, area a: [CGFloat]) -> (image: CGImage, rect: CGRect)? {
+        func wide(_ n: Int) -> CGFloat { CGFloat(4 * n + 3) }
+        guard a.count == 4 else { return nil }
+        var word = level.uppercased().filter { font[$0] != nil }
+        if wide(word.count) > a[2] { word = String(word.prefix(3)) }
+        let w = wide(word.count), h = min(a[3], 9)
+        guard !word.isEmpty, w <= a[2] else { return nil }
+        let rect = CGRect(x: a[0] + ((a[2] - w) / 2).rounded(.down), y: a[1] + ((a[3] - h) / 2).rounded(.down), width: w, height: h)
+        let key = "\(t.id) \(provider) \(word) \(h)"
+        if let image = kept[key] { return (image, rect) }
+        let f = Int(t.fine), pw = Int(w) * f, ph = Int(h) * f
+        guard let c = CGContext(data: nil, width: pw, height: ph, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        c.translateBy(x: 0, y: CGFloat(ph)); c.scaleBy(x: 1, y: -1) // count from the top, like the page
+        func fill(_ colour: NSColor, _ x: Int, _ y: Int, _ w: Int, _ h: Int) { c.setFillColor(colour.cgColor); c.fill(CGRect(x: x, y: y, width: w, height: h)) }
+        let main = (t.provider(provider) ?? t.provider("other"))?.main ?? t.muted
+        fill(t.line, 0, 0, pw, ph)
+        fill(main, 1, 1, pw - 2, ph - 2)
+        let ink = t.inkOn(main), top = (Int(h) - 5) / 2
+        for (i, ch) in word.enumerated() {
+            let rows = font[ch]!.map(Array.init)
+            func on(_ x: Int, _ y: Int) -> Bool { rows.indices.contains(y) && rows[y].indices.contains(x) && rows[y][x] == "#" }
+            for y in 0..<5 { for x in 0..<3 where on(x, y) {
+                let px = (2 + 4 * i + x) * f, py = (top + y) * f
+                if f == 1 { fill(ink, px, py, 1, 1); continue }
+                // To the right, down, and slanted only where no corner leads there.
+                var to = [(0, 0)]
+                if on(x + 1, y) { to.append((1, 0)) }
+                if on(x, y + 1) { to.append((0, 1)) }
+                for d in [1, -1] where on(x + d, y + 1) && !on(x + d, y) && !on(x, y + 1) { to.append((d, 1)) }
+                for d in to { for k in 0...f { fill(ink, px + d.0 * k, py + d.1 * k, 2, 2) } }
+            } }
+        }
+        guard let image = c.makeImage() else { return nil }
+        kept[key] = image
+        return (image, rect)
+    }
+}
