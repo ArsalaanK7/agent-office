@@ -8,8 +8,9 @@
 //       seats     the theme's places at a table: [[x from the table's left edge, faces left]]
 //       all       true for a maximised room: no front desk or break room around it
 //       last      the cuts of the picture on screen, so that small changes stay small
+//       most      tower: how high it may get by scrolling
 //       ...the theme's office or tower settings }
-// Both return { w, h, ok: does it fit in o.h, boxes, workers, tables, signs, props, cuts }.
+// Both return { w, h, ok: does it fit in what is allowed (the window, o.most), boxes, workers, tables, signs, props, cuts }.
 const EDGE = 3, GAP = 3, PAD = 3, AIR = 4, STEP = [24, 14], LINES = 14; // LINES: cuts across a box; the whole floor gets a finer grid
 const FLOOR = ['plant', 'shelf'], WALL = ['window', 'art', 'board', 'clock'], ONE = ['coffee', 'game', 'clock', 'door', 'snackbar', 'cooler', 'vending', 'bench']; // ONE: a second one in a room looks odd
 
@@ -475,9 +476,10 @@ export function tower(crew, given) {
   const slim = Math.min(full, Math.max(2 * o.minRoom + 1, Math.floor(full * (o.all ? 1 : 0.86))));
   const high = (n) => street + low + (n - under) * pitch;
   let inner = slim, floors = build(inner);
-  if (high(floors.length) + roof > o.h || crew.rooms.some((r) => floors.filter((f) => f[0].room === r.id).length > 1)) { const more = build(full); if (more.length < floors.length) { inner = full; floors = more; } }
+  // One that scrolls is always full width, so that it does not change back and forth.
+  if (high(floors.length) + roof > o.h || crew.rooms.some((r) => floors.filter((f) => f[0].room === r.id).length > 1)) { const more = build(full); if (more.length < floors.length || o.most) { inner = full; floors = more; } }
 
-  const ok = high(floors.length) <= o.h, h = Math.max(o.h, high(floors.length) + (ok ? 0 : roof)), w = inner + side, left = Math.floor((o.w - w) / 2), cellar = under * Math.max(low, Math.min(o.floor + o.head, o.h - street - (floors.length - under) * pitch)), ground = h - street - cellar; // as high as a floor when there is height left
+  const fits = high(floors.length) <= o.h, ok = fits || high(floors.length) + roof <= (o.most ?? 0), h = Math.max(o.h, high(floors.length) + (fits ? 0 : roof)), w = inner + side, left = Math.floor((o.w - w) / 2), cellar = under * Math.max(low, Math.min(o.floor + o.head, o.h - street - (floors.length - under) * pitch)), ground = h - street - cellar; // as high as a floor when there is height left
   const out = { w: o.w, h, ground, ok, need: high(floors.length) / o.h, boxes: [], floors: {}, lifts: [], workers: [], tables: [], signs: [], props: [], cuts: {} };
   const named = new Map(); // room -> its lowest floor, which has the button to maximise it
   for (const row of floors) for (const id of new Set(row.map((c) => c.room ?? c.id))) out.floors[id] = (out.floors[id] ?? 0) + 1;
@@ -556,16 +558,22 @@ function squeeze(crew, gone, o, floors) {
 }
 
 // Lays a world out as large as everyone fits, or a step smaller when that gives clearly better shaped rooms. If even the
-// smallest scale is too large, first the wall goes, then people are left out by the rules above, and only then the scene
-// grows past the window. setup(scale) gives `o`. The scale in use is kept until the next one up fits with room to spare.
+// smallest scale is too large, the scene scrolls a little: a tower up to three windows high, an office floor up to one and a
+// half. Then first the wall goes, then people are left out by the rules above, and only then the scene grows further.
+// The tower stays at three quarters of the usual scale or more. A maximised room shrinks further and scrolls only at the end.
+// setup(scale) gives `o`. The scale and height in use are kept until a larger scale or a lower floor fits with room to spare.
 export function fit(world, crew, base, setup, { step = 1, all = false, last = null } = {}) {
-  const { lift, box: { boss: { w: desk } } } = setup(base), high = Math.min(Math.round(base * 1.5), Math.floor(240 / desk)), low = Math.min(base, Math.ceil((lift ? 80 : 90) / desk / step) * step); // a manager's desk is 90 to 240 pixels wide, or 80 in the tower, where floors on floors need the height
+  const { lift, box: { boss: { w: desk } } } = setup(base), high = Math.min(Math.round(base * 1.5), Math.floor(240 / desk)), least = Math.min(base, Math.ceil((lift ? 80 : 90) / desk / step) * step); // a manager's desk is 90 to 240 pixels wide, or 80 in the tower, where floors on floors need the height
   const lay = (s, who, more) => { const o = { ...setup(s), all, last: last?.s === s ? last.cuts : null, ...more }; return { s, o, crew: who, ...world(who, o) }; };
   const wide = (o) => o.w >= 4 * (EDGE + PAD) + (o.lift ?? 0) + Math.max(o.minRoom, crew.meetings.length && o.size.table[0], o.lift && !all ? sum(musts('dev', withDeveloper(o)), (p) => p.w + AIR) : 0, ...Object.values(o.box).map((b) => b.w)); // the basement is one room
+  const tower = lift && !all;
+  let low = tower ? Math.max(least, Math.min(high, Math.ceil((base * 0.75) / step) * step)) : least;
+  while (low > least && !wide(setup(low))) low -= step;
+  const scrolled = !all && last && last.h > setup(last.s).h, spare = (s, h) => lay(s, crew, { h: Math.floor(h * 0.9) }).ok;
   let best = null, score = Infinity;
   for (let s = high; s >= low && (!best || s >= best.top * 0.6); s -= step) {
     const o = setup(s);
-    if (!wide(o) || (last && s > last.s && !lay(s, crew, { h: Math.floor(o.h * 0.9) }).ok)) continue;
+    if (!wide(o) || (last && (s > last.s || scrolled) && !spare(s, o.h))) continue;
     const now = lay(s, crew);
     if (!now.ok) continue;
     const top = best?.top ?? s, points = (now.cost ?? 0) + 1 - s / top - (now.kept ? 0.5 : 0);
@@ -574,7 +582,17 @@ export function fit(world, crew, base, setup, { step = 1, all = false, last = nu
     if (now.cost === undefined) break; // the tower looks the same at every scale
   }
   if (best) return best;
-  const bare = (gone) => ({ gone, ...lay(low, without(crew, gone), { wall: 0 }) });
+  // Before anybody is left out, the scene gets higher than the window.
+  const { h } = setup(low), room = all ? {} : tower ? { most: 3 * h } : { h: Math.floor(h * 1.5) };
+  for (const more of all ? [] : tower ? [room] : [{ h: Math.floor(h * 1.25) }, room]) {
+    if (more.h && last?.s === low && last.h > more.h && !spare(low, more.h)) continue;
+    const now = lay(low, crew, more), points = (now.cost ?? 0) - (now.kept ? 0.5 : 0);
+    if (!now.ok) continue;
+    if (!best || points < score - 0.2) { best = now; score = points; }
+    if (score <= 0.35) break; // else a little higher may give much better shaped rooms
+  }
+  if (best) return best;
+  const bare = (gone) => ({ gone, ...lay(low, without(crew, gone), { ...room, wall: 0 }) });
   let out = bare(NOBODY);
   if (!all) {
     const less = (from) => { const gone = squeeze(crew, from.gone, from.o, from.floors); return gone && bare(gone); };
@@ -589,7 +607,7 @@ export function fit(world, crew, base, setup, { step = 1, all = false, last = nu
       if (now.ok && (now.cost ?? 0) <= Math.max(0.35, out.cost ?? 0)) out = now; else misses++;
     }
   }
-  for (let h = out.o.h; !out.ok; h = Math.ceil(h * 1.12)) out = lay(low, out.crew, { h });
+  for (let h = out.o.most ?? out.o.h; !out.ok; h = Math.ceil(h * 1.12)) out = lay(low, out.crew, tower ? { most: h } : { h });
   return out;
 }
 
