@@ -183,12 +183,13 @@ private struct Notice: View {
 // Theme cards, each dressed in its own colours. Used by the Theme menu and the Look page.
 struct ThemeCards: View {
     @Environment(Store.self) var store
+    var columns = 1
     var body: some View {
-        VStack(spacing: 8) {
+        LazyVGrid(columns: Array(repeating: GridItem(spacing: 8), count: columns), spacing: 8) {
             ForEach(Theme.list) { x in
                 if let t = x.id == store.theme.id ? store.theme : Theme.load(x.id) {
                     Button { store.setTheme(x.id) } label: {
-                        HStack(spacing: 14) { ThemeFace(theme: t, provider: store.order.first ?? "anthropic"); Text(x.name).font(t.body()); Spacer() }
+                        HStack(spacing: 14) { ThemeFace(theme: t, provider: store.order.first ?? "anthropic"); Text(x.name).font(t.body()); Spacer(minLength: 0) }
                             .foregroundStyle(Color(t.ink)).padding(10).background(Color(t.bg)).border(Color(x.id == store.theme.id ? t.accent : t.line), width: x.id == store.theme.id ? 4 : 2).contentShape(Rectangle())
                     }.buttonStyle(.plain).accessibilityAddTraits(x.id == store.theme.id ? .isSelected : [])
                 }

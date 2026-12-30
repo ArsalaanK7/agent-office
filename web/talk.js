@@ -119,7 +119,7 @@ export function createTalk(app) {
       // In the big task box Enter starts a new line, as in any text. The one-line boxes send with it.
       if (chat || !big) sendOnEnter(field, send);
       sendOnCommandEnter(field, send);
-      return [el('label', { htmlFor: name, className: chat ? 'sr' : big ? 'title' : '' }, label), field, skills];
+      return [el('label', { htmlFor: name, className: chat || label === 'Message' ? 'sr' : big ? 'title' : '' }, label), field, skills];
     }
     function askPart(ask, can, buttons = []) {
       const out = [el('p', { className: 'text' }, ask.text)];

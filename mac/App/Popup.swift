@@ -7,9 +7,9 @@ struct Popup: View {
     @State private var last: Agent?      // someone who leaves while the user looks stays readable
     @State private var stopping = false
     @State private var context = false
-    @State private var more = false
+    @State private var plan = false
 
-    var body: some View { Group { if let a = store.agent(id) ?? last.map(store.current) { content(a) } }.onChange(of: store.agent(id), initial: true) { _, now in if let now { last = now } }.onChange(of: id) { _, _ in stopping = false; context = false; more = false } }
+    var body: some View { Group { if let a = store.agent(id) ?? last.map(store.current) { content(a) } }.onChange(of: store.agent(id), initial: true) { _, now in if let now { last = now } }.onChange(of: id) { _, _ in stopping = false; context = false; plan = false } }
 
     @ViewBuilder private func content(_ a: Agent) -> some View {
         let t = store.theme!, said = clean(a.status == "error" || a.said.isEmpty ? a.line : a.said)
@@ -17,21 +17,22 @@ struct Popup: View {
             let about = VStack(alignment: .leading, spacing: 6) {
                 NamePlate(agent: a).id(a.id)
                 HStack(spacing: 10) { StatusChip(agent: a); if let l = a.limit { PropView(name: "flag.\(l)") } }
-                HStack(spacing: 8) { MarkView(provider: a.provider, harness: a.harness); Hint(a.runs) }
-                Hint([a.project, a.git.map { "on \($0.branch)" } ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")).help(a.folder ?? "")
+                HStack(spacing: 8) { MarkView(provider: a.provider, harness: a.harness); Hint(a.runs).lineLimit(1).help(a.runs) }
+                Hint([a.project, a.git.map { "on \($0.branch)" } ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")).lineLimit(1).help(a.folder ?? "")
+                if hasUsage(a) { ContextButton(agent: a, open: $context) }
             }.frame(idealWidth: 220, maxWidth: .infinity, alignment: .leading)
-            let tools = HStack(spacing: 14) {
-                if a.parentId == nil && !a.gone { pin(a); IconButton(symbol: "trash", label: "Remove this agent") { store.sheet = .remove([a.id]) } }
+            let tools = HStack(spacing: 2) {
+                if a.parentId == nil && !a.gone { pin(a) }
+                more(a)
                 IconButton(symbol: "xmark", label: "Close") { store.selected = nil }
             }
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .top, spacing: 14) { SpriteView(who: store.who(a)); about; tools }
                 VStack(alignment: .leading, spacing: 10) { HStack(alignment: .top) { SpriteView(who: store.who(a)); Spacer(minLength: 0); tools }; about }
             }
-            if a.used?.context ?? 0 > 0 || a.used?.tokens ?? 0 > 0 { ContextBar(agent: a, open: $context) }
+            if context && hasUsage(a) { ContextFacts(agent: a) }
             if a.asks { TalkBox(agent: a) }
-            if !a.plan.isEmpty { PlanList(plan: a.plan) }
-            if !a.step.isEmpty { StepList(agent: a) }
+            if !a.plan.isEmpty || !a.step.isEmpty { Progress(agent: a, open: $plan) }
             if !said.isEmpty { LastResponse(text: said, place: store.place(of: a)) }
             if !a.shares.isEmpty {
                 Framed(label: "Same copy") {
@@ -42,31 +43,41 @@ struct Popup: View {
             ReviewCard(agent: a)
             if !a.asks { TalkBox(agent: a) }
             Color(t.panel2).frame(height: 2)
-            if !a.gone {
-                HStack(spacing: 10) {
-                    Button("Open chat") { store.openChat(a.id) }.buttonStyle(.pixel(.plain, wide: true))
-                    if let g = a.git, g.changed > 0 { Button(plural(g.changed, "change")) { store.openDev(agent: a.id, tab: "git") }.buttonStyle(.pixel(.plain, wide: true)) }
-                    if a.parentId == nil && !a.isBusy && !a.asks && a.git != nil && !store.project(a.folder).test.isEmpty { Button("Run tests") { store.runTests(a) }.buttonStyle(.pixel(.plain, wide: true)) }
-                    if a.may.stop && !stopping { Button("Stop") { stopping = true }.buttonStyle(.pixel(.plain, wide: true)) }
-                }
-            }
             if stopping && a.may.stop {
                 HStack(spacing: 10) {
                     Button("Yes, stop it") { stopping = false; Task { await store.run(a.id, "stop", [:], done: "Stopped.") } }.buttonStyle(.pixel(.bad, wide: true))
                     Button("Keep it going") { stopping = false }.buttonStyle(.pixel(.plain, wide: true))
                 }.accessibilityElement(children: .contain).accessibilityLabel("Stop this agent?")
-            }
-            Opener(agent: a)
-            if !(a.permission ?? "").isEmpty || store.canReview(a) || canRest(a) {
-                Fold("More", open: $more) {
-                    PermissionSwitch(agent: a)
-                    HStack(spacing: 18) {
-                        if store.canReview(a) { Button("Start a review") { store.sheet = .review(a.id) }.buttonStyle(.quiet) }
-                        if canRest(a) { Button("Send to break room") { Task { await store.run(a.id, "rest", [:], done: "Sent to the break room.") } }.buttonStyle(.quiet) }
-                    }
+            } else if !a.gone {
+                HStack(spacing: 10) {
+                    Button { store.openChat(a.id) } label: { Text("Open chat").fixedSize() }.buttonStyle(.pixel(.plain, small: true, wide: true))
+                    Opener(agent: a, menu: true)
+                    if let g = a.git, g.changed > 0 { Button { store.openDev(agent: a.id, tab: "git") } label: { Text(plural(g.changed, "change")).fixedSize() }.buttonStyle(.pixel(.plain, small: true, wide: true)) }
+                    if a.may.stop { Button { stopping = true } label: { Text("Stop").fixedSize() }.buttonStyle(.pixel(.plain, small: true, wide: true)) }
                 }
             }
         }.padding(20)
+    }
+    private func hasUsage(_ a: Agent) -> Bool { a.used?.context ?? 0 > 0 || a.used?.tokens ?? 0 > 0 }
+    // What is needed now and then, so that the window itself shows only what the agent is doing.
+    @ViewBuilder private func more(_ a: Agent) -> some View {
+        let mode = a.permission ?? "", mine = a.parentId == nil && !a.gone, tests = mine && !a.isBusy && !a.asks && a.git != nil && !store.project(a.folder).test.isEmpty
+        if mine || !mode.isEmpty || store.canReview(a) {
+            Menu {
+                if store.canReview(a) { Button("Start a review") { store.sheet = .review(a.id) } }
+                if tests { Button("Run tests") { store.runTests(a) } }
+                if canRest(a) { Button("Send to break room") { Task { await store.run(a.id, "rest", [:], done: "Sent to the break room.") } } }
+                if !mode.isEmpty {
+                    Section("Permissions") {
+                        ForEach(permissionOptions(store.harness(a.harness), off: a.may.permission ? "" : "This cannot be changed while it runs.")) { o in
+                            Button { store.setPermission(a, o.id) } label: { if o.id == mode { Label(o.label, systemImage: "checkmark") } else { Text(o.label) } }.disabled(!o.off.isEmpty).help(o.off)
+                        }
+                    }
+                }
+                if mine { Divider(); Button("Remove this agent", role: .destructive) { store.sheet = .remove([a.id]) } }
+            } label: { Image(systemName: "ellipsis").font(.system(size: 17, weight: .semibold)).frame(width: 30, height: 34) }
+                .menuStyle(.button).buttonStyle(.bare).menuIndicator(.hidden).fixedSize().help("More").accessibilityLabel("More")
+        }
     }
     private func pin(_ a: Agent) -> some View {
         let places = [("desk", "desk"), ("break", "break room")], now = places.first { $0.0 == a.pinned }.map { "Pinned to the \($0.1)" } ?? "Pin"
@@ -100,36 +111,29 @@ struct Fold<Content: View>: View {
         }
     }
 }
-private struct PlanList: View {
+// What it is at. The plan and the earlier steps wait behind one line that says how far it is.
+private struct Progress: View {
     @Environment(Store.self) var store
-    let plan: [PlanItem]
-    @State private var height: CGFloat = 0
+    let agent: Agent; @Binding var open: Bool
     var body: some View {
-        let t = store.theme!
-        Framed(label: "Plan, \(plan.filter { $0.status == "done" }.count) of \(plan.count) done") {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 8) {
-                    ForEach(Array(plan.enumerated()), id: \.offset) { _, x in
-                        HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Image(systemName: ["done": "checkmark.square.fill", "now": "arrowtriangle.right.fill"][x.status] ?? "square").frame(width: 16).foregroundStyle(Color(x.status == "done" ? t.good : t.ink))
-                            Text(linked(x.text)).fixedSize(horizontal: false, vertical: true).foregroundStyle(Color(x.status == "now" ? t.ink : t.muted))
-                        }.font(reading(16, x.status == "now" ? .semibold : .regular))
-                            .accessibilityElement(children: .ignore).accessibilityLabel("\(x.text), \(["done": "done", "now": "at it now"][x.status] ?? "still to do")")
-                    }
-                }.frame(maxWidth: .infinity, alignment: .leading).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
-            }.scrollBounceBehavior(.basedOnSize).frame(height: min(max(height, 20), 200))
+        let plan = agent.plan, done = plan.filter { $0.status == "done" }.count, before = (agent.status == "working" ? agent.steps.dropLast() : agent.steps[...]).suffix(4).reversed()
+        Framed(label: agent.step.isEmpty ? "Plan" : "Right now") {
+            if !agent.step.isEmpty { Text(linked(agent.step)).font(reading(16, .semibold)).fixedSize(horizontal: false, vertical: true) }
+            if !plan.isEmpty || !before.isEmpty {
+                Fold(plan.isEmpty ? "Earlier steps" : "Plan, \(done) of \(plan.count) done", open: $open) {
+                    if !plan.isEmpty { Capped(most: 200) { VStack(alignment: .leading, spacing: 8) { ForEach(Array(plan.enumerated()), id: \.offset) { item($1) } } } }
+                    if !agent.step.isEmpty && !before.isEmpty { VStack(alignment: .leading, spacing: 4) { ForEach(Array(before.enumerated()), id: \.offset) { Hint($1).lineLimit(1) } }.accessibilityElement(children: .combine).accessibilityLabel("Before that: \(before.joined(separator: ", "))") }
+                }
+            }
         }
     }
-}
-private struct StepList: View {
-    @Environment(Store.self) var store
-    let agent: Agent
-    var body: some View {
-        let before = agent.status == "working" ? agent.steps.dropLast() : agent.steps[...]
-        Framed(label: "Right now") {
-            Text(linked(agent.step)).font(reading(16, .semibold)).fixedSize(horizontal: false, vertical: true)
-            if !before.isEmpty { VStack(alignment: .leading, spacing: 4) { ForEach(Array(before.suffix(4).reversed().enumerated()), id: \.offset) { Hint($1).lineLimit(1) } }.accessibilityElement(children: .combine).accessibilityLabel("Before that: \(before.suffix(4).reversed().joined(separator: ", "))") }
-        }
+    private func item(_ x: PlanItem) -> some View {
+        let t = store.theme!
+        return HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: ["done": "checkmark.square.fill", "now": "arrowtriangle.right.fill"][x.status] ?? "square").frame(width: 16).foregroundStyle(Color(x.status == "done" ? t.good : t.ink))
+            Text(linked(x.text)).fixedSize(horizontal: false, vertical: true).foregroundStyle(Color(x.status == "now" ? t.ink : t.muted))
+        }.font(reading(16, x.status == "now" ? .semibold : .regular))
+            .accessibilityElement(children: .ignore).accessibilityLabel("\(x.text), \(["done": "done", "now": "at it now"][x.status] ?? "still to do")")
     }
 }
 private struct LastResponse: View {
@@ -139,27 +143,28 @@ private struct LastResponse: View {
         Framed(label: "Last response") { ScrollView { Prose(text, place: place).frame(maxWidth: .infinity, alignment: .leading).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 } }.scrollBounceBehavior(.basedOnSize).frame(height: min(max(height, 20), 230)) }
     }
 }
-private struct ContextBar: View {
+private struct ContextButton: View {
     @Environment(Store.self) var store
     let agent: Agent; @Binding var open: Bool
     var body: some View {
         let t = store.theme!, used = agent.contextUsed
-        VStack(alignment: .leading, spacing: 6) {
-            Button { open.toggle() } label: {
-                HStack(spacing: 10) {
-                    Image(systemName: "arrowtriangle.right.fill").font(.system(size: 9)).rotationEffect(.degrees(open ? 90 : 0))
-                    Text("Context")
-                    if let used { GeometryReader { g in ZStack(alignment: .leading) { Color(t.panel2); Color(used >= 90 ? t.bad : t.good).frame(width: g.size.width * CGFloat(used) / 100) } }.frame(height: 8) } else { Spacer(minLength: 0) }
-                    Text(used.map { "\($0)% full" } ?? "not reported")
-                }.font(reading(15)).frame(minHeight: 36).contentShape(Rectangle())
-            }.buttonStyle(.plain).accessibilityLabel("Context, \(used.map { "\($0)% full" } ?? "not reported")").accessibilityValue(open ? "Open" : "Closed")
-            if open {
-                VStack(alignment: .leading, spacing: 4) {
-                    let all = usedText(agent.used, context: false)
-                    ForEach(contextLines(agent.used) + (all.isEmpty ? [] : ["Used in all: \(all)"]), id: \.self) { Hint($0) }
-                    Button("Change the auto-compact window") { store.sheet = .settings("staff") }.buttonStyle(.quiet)
-                }.padding(.leading, 18)
-            }
+        Button { open.toggle() } label: {
+            HStack(spacing: 8) {
+                Text(used.map { "Context \($0)%" } ?? "Usage").fixedSize()
+                if let used { ZStack(alignment: .leading) { Color(t.panel2); Color(used >= 90 ? t.bad : t.good).frame(width: 48 * CGFloat(min(used, 100)) / 100) }.frame(width: 48, height: 8) }
+                Image(systemName: "arrowtriangle.right.fill").font(.system(size: 9)).rotationEffect(.degrees(open ? 90 : 0))
+            }.font(reading(15)).foregroundStyle(Color(t.muted)).frame(minHeight: 32).contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityLabel(used.map { "Context, \($0)% full" } ?? "Usage").accessibilityValue(open ? "Open" : "Closed")
+    }
+}
+private struct ContextFacts: View {
+    @Environment(Store.self) var store
+    let agent: Agent
+    var body: some View {
+        let all = usedText(agent.used, context: false)
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(contextLines(agent.used) + (all.isEmpty ? [] : ["Used in all: \(all)"]), id: \.self) { Hint($0) }
+            Button("Change the auto-compact window") { store.sheet = .settings("defaults") }.buttonStyle(.quiet)
         }
     }
 }

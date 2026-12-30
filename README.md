@@ -90,7 +90,7 @@ Two agents that change the same copy of a repository can overwrite each other. A
 
 Type `/` in any message or task box and pick a skill. If the agent's tool does not have that skill, its text is sent along instead.
 
-Agents use the MCP servers their own tool already has. Servers added in Settings > Tools go to every agent started here, whichever tool runs it. They are kept in a private file in `~/.agent-office`, and the page only sees their names. While an agent uses an MCP server, a helper in a hard hat sits next to it, named after the server.
+Agents use the MCP servers their own tool already has. Servers added in Settings > MCP servers go to every agent started here, whichever tool runs it. They are kept in a private file in `~/.agent-office`, and the page only sees their names. While an agent uses an MCP server, a helper in a hard hat sits next to it, named after the server.
 
 ## Ask me or Auto
 
@@ -106,7 +106,7 @@ No mode skips every check. In opencode, agents started here use these rules inst
 
 While Agent Office is not in front, a small card in the corner of the screen tells you when an agent needs you or is done. Allow or deny, pick an answer or type a reply right there, or click the card to open the agent. A card that needs you stays until you answer or close it; good news leaves by itself after 12 seconds.
 
-Settings > Agents says when you want one (needs me or is done, needs me, never) and can make them look like Mac notifications. They are Agent Office's own cards, so Focus and Do Not Disturb do not hold them back. For chats started in another window you only get one when you can answer it here. Alerts are in the Mac app only.
+Settings > Alerts and breaks says when you want one (needs me or is done, needs me, never) and can make them look like Mac notifications. They are Agent Office's own cards, so Focus and Do Not Disturb do not hold them back. For chats started in another window you only get one when you can answer it here. Alerts are in the Mac app only.
 
 ## Start later
 
@@ -116,7 +116,7 @@ Scheduled tasks are listed above the form, with **Start now** and **Remove**. If
 
 ## Keep this Mac awake
 
-Settings > Agents can keep this Mac from going to sleep by itself while an agent works, and for a minute after:
+Settings > Alerts and breaks can keep this Mac from going to sleep by itself while an agent works, and for a minute after:
 
 - **With macOS** uses the Mac's own `caffeinate`. Closing the lid still puts a MacBook to sleep.
 - **With Amphetamine** starts a session in the Amphetamine app (App Store) when none is on, and ends that one only. If you replace it by hand with one just like it, it cannot tell the two apart. macOS asks once if Agent Office may control Amphetamine. Until you allow it, macOS itself keeps the Mac awake. A closed lid is allowed only if you set that up in Amphetamine.
@@ -125,19 +125,19 @@ It does not wake a Mac that sleeps, so a task scheduled for the night needs one 
 
 ## Helpers and models on this Mac
 
-Every agent started here is told to work alone and to start a helper only when a task really needs one, because each helper costs extra. Settings > Agents has three switches for when it does. **Use cheaper helpers** has it pick a cheaper model. **Use models on this Mac** adds local ones: install [Ollama](https://ollama.com), download a model, and use opencode, which finds it by itself. **Use my other providers too** tells agents about every other model you have; they decide whether to use one, and whoever they pick sees the task and your code. Untick single models under Settings > Providers. The helper shows as its employee, at most three at once, with the same Ask or Auto, and it hands nothing further on. Small and local models get no helpers.
+Every agent started here is told to work alone and to start a helper only when a task really needs one, because each helper costs extra. Settings > Helpers has three switches for when it does. **Use cheaper helpers** has it pick a cheaper model. **Use models on this Mac** adds local ones: install [Ollama](https://ollama.com), download a model, and use opencode, which finds it by itself. **Use my other providers too** tells agents about every other model you have; they decide whether to use one, and whoever they pick sees the task and your code. Untick single models under Settings > Providers. The helper shows as its employee, at most three at once, with the same Ask or Auto, and it hands nothing further on. Small and local models get no helpers.
 
-What agents are told is about keeping costs down: read little, answer briefly, do the work alone. It is under Settings > Agents, and you can change both texts.
+What agents are told is about keeping costs down: read little, answer briefly, do the work alone. It is under Settings > Instructions, and you can change both texts.
 
 ## Code work
 
 For agents in a git folder: branch and number of changed files, the changes themselves, commit, and a pull request through your own `gh` (run `gh auth login` once). The description comes from the repository's template; "Ask the agent to fill this in" is the only part that uses a model. Looking never runs anything a folder names. Commit and push are ordinary git, so your hooks and signing apply.
 
-**Reviews** are started by you: pick who reviews, how (built in or one of your skills) and 1 to 5 rounds. What the reviewer is asked in the first round and in later ones can be changed in Settings > Agents (Mac app); a skill such as a code review skill replaces the first text for that review, and the last choice is remembered. The loop stops at a clean review, the last round, Stop, an error, or when you send either agent a message.
+**Reviews** are started by you: pick who reviews, how (built in or one of your skills) and 1 to 5 rounds. What the reviewer is asked in the first round and in later ones can be changed in Settings > Instructions (Mac app); a skill such as a code review skill replaces the first text for that review, and the last choice is remembered. The loop stops at a clean review, the last round, Stop, an error, or when you send either agent a message.
 
 ## Usage
 
-The rings at the top show each plan's fullest limit, in the colour of its agents. An agent's **Context** bar opens to show the tokens in its chat, how many are left, and when the tool auto-compacts it. The auto-compact window can be set for Claude Code and Codex, in Settings > Agents for all new agents or in the form for one.
+The rings at the top show each plan's fullest limit, in the colour of its agents. An agent's **Context** line opens to show the tokens in its chat, how many are left, and when the tool auto-compacts it. The auto-compact window can be set for Claude Code and Codex, in Settings > New agents for all new agents or in the form for one.
 
 An agent that has used up its plan, or whose chat is full, says so in its status and its last response.
 
@@ -149,7 +149,7 @@ Every chat from every tool, newest first.
 
 A chat you started in another window comes into the office only after **you typed a message** in it. Opening or resuming one, scripted runs such as `claude -p`, and messages from other agents bring nobody in. Going back in a Claude chat leaves an older copy of it behind; only the newest copy shows.
 
-A chat that finished falls asleep at its desk after a minute, stays there for 15 minutes, then rests in the break room for an hour (Settings > Agents changes both), then waits in History, where **Bring back** puts it in the office again. **Pin to desk** and **Pin to break room**, under the pin at the top of an agent's pop-up, keep it there until you unpin or remove it (while working it is at its desk). Names you give agents are kept by Agent Office.
+A chat that finished falls asleep at its desk after a minute, stays there for 15 minutes, then rests in the break room for an hour (Settings > Alerts and breaks changes both), then waits in History, where **Bring back** puts it in the office again. **Pin to desk** and **Pin to break room**, under the pin at the top of an agent's pop-up, keep it there until you unpin or remove it (while working it is at its desk). Names you give agents are kept by Agent Office.
 
 ## Sign in first
 

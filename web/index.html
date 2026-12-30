@@ -161,13 +161,23 @@
 
 <dialog id="settings" aria-labelledby="settings-title">
   <header><h2 id="settings-title">Settings</h2><form method="dialog"><button class="close" aria-label="Close"></button></form></header>
-  <div role="tablist" aria-label="Settings pages">
-    <button type="button" role="tab" id="tab-defaults" aria-controls="defaults">Defaults</button><button type="button" role="tab" id="tab-providers" aria-controls="providers">Providers</button><button type="button" role="tab" id="tab-tools" aria-controls="tools">Tools</button><button type="button" role="tab" id="tab-staff" aria-controls="staff">Agents</button><button type="button" role="tab" id="tab-look" aria-controls="look">Look</button>
+  <div class="sides">
+  <div role="tablist" aria-label="Settings pages" aria-orientation="vertical">
+    <button type="button" role="tab" id="tab-defaults" aria-controls="defaults">New agents</button>
+    <button type="button" role="tab" id="tab-staff" aria-controls="staff">Break room</button>
+    <button type="button" role="tab" id="tab-helpers" aria-controls="helpers">Helpers</button>
+    <button type="button" role="tab" id="tab-texts" aria-controls="texts">Instructions</button>
+    <button type="button" role="tab" id="tab-providers" aria-controls="providers">Providers</button>
+    <button type="button" role="tab" id="tab-tools" aria-controls="tools">Tools</button>
+    <button type="button" role="tab" id="tab-mcp" aria-controls="mcp">MCP servers</button>
+    <button type="button" role="tab" id="tab-look" aria-controls="look">Look</button>
   </div>
   <div id="settings-pages">
     <div id="defaults" role="tabpanel" aria-labelledby="tab-defaults">
       <div class="fields"></div>
       <div class="field"><h3>Start folder</h3><p class="hint">Where new agents work unless you pick something else.</p><div id="d-folder"></div><p id="d-folder-note" role="status"></p></div>
+      <div class="field"><h3>Permissions</h3><p class="hint">What new agents start with. You can change it for each one.</p><ul id="modes"></ul><p id="modes-none" class="hint"></p></div>
+      <div class="field"><h3><label for="compact">Auto-compact window</label></h3><p class="hint">How many tokens a chat may hold before it auto-compacts. For Claude Code and Codex, up to what the model allows. You can pick another one for each new agent.</p><select id="compact"></select><p id="compact-note" role="status"></p></div>
       <button type="button" id="setup-again" class="quiet">Go through the setup again</button>
     </div>
     <div id="providers" role="tabpanel" aria-labelledby="tab-providers">
@@ -176,37 +186,43 @@
       <section id="not-ready"><h3>Not set up yet</h3><ul></ul></section>
     </div>
     <div id="tools" role="tabpanel" aria-labelledby="tab-tools">
-      <div class="field"><h3>Terminals open in</h3><div id="term"></div><p id="term-note" role="status"></p></div><div class="field"><h3><label for="files-in">Open files in</label></h3><select id="files-in"></select><p id="files-note" role="status"></p></div><div class="rows"></div>
-      <div class="field"><h3>MCP servers</h3><p class="hint">Every agent you start here can use these, on top of the ones its own tool already has.</p><ul id="mcp-list"></ul>
-        <label for="mcp-text">Add a server</label><textarea id="mcp-text" class="big" rows="5" spellcheck="false" placeholder='{ "mcpServers": { "name": { "command": "npx", "args": ["..."] } } }'></textarea>
-        <div class="main-row"><button type="button" id="mcp-add" class="go">Add</button></div><p id="mcp-note" role="status"></p></div></div>
+      <div class="field"><h3>Terminals open in</h3><div id="term"></div><p id="term-note" role="status"></p></div><div class="field"><h3><label for="files-in">Open files in</label></h3><select id="files-in"></select><p id="files-note" role="status"></p></div><div class="rows"></div><details id="missing"><summary></summary><div class="rows"></div></details>
+    </div>
     <div id="staff" role="tabpanel" aria-labelledby="tab-staff">
-      <div class="field"><h3><label for="break">Go to the break room after</label></h3><p class="hint">How long a finished agent sleeps at its desk before it goes. 1 to 300 minutes.</p><div class="minutes-row"><input id="break" class="minutes" type="text" inputmode="numeric" maxlength="3" autocomplete="off"><span class="hint">minutes</span></div><p id="break-note" role="status"></p></div>
-      <div class="field"><h3><label for="rest">Rest in the break room for</label></h3><p class="hint">Finished agents wait there. After this time you find it in History. Up to 300 minutes, and 0 keeps them there.</p><div class="minutes-row"><input id="rest" class="minutes" type="text" inputmode="numeric" maxlength="3" autocomplete="off"><span class="hint">minutes</span></div><p id="rest-note" role="status"></p></div>
-      <div class="field"><h3>Permissions</h3><p class="hint">What new agents start with. You can change it for each one.</p><ul id="modes"></ul><p id="modes-none" class="hint"></p></div>
+      <div class="field"><h3><label for="break">Go to the break room after</label></h3><p class="hint">How long a finished agent sleeps at its desk. 1 to 300 minutes.</p><div class="minutes-row"><input id="break" class="minutes" type="text" inputmode="numeric" maxlength="3" autocomplete="off"><span class="hint">minutes</span></div><p id="break-note" role="status"></p></div>
+      <div class="field"><h3><label for="rest">Rest in the break room for</label></h3><p class="hint">After that you find it in History. Up to 300 minutes, and 0 keeps it there.</p><div class="minutes-row"><input id="rest" class="minutes" type="text" inputmode="numeric" maxlength="3" autocomplete="off"><span class="hint">minutes</span></div><p id="rest-note" role="status"></p></div>
+    </div>
+    <div id="helpers" role="tabpanel" aria-labelledby="tab-helpers">
       <div class="field"><h3>Helpers</h3><p class="hint">Helpers cost extra, so agents you start here are told to use one only when a task really needs it.</p>
         <label class="check"><input type="checkbox" id="help-cheaper"><span>Use cheaper helpers<small>Smaller models of the same company, in the agent's own tool.</small></span></label>
         <label class="check"><input type="checkbox" id="help-local"><span>Use models on this Mac<small id="help-local-why"></small></span></label>
         <label class="check"><input type="checkbox" id="help-elsewhere"><span>Use my other providers too<small id="help-elsewhere-why"></small></span></label>
         <p id="help-note" role="status"></p></div>
-      <div class="field"><h3><label for="compact">Auto-compact window</label></h3><p class="hint">How many tokens a chat may hold before it auto-compacts. For Claude Code and Codex, up to what the model allows. You can pick another one for each new agent.</p><select id="compact"></select><p id="compact-note" role="status"></p></div>
+    </div>
+    <div id="texts" role="tabpanel" aria-labelledby="tab-texts">
       <div class="field"><h3>What new agents are told</h3>
-        <label for="told">How to answer you</label><textarea id="told" class="big" rows="7"></textarea>
-        <div class="main-row"><button type="button" id="told-save" class="go">Save</button><button type="button" id="told-reset" class="quiet">Use the original text</button></div><p id="told-note" role="status"></p>
-        <label for="handoff">How to hand on work</label><textarea id="handoff" class="big" rows="4"></textarea>
-        <div class="main-row"><button type="button" id="handoff-save" class="go">Save</button><button type="button" id="handoff-reset" class="quiet">Use the original text</button></div><p id="handoff-note" role="status"></p>
+        <details><summary id="told-name">How to answer you</summary><textarea id="told" aria-labelledby="told-name" class="big" rows="7"></textarea>
+        <div class="main-row"><button type="button" id="told-save" class="go">Save</button><button type="button" id="told-reset" class="quiet">Use the original text</button></div></details><p id="told-note" role="status"></p>
+        <details><summary id="handoff-name">How to hand on work</summary><textarea id="handoff" aria-labelledby="handoff-name" class="big" rows="4"></textarea>
+        <div class="main-row"><button type="button" id="handoff-save" class="go">Save</button><button type="button" id="handoff-reset" class="quiet">Use the original text</button></div></details><p id="handoff-note" role="status"></p>
         <fieldset id="help-text" class="framed"><legend>Added by itself</legend><p class="text"></p></fieldset></div>
     </div>
+    <div id="mcp" role="tabpanel" aria-labelledby="tab-mcp">
+      <div class="field"><h3>MCP servers</h3><p class="hint">Every agent you start here can use these, on top of the ones its own tool already has.</p><ul id="mcp-list"></ul>
+        <label for="mcp-text">Add a server</label><textarea id="mcp-text" class="big" rows="5" spellcheck="false" placeholder='{ "mcpServers": { "name": { "command": "npx", "args": ["..."] } } }'></textarea>
+        <div class="main-row"><button type="button" id="mcp-add" class="go">Add</button></div><p id="mcp-note" role="status"></p></div>
+    </div>
     <div id="look" role="tabpanel" aria-labelledby="tab-look">
+      <div class="field"><h3>Theme</h3><div class="cards"></div></div>
       <div class="field"><h3>World</h3><div class="switch" role="group" aria-label="World"><button type="button" data-world="office">Office</button><button type="button" data-world="tower">Tower</button></div></div>
       <div class="field"><h3>Rooms</h3><p class="hint">One room for each provider, or one for each project with everyone who works on it.</p><div id="group"></div><label class="check"><input type="checkbox" id="split"><span>Split project rooms by provider<small>Off, everyone on a project sits together and is told apart by their looks.</small></span></label><p id="group-note" role="status"></p></div>
       <div class="field"><h3><label for="time">Time of day</label></h3><p class="hint">The light in the office and the sky outside change through the day.</p><select id="time"></select></div>
-      <div class="field"><h3>Theme</h3><div class="cards"></div></div>
       <div class="field"><h3>Pet cat</h3><p class="hint">It lives in the developer room.</p><div id="pet"></div><p id="pet-note" role="status"></p></div>
       <div class="field"><h3>Developer room</h3><label class="check"><input type="checkbox" id="developer-shown"><span>Show the developer in the room</span></label><div id="developer-who"></div><p id="developer-note" role="status"></p></div>
-      <div class="field"><h3>Characters</h3><p id="cast-for" class="hint"></p><div id="cast-all"><b>Everyone</b></div><ul id="cast"></ul><p id="cast-note" role="status"></p></div>
+      <div class="field"><h3>Characters</h3><p id="cast-for" class="hint"></p><div id="cast-all"><b>Everyone</b></div><details><summary>One by one</summary><ul id="cast"></ul></details><p id="cast-note" role="status"></p></div>
       <p id="look-note" role="status"></p>
     </div>
+  </div>
   </div>
 </dialog>
 

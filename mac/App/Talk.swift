@@ -18,6 +18,10 @@ extension Store {
         expect(id)
         Task { if !(await run(id, text, "message", ["text": text, "when": "now"], done: "Started.")) { expect(id, false) } }
     }
+    func setPermission(_ a: Agent, _ mode: String) {
+        guard mode != a.permission else { return }
+        Task { await run(a.id, "permission", ["mode": mode], done: mode == "auto" ? "Auto is on. \(harness(a.harness)?.auto?.note ?? "")" : "It asks you again before it does something new.") }
+    }
     func answer(_ id: String, _ ask: Ask, _ o: Ask.Option? = nil, text: String = "") {
         Task { if await run(id, o?.label ?? text, "answer", o.map { ["askId": ask.id, "optionId": $0.id] } ?? ["askId": ask.id, "text": text], done: "Answer sent.") { answered.insert(ask.id) } }
     }
@@ -107,8 +111,7 @@ struct TalkBox: View {
             case .answer: EmptyView()
             case .message:
                 Hint(act.why)
-                if !chat { Text(act.label).font(store.theme.body()) }
-                box(act.label, "Type a message", big: false) { message(act.buttons[0]) }
+                box(act.label, act.label == "Message" ? "Type a message" : "Type its next message", big: false) { message(act.buttons[0]) }
                 row { ForEach(Array(act.buttons.enumerated()), id: \.offset) { i, b in Button(b.text) { message(b) }.buttonStyle(.pixel(i == 0 ? .go : .plain, wide: true)) } }
             case .task:
                 if !chat { Heading("Give it a task") }
@@ -244,8 +247,7 @@ struct PermissionSwitch: View {
         if let now = agent.permission, !now.isEmpty {
             HStack { Hint("Permissions"); Spacer(minLength: 8)
                 Choices(label: "Permissions", options: permissionOptions(store.harness(agent.harness), off: agent.may.permission ? "" : "This cannot be changed while it runs."), value: now) { mode in
-                    guard mode != now else { return }
-                    Task { await store.run(agent.id, "permission", ["mode": mode], done: mode == "auto" ? "Auto is on. \(store.harness(agent.harness)?.auto?.note ?? "")" : "It asks you again before it does something new.") }
+                    store.setPermission(agent, mode)
                 }
             }
         }
@@ -256,6 +258,7 @@ struct PermissionSwitch: View {
 struct Opener: View {
     @Environment(Store.self) var store
     let agent: Agent
+    var menu = false // one button that lists the ways, instead of a row of them
     var body: some View {
         let boss = store.agent(agent.parentId), chat = agent.may.open ? agent : boss?.may.open == true ? boss : nil // an employee is reached through its manager
         let chosen = store.harness(store.settings.openWith[agent.provider]), h = chosen?.installed == true ? chosen : store.harness(agent.harness)
@@ -267,7 +270,7 @@ struct Opener: View {
                 }
                 go(here, "shell", "Terminal", "Opening a terminal.")
             }
-            ViewThatFits(in: .horizontal) { HStack(spacing: 8) { Hint("Open in").fixedSize(); buttons }; VStack(alignment: .leading, spacing: 8) { Hint("Open in"); buttons } }.accessibilityElement(children: .contain).accessibilityLabel("Open in")
+            if menu { Menu { buttons } label: { Text("Open in").fixedSize() }.menuStyle(.button).buttonStyle(.pixel(.plain, small: true, wide: true)).menuIndicator(.hidden) } else { ViewThatFits(in: .horizontal) { HStack(spacing: 8) { Hint("Open in").fixedSize(); buttons }; VStack(alignment: .leading, spacing: 8) { Hint("Open in"); buttons } }.accessibilityElement(children: .contain).accessibilityLabel("Open in") }
         }
     }
     private func go(_ here: Agent, _ where_: String, _ label: String, _ done: String) -> some View {
