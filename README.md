@@ -64,6 +64,8 @@ The room in the office (the basement in the tower), or **Developer room** at the
 - **Summary**: what you did on GitHub today, yesterday or in the last 7 days, in all your repositories: pull requests opened, merged, closed and reviewed, and pushes with their commits. It is made when you press **Make summary**, through your own `gh`, by fixed rules and without a model. **Copy** it, or press **Send to an agent** and then **Send** to have one do something with it; only that uses a model.
 - **Tools**: opens the folder in Finder, VS Code, PyCharm or IntelliJ IDEA, and starts Bruno, MongoDB Compass and Docker, whichever are installed. It also shows the folder's Python. **Add a button** makes your own: an app that opens the folder, or a command that runs in the terminal.
 
+In the Mac app's tower, an agent's screen shows a paper plane while it opens a pull request, and a smile for ten minutes after the pull request of its branch is merged. For that, Agent Office asks GitHub through your `gh` every two minutes about each branch an agent is on.
+
 A file named in a chat or a response (`src/app.ts:12`) opens in **Files** at that line, or in the editor you pick under **Settings**, **Tools**, **Open files in**. Web addresses can be clicked.
 
 All of this is read by fixed rules from git, `gh`, macOS and your own command line tools, and uses no model. A model runs only when you press a button that asks an agent.

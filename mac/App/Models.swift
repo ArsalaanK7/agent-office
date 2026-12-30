@@ -42,7 +42,7 @@ struct Agent: Decodable, Equatable, Identifiable {
     var ask: Ask?; var can: Can?; @L var why: String; var permission: String?; @L var owned: Bool
     @L var model: String; @L var modelLabel: String; @L var level: String; @L var startedAt: Double; @L var updatedAt: Double
     @L var shares: [String] // who works in the same copy of the repository right now
-    var git: GitInfo?; var review: String?; var reviewOf: String?; var used: Used?
+    var git: GitInfo?; @L var merged: Double; var review: String?; var reviewOf: String?; var used: Used?
     // Only here: a task is on its way to it; it has left while the user was looking.
     @L var starting: Bool; @L var gone: Bool
     @L var pinned: String

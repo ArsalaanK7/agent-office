@@ -152,6 +152,41 @@ import AppKit
             }
         }
     }
+    static var halloween: Bool { let d = Calendar.current.dateComponents([.month, .day], from: Date()); return d.month == 10 && d.day == 31 }
+    static var friday13: Bool { let d = Calendar.current.dateComponents([.day, .weekday], from: Date()); return d.day == 13 && d.weekday == 6 }
+    static var smallHours: Bool { (2..<4).contains(Calendar.current.component(.hour, from: Date())) }
+    static func pumpkin(_ r: CGRect) -> Piece {
+        pixels(["....g...", "...g....", ".oooooo.", "oykooyko", "oooooooo", "okykykko", "ookkkkoo", ".oooooo."], r, key: "pumpkin \(r.width)", ["o": .systemOrange, "g": .systemGreen, "k": .black, "y": .systemYellow])
+    }
+    static func coffee(_ r: CGRect) -> Piece {
+        pixels(["..s..s..", "...s..s.", "..s..s..", "wwwwww..", "wbbbbwww", "wwwwww.w", "wwwwwwww", ".wwww..."], r, key: "coffee \(r.width)", ["w": .white, "b": .systemBrown, "s": .systemGray])
+    }
+    // Where each theme draws a manager's and a helper's screen, and the desk top beside it, in the units of its cell.
+    static let desks: [String: (boss: (screen: CGRect, item: CGPoint), helper: (screen: CGRect, item: CGPoint))] = {
+        func at(_ b: CGRect, _ bi: CGPoint, _ h: CGRect, _ hi: CGPoint) -> (boss: (screen: CGRect, item: CGPoint), helper: (screen: CGRect, item: CGPoint)) { ((b, bi), (h, hi)) }
+        func r(_ x: Int, _ y: Int, _ w: Int, _ h: Int) -> CGRect { CGRect(x: x, y: y, width: w, height: h) }
+        func p(_ x: Int, _ y: Int) -> CGPoint { CGPoint(x: x, y: y) }
+        let small = at(r(19, 16, 9, 6), p(11, 26), r(15, 21, 8, 4), p(9, 27))
+        return ["original": at(r(27, 25, 13, 9), p(19, 38), r(25, 35, 10, 7), p(18, 43)), "retro": small, "handheld": small,
+                "library": at(r(30, 28, 15, 7), p(19, 38), r(25, 35, 11, 7), p(18, 43)), "neon": at(r(27, 24, 15, 10), p(19, 36), r(25, 34, 11, 7), p(18, 44)),
+                "space": at(r(27, 24, 14, 10), p(19, 38), r(25, 33, 11, 7), p(18, 44)), "lineart": at(r(28, 18, 16, 11), p(21, 33), r(23, 27, 11, 8), p(15, 36))]
+    }()
+    // On an agent's screen: a paper plane while it opens a pull request, a smile once one is merged.
+    static func screen(_ r: CGRect, merged: Bool) -> Piece {
+        let rows = merged ? ["..yyyyy..", ".yyyyyyy.", "yykyyykyy", "yyyyyyyyy", "ykyyyyyky", ".yykkkyy.", "..yyyyy.."]
+            : [".......ww", "....wwwww", ".wwwwgww.", "...wwgww.", "....gwww.", "....g.ww.", "........."]
+        var p = pixels(rows, r, key: "screen \(merged) \(r.width) \(r.height)", ["y": .systemYellow, "k": .black, "w": .white, "g": .lightGray])
+        p.back = NSColor(srgbRed: 0.07, green: 0.14, blue: 0.22, alpha: 1)
+        return p
+    }
+    static func ufo(_ r: CGRect) -> Piece {
+        pixels(["....ccc....", "...ccccc...", ".ggggggggg.", "gygygygygyg", ".ggggggggg."], r, key: "ufo \(r.width)", ["c": .systemCyan, "g": .lightGray, "y": .systemYellow])
+    }
+    // Our own little space fighter, flying right, its engine flickering.
+    static func ship(_ r: CGRect, flame: Bool) -> Piece {
+        let rows = ["....bbb.............", ".....bwwb...........", "..ffbwwwwwwccc......", flame ? "yffrwwwwwwwwwwwwwwr." : ".yfrwwwwwwwwwwwwwwr.", "..ffbbbbwwwwwwww....", ".....bwwb...........", "....bbb............."]
+        return pixels(rows, r, key: "ship \(r.minX) \(flame)", ["w": .white, "b": .systemBlue, "c": .systemCyan, "r": .systemRed, "f": .systemOrange, "y": .systemYellow])
+    }
     // Christmas: 25 December, by the local date.
     static var christmas: Bool { let d = Calendar.current.dateComponents([.month, .day], from: Date()); return d.month == 12 && d.day == 25 }
     // Santa in his sleigh, the reindeer ahead of it, flying right.

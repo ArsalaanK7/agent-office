@@ -68,6 +68,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
   const save = () => writePrivate(file('owned.json'), JSON.stringify([...owned.values()].map(
     r => Object.fromEntries(['id', 'harness', 'account', 'model', 'folder', 'name', 'line', 'startedAt', 'updatedAt', 'permission', 'parent', 'role', 'readOnly', 'locked', 'compactWindow', 'effort'].map(k => [k, r[k]])))));
   let soon = null;
+  const merges = pulls.watchMerges(() => { if (!closed) onChange(); });
   const ctx = {
     // The auto-compact window of agents that were not given one of their own. 0: the tool decides.
     compactWindow: () => settings.values.compactWindow,
@@ -135,6 +136,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
       ...a, name: names[a.id] || a.name, named: !!names[a.id], ...placeOf(a.where),
       modelLabel: labels.get(a.model) || a.model, level: levelOf(a.model, labels.get(a.model)),
       git: g ? { branch: g.branch, changed: g.changed, ahead: g.ahead, behind: g.behind } : null,
+      merged: merges.of(a.id),
       review: of?.id || null, reviewOf: of?.reviewerId === a.id ? of.id : null,
     };
   }
@@ -186,6 +188,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
     if (closed) return;
     awake.tick(agents.some(a => ['working', 'thinking'].includes(a.status)));
     onChange();
+    for (const a of agents) { const g = a.where && !isPrivate(a.where) && git.known(a.where); if (g) merges.see(a.id, g.root, g.branch); }
     // git is read on the side, at most every few seconds per folder, so a big repository holds nothing up.
     for (const folder of new Set(agents.map(a => a.where).filter(f => f && !isPrivate(f)))) {
       const before = JSON.stringify(git.known(folder));

@@ -11,6 +11,9 @@ const parsed = v => { try { return typeof v === 'string' ? JSON.parse(v) : v; } 
 export function stepOf(name = '', input) {
   const got = parsed(input), i = got && typeof got === 'object' ? got : {}, raw = typeof input === 'string' ? input : '';
   const say = () => {
+    // The screen on the agent's desk shows this one, so it goes before the tool's own description.
+    const run = i.cmd || i.command, sh = Array.isArray(run) ? run.at(-1) : run || (name === 'exec' ? raw : '');
+    if (/\bgh\s+pr\s+create\b/.test(sh) || /(^|_)create_pull_request$/.test(name)) return 'Opening a pull request';
     const [, server, tool] = name.match(/^mcp__(.+?)__(.+)$/) || [];
     if (/(^|__)(update_plan|TodoWrite|TaskCreate|TaskUpdate)$/.test(name)) return 'Updating its plan';
     if (server === 'office') return 'Handing work to a helper';

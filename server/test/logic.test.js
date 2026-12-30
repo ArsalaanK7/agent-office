@@ -67,6 +67,8 @@ test('what an agent is doing, and its plan', () => {
     ['mcp__docs__find_page', {}, 'Using docs: find page'], ['mcp__ccd_turn__update_plan', {}, 'Updating its plan'], ['exec_command', '{"cmd":"ls -la"}', 'Running ls -la'], ['shell', '{"command":["bash","-lc","make"]}', 'Running make'], ['apply_patch', '*** Begin Patch\n*** Update File: src/b.py\n', 'Editing b.py'],
     ['exec', 'const r = await tools.exec_command({cmd:"echo \\"hi\\"", workdir: "/w"})', 'Running echo "hi"'], ['exec', 'await tools.web__run({})', 'Searching the web'], ['exec', '1 + 1', 'Running a script'], ['Odd', null, 'Using Odd'], ['', undefined, 'Using a tool']];
   for (const [name, input, want] of said) assert.equal(stepOf(name, input), want);
+  assert.equal(stepOf('Bash', { command: 'git push && gh pr create --fill', description: 'Push it' }), 'Opening a pull request');
+  assert.equal(stepOf('mcp__github__create_pull_request', {}), 'Opening a pull request');
 
   const names = p => p.map(x => `${x.text} ${x.status}`), ask = { type: 'user', uuid: 'u', message: { content: 'more' } };
   const run = rows => names(summary(rows).changes.reduce(changePlan, []));

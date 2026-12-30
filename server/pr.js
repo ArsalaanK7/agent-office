@@ -46,6 +46,30 @@ export async function reach(root) {
   return /(^|@|\/\/)[^/:]*github[^/:]*[:/]/i.test(remote) ? '' : 'The origin remote is not on GitHub, so open the pull request on your host’s website.';
 }
 
+// When the pull request of an agent's branch was merged, asked of GitHub every two minutes. A branch is remembered after the agent left it.
+// shortcut: only branches an agent was seen on; a pull request it only named by number is not watched.
+export function watchMerges(changed) {
+  const branches = new Map(), seen = new Map(), key = on => `${on.root}\0${on.branch}`;
+  const ask = async ({ root, branch }, k) => {
+    if (await reach(root)) return;
+    const merged = Date.parse(JSON.parse(await gh(root, ['pr', 'view', branch, '--json', 'mergedAt'])).mergedAt) || 0;
+    if (merged !== k.merged) { k.merged = merged; changed(); }
+  };
+  return {
+    see(id, root, branch) {
+      if (branch && !['main', 'master', '(detached)'].includes(branch)) branches.set(id, { root, branch });
+      const on = branches.get(id);
+      if (!on) return;
+      const k = seen.get(key(on)) || { at: 0, merged: 0 };
+      seen.set(key(on), k);
+      if (Date.now() - k.at < 120_000) return;
+      k.at = Date.now();
+      ask(on, k).catch(() => {}); // no pull request, or GitHub is out of reach
+    },
+    of: id => (branches.has(id) && seen.get(key(branches.get(id)))?.merged) || 0,
+  };
+}
+
 export async function about(folder) {
   const none = why => ({ ready: false, why, base: '', bases: [], title: '', body: '', templates: [], existing: null });
   const at = await git.where(folder);
