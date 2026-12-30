@@ -129,6 +129,7 @@ private struct TopBar: View {
             Button(n > 0 ? "\(n) \(n == 1 ? "needs" : "need") you" : "All good") { store.nextWaiting() }.buttonStyle(.bare).foregroundStyle(Color(n > 0 ? t.accent : t.muted)).overlay { if n > 0 { Rectangle().stroke(Color(t.accent), lineWidth: 2) } }.disabled(n == 0).help(n > 0 ? "Go to the next one (Command+J)" : "")
             HStack(spacing: 28) { ForEach(shown) { PlanRing(plan: $0) } }.padding(.horizontal, 6).accessibilityElement(children: .contain).accessibilityLabel("Plan usage")
             Spacer(minLength: 4)
+            cup
             button("Developer room", "hammer.fill", words, .pixel, key: "Command+Shift+D") { store.dev == nil ? store.openDev() : (store.dev = nil) }.accessibilityAddTraits(store.dev != nil ? .isSelected : [])
             button("New agent", "plus", words, .go, key: "Command+N") { store.newAgent() }
             button("Theme", "paintpalette.fill", words, .pixel) { themes = true }.popover(isPresented: $themes, arrowEdge: .bottom) { ThemeCards().padding(12).frame(width: 340).background(Color(store.theme.panel)).environment(store) }
@@ -136,6 +137,14 @@ private struct TopBar: View {
             IconButton(symbol: "magnifyingglass", label: "Search") { store.sheet = .search }.help("Search everything (Command+F)")
             IconButton(symbol: "gearshape.fill", label: "Settings") { store.sheet = .settings("defaults") }.help("Settings (Command+comma)")
         }
+    }
+    // The same setting as in the developer room's Tools, on or off with one click: with Amphetamine where it is installed.
+    private var cup: some View {
+        let a = store.state?.awake ?? Awake(), on = !["", "off"].contains(store.settings.awake), note = store.notes["awake"]
+        let bad = note?.bad == true ? note?.text ?? "" : a.why
+        let says = !bad.isEmpty ? bad : on ? "This Mac stays awake while agents work\(a.on ? ", and is awake now" : ""). Click to let it sleep." : "Keep this Mac awake while agents work, \(a.amphetamine ? "with Amphetamine" : "with macOS")"
+        return Button { store.save("awake", ["awake": on ? "off" : a.amphetamine ? "amphetamine" : "mac"]) } label: { Image(systemName: bad.isEmpty ? "cup.and.saucer.fill" : "exclamationmark.triangle.fill").font(.system(size: 16, weight: .semibold)) }
+            .buttonStyle(on ? .go : .pixel).help(says).accessibilityLabel("Keep this Mac awake").accessibilityHint(says).accessibilityAddTraits(on ? .isSelected : [])
     }
     private func button(_ label: String, _ symbol: String, _ words: Bool, _ look: Pixel, key: String = "", _ act: @escaping () -> Void) -> some View {
         Button(action: act) { if words { Text(label) } else { Image(systemName: symbol).font(.system(size: 16, weight: .semibold)) } }.buttonStyle(look).help(key.isEmpty ? label : "\(label) (\(key))").accessibilityLabel(label)
