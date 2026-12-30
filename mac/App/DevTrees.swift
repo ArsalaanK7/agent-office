@@ -49,7 +49,7 @@ private struct TreeList: View {
                 }
                 LazyVStack(alignment: .leading, spacing: 8) { ForEach(finished.isEmpty || items.count <= 5 || which.isEmpty ? items : items.filter { $0.finished == (which == "finished") }) { row($0) } }
             }.padding(20).frame(maxWidth: .infinity, alignment: .leading)
-        }.task { await read() }
+        }.task { await read() }.onReturn { await read() }
     }
     private func read() async {
         guard let api = store.api, !folder.isEmpty else { return }

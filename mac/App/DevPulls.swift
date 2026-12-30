@@ -57,6 +57,7 @@ struct PullsTab: View {
         Group {
             if let n = desk.open { PullView(place: place, desk: desk, n: n).id("\(place.folder)#\(n)") } else { list(desk) }
         }.task(id: Which(folder: place.folder, agent: place.agent, open: desk.open)) { if !place.folder.isEmpty { await desk.load(store.api, place) } }
+        .onReturn { if desk.open == nil, !desk.looking, !place.folder.isEmpty { await desk.load(store.api, place) } } // an open one stays as it is while it is read
     }
     private func list(_ desk: PullDesk) -> some View {
         ScrollView {

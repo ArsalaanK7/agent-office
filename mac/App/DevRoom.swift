@@ -26,6 +26,7 @@ extension Place { var json: [String: String] { agent.map { ["agent": $0] } ?? ["
     fileprivate var say = ""
     fileprivate var sayBad = false
     @ObservationIgnored fileprivate var last: Place?
+    @ObservationIgnored fileprivate var pages: [Int: String] = [:] // the page last open in each tab
     @ObservationIgnored private var asked = 0
     @ObservationIgnored private var seen: [String: String] = [:]
     func look(_ api: API?, _ place: Place) async {
@@ -40,9 +41,11 @@ extension Place { var json: [String: String] { agent.map { ["agent": $0] } ?? ["
 }
 
 struct DevRoom: View {
-    // The code, what runs, and the rest.
-    private static let groups: [[(id: String, label: String)]] = [[(id: "git", label: "Git"), ("worktrees", "Worktrees"), ("files", "Files"), ("prs", "Pull requests")], [("checks", "Checks"), ("terminal", "Terminal"), ("servers", "Servers"), ("cluster", "Cluster")], [("summary", "Summary"), ("tools", "Tools")]]
-    static let tabs = groups.flatMap { $0 }
+    private static let groups: [(label: String, pages: [(id: String, label: String)])] = [
+        ("Code", [("git", "Git"), ("files", "Files"), ("worktrees", "Worktrees")]), ("Pull requests", [("prs", "Pull requests")]),
+        ("Run", [("checks", "Checks"), ("servers", "Servers"), ("cluster", "Cluster")]), ("Terminal", [("terminal", "Terminal")]), ("More", [("summary", "Summary"), ("tools", "Tools")])]
+    static let tabs = groups.flatMap(\.pages)
+    private static func group(_ page: String) -> Int { groups.firstIndex { $0.pages.contains { $0.id == page } } ?? 0 }
     @Environment(Store.self) var store
     private struct Now: Equatable { var place: Place; var order: UUID? }
     private let desk = Desk.one, terminals = Terminals.one
@@ -55,7 +58,7 @@ struct DevRoom: View {
                     if !here.isEmpty && place.tab != "summary" { pick("Whose copy", here.map { ($0.id, $0.title + ($0.git.map { ", on \($0.branch)" } ?? "")) } + [("", "The folder itself")], place.agent ?? "") { store.dev?.agent = $0.isEmpty ? nil : $0 } }
                 }
                 ViewThatFits(in: .horizontal) { HStack(spacing: 18) { title; Spacer(minLength: 0); picks }; VStack(alignment: .leading, spacing: 10) { title; picks } }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.vertical, 12)
-                ViewThatFits(in: .horizontal) { tabs([[0, 1, 2]], place); tabs([[0], [1, 2]], place); tabs([[0], [1], [2]], place) }
+                tabs(place)
                 Group {
                     switch place.tab {
                     case "terminal": TerminalTab(place: place)
@@ -78,7 +81,7 @@ struct DevRoom: View {
             }
             .onDisappear { Changes.rest(); desk.info = nil; terminals.leave(store) }
             .onChange(of: here.map(\.id)) { _, _ in settle(place) }
-            .onChange(of: place) { old, now in settle(now, new: old.folder != now.folder && now != desk.last); desk.last = store.dev }
+            .onChange(of: place) { old, now in desk.pages[Self.group(old.tab)] = old.tab; settle(now, new: old.folder != now.folder && now != desk.last); desk.last = store.dev }
             .onChange(of: Now(place: place, order: store.terminalOrder?.id), initial: true) { old, now in
                 // An order says which terminal to show, also when the room finds its place right after it.
                 if let order = store.terminalOrder {
@@ -89,12 +92,14 @@ struct DevRoom: View {
             .task(id: place) { if place.tab == "tools" || (place.tab == "git" && a?.git == nil) { let api = store.api; await Task { await desk.look(api, place) }.value } }
         }
     }
-    // Which groups share a row, so that every word stays whole.
-    private func tabs(_ rows: [[Int]], _ place: Place) -> some View {
-        VStack(spacing: 0) { ForEach(rows, id: \.self) { row in
-            let all: [(id: String, label: String)] = row.flatMap { Self.groups[$0] }, firsts: [String] = row.dropFirst().map { Self.groups[$0][0].id }
-            Tabs(tabs: all, value: place.tab, air: 12, parts: Set(firsts)) { store.dev?.tab = $0 }
-        } }
+    // A tab goes back to the page that was last open in it. Its pages stand under it when there are more than one.
+    @ViewBuilder private func tabs(_ place: Place) -> some View {
+        let on = Self.group(place.tab), pages = Self.groups[on].pages
+        Tabs(tabs: Self.groups.enumerated().map { ("\($0)", $1.label) }, value: "\(on)") { let i = Int($0)!; if i != on { store.dev?.tab = desk.pages[i] ?? Self.groups[i].pages[0].id } }
+        if pages.count > 1 {
+            Choices(label: "\(Self.groups[on].label) pages", options: pages.map { Choice(id: $0.id, label: $0.label) }, value: place.tab) { store.dev?.tab = $0 }
+                .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.vertical, 10)
+        }
     }
     private func pick(_ label: String, _ options: [(id: String, label: String)], _ value: String, _ act: @escaping (String) -> Void) -> some View {
         HStack(spacing: 10) { Text(label).font(reading(15)).fixedSize().accessibilityHidden(true); Drop(label: label, options: options, value: value, pick: act).frame(minWidth: 130, maxWidth: 260) }

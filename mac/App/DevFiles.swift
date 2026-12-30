@@ -226,6 +226,7 @@ struct FilesTab: View {
             }
             // Again when the agent has done something.
             .task(id: "\(place.agent ?? place.folder) \(store.agent(place.agent)?.updatedAt ?? 0)") { await s.load(store.api, place) }
+            .onReturn { await s.load(store.api, place) }
             .confirmationDialog("Close \(s.closing.map { lastPart($0.path) } ?? "") without saving?", isPresented: Binding(get: { s.closing != nil }, set: { if !$0 { s.closing = nil } }), presenting: s.closing) { f in
                 Button("Save and close") { Task { if await f.save(store.api) { s.close(f) } else { s.current = f.id } } }
                 Button("Close without saving", role: .destructive) { s.close(f) }

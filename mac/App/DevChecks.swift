@@ -69,6 +69,7 @@ private struct Checks: View {
     @State private var tests: Tests?
     @State private var testsError = ""
     @State private var typed: String?
+    @State private var helping: Bool? // nil: open while there is no command
     @State private var note = ""
     @State private var busy = false
     @State private var builds: Builds?
@@ -91,6 +92,7 @@ private struct Checks: View {
                 try? await Task.sleep(for: .seconds(tests?.run?.status == "running" ? 1 : tests?.fill?.status == "waiting" ? 2 : 4))
             }
         }
+        .onReturn { if builds?.running != true { looking += 1 } }
         .task(id: looking) {
             await readBuilds()
             while builds?.running == true, (try? await Task.sleep(for: .seconds(20))) != nil { await readBuilds() }
@@ -148,13 +150,12 @@ private struct Checks: View {
             if tests == nil && testsError.isEmpty { Hint("Looking") }
             Outcome(testsError, bad: true)
             if tests != nil {
-                let field = LineField(label: "Command that runs the tests", placeholder: "make test", text: Binding(get: { command }, set: { if $0 != command { typed = $0 } }), submit: { Task { _ = await save() } }).frame(minWidth: 240, idealWidth: 240)
-                let ask = HStack(spacing: 10) {
-                    Button("Ask an agent to fill it in") { if let route { fill(route) } }.buttonStyle(.pixel).disabled(route == nil || waiting || busy).fixedSize().help("This starts an agent that only reads.")
-                    HelperPicker(name: "Who is asked", folder: place.folder, value: route.map { .new($0) }, free: true) { if case .new(let r) = $0 { store.save("errand", ["errand": r.json]) } }.frame(minWidth: 130, maxWidth: 260)
+                LineField(label: "Command that runs the tests", placeholder: "make test", text: Binding(get: { command }, set: { if $0 != command { typed = $0 } }), submit: { Task { _ = await save() } }).frame(maxWidth: 560)
+                Fold("Ask an agent for the command", open: Binding(get: { helping ?? suggested.isEmpty }, set: { helping = $0 })) {
+                    HelperPicker(name: "Who is asked", folder: place.folder, value: route.map { .new($0) }, free: true) { if case .new(let r) = $0 { store.save("errand", ["errand": r.json]) } }.frame(maxWidth: 360)
+                    Button("Ask") { if let route { fill(route) } }.buttonStyle(.pixel).disabled(route == nil || waiting || busy).fixedSize().help("This starts an agent that only reads.")
+                    Outcome(store, "errand")
                 }
-                ViewThatFits(in: .horizontal) { HStack(spacing: 10) { field; ask }; VStack(alignment: .leading, spacing: 10) { field; ask } }
-                Outcome(store, "errand")
                 about
                 HStack(spacing: 10) {
                     Button("Run tests") { act("test") }.buttonStyle(.go).disabled(busy || running || line.isEmpty || (typed == nil && !offered.isEmpty))

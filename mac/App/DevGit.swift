@@ -45,6 +45,7 @@ private struct Pull: Decodable {
     var touched = false              // the user changed the title or the text
     var offer: Offer?                // a text that waits for a yes, because it would replace theirs
     var wants = false
+    var later = false                // the steps after the next one are shown
     var opening = false
     var said = ""
     var pullError = ""
@@ -164,6 +165,7 @@ struct ChangesView: View {
             if early > 0 { try? await Task.sleep(for: .seconds(early)) }
             if !Task.isCancelled { let api = store.api; Task { await s.load(api) } }
         }
+        .onReturn { await s.load(store.api) }
         .task(id: s.isWaiting) {
             if s.pull == nil { let api = store.api; Task { await s.loadPull(api, agent?.title) } }
             while s.isWaiting, (try? await Task.sleep(for: .seconds(2.5))) != nil { let api = store.api, who = agent?.title; await Task { await s.loadPull(api, who) }.value }
@@ -209,7 +211,7 @@ struct ChangesView: View {
                         }.font(reading(13)).fixedSize()
                     }.padding(.trailing, 14).frame(minHeight: 40).contentShape(Rectangle())
                 }.buttonStyle(.plain).help(f.path).accessibilityValue(open ? "Open" : "Closed")
-                if f.status != "deleted", let place = store.dev { Button("Open file") { Shelf.of(place).open(f.path); store.dev?.tab = "files" }.buttonStyle(.quiet).fixedSize().padding(.trailing, 12).accessibilityLabel("Open file \(f.path)") }
+                if f.status != "deleted", let place = store.dev { IconButton(symbol: "doc.text", label: "Open file \(f.path)") { Shelf.of(place).open(f.path); store.dev?.tab = "files" }.fixedSize() }
             }.padding(.leading, 12)
             if open { diff(f, s, t).overlay(alignment: .top) { Color(t.panel).frame(height: 2) }.padding(.bottom, 8).accessibilityElement(children: .contain).accessibilityLabel("Changes in \(f.path)") }
         }.background(Color(t.bg))
@@ -231,12 +233,19 @@ struct ChangesView: View {
         return now
     }
 
-    // ---- commit, pull request, review
+    // ---- commit, push, pull request: the next one in full, those after it behind one line. Then the review.
     private func steps(_ s: Changes) -> some View {
         VStack(alignment: .leading, spacing: 26) {
-            if s.data?.files.isEmpty == false || !s.commitNote.isEmpty { commit(s) }
-            if (s.data?.unpushed ?? 0) > 0 || !s.pushNote.text.isEmpty { push(s) }
-            if s.pull != nil || !s.pullError.isEmpty { pull(s) }
+            let dirty = s.data?.files.isEmpty == false, ahead = (s.data?.unpushed ?? 0) > 0, pulls = (s.data != nil || !s.error.isEmpty) && (s.pull != nil || !s.pullError.isEmpty)
+            let pushLater = dirty && ahead, pullLater = pulls && s.pull?.existing == nil && !s.wants && (dirty || ahead) // a form that is being filled in stays
+            if dirty { commit(s) } else if !s.commitNote.isEmpty { Outcome(s.commitNote, bad: s.commitBad) }
+            if ahead && !dirty { push(s) } else if !ahead && !s.pushNote.text.isEmpty { Outcome(s.pushNote.text, bad: s.pushNote.bad) }
+            if pulls && !pullLater { pull(s) }
+            if pushLater || pullLater {
+                Fold(pushLater && pullLater ? "Push or pull request" : pushLater ? "Push" : "Pull request", open: Binding(get: { s.later }, set: { s.later = $0 })) {
+                    VStack(alignment: .leading, spacing: 26) { if pushLater { push(s) }; if pullLater { pull(s) } }
+                }
+            }
             if let agent { VStack(alignment: .leading, spacing: 12) {
                 Heading("Review")
                 ReviewCard(agent: agent)
@@ -249,7 +258,7 @@ struct ChangesView: View {
         let all = s.data?.files.count ?? 0, on = s.picked.count
         return VStack(alignment: .leading, spacing: 12) {
             Heading("Commit")
-            if let d = s.data, all > 0 {
+            if let d = s.data {
                 WriteBox(label: "Commit message", placeholder: "What changed, in one line", text: Binding(get: { s.message }, set: { if $0 != s.message { s.message = $0; s.commitNote = "" } }), lines: 2...8, skills: false, focused: $words) {}
                 if d.branch == d.defaultBranch {
                     Check(label: "You are on \(d.branch). Put this on a new branch", on: s.fresh) { s.fresh = $0 }
@@ -265,10 +274,8 @@ struct ChangesView: View {
         let n = s.data?.unpushed ?? 0, branch = s.data?.branch ?? ""
         return VStack(alignment: .leading, spacing: 12) {
             Heading("Push")
-            if n > 0 {
-                Button("Push \(plural(n, "commit"))") { Task { await s.push(store.api) } }.buttonStyle(.pixel).disabled(s.pushing || s.opening)
-                Hint(branch == s.data?.defaultBranch ? "This goes straight to \(branch) on the remote." : "This sends \(branch) to the remote, without a pull request.")
-            }
+            Button("Push \(plural(n, "commit"))") { Task { await s.push(store.api) } }.buttonStyle(.pixel(s.data?.files.isEmpty == true ? .go : .plain)).disabled(s.pushing || s.opening)
+            Hint(branch == s.data?.defaultBranch ? "This goes straight to \(branch) on the remote." : "This sends \(branch) to the remote, without a pull request.")
             Outcome(s.pushNote.text, bad: s.pushNote.bad)
         }
     }

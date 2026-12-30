@@ -199,7 +199,7 @@ Seats: `x` runs from the table's left edge to the visible `meet` box; the first 
 - **MCP outfits, again.** An agent that uses an MCP server keeps its own clothes. The engine adds an employee `<agent id>/mcp` in the hard hat, named after the server, for as long as the turn lasts (`withHats` in `server/place.js`). It takes no messages; its chat is its manager's.
 - **One copy, two agents.** `agent.shares`: ids of the other managers at work in the same copy of a repository (`sharing`). The pop-up names them. A new agent gets `SHARED` when somebody is there already (`server/delegation.js`).
 - **Pet cat.** It sits beside the developer in the developer room, from `web/cat.json`. Setting `cat`: `ginger` (the start), `calico` or `grey`. With less motion it sits still.
-- **Developer room, more pages.** `server/devroom.js` holds them; every call names a place with `agent` or `folder`.
+- **Developer room, more pages.** Five tabs (`DevRoom.groups`): Code, Pull requests, Run, Terminal, More; a tab with more than one page shows them under it. `server/devroom.js` holds them; every call names a place with `agent` or `folder`.
   - `GET /api/dev/ports|files|file|sides|prs|pr|ci|log|tests|cluster|choices|podlog`, `POST /api/dev/stopport|save|review|reply|ask|test|stoptest|fill`.
   - Only `ask` and `fill` start a model, both on the user's click, with an agent of role "Helper" that may only read (`ask` can also go to an agent that is here).
   - `settings.projects: { <folder>: { test, jenkins, cluster } }`, merged per project, an empty value takes it away. `settings.errand`: the model for small jobs, null: `state.cheapest`.

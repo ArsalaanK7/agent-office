@@ -43,7 +43,7 @@ export async function reach(root) {
   const remote = (await git.look(root, ['remote', 'get-url', 'origin']).catch(() => '')).trim();
   if (!remote) return 'This repository has no remote called origin. Add one with git remote add, then try again.';
   if (!which('gh')) return NO_GH;
-  return /(^|@|\/\/)[^/:]*github[^/:]*[:/]/i.test(remote) ? '' : 'The origin remote is not on GitHub, so open the pull request on your host’s website.';
+  return /(^|@|\/\/)[^/:]*github[^/:]*[:/]/i.test(remote) ? '' : 'The origin remote is not on GitHub, and this only works with GitHub.';
 }
 
 // The pull request of each agent's branch, asked of GitHub every two minutes: open (and whether changes are asked for) or

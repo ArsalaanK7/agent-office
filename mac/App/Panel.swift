@@ -19,13 +19,12 @@ struct Panel: View {
 struct Tabs: View {
     @Environment(Store.self) var store
     let tabs: [(id: String, label: String)], value: String
-    var air: CGFloat = 6, parts: Set<String> = [] // parts: a line stands before each of these
     let pick: (String) -> Void
     var body: some View {
         let t = store.theme!
         HStack(spacing: 0) {
             ForEach(tabs, id: \.id) { x in
-                Button { pick(x.id) } label: { Text(x.label).font(t.head(13)).lineLimit(1).fixedSize().padding(.horizontal, air).frame(maxWidth: .infinity, minHeight: 46).background(Color(x.id == value ? t.panel : t.bg)).overlay(alignment: .bottom) { if x.id == value { Color(t.accent).frame(height: 4) } }.overlay(alignment: .leading) { if parts.contains(x.id) { Color(t.muted).frame(width: 2, height: 20) } }.contentShape(Rectangle()) }
+                Button { pick(x.id) } label: { Text(x.label).font(t.head(13)).lineLimit(1).fixedSize().padding(.horizontal, 6).frame(maxWidth: .infinity, minHeight: 46).background(Color(x.id == value ? t.panel : t.bg)).overlay(alignment: .bottom) { if x.id == value { Color(t.accent).frame(height: 4) } }.contentShape(Rectangle()) }
                     .buttonStyle(.plain).accessibilityAddTraits(x.id == value ? .isSelected : [])
             }
         }.background(Color(t.bg)).accessibilityElement(children: .contain).accessibilityAddTraits(.isTabBar)
