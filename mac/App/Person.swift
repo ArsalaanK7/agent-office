@@ -12,8 +12,8 @@ import SwiftUI
     static let art: Art? = (try? Data(contentsOf: Bundle.main.resourceURL!.appendingPathComponent("web/developer.json"))).flatMap { try? JSONDecoder().decode(Art.self, from: $0) }
     private static var kept: [String: [CGImage]] = [:]
 
-    // `second` is used by the pattern, or by a detail the art draws in it.
-    static func usesSecond(_ layer: String, _ c: Developer.Cloth) -> Bool { c.pattern != "plain" || art?.sets["pixel"]?.parts[layer]?[c.kind]?.contains { $0.contains("d") } == true }
+    // `second` is used by a detail the art draws in it.
+    static func usesSecond(_ layer: String, _ c: Developer.Cloth) -> Bool { art?.sets["pixel"]?.parts[layer]?[c.kind]?.contains { $0.contains("d") } == true }
 
     private static func style(_ theme: String) -> (Art, Art.Style, Art.Drawings)? {
         guard let art, let t = art.themes[theme] ?? art.themes["original"], let s = art.sets[t.set] else { return nil }
@@ -89,9 +89,9 @@ import SwiftUI
     private static func layers(_ art: Art, _ s: Art.Drawings, _ d: Developer, _ theme: String, _ down: Int) -> [(layer: String, part: [String], down: Int)] {
         art.order.compactMap { layer in
             guard ["stand", "figure"].contains(layer) == (art.figures[d.who] != nil) else { return nil }
-            let cloth = layer == "top" ? d.top : layer == "bottom" ? d.bottom : nil, pattern = cloth?.pattern ?? "plain"
+            let cloth = layer == "top" ? d.top : layer == "bottom" ? d.bottom : nil
             let kind = switch layer { case "stand", "figure": d.who; case "hair", "hairBack": d.hair.kind; case "beard": d.beard; case "glasses": d.glasses.kind; case "gear", "boots": theme; default: cloth?.kind ?? "all" }
-            guard let kinds = s.parts[layer], let part = kinds["\(kind) \(pattern)"] ?? kinds[kind] else { return nil }
+            guard let kinds = s.parts[layer], let part = kinds[kind] else { return nil }
             return (layer, part, art.still.contains(layer) ? 0 : down)
         }
     }
@@ -147,13 +147,13 @@ private func look(_ hair: String, _ hairColor: String, _ beard: String, _ glasse
 }
 // "Surprise me" picks one of these, each put together by hand.
 private let SURPRISES = [
-    look("curls", "#1b1626", "goatee", "round", .init(kind: "sweater", color: "#e0a43a", second: "#2e2b38", pattern: "stripes"), .init(kind: "slacks", color: "#2e2b38", second: "#f6f2e4", pattern: "plain"), "#a8463c", "#8d5524"),
-    look("bob", "#c1622d", "none", "browline", .init(kind: "shirt", color: "#f6f2e4", second: "#3d5a8c", pattern: "stripes"), .init(kind: "skirt", color: "#3d5a8c", second: "#f6f2e4", pattern: "plain"), "#2e2b38", "#f0c2a0"),
-    look("crop", "#5a3822", "full", "square", .init(kind: "shirt", color: "#a8463c", second: "#2e2b38", pattern: "checks"), .init(kind: "jeans", color: "#3d5a8c", second: "#e0a43a", pattern: "plain"), "#5a3822", "#e0ac69"),
-    look("long", "#d9b56a", "none", "none", .init(kind: "sweater", color: "#7a4b7d", second: "#f6f2e4", pattern: "dots"), .init(kind: "jeans", color: "#2e2b38", second: "#9a96a0", pattern: "plain"), "#f6f2e4", "#f7d7c4"),
-    look("bun", "#1b1626", "none", "round", .init(kind: "hoodie", color: "#a8463c", second: "#f6f2e4", pattern: "plain"), .init(kind: "skirt", color: "#2e2b38", second: "#a8463c", pattern: "checks"), "#f6f2e4", "#c68642"),
-    look("buzz", "#2b1b14", "full", "none", .init(kind: "hoodie", color: "#6b7a3a", second: "#f6f2e4", pattern: "plain"), .init(kind: "slacks", color: "#5a3822", second: "#f6f2e4", pattern: "plain"), "#2e2b38", "#4a2c17"),
-    look("waves", "#8a4b2a", "goatee", "browline", .init(kind: "sweater", color: "#2f7d73", second: "#f6f2e4", pattern: "plain"), .init(kind: "slacks", color: "#2e2b38", second: "#9a96a0", pattern: "stripes"), "#f6f2e4", "#a86f3d"),
+    look("curls", "#1b1626", "goatee", "round", .init(kind: "sweater", color: "#e0a43a", second: "#2e2b38"), .init(kind: "slacks", color: "#2e2b38", second: "#f6f2e4"), "#a8463c", "#8d5524"),
+    look("bob", "#c1622d", "none", "browline", .init(kind: "shirt", color: "#f6f2e4", second: "#3d5a8c"), .init(kind: "skirt", color: "#3d5a8c", second: "#f6f2e4"), "#2e2b38", "#f0c2a0"),
+    look("crop", "#5a3822", "full", "square", .init(kind: "shirt", color: "#a8463c", second: "#2e2b38"), .init(kind: "jeans", color: "#3d5a8c", second: "#e0a43a"), "#5a3822", "#e0ac69"),
+    look("long", "#d9b56a", "none", "none", .init(kind: "sweater", color: "#7a4b7d", second: "#f6f2e4"), .init(kind: "jeans", color: "#2e2b38", second: "#9a96a0"), "#f6f2e4", "#f7d7c4"),
+    look("bun", "#1b1626", "none", "round", .init(kind: "hoodie", color: "#a8463c", second: "#f6f2e4"), .init(kind: "skirt", color: "#2e2b38", second: "#a8463c"), "#f6f2e4", "#c68642"),
+    look("buzz", "#2b1b14", "full", "none", .init(kind: "hoodie", color: "#6b7a3a", second: "#f6f2e4"), .init(kind: "slacks", color: "#5a3822", second: "#f6f2e4"), "#2e2b38", "#4a2c17"),
+    look("waves", "#8a4b2a", "goatee", "browline", .init(kind: "sweater", color: "#2f7d73", second: "#f6f2e4"), .init(kind: "slacks", color: "#2e2b38", second: "#9a96a0"), "#f6f2e4", "#a86f3d"),
 ]
 
 struct DeveloperEditor: View {
@@ -222,7 +222,6 @@ struct DeveloperEditor: View {
     private func cloth(_ title: String, _ layer: String, _ c: Developer.Cloth, _ path: WritableKeyPath<Developer, Developer.Cloth>, _ kinds: [(String, String)]) -> some View {
         group(title) {
             pick(title, kinds, c.kind) { k in set { $0[keyPath: path].kind = k } }
-            pick("\(title) pattern", [("plain", "Plain"), ("stripes", "Stripes"), ("checks", "Checks"), ("dots", "Dots")], c.pattern) { p in set { $0[keyPath: path].pattern = p } }
             colours("\(title) colour", CLOTHES, c.color) { v in set { $0[keyPath: path].color = v } }
             if Person.usesSecond(layer, c) {
                 Hint("Second colour")

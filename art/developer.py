@@ -9,7 +9,7 @@ from px import Img, hx, hexs, mix
 from lineart import BG, F, INK, LineArt, Pen
 import handheld, library, lineart, neon, original, retro, space
 MAKERS=[m.THEME for m in(original,retro,handheld,space,library,neon,lineart)]
-HAIRS=['waves','curls','crop','buzz','bob','long','bun','none']; PATTERNS=['plain','stripes','checks','dots']
+HAIRS=['waves','curls','crop','buzz','bob','long','bun','none']
 ORDER=['stand','figure','hairBack','bottom','shoes','boots','top','gear','head','beard','hair','glasses']
 FIGURES=dict(duck=['#ffd23f','#f28c28'],robot=['#9fb0c3','#5fe3ff']) # a and d of those who are not a person
 CUT=dict(curls='curly',crop='short',none='bald')
@@ -56,29 +56,23 @@ def line():
                 if kind=='browline': g.go(q-6,-3,q+6,-3,c=A,w=3)
             g.go(-2,2,2,2,c=A,w=1 if kind!='browline' else 2)
         return draw
-    def pattern(g,kind,spots):
-        for x,y,w in spots:
-            if kind=='stripes': g.go(x,y+3,x+w,y+3,c=D,w=3)
-            else: [g.rect(x+i*6,y,6,6,D) if kind=='checks' and (i+y//6)%2 else kind=='dots' and (i+y//6)%2 and g.rect(x+i*6+2,y+2,2,2,D) for i in range(w//6)]
-    def top(kind,pat):
+    def top(kind):
         def draw(g):
             [g.disc(q,45,4.5,G) for q in(-23,23)]
             if kind=='hoodie': g.path([(-17,10),(-21,22),(-12,30),(12,30),(21,22),(17,10)],A,soft=True)
             else: g.path([(-7,16),(-7,25),(7,25),(7,16)],G)
             g.path([(-8,23),(-22,26),(-28,34),(-28,43),(-18,43),(-18,48),(18,48),(18,43),(28,43),(28,34),(22,26),(8,23),*([] if kind=='hoodie' else [(0,31 if kind=='shirt' else 27)])],A)
-            pattern(g,pat,((-18,27,36),(-24,33,48),(-18,39,36)))
             [g.go(q,34,q,43,c=B) for q in(-18,18)]
             if kind=='hoodie': g.path([(-17,18),(-13,28),(0,33),(13,28),(17,18)],None,B,False,True); [g.go(q,30,q,37,c=D,w=2) for q in(-6,6)]; g.go(-10,48,-7,41,7,41,10,48,c=B)
             if kind=='shirt': [g.path([(q*8,21),(0,31),(q*7,35),(q*13,25)],A,B) for q in(-1,1)]; g.go(0,31,0,48,c=B); [g.rect(3,y,2,2,D) for y in(37,43)]; [g.rect(q,39,9,3,D) for q in(-28,19)]
             if kind=='sweater': g.go(-9,23,0,30,9,23,c=B,w=2,soft=True); g.go(-18,43,18,43,c=B); [g.go(q,43,q,48,c=B) for q in range(-12,18,6)]; [g.go(q,39,q+10,39,c=B) for q in(-28,18)]
         return draw
-    def bottom(kind,pat):
+    def bottom(kind):
         def draw(g):
             if kind=='skirt':
-                [g.path([(q,55),(q+7,55),(q+7,68),(q,68)],G) for q in(-11,4)]; g.path([(-15,46),(15,46),(22,59),(-22,59)],A); pattern(g,pat,((-15,48,30),(-18,54,36))); [g.go(q,50,q*1.6,59,c=B) for q in(-8,0,8)]; return
+                [g.path([(q,55),(q+7,55),(q+7,68),(q,68)],G) for q in(-11,4)]; g.path([(-15,46),(15,46),(22,59),(-22,59)],A); [g.go(q,50,q*1.6,59,c=B) for q in(-8,0,8)]; return
             a,b=(16,1) if kind=='jeans' else (13,3)
             for q in(-1,1): g.path([(q*a,46),(q*b,46),(q*b,67),(q*a,67)],A)
-            for q in(-a,b): pattern(g,pat,((q+(a-b-12)//2,48,12),(q+(a-b-12)//2,54,12),(q+(a-b-12)//2,60,12)))
             if kind=='jeans': [g.go(q*a,62,q*b,62,c=B,w=2) for q in(-1,1)]; g.rect(-1,50,2,2,D)
             else: [g.go(q*8,52,q*8,66,c=B) for q in(-1,1)]; g.go(-a,50,a,50,c=D,w=2)
         return draw
@@ -91,7 +85,7 @@ def line():
         g.box(-5,16,10,6,INK,A)
         for q in(-1,1): g.path([(q*17,25),(q*27,28),(q*27,42),(q*20,42),(q*17,36)],A); g.box(-28 if q<0 else 18,42,10,8,INK,D,2)
         g.box(-18,21,36,31,INK,A,3); g.box(-10,27,20,12,INK,D); g.go(-7,33,-3,33,0,30,3,36,6,33,c=K); [g.rect(q,44,4,3,B) for q in(-9,-2,5)]
-    dress=lambda f,kinds: {k+(p!='plain')*f' {p}':tape(f(k,p)) for k in kinds for p in PATTERNS}
+    dress=lambda f,kinds: {k:tape(f(k)) for k in kinds}
     return dict(stand=dict(duck=tape(duck),robot=tape(treads)),figure=dict(duck=tape(duckHead),robot=tape(robot)),hairBack={k:t for k in HAIRS if (t:=hair(k,0))},bottom=dress(bottom,('jeans','slacks','skirt')),shoes=dict(all=tape(shoes)),top=dress(top,('hoodie','shirt','sweater')),head=dict(all=tape(head)),
         beard={k:tape(beard(k)) for k in('goatee','full')},hair={k:t for k in HAIRS if (t:=hair(k,1))},glasses={k:tape(rims(k)) for k in('round','square','browline')})
 
@@ -143,7 +137,7 @@ def compose(data,theme,ch,frame=0):
     kinds=dict(stand=ch['who'],figure=ch['who'],hairBack=ch['hair']['kind'],hair=ch['hair']['kind'],beard=ch['beard'],glasses=ch['glasses']['kind'],top=ch['top']['kind'],bottom=ch['bottom']['kind'],gear=theme,boots=theme)
     for l in data['order']:
         if (l in('stand','figure'))==(ch['who']=='person'): continue
-        kind=kinds.get(l,'all'); parts=s['parts'].get(l,{}); part=parts.get(f"{kind} {ch[l]['pattern']}" if l in('top','bottom') else kind) or parts.get(kind); down=0 if l in data['still'] else t['shift'][frame]
+        kind=kinds.get(l,'all'); parts=s['parts'].get(l,{}); part=parts.get(kind); down=0 if l in data['still'] else t['shift'][frame]
         if not part: continue
         m=colours(t,ch,l)
         if line: play(g,part,{c:hexs(m[k]) for c,k in LINES.items() if k in m},down); continue
@@ -152,14 +146,14 @@ def compose(data,theme,ch,frame=0):
 
 # ---- the preview: people of every theme with the developer beside them, all skins, and clothes
 SKINS=['#f7d7c4','#f0c2a0','#e0ac69','#c68642','#a86f3d','#8d5524','#6b3f1f','#4a2c17']
-USUAL=dict(who='person',skin='#c68642',hair=dict(kind='waves',color='#2b1b14'),beard='none',glasses=dict(kind='none',color='#1b1626'),top=dict(kind='hoodie',color='#2f7d73',second='#f6f2e4',pattern='plain'),bottom=dict(kind='jeans',color='#3d5a8c',second='#e0a43a',pattern='plain'),shoes='#f6f2e4')
+USUAL=dict(who='person',skin='#c68642',hair=dict(kind='waves',color='#2b1b14'),beard='none',glasses=dict(kind='none',color='#1b1626'),top=dict(kind='hoodie',color='#2f7d73',second='#f6f2e4'),bottom=dict(kind='jeans',color='#3d5a8c',second='#e0a43a'),shoes='#f6f2e4')
 def look(**kw): return {k:{**v,**(kw.get(k,{}) if isinstance(kw.get(k,{}),dict) else {'kind':kw[k]})} if isinstance(v,dict) else kw.get(k,v) for k,v in USUAL.items()}
 def looks():
-    hair=('#2b1b14','#1b1626','#c1622d','#5a3822','#d9b56a','#2b1b14','#8a4b2a','#1b1626'); cloth=lambda k,c,p='plain',d='#f6f2e4': dict(kind=k,color=c,second=d,pattern=p)
+    hair=('#2b1b14','#1b1626','#c1622d','#5a3822','#d9b56a','#2b1b14','#8a4b2a','#1b1626'); cloth=lambda k,c,d='#f6f2e4': dict(kind=k,color=c,second=d)
     yield [look(hair=dict(kind=k,color=c),skin=SKINS[i]) for k,c,i in zip(HAIRS,hair,(3,5,0,1,0,3,2,4))]
     yield [look(skin=k,hair=dict(kind='crop',color='#1b1626'),bottom='skirt') for k in SKINS]+[look(skin=k,hair=dict(kind='buzz',color='#1b1626' if i%2 else '#5a3822'),beard=('none','full','goatee')[i%3],glasses=('round','square','browline')[i%3]) for i,k in enumerate(SKINS)]
     yield [look(who=k) for k in FIGURES]
-    yield [look(hair='crop',top=cloth(t,c,p),bottom=cloth(b,'#3d5a8c',q,'#e0a43a')) for t,c in(('hoodie','#a8463c'),('shirt','#e0a43a'),('sweater','#7a4b7d')) for b,p,q in(('jeans','plain','plain'),('slacks','stripes','plain'),('skirt','checks','dots'),('jeans','dots','stripes'))]+[look(hair='crop',top=cloth(t,c,d='#3d5a8c'),bottom=cloth(b,c),shoes=c) for t,b,c in(('hoodie','slacks','#2e2b38'),('shirt','skirt','#2e2b38'),('shirt','slacks','#f6f2e4'),('sweater','jeans','#f6f2e4'))]
+    yield [look(hair='crop',top=cloth(t,c),bottom=cloth(b,'#3d5a8c','#e0a43a')) for t,c in(('hoodie','#a8463c'),('shirt','#e0a43a'),('sweater','#7a4b7d')) for b in('jeans','slacks','skirt')]+[look(hair='crop',top=cloth(t,c,d='#3d5a8c'),bottom=cloth(b,c),shoes=c) for t,b,c in(('hoodie','slacks','#2e2b38'),('shirt','skirt','#2e2b38'),('shirt','slacks','#f6f2e4'),('sweater','jeans','#f6f2e4'))]
 def grown(g,k): r=Img(g.w*k,g.h*k); r.b=[[c for c in q for _ in range(k)] for q in g.b for _ in range(k)]; return r
 def sheet(data,path):
     """Every theme in the pixels of its own developer, 450 by 165 art units of it."""

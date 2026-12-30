@@ -44,7 +44,7 @@ export function person(art, theme, look, frame = 0) {
   for (const layer of art.order) {
     if ((layer === 'stand' || layer === 'figure') !== !!figure) continue;
     const kind = { stand: look.who, figure: look.who, hairBack: look.hair.kind, hair: look.hair.kind, beard: look.beard, glasses: look.glasses.kind, top: look.top.kind, bottom: look.bottom.kind, gear: id, boots: id }[layer] ?? 'all';
-    const part = parts[layer]?.[`${kind} ${look[layer]?.pattern}`] ?? parts[layer]?.[kind], down = art.still.includes(layer) ? 0 : t.shift[frame];
+    const part = parts[layer]?.[kind], down = art.still.includes(layer) ? 0 : t.shift[frame];
     if (!part) continue;
     const m = colours(t, look, layer, figure);
     if (!data) { svg += `<g transform="translate(.5 ${down + 0.5})">${part[0].replace(/\{(.)\}/g, (_, c) => hex(m[c]))}</g>`; continue; }

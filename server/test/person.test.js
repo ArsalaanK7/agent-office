@@ -45,11 +45,11 @@ test('every theme draws the developer, at the size the room keeps and in step wi
 });
 
 test('every choice of a part looks like no other, in every theme', () => {
-  const cloth = (part, kinds) => kinds.map(kind => with_({ [part]: { ...usual[part], kind } })), patterns = part => ['plain', 'stripes', 'checks', 'dots'].map(pattern => with_({ [part]: { ...usual[part], pattern } }));
+  const cloth = (part, kinds) => kinds.map(kind => with_({ [part]: { ...usual[part], kind } }));
   const choices = {
     who: ['person', 'duck', 'robot'].map(who => with_({ who })),
     hair: ['waves', 'curls', 'crop', 'buzz', 'bob', 'long', 'bun', 'none'].map(kind => with_({ hair: { ...usual.hair, kind } })), beard: ['none', 'goatee', 'full'].map(beard => with_({ beard })),
-    glasses: ['none', 'round', 'square', 'browline'].map(kind => with_({ glasses: { ...usual.glasses, kind } })), top: cloth('top', ['hoodie', 'shirt', 'sweater']), bottom: cloth('bottom', ['jeans', 'slacks', 'skirt']), 'top pattern': patterns('top'), 'bottom pattern': patterns('bottom'),
+    glasses: ['none', 'round', 'square', 'browline'].map(kind => with_({ glasses: { ...usual.glasses, kind } })), top: cloth('top', ['hoodie', 'shirt', 'sweater']), bottom: cloth('bottom', ['jeans', 'slacks', 'skirt']),
   };
   for (const id of themes) for (const [name, looks] of Object.entries(choices)) assert.equal(new Set(looks.map(l => drawn(id, l))).size, looks.length, `${id}: ${name}`);
 });

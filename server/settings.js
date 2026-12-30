@@ -10,7 +10,7 @@ const EMPTY = { provider: '', folder: '', theme: '', world: '', time: 'auto', op
   breakMinutes: 15, restMinutes: 60, permission: {}, delegate: { local: false, cheaper: true, elsewhere: false }, characters: {}, review: { skill: '', rounds: 1 }, modelsOff: [],
   groupBy: 'provider', splitRooms: true, told: null, handoff: null, reviewer: null, reviewAgain: null, compactWindow: 0, projects: {}, errand: null, awake: 'off', alerts: 'all', macAlerts: false, cat: 'ginger', developerShown: true, usage: {},
   developer: { who: 'person', skin: '#c68642', hair: { kind: 'waves', color: '#2b1b14' }, beard: 'none', glasses: { kind: 'none', color: '#1b1626' },
-    top: { kind: 'hoodie', color: '#2f7d73', second: '#f6f2e4', pattern: 'plain' }, bottom: { kind: 'jeans', color: '#3d5a8c', second: '#e0a43a', pattern: 'plain' }, shoes: '#f6f2e4' } }; // told, handoff, reviewer, reviewAgain: null means our own words. errand: the model for small jobs, null: the cheapest
+    top: { kind: 'hoodie', color: '#2f7d73', second: '#f6f2e4' }, bottom: { kind: 'jeans', color: '#3d5a8c', second: '#e0a43a' }, shoes: '#f6f2e4' } }; // told, handoff, reviewer, reviewAgain: null means our own words. errand: the model for small jobs, null: the cheapest
 // Auto-compact windows a new agent can be given, in tokens. 0: the tool decides.
 export const WINDOWS = [0, 200_000, 400_000, 600_000, 800_000, 1_000_000];
 const TIMES = ['auto', 'dawn', 'morning', 'afternoon', 'dusk', 'evening', 'night', 'latenight'];
@@ -21,7 +21,7 @@ const every = (v, ok) => isMap(v) && Object.entries(v).every(([k, x]) => ok(k, x
 // The person in the developer room: what each part of the look may be.
 const colour = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
 const oneOf = (...list) => v => list.includes(v);
-const clothes = (...kinds) => ({ kind: oneOf(...kinds), color: colour, second: colour, pattern: oneOf('plain', 'stripes', 'checks', 'dots') });
+const clothes = (...kinds) => ({ kind: oneOf(...kinds), color: colour, second: colour });
 const LOOK = { who: oneOf('person', 'duck', 'robot'), skin: colour, hair: { kind: oneOf('waves', 'curls', 'crop', 'buzz', 'bob', 'long', 'bun', 'none'), color: colour }, beard: oneOf('none', 'goatee', 'full'),
   glasses: { kind: oneOf('none', 'round', 'square', 'browline'), color: colour }, top: clothes('hoodie', 'shirt', 'sweater'), bottom: clothes('jeans', 'slacks', 'skirt'), shoes: colour };
 const fitsPart = (k, v) => Object.hasOwn(LOOK, k) && (typeof LOOK[k] === 'function' ? LOOK[k](v) : every(v, (f, x) => Object.hasOwn(LOOK[k], f) && LOOK[k][f](x)));
