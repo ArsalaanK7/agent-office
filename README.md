@@ -116,7 +116,7 @@ Scheduled tasks are listed above the form, with **Start now**, **Edit** and **Re
 
 ## Keep this Mac awake
 
-Developer room > Tools can keep this Mac from going to sleep by itself while an agent works, and for a minute after:
+The cup button in the top bar, or Developer room > Tools, can keep this Mac from going to sleep by itself while an agent works, and for a minute after:
 
 - **With macOS** uses the Mac's own `caffeinate`. Closing the lid still puts a MacBook to sleep.
 - **With Amphetamine** starts a session in the Amphetamine app (App Store) when none is on, and ends that one only. If you replace it by hand with one just like it, it cannot tell the two apart. macOS asks once if Agent Office may control Amphetamine. Until you allow it, macOS itself keeps the Mac awake. A closed lid is allowed only if you set that up in Amphetamine.
