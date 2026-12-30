@@ -128,7 +128,7 @@ export function plate(node, t, font, provider, level, [ax, ay, aw, ah]) {
   if (wide(word) > aw) word = word.slice(0, 3);
   node.hidden = !word || wide(word) > aw;
   if (node.hidden) return null;
-  const f = t.fine ?? 1, w = wide(word), h = Math.min(ah, 9), main = (t.provider[provider] ?? t.provider.other).main, key = [t.id, provider, word, h].join();
+  const f = t.fine ?? 1, w = wide(word), m = Math.min(ah, 9), h = m % 2 ? m : m - 1, main = (t.provider[provider] ?? t.provider.other).main, key = [t.id, provider, word, h].join();
   if (node.dataset.shown !== key) {
     node.dataset.shown = key;
     node.width = w * f; node.height = h * f;
