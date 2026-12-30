@@ -73,15 +73,13 @@ private struct FrontDesk: View {
                     WriteBox(label: "Task", placeholder: "Describe the task. The more it knows, the better it works.", text: $task, lines: 8...18, folder: folderPath, focused: $focus, send: send)
                     ModelPicker(route: form.route) { form.route = $0.route }.field("Model")
                     if !note.isEmpty { VStack(alignment: .leading, spacing: 8) { Outcome(note, bad: true); Button("Open Settings") { store.sheet = .settings("providers") }.buttonStyle(.pixel) } }
-                    if !efforts.isEmpty || folderPath != nil {
-                        HStack(alignment: .bottom, spacing: 24) {
-                            if !efforts.isEmpty { Drop(label: "Effort", options: [("", "Let the tool decide")] + efforts.map { ($0, $0) }, value: form.effort) { form.effort = $0 }.field("Effort") }
-                            if folderPath != nil { Check(label: "Use a worktree", on: form.worktree) { form.worktree = $0 }.frame(maxWidth: .infinity, alignment: .leading) }
-                        }
+                    HStack(alignment: .bottom, spacing: 24) {
+                        Drop(label: "Effort", options: [("", form.route == nil ? "Pick a model" : "Tool decides")] + efforts.map { ($0, $0) }, value: form.effort) { form.effort = $0 }.disabled(efforts.isEmpty).opacity(efforts.isEmpty ? 0.6 : 1).help(form.route != nil && efforts.isEmpty ? "This model has no effort setting here." : "").field("Effort")
+                        if folderPath != nil { Check(label: "Use a worktree", on: form.worktree) { form.worktree = $0 }.frame(maxWidth: .infinity, alignment: .leading) }
                     }
                     FolderPicker(value: form.folder) { form.folder = $0; status = ("", false) }.field("Folder")
                     startField.field("Start")
-                    DisclosureGroup("More", isExpanded: $more) {
+                    Fold("More", open: $more) {
                         VStack(alignment: .leading, spacing: 16) {
                             if !windows.isEmpty {
                                 let usual = store.settings.compactWindow
@@ -293,7 +291,7 @@ private struct AgentsPage: View {
                         }
                     }
                     if !picking && find.isEmpty && byProvider.isEmpty && byHarness.isEmpty { section("Left the office", t.muted) { LeftLately() } }
-                    if !picking { DisclosureGroup("What the icons mean", isExpanded: $legend) {
+                    if !picking { Fold("What the icons mean", open: $legend) {
                         VStack(alignment: .leading, spacing: 6) {
                             ForEach(Self.LEGEND, id: \.self) { status in
                                 HStack(spacing: 10) {
@@ -355,9 +353,10 @@ private struct Row: View {
                 if let picked { Image(systemName: picked ? "checkmark.square.fill" : "square").font(.system(size: 20)).foregroundStyle(Color(picked ? t.accent : t.ink)) }
                 SpriteView(who: store.who(a, kind: resting ? "rest" : nil, status: resting ? "idle" : nil), height: 44).frame(width: 48)
                 VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 8) { if store.isUnread(a) { Image(systemName: "envelope.fill").font(.system(size: 13)).foregroundStyle(Color(t.accent)).accessibilityLabel("New reply") }; Text(a.title).lineLimit(1); if !a.pinned.isEmpty { Image(systemName: "pin.fill").font(.system(size: 13)).foregroundStyle(Color(t.muted)).accessibilityLabel("Pinned") } }
+                    HStack(spacing: 8) { if store.isUnread(a) { Image(systemName: "envelope.fill").font(.system(size: 13)).foregroundStyle(Color(t.accent)).accessibilityLabel("New reply") }; Text(a.title).lineLimit(1); if !a.pinned.isEmpty || !a.pr.isEmpty { Image(systemName: "pin.fill").font(.system(size: 13)).foregroundStyle(Color(t.muted)).accessibilityLabel("Pinned") } }
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Text(a.statusText).font(reading(14)).padding(.horizontal, a.waits ? 6 : 0).foregroundStyle(Color(a.waits ? t.accentInk : t.ink)).background(Color(a.waits ? t.accent : .clear)).fixedSize()
+                        if a.pr == "changes" { Text("Changes requested").font(reading(14)).padding(.horizontal, 6).foregroundStyle(Color(t.accentInk)).background(Color(t.accent)).fixedSize() }
                         if !pinned { Text(says).font(reading(14)).foregroundStyle(Color(t.muted)).lineLimit(1) }
                     }
                     if pinned && !says.isEmpty { Text(says).font(reading(14)).foregroundStyle(Color(t.muted)).lineLimit(2).multilineTextAlignment(.leading) }

@@ -46,27 +46,50 @@ export async function reach(root) {
   return /(^|@|\/\/)[^/:]*github[^/:]*[:/]/i.test(remote) ? '' : 'The origin remote is not on GitHub, so open the pull request on your host’s website.';
 }
 
-// When the pull request of an agent's branch was merged, asked of GitHub every two minutes. A branch is remembered after the agent left it.
+// The pull request of each agent's branch, asked of GitHub every two minutes: open (and whether changes are asked for) or
+// when it was merged. A branch is remembered after the agent left it, and an open pull request also after a restart (`store`).
 // shortcut: only branches an agent was seen on; a pull request it only named by number is not watched.
-export function watchMerges(changed) {
-  const branches = new Map(), seen = new Map(), key = on => `${on.root}\0${on.branch}`;
+export function watchPulls(changed, store = { read: () => ({}), write: () => {} }) {
+  const branches = new Map(), seen = new Map(), met = new Set(), key = on => `${on.root}\0${on.branch}`;
+  for (const [id, { root, branch, open, changes }] of Object.entries(store.read())) {
+    met.add(id);
+    branches.set(id, { root, branch });
+    seen.set(key({ root, branch }), { at: 0, merged: 0, open, changes });
+  }
+  const save = () => store.write(Object.fromEntries([...branches].flatMap(([id, on]) => {
+    const k = seen.get(key(on));
+    return k?.open ? [[id, { ...on, open: true, changes: k.changes }]] : [];
+  })));
   const ask = async ({ root, branch }, k) => {
     if (await reach(root)) return;
-    const merged = Date.parse(JSON.parse(await gh(root, ['pr', 'view', branch, '--json', 'mergedAt'])).mergedAt) || 0;
-    if (merged !== k.merged) { k.merged = merged; changed(); }
+    const p = JSON.parse(await gh(root, ['pr', 'view', branch, '--json', 'state,mergedAt,reviewDecision,latestReviews']));
+    // reviewDecision is empty where the repository asks for no review: then the reviews themselves say.
+    const open = p.state === 'OPEN', got = { merged: Date.parse(p.mergedAt) || 0, open,
+      changes: open && (p.reviewDecision ? p.reviewDecision === 'CHANGES_REQUESTED' : !!p.latestReviews?.some(r => r.state === 'CHANGES_REQUESTED')) };
+    if (Object.keys(got).every(x => k[x] === got[x])) return;
+    Object.assign(k, got);
+    save();
+    changed();
   };
+  const of = id => (branches.has(id) && seen.get(key(branches.get(id)))) || null;
   return {
-    see(id, root, branch) {
-      if (branch && !['main', 'master', '(detached)'].includes(branch)) branches.set(id, { root, branch });
+    // An agent takes a branch when first seen and while at work, so that a later switch of the same copy does not hand it to everyone resting there.
+    see(id, root, branch, working) {
+      if (branch && (working || !met.has(id))) {
+        met.add(id);
+        if (!['main', 'master', '(detached)'].includes(branch)) branches.set(id, { root, branch });
+      }
       const on = branches.get(id);
       if (!on) return;
-      const k = seen.get(key(on)) || { at: 0, merged: 0 };
+      const k = seen.get(key(on)) || { at: 0, merged: 0, open: false, changes: false };
       seen.set(key(on), k);
       if (Date.now() - k.at < 120_000) return;
       k.at = Date.now();
       ask(on, k).catch(() => {}); // no pull request, or GitHub is out of reach
     },
-    of: id => (branches.has(id) && seen.get(key(branches.get(id)))?.merged) || 0,
+    merged: id => of(id)?.merged || 0,
+    state: id => (of(id)?.open ? (of(id).changes ? 'changes' : 'open') : ''),
+    open: () => [...branches.keys()].filter(id => of(id)?.open),
   };
 }
 

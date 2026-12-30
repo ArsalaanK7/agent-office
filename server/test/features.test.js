@@ -51,6 +51,7 @@ test('who sits where: every rule', () => {
     ['sent to the break room by the user', [a('m', 'done', 1)], { sent: { m: now - MINUTE } }, { m: 'break' }],
     ['pinned never goes to the break room or leaves', [a('m', 'done', 999), a('n', 'error', 999)], { pinned: { m: 'desk', n: 'desk' }, sent: { m: now } }, { m: 'desk', n: 'desk' }],
     ['pinned to the break room goes at once and never leaves', [a('m', 'done', 0), a('n', 'idle', 999), a('w')], { pinned: { m: 'break', n: 'break', w: 'break' } }, { m: 'break', n: 'break', w: 'desk' }],
+    ['an open pull request keeps a finished manager at its desk', [{ ...a('m', 'done', 999), pr: 'open' }, { ...a('n', 'error', 999), pr: 'changes' }], { sent: { m: now } }, { m: 'desk', n: 'desk' }],
     ['just unpinned stays where it was', [a('m', 'done', 999), a('n', 'done', 999)], { held: { m: 'desk', n: 'break' } }, { m: 'desk', n: 'break' }],
     ['back at its desk after new activity', [a('m', 'done', 1)], { sent: { m: now - 2 * MINUTE } }, { m: 'desk' }],
     ...['reviewing', 'fixing', 'paused'].map(s => [`review ${s}`, [a('m', 'done', 5), a('v')], { reviews: review(s) }, { m: 'meeting:r1', v: 'meeting:r1' }]),
@@ -402,4 +403,35 @@ test('Ollama models on this Mac come with their size, embedding ones left out', 
   assert.deepEqual([...await ollamaModels({ OLLAMA_HOST: `127.0.0.1:${srv.address().port}` })], [['ollama/a:1b', { size: 5 }], ['ollama/small', { size: 2, unfit: true }], ['ollama/mute', { size: 3, unfit: true }]]);
   srv.close();
   assert.equal((await ollamaModels({ OLLAMA_HOST: '192.168.1.9' })).size, 0);
+});
+
+test('pull requests of branches: open, changes asked for, merged, and remembered after a restart', async () => {
+  const { dir, work } = repo(), bin = path.join(dir, 'bin'), answer = path.join(dir, 'answer');
+  run(work, 'remote', 'add', 'origin', 'https://github.com/o/r.git');
+  put(path.join(bin, 'gh'), `#!/bin/sh\ncat '${answer}'\n`);
+  fs.chmodSync(path.join(bin, 'gh'), 0o755);
+  const was = process.env.PATH;
+  process.env.PATH = `${bin}${path.delimiter}${was}`;
+  try {
+    let kept = {};
+    const store = { read: () => kept, write: v => { kept = v; } };
+    const run = async (said, id, branch) => {
+      put(answer, JSON.stringify(said));
+      let done;
+      const changed = new Promise(r => { done = r; }), prs = pulls.watchPulls(done, store);
+      prs.see(id, work, branch, false);
+      await changed;
+      return prs;
+    };
+    let prs = await run({ state: 'OPEN', reviewDecision: '', latestReviews: [{ state: 'CHANGES_REQUESTED' }] }, 'a', 'feature');
+    assert.equal(prs.state('a'), 'changes');
+    prs.see('b', work, 'main', false);
+    prs.see('b', work, 'feature', false);
+    assert.equal(prs.state('b'), '', 'a resting agent does not take a later branch');
+    assert.deepEqual(pulls.watchPulls(() => {}, store).open(), ['a']);
+    prs = await run({ state: 'MERGED', mergedAt: '2026-01-01T00:00:00Z' }, 'a');
+    assert.equal(prs.state('a'), '');
+    assert.ok(prs.merged('a'));
+    assert.deepEqual(kept, {});
+  } finally { process.env.PATH = was; }
 });
