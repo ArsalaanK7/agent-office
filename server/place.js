@@ -2,6 +2,9 @@
 import { GONE, LEAVE, MINUTE } from './lib.js';
 
 export const atWork = a => ['working', 'thinking', 'question', 'input', 'alert'].includes(a.status);
+// Whether the program of an agent started here can be closed: a manager's goes when it goes to the break room, by itself or sent there.
+export const letGo = (rec, sentAt, { sleepMinutes, breakMinutes }, now = Date.now()) => !rec.busy && !rec.pending.length && !rec.waiting
+  && ((!rec.parent && sentAt >= rec.updatedAt) || now - rec.updatedAt > (rec.parent ? LEAVE : (sleepMinutes + breakMinutes) * MINUTE));
 const finished = a => a.status === 'done' || a.status === 'idle';
 // A manager that uses an MCP server is shown with a helper in the hard hat beside it, and keeps its own clothes. The helper
 // is only a picture of that work: it takes no messages, has its manager's chat, and leaves with the turn.

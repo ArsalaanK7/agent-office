@@ -9,6 +9,7 @@ import { sessions } from '../adapters/opencode.js';
 import { answer, claudeAsk, showAll } from '../asks.js';
 import { hooksBlocked, hooksCurrent, hooksOn, nudge, setHooks } from '../claude-hooks.js';
 import { clip, plain, programs, tail } from '../lib.js';
+import { letGo } from '../place.js';
 import { buildProviders, levelOf, providerOf } from '../providers.js';
 import { tempDir } from '../pretend/helpers.js';
 
@@ -142,6 +143,15 @@ test('connecting Claude keeps everything else, backs up, follows links and undoe
   fs.writeFileSync(path.join(managed, 'managed-settings.d/a.json'), '{"allowManagedHooksOnly":true}');
   assert.match(hooksBlocked(base, managed), /^Your company manages Claude Code/);
   fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('a program is closed when its agent goes to the break room, and never while it is needed', () => {
+  const now = 1e12, min = 60_000, set = { sleepMinutes: 1, breakMinutes: 15 }, rec = (ago, more) => ({ busy: false, pending: [], updatedAt: now - ago * min, ...more });
+  const gone = (r, sentAt, s = set) => letGo(r, sentAt, s, now);
+  assert.deepEqual([gone(rec(15)), gone(rec(17)), gone(rec(17), undefined, { sleepMinutes: 1, breakMinutes: 60 }), gone(rec(3), undefined, { sleepMinutes: 1, breakMinutes: 1 })], [false, true, false, true]);
+  assert.deepEqual([gone(rec(1), now - min), gone(rec(1), now - 2 * min)], [true, false], 'sent there by the user, unless it worked since');
+  for (const more of [{ busy: true }, { pending: [1] }, { waiting: true }]) assert.equal(gone(rec(99, more), now), false);
+  assert.deepEqual([gone(rec(2, { parent: 'x' })), gone(rec(4, { parent: 'x' }))], [false, true], 'a helper goes after three minutes, as before');
 });
 
 test('small helpers', () => {

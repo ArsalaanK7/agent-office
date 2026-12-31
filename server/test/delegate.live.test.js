@@ -1,6 +1,7 @@
 // Delegation end to end: the real `claude` with a stand-in model hands work, through the real MCP tool,
 // to a stand-in opencode running a model "on this Mac".
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
@@ -46,6 +47,8 @@ test('Claude hands a task to a local model, and the helper asks as usual', { ski
   const helper = await until('the helper to ask', async () => (await office.state()).agents.find(x => x.parentId === id && x.ask), 30_000);
   assert.deepEqual([helper.role, helper.provider, helper.harness, helper.place, helper.table], ['Helper', 'open', 'opencode', 'meeting', id]);
   assert.equal((await office.agent(id)).place, 'meeting');
+  const programs = execFileSync('/bin/ps', ['-axo', 'command='], { encoding: 'utf8' }).split('\n').filter(l => l.includes(path.resolve(import.meta.dirname, '../delegate-mcp.js')));
+  assert.deepEqual(programs, [], 'the engine serves the tool itself');
   await office.post(`/agents/${encodeURIComponent(helper.id)}/answer`, { askId: helper.ask.id, optionId: 'y' });
   await office.when(id, 'the answer to come back', x => /permission: y/.test(x.line) && x.can.send, 30_000);
   const first = seen.find(s => /DELEGATE TASK/.test(s.t));

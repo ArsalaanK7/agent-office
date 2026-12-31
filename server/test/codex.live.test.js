@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
 import codex from '../adapters/codex.js';
+import { createApp } from '../app.js';
 import { which } from '../lib.js';
 import { createOffice } from '../office.js';
 import { fakeCodexModel, MODEL } from '../pretend/fake-codex-model.js';
@@ -100,7 +101,9 @@ test('Codex: a refused account is a clear error on the agent', { skip }, async (
 
 test('Codex: takes the note and the delegate tool, and "auto" is accepted and switched', { skip }, async () => {
   ready.models.push({ id: 'ollama/llama3', label: 'llama3' });
-  office.listening('http://127.0.0.1:9/delegate'); // nothing is called in this test
+  const app = createApp({ office: () => office, token: 'x', hookToken: 'x' });
+  await new Promise(ok => app.server.listen(0, '127.0.0.1', ok));
+  office.listening(`http://127.0.0.1:${app.server.address().port}/delegate`);
   office.changeSettings({ delegate: { local: true } });
   try {
     const { id } = await office.start({ provider: 'openai', harness: 'codex', model: MODEL, folder: work, task: 'FIRST MSG', permission: 'auto' });
@@ -114,7 +117,7 @@ test('Codex: takes the note and the delegate tool, and "auto" is accepted and sw
     await office.message(id, { text: 'SECOND MSG' });
     a = await when(id, 'the next answer', x => x.can.send && /SECOND MSG/.test(x.line));
     assert.deepEqual([a.status === 'error', a.permission], [false, 'ask']);
-  } finally { ready.models.pop(); office.listening(''); }
+  } finally { ready.models.pop(); office.listening(''); app.server.closeAllConnections(); app.server.close(); }
 });
 
 test('Codex: a chat that reviews is in a read-only sandbox until the review is over', { skip }, async () => {

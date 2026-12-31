@@ -42,8 +42,8 @@ export const acpAdapter = tool => ctx => {
 
   // Handing work on, and the user's own MCP servers. In ACP's shape.
   const servers = rec => {
-    const { mcp, more = {} } = ctx.tools(rec) || {}, pairs = o => Object.entries(o).map(([name, value]) => ({ name, value }));
-    return Object.entries({ ...more, ...(mcp && { office: mcp }) }).filter(([, s]) => !s.url || rec.caps?.mcpCapabilities?.http)
+    const { mcp, program, more = {} } = ctx.tools(rec) || {}, http = rec.caps?.mcpCapabilities?.http, pairs = o => Object.entries(o).map(([name, value]) => ({ name, value }));
+    return Object.entries({ ...more, ...(mcp && { office: http ? mcp : program }) }).filter(([, s]) => !s.url || http)
       .map(([name, s]) => (s.url ? { type: 'http', name, url: s.url, headers: pairs(s.headers) } : { name, command: s.command, args: s.args, env: pairs(s.env) }));
   };
 

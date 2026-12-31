@@ -186,6 +186,21 @@ test('an agent can only add helpers of its own, three at once, and they delegate
   await office.post('/settings', { delegate: { local: true } });
   assert.match((await delegate('Say hi')).answer, /Hello from opencode on ollama\/llama3: [\s\S]*Say hi/);
   assert.equal(opened().at(-1), 'opencode new 0 []');
+  // The same tool the way most agents reach it: at the engine's own address, with no program in between.
+  const mcp = (m, secret = env.AGENT_OFFICE_SECRET, method = 'POST') => fetch(new URL('/mcp', env.AGENT_OFFICE_URL), { method, headers: { authorization: `Bearer ${secret}` }, ...(m && { body: JSON.stringify({ jsonrpc: '2.0', ...m }) }) });
+  const call = (rpc, params) => mcp({ id: rpc, method: 'tools/call', params }).then(async r => JSON.parse((await r.text()).match(/^data: (.*)$/m)[1]));
+  assert.equal((await mcp({ id: 1, method: 'tools/list' }, 'nope')).status, 403);
+  assert.equal((await mcp(null, undefined, 'GET')).status, 405);
+  assert.equal((await mcp({ method: 'notifications/initialized' })).status, 202);
+  assert.equal((await (await mcp({ id: 1, method: 'initialize', params: {} })).json()).result.serverInfo.name, 'office');
+  assert.deepEqual((await (await mcp({ id: 2, method: 'tools/list' })).json()).result.tools[0].inputSchema.properties.model.enum, ['ollama/llama3']);
+  assert.match((await call(3, { name: 'delegate', arguments: { task: 'Say hi', model: 'ollama/llama3' } })).result.content[0].text, /Hello from opencode on ollama/);
+  assert.equal((await call(4, { name: 'delegate', arguments: { task: 'x', model: 'nope' } })).result.isError, true);
+  const hung = call(5, { name: 'delegate', arguments: { task: 'HANG', model: 'ollama/llama3' } });
+  await until('the helper to hang', async () => (await office.state()).agents.some(a => a.parentId === id && a.ask));
+  await mcp({ method: 'notifications/cancelled', params: { requestId: 5 } });
+  assert.match((await hung).result.content[0].text, /cancelled/);
+  await until('it to stop', async () => !(await office.state()).agents.some(a => a.parentId === id && a.ask));
   const three = [1, 2, 3].map(() => delegate('HANG'));
   await until('three helpers', async () => (await office.state()).agents.filter(a => a.parentId === id && a.ask).length === 3);
   assert.equal((await delegate('one more')).status, 429);

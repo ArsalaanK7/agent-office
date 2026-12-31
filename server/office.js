@@ -10,10 +10,10 @@ import * as devtools from './devtools.js';
 import * as git from './git.js';
 import { createHistory, pageOf } from './history.js';
 import { createLater } from './later.js';
-import { clip, createIndex, home, isDir, lastWords, LEAVE, limitOf, MINUTE, plain, Problem, readJson, RECENT, useLoginPath, writePrivate } from './lib.js';
+import { clip, createIndex, home, isDir, lastWords, LEAVE, limitOf, MINUTE, plain, Problem, readJson, useLoginPath, writePrivate } from './lib.js';
 import * as realMac from './mac.js';
 import { createMcp } from './mcp.js';
-import { atWork, running, seat, sharing, withHats } from './place.js';
+import { atWork, letGo, running, seat, sharing, withHats } from './place.js';
 import * as pulls from './pr.js';
 import { buildProviders, findOption, HARNESSES, levelOf, makerOf, modelFor, providerOf, PROVIDERS, via } from './providers.js';
 import { AGAIN, BUILT_IN } from './review.js';
@@ -76,6 +76,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
   const save = () => writePrivate(file('owned.json'), JSON.stringify([...owned.values()].map(
     r => Object.fromEntries(['id', 'harness', 'account', 'model', 'folder', 'name', 'line', 'startedAt', 'updatedAt', 'permission', 'parent', 'role', 'readOnly', 'locked', 'compactWindow', 'effort'].map(k => [k, r[k]])))));
   let soon = null;
+  const news = new Set();
   const prs = pulls.watchPulls(() => { if (!closed) onChange(); }, { read: () => readJson(file('pulls.json'), {}), write: v => writePrivate(file('pulls.json'), JSON.stringify(v)) });
   const ctx = {
     // The auto-compact window of agents that were not given one of their own. 0: the tool decides.
@@ -89,7 +90,12 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
     // An empty folder, for the moments a tool must start somewhere but should find nothing. Chats in it are never shown.
     aside: file('empty'),
     empty() { fs.mkdirSync(ctx.aside, { recursive: true, mode: 0o700 }); return ctx.aside; },
-    changed() { if (!closed) soon ||= setTimeout(() => { soon = null; poll(); }, 100); },
+    // `id`: the only tool that has news, and so the only one read again. Each adapter's own `changed` says so.
+    changed(id) {
+      if (closed) return;
+      for (const x of id ? [id] : Object.keys(adapters)) news.add(x);
+      soon ||= setTimeout(() => { soon = null; const ids = [...news]; news.clear(); for (const x of ids) look(adapters[x]); }, 100);
+    },
     // Fills in `rec` itself, so a connection that already holds it keeps talking to the listed agent.
     own(rec, fields) {
       const now = Date.now();
@@ -113,7 +119,10 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
       can: { steer: rec.busy && steer, queue: rec.busy, send: !rec.busy, answer: rec.pending.length > 0, stop: rec.busy || close, open: !rec.busy, permission: !rec.readOnly && !rec.locked },
     }),
   };
-  const adapters = Object.fromEntries(makers.map(make => make(ctx)).map(a => [a.id, a]));
+  const adapters = Object.fromEntries(makers.map(make => {
+    const a = make({ ...ctx, changed: () => ctx.changed(a.id) });
+    return [a.id, a];
+  }));
   for (const rec of readJson(file('owned.json'), [])) if (adapters[rec.harness] && isDir(rec.folder)) ctx.own(rec);
 
   // Agents with no folder of the user's work in one of ours, which is nobody's business on screen.
@@ -245,11 +254,16 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
     if (!now[a.id]) return now[a.id] = read(a).finally(() => { now[a.id] = null; });
     return next[a.id] ||= now[a.id].then(() => { next[a.id] = null; return look(a); });
   }
+  let polled = 0;
   const poll = () => {
-    // A rested agent keeps its place but not its program: the next message starts that again.
-    for (const rec of owned.values()) if (!rec.busy && !rec.pending.length && !rec.waiting && Date.now() - rec.updatedAt > (rec.parent ? LEAVE : RECENT)) adapters[rec.harness].release(rec);
+    polled = Date.now();
+    // An agent in the break room keeps its place but not its program: the next message starts that again.
+    for (const [id, rec] of owned) if (letGo(rec, sent[id], settings.values)) adapters[rec.harness].release(rec);
     return Promise.all(Object.values(adapters).map(look));
   };
+
+  // With nobody at work there is little to see, so it looks less often.
+  const glance = () => { if (agents.some(atWork) || Date.now() - polled >= 5000) poll(); };
 
   const providers = () => buildProviders(infos, settings.routes, settings.values.modelsOff);
   const allFolders = () => {
@@ -482,8 +496,17 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
     rec.secret ||= randomBytes(32).toString('base64url');
     secrets.set(rec.secret, rec);
     const env = { AGENT_OFFICE_URL: delegateUrl, AGENT_OFFICE_SECRET: rec.secret, AGENT_OFFICE_MODELS: offer.map(m => m.key).join(', ') };
-    return { note, more, mcp: { command: process.execPath, args: [path.join(import.meta.dirname, 'delegate-mcp.js')], env } };
+    return {
+      note, more, mcp: { type: 'http', url: new URL('/mcp', delegateUrl).href, headers: { Authorization: `Bearer ${rec.secret}` } },
+      program: { command: process.execPath, args: [path.join(import.meta.dirname, 'delegate-mcp.js')], env }, // for a tool that takes no address
+    };
   }
+  // The models that agent may hand work to now. Some tools ask while their chat is still being made, before the agent is listed.
+  const offered = secret => {
+    const rec = secrets.get(secret);
+    if (!rec) throw new Problem('Not allowed.', 403);
+    return offerOf(providers(), settings.values.delegate, providerOf(rec.model, rec.harness)).map(m => m.key);
+  };
 
   // The secret says which agent is asking, so it can only ever add helpers of its own.
   async function delegate(secret, { task, model }, signal, limit = HELPER_TIME) {
@@ -811,7 +834,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
     changeMcp: ({ add, remove }) => { const r = typeof remove === 'string' ? mcp.remove(remove) : mcp.add(add); onChange(); return r; },
     windows, dir, state, start: b => start(b), setRoute, changeSettings, refresh, message, asked, answer: reply, stop, open, remove, connect, log,
     rename: (id, { name }) => rename(id, name ?? ''),
-    rest, pin, permission, effort, history, search: find, activate, changes, commit, pr, createPr, fillPr, delegate,
+    rest, pin, permission, effort, history, search: find, activate, changes, commit, pr, createPr, fillPr, delegate, offered,
     review: b => reviews.create(b), stopReview: id => reviews.stop(id), skills: folder => ({ items: skills(folder).map(({ file, ...s }) => s) }),
     listening: url => { delegateUrl = url; },
     hook: (input, signal) => adapters.claude?.hook(input, signal) ?? null,
@@ -820,7 +843,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
       await Promise.race([Promise.all([poll(), refreshInfo()]), new Promise(ok => setTimeout(ok, 4000))]);
       onChange();
       for (const a of Object.values(adapters)) a.opened?.();
-      timers = [setInterval(poll, 1500), setInterval(() => { if (known) later.tick(); }, 1000), setInterval(() => refreshInfo().then(onChange), MINUTE)];
+      timers = [setInterval(glance, 1500), setInterval(() => { if (known) later.tick(); }, 1000), setInterval(() => refreshInfo().then(onChange), MINUTE)];
     },
     close() {
       closed = true;

@@ -3,6 +3,7 @@ import { timingSafeEqual } from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import { answered, BEAT, beat, line, reply } from './delegate-tool.js';
 import { Problem } from './lib.js';
 
 const WEB = path.join(import.meta.dirname, '../web');
@@ -112,18 +113,49 @@ export function createApp({ office, token, hookToken }) {
     if (!res.destroyed) send(res, 200, answer || {});
   }
 
-  // An agent's delegate tool reports here with that agent's own secret. No browser can: it would send an Origin.
-  async function delegate(req, res) {
+  // An agent's delegate tool comes with that agent's own secret. No browser can: it would send an Origin.
+  function secretOf(req) {
     const secret = req.headers.authorization?.match(/^Bearer ([\w-]+)$/)?.[1];
     if (req.headers.origin || !secret) throw new Problem('Not allowed.', 403);
+    return secret;
+  }
+  const unable = e => { if (!(e instanceof Problem)) console.error(e); return e instanceof Problem ? e.message : 'The helper could not start. Do this part yourself.'; };
+
+  // The tool itself, as an MCP server at an address, so that no agent needs a program of its own for it.
+  const calls = new Map(); // secret and request id -> what cancels that call
+  async function mcp(req, res) {
+    const secret = secretOf(req), models = office().offered(secret);
+    if (req.method !== 'POST') { res.writeHead(405, { ...HEADERS, allow: 'POST' }); return res.end(); } // it never speaks first
+    const m = await body(req), key = id => `${secret} ${JSON.stringify(id)}`;
+    if (m.method === 'notifications/cancelled') calls.get(key(m.params?.requestId))?.abort();
+    if (m.method !== 'tools/call' || m.id === undefined) {
+      const r = reply(m, models);
+      return r ? send(res, 200, line(r)) : send(res, 202, '');
+    }
+    const stop = new AbortController(), token = m.params?._meta?.progressToken, tell = x => { if (!res.destroyed) res.write(`event: message\ndata: ${line(x)}\n\n`); };
+    let n = 0;
+    res.on('close', () => stop.abort()); // the agent is gone
+    res.writeHead(200, { ...HEADERS, 'content-type': 'text/event-stream' });
+    res.flushHeaders();
+    calls.set(key(m.id), stop);
+    const pulse = setInterval(() => { if (token !== undefined) tell(beat(token, ++n)); else if (!res.destroyed) res.write(': still here\n\n'); }, BEAT);
+    try {
+      tell(answered(m.id, (await office().delegate(secret, m.params?.arguments || {}, stop.signal)).answer));
+    } catch (e) { tell(answered(m.id, unable(e), true)); } finally { clearInterval(pulse); calls.delete(key(m.id)); }
+    res.end();
+  }
+
+  // The same for the program that stands in where a tool takes no address: delegate-mcp.js.
+  async function delegate(req, res) {
+    const secret = secretOf(req);
     const input = await body(req), closed = new AbortController();
     res.on('close', () => closed.abort());
     try {
       const answer = await office().delegate(secret, input, closed.signal);
       if (!res.destroyed) send(res, 200, answer);
     } catch (e) {
-      if (!(e instanceof Problem)) console.error(e);
-      if (!res.destroyed) send(res, e.status || 500, { error: e instanceof Problem ? e.message : 'The helper could not start. Do this part yourself.' });
+      const error = unable(e);
+      if (!res.destroyed) send(res, e.status || 500, { error });
     }
   }
 
@@ -140,6 +172,7 @@ export function createApp({ office, token, hookToken }) {
       const url = new URL(req.url, `http://${host}`);
       if (req.method === 'POST' && url.pathname === '/hook') return await hook(req, res);
       if (req.method === 'POST' && url.pathname === '/delegate') return await delegate(req, res);
+      if (url.pathname === '/mcp') return await mcp(req, res);
       const cookie = req.headers.cookie?.match(/(?:^|;\s*)agent_office=([^;]*)/)?.[1];
       if (!same(cookie, token)) throw new Problem('Quit Agent Office and open it again.', 401);
       if (req.method === 'POST' ? req.headers.origin !== `http://${host}` : req.method !== 'GET') throw new Problem('Not allowed.', 403);
