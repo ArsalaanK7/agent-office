@@ -55,9 +55,10 @@ export function seat(agents, { now = Date.now(), sleepMinutes = 1, breakMinutes 
   const busyCrew = new Set(agents.filter(a => a.parentId && atWork(a)).map(a => a.parentId));
   const tooOld = a => restMinutes > 0 && now - a.updatedAt > (sleepMinutes + breakMinutes + restMinutes) * MINUTE;
   const out = agents.flatMap(a => {
-    const table = seats.get(a.id) || null, at = place => [{ ...a, place, table, pinned: pinned[a.id] || '' }];
-    if (table) return at('meeting');
-    if (a.parentId) return (finished(a) || a.status === 'error') && now - a.updatedAt > (finished(a) ? GONE : LEAVE) ? [] : at('desk');
+    const table = seats.get(a.id) || seats.get(a.parentId) || null, at = place => [{ ...a, place, table, pinned: pinned[a.id] || '' }];
+    const left = a.parentId && (finished(a) || a.status === 'error') && now - a.updatedAt > (finished(a) ? GONE : LEAVE);
+    if (table) return left && !seats.has(a.id) ? [] : at('meeting');
+    if (a.parentId) return left ? [] : at('desk');
     if (busyCrew.has(a.id) || !(finished(a) || a.status === 'error')) return at('desk');
     // Pinned: it stays where the user put it, and never leaves. `held`: just unpinned, it stays there for a minute before the rules below apply again.
     // While at work it is at its desk whichever it is.
@@ -67,6 +68,6 @@ export function seat(agents, { now = Date.now(), sleepMinutes = 1, breakMinutes 
     // `sent`: the user moved it there. New activity is newer than that, so it goes back to its desk.
     return at(sentAway(a) || finished(a) && now - a.updatedAt >= (sleepMinutes + breakMinutes) * MINUTE ? 'break' : 'desk');
   });
-  const here = new Set(out.map(a => a.id));
-  return out.filter(a => !a.parentId || here.has(a.parentId));
+  const here = new Map(out.map(a => [a.id, a.place]));
+  return out.filter(a => !a.parentId || here.has(a.parentId) && here.get(a.parentId) !== 'break'); // a finished helper does not stay behind
 }

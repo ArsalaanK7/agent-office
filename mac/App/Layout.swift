@@ -581,37 +581,26 @@ enum Geometry {
         func rests(_ floors: [[Cell]]) -> Int { floors.filter { $0[0].id == "break" }.count }
         let breakNames = o.breakProps + ["window"], upstairs = breakNames.filter { $0 != "snackbar" }, plant = musts("meeting", o)[0]
 
-        func teamCells(_ t: Team, _ inner: Int) -> [Part] { // a team too long for a floor goes on upstairs
-            let first = (t.boss ? seats([t.id], .boss, o.boss) : []) + plus(t, o)
-            func per(_ w: Int) -> Int { max(0, over(w - AIR, o.helper.w + AIR)) }
-            let near = min(t.helpers.count, max(first.isEmpty ? 1 : 0, per(inner - sum(first) { $0.w + AIR })))
-            let parts = [first + seats(Array(t.helpers[..<near]), .helper, o.helper)] + chunks(Array(t.helpers[near...]), max(1, per(inner))).map { seats($0, .helper, o.helper) }
-            return parts.map { part(t, $0, inner) }
+        func teamPart(_ t: Team, _ inner: Int) -> Part { // one piece, so that a manager and its helpers are never on two floors
+            let blocks = (t.boss ? seats([t.id], .boss, o.boss) : []) + plus(t, o) + seats(t.helpers, .helper, o.helper)
+            return Part(id: t.id, blocks: blocks, w: min(inner, max(o.minRoom, sum(blocks) { $0.w + AIR } + AIR)), look: t.look)
         }
-        func part(_ t: Team, _ blocks: [Block], _ inner: Int) -> Part { Part(id: t.id, blocks: blocks, w: min(inner, max(o.minRoom, sum(blocks) { $0.w + AIR } + AIR)), look: t.look) }
         func folderCell(_ r: RoomSeats, _ f: FolderSeats, look: Int) -> Cell { Cell(id: f.id, kind: .folder, room: r.id, name: r.name, provider: f.provider, text: f.name, w: 0, teams: [], look: look) }
         func keyOf(_ room: String, _ b: Block) -> String { "\(room) \(b.kind == .plus ? "+" : "")\(b.id)" }
         // Where there was a tower already, everybody stays on their floor. Newcomers, and whoever no longer fits theirs, take free space or a new floor.
         func restack(_ inner: Int, _ was: [String: Int]) -> (cells: [[Cell]], moved: Int) {
-            struct One { var r: Int, f: Int, t: Int, b: Block, was: Int?, provider: Bool }
-            var people: [One] = []
+            struct One { var r: Int, f: Int, t: Int, part: Part, was: Int?, provider: Bool }
+            var teams: [One] = []
             for (i, r) in crew.rooms.enumerated() { for (j, f) in r.folders.enumerated() { for (k, t) in f.teams.enumerated() {
-                for b in teamCells(t, 1 << 30).flatMap(\.blocks) { people.append(One(r: i, f: j, t: k, b: b, was: was[keyOf(r.id, b)], provider: r.provider != nil)) }
+                let p = teamPart(t, inner)
+                teams.append(One(r: i, f: j, t: k, part: p, was: p.blocks.lazy.compactMap { was[keyOf(r.id, $0)] }.first, provider: r.provider != nil))
             } } }
-            func team(_ p: One) -> Team { crew.rooms[p.r].folders[p.f].teams[p.t] }
             func sameFolder(_ a: One, _ b: One) -> Bool { a.r == b.r && a.f == b.f }
-            func sameTeam(_ a: One, _ b: One) -> Bool { sameFolder(a, b) && a.t == b.t }
             func fits(_ list: [One]) -> Bool {
-                if list.count == 1 { return true }
-                var folders = 0, wide = 0
-                for (n, p) in list.enumerated() {
-                    if !list[..<n].contains(where: { sameFolder($0, p) }) { folders += 1 }
-                    if !list[..<n].contains(where: { sameTeam($0, p) }) { wide += part(team(p), list.filter { sameTeam($0, p) }.map(\.b), inner).w }
-                }
-                return folders + wide <= inner
+                list.count == 1 || list.indices.filter { n in !list[..<n].contains { sameFolder($0, list[n]) } }.count + sum(list) { $0.part.w } <= inner
             }
             var old: [Int: [One]] = [:], late: [One] = [], moved = 0
-            for p in people {
+            for p in teams {
                 guard let n = p.was else { late.append(p); continue }
                 let floor = old[n] ?? []
                 if floor.isEmpty || fits(floor + [p]) { old[n] = floor + [p] } else { old[n] = floor; late.append(p); moved += 1 }
@@ -619,17 +608,14 @@ enum Geometry {
             var floors = old.keys.sorted().map { old[$0]! }
             for p in late {
                 func near(_ same: (One) -> Bool) -> Int? { floors.firstIndex { $0.contains(where: same) && fits($0 + [p]) } }
-                var at = near { sameTeam($0, p) } ?? near { sameFolder($0, p) } ?? near { $0.r == p.r }
+                var at = near { sameFolder($0, p) } ?? near { $0.r == p.r }
                 // A new project moves in next to the one before it. A provider has its floors to itself.
                 if at == nil && !p.provider && !floors.contains(where: { $0.contains { $0.r == p.r } }) { at = near { $0.r < p.r && !$0.provider } }
                 if let at { floors[at].append(p) } else { floors.insert([p], at: (floors.lastIndex { $0.contains { $0.r <= p.r } } ?? -1) + 1) }
             }
             let cells: [[Cell]] = floors.map { list in
                 crew.rooms.enumerated().flatMap { i, r in r.folders.enumerated().compactMap { j, f -> Cell? in
-                    let teams: [Part] = f.teams.enumerated().compactMap { k, t in
-                        let mine = people.filter { p in p.r == i && p.f == j && p.t == k && list.contains { sameTeam($0, p) && keyOf(r.id, $0.b) == keyOf(r.id, p.b) } } // in the crew's order
-                        return mine.isEmpty ? nil : part(t, mine.map(\.b), inner)
-                    }
+                    let teams = list.filter { $0.r == i && $0.f == j }.sorted { $0.t < $1.t }.map(\.part) // in the crew's order
                     if teams.isEmpty { return nil }
                     var c = folderCell(r, f, look: teams[0].look)
                     c.teams = teams; c.w = sum(teams) { $0.w }
@@ -666,9 +652,9 @@ enum Geometry {
             func open() { floors.append([]); isOpen = true; left = inner }
             for r in crew.rooms {
                 // A provider has its floors to itself. There can be many projects, so a small one moves in next to the last.
-                if r.provider != nil || left < sum(teamsIn(r).flatMap { teamCells($0, inner) }, { $0.w }) + r.folders.count { isOpen = false }
+                if r.provider != nil || left < sum(teamsIn(r).map { teamPart($0, inner) }, { $0.w }) + r.folders.count { isOpen = false }
                 for f in r.folders {
-                    let parts = f.teams.flatMap { teamCells($0, inner) }, all = sum(parts) { $0.w }
+                    let parts = f.teams.map { teamPart($0, inner) }, all = sum(parts) { $0.w }
                     var at: Int? // its cell on this floor
                     if !isOpen || (left < all + 1 && (all <= inner || left < parts[0].w + 1)) { open() }
                     for p in parts {
@@ -719,8 +705,10 @@ enum Geometry {
                     let parts = c.teams ?? [Part(id: "", blocks: c.blocks, w: min(c.w, desk.w + 2 * AIR))]
                     var at = x
                     for (k, t) in parts.enumerated() {
-                        var bx = at + AIR
-                        for var b in t.blocks { b.x = bx; b.y = base - b.h; add(out, b, o); bx += b.w + AIR }
+                        // shortcut: a team wider than a floor stands closer and overlaps; give such a floor a second row if names get unreadable
+                        let room = t.w - 2 * AIR, need = sum(t.blocks) { $0.w + AIR } - AIR, last = t.blocks.last?.w ?? 0
+                        var used = 0
+                        for var b in t.blocks { b.x = at + AIR + (need > room ? used * max(0, room - last) / max(1, need - last) : used); b.y = base - b.h; add(out, b, o); used += b.w + AIR }
                         if !t.id.isEmpty { out.signs.append(Sign(id: t.id, kind: .name, x: at + 1, y: y - o.tag, w: t.w - 1 + (k == parts.count - 1 ? c.w - (at - x) - t.w : 0), h: o.tag)) }
                         at += t.w
                     }

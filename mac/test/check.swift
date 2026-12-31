@@ -48,6 +48,14 @@ func news() throws -> Int {
     return cases.enumerated().filter { n, c in isNews(c.0, c.1, c.2, inReview: c.3) != c.4 ? { print("alert case \(n) is wrong"); return true }() : false }.count
 }
 
+// A team wider than a floor stays on one, everybody in it.
+@MainActor func crowd(_ t: ThemeFile) -> Int {
+    let crew = Seats(rooms: [RoomSeats(id: "r", provider: "p", folders: [FolderSeats(id: "f", provider: "p", teams: [Team(id: "m", boss: true, helpers: (0..<40).map { "h\($0)" })])])])
+    let out = Geometry.tower(crew, Geometry.setup(t, tower: true, 900, 700)(Double(t.scale))), team = out.workers.filter { $0.id == "m" || $0.id.hasPrefix("h") }
+    if team.count == 41 && Set(team.map { $0.y + $0.h }).count == 1 && team.allSatisfy({ $0.x >= 0 && $0.x + $0.w <= out.w }) { return 0 }
+    print("a wide team is not on one floor"); return 1
+}
+
 // What has to hold for every picture, whatever was recorded.
 func broken(_ m: Geometry.Picture, _ crew: Seats, tower: Bool) -> String? {
     typealias Spot = (name: String, r: CGRect)
@@ -78,6 +86,7 @@ func broken(_ m: Geometry.Picture, _ crew: Seats, tower: Bool) -> String? {
         var themes: [String: ThemeFile] = [:], wrong = try news(), layouts = 0, spent = 0.0, slowest = (0.0, "")
         for (n, c) in input.cases.enumerated() {
             if themes[c.theme] == nil { themes[c.theme] = try JSONDecoder().decode(ThemeFile.self, from: Data(contentsOf: web.appendingPathComponent("themes/\(c.theme)/theme.json"))) }
+            if n == 0 { wrong += crowd(themes[c.theme]!) }
             let t = themes[c.theme]!, isTower = c.world == "tower", seating = Seating(), right = all[n]["out"] as! [[String: Any]]
             var last: Geometry.Picture?, was = "", stays: [String: Int]?, made: [[String: Any]] = []
             for (i, step) in c.steps.enumerated() {
