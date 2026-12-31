@@ -161,7 +161,7 @@ private struct Where: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(w.name).font(reading(15, .semibold))
                     Text(kube ? "\(w.kind), \(w.ready) of \(w.wanted) ready" : [w.status, w.revision.isEmpty ? "" : "revision \(w.revision)", "\(w.least) to \(w.most) copies"].filter { !$0.isEmpty }.joined(separator: ", ")).font(reading(14))
-                    Text(w.image).font(.system(size: 12, design: .monospaced)).foregroundStyle(Color(t.muted))
+                    Text(w.image).font(monoFont(12)).foregroundStyle(Color(t.muted))
                     if w.url.hasPrefix("https://"), let url = URL(string: w.url) { Link(destination: url) { Text(w.url).font(reading(14)).underline() }.foregroundStyle(Color(t.ink)) }
                 }.fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
                 Spacer(minLength: 0)

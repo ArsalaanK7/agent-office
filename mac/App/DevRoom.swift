@@ -172,7 +172,7 @@ private struct ToolsTab: View {
                     ForEach(own) { x in
                         HStack(spacing: 8) {
                             Button(x.name) { use(x) }.buttonStyle(.pixel(.plain, wide: true)).frame(maxWidth: 300)
-                            Text(linked(x.what)).font(.system(size: 13, design: .monospaced)).lineLimit(1).truncationMode(.middle).frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
+                            Text(linked(x.what)).font(monoFont(13)).lineLimit(1).truncationMode(.middle).frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
                             if asking == x.name {
                                 Button("Yes, remove it") { asking = ""; save(own.filter { $0.name != x.name }) }.buttonStyle(.pixel(.bad, small: true)).fixedSize()
                                 Button("Keep it") { asking = "" }.buttonStyle(.pixel(.plain, small: true)).fixedSize()

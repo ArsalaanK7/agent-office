@@ -120,16 +120,18 @@ final class CodeScroll: NSScrollView {
     func textDidChange(_ n: Notification) { ruler.count(); colour(); changed() }
     @objc private func moved(_ n: Notification) { ruler.needsDisplay = true; colour() }
 
+    private var size: CGFloat = 13
     func wear(_ t: Theme) {
-        guard theme !== t else { return }
-        theme = t
+        let size = 13 * Comfort.shared.text
+        guard theme !== t || size != self.size else { return }
+        (theme, self.size) = (t, size)
         view.backgroundColor = t.bg; view.insertionPointColor = t.ink
         view.selectedTextAttributes = [.backgroundColor: t.accent.withAlphaComponent(0.35)]
         ruler.colours = (t.panel, t.muted)
         dress(); colour()
     }
     private func dress() {
-        let font = NSFont.monospacedSystemFont(ofSize: 13, weight: .regular), p = NSMutableParagraphStyle()
+        let font = NSFont.monospacedSystemFont(ofSize: size, weight: .regular), p = NSMutableParagraphStyle()
         p.tabStops = []; p.defaultTabInterval = font.maximumAdvancement.width * 4
         let a: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: theme?.ink ?? .textColor, .paragraphStyle: p]
         view.textStorage!.setAttributes(a, range: NSRange(location: 0, length: view.textStorage!.length))

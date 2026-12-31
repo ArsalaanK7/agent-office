@@ -68,7 +68,7 @@ private struct SideTabs: View {
                     .buttonStyle(.plain).accessibilityAddTraits(x.id == value ? .isSelected : [])
             }
             Spacer(minLength: 0)
-        }.padding(.top, 10).frame(width: 200).background(Color(t.bg)).accessibilityElement(children: .contain).accessibilityAddTraits(.isTabBar).accessibilityLabel("Settings pages")
+        }.padding(.top, 10).frame(width: 200 * max(1, Comfort.shared.text)).background(Color(t.bg)).accessibilityElement(children: .contain).accessibilityAddTraits(.isTabBar).accessibilityLabel("Settings pages")
     }
 }
 
@@ -321,6 +321,14 @@ private struct LookPage: View {
     @State private var each = false
     var body: some View {
         let s = store.settings
+        let comfort = Comfort.shared
+        VStack(alignment: .leading, spacing: 8) {
+            Choices(label: "Text size", options: Comfort.sizes.map { Choice(id: $0.id, label: $0.label) }, value: comfort.size) { comfort.size = $0; store.prefs["textSize", ""] = $0 }
+        }.field("Text size", hint: "Words across the app. The office drawing and the terminal stay as they are.")
+        VStack(alignment: .leading, spacing: 8) {
+            Choices(label: "Chat width", options: Comfort.widths.map { Choice(id: $0.id, label: $0.label) }, value: comfort.width) { comfort.width = $0; store.prefs["chatWidth", ""] = $0 }
+            Check(label: "Show tool steps opened", on: comfort.steps) { comfort.steps = $0; store.prefs["stepsOpen", false] = $0 }
+        }.field("Chat")
         ThemeCards(columns: 2).field("Theme")
         Choices(label: "World", options: [Choice(id: "office", label: "Office"), Choice(id: "tower", label: "Tower")], value: store.world) { store.setWorld($0) }.field("World")
         VStack(alignment: .leading, spacing: 8) {

@@ -203,7 +203,7 @@ struct ChangesView: View {
                 Button { s.opened[f.path] = !open } label: {
                     HStack(spacing: 10) {
                         Image(systemName: "arrowtriangle.right.fill").font(.system(size: 9)).rotationEffect(.degrees(open ? 90 : 0))
-                        (Text(f.path[..<cut]).foregroundStyle(Color(t.muted)) + Text(f.path[cut...]).fontWeight(.semibold)).font(.system(size: 13, design: .monospaced)).lineLimit(1).truncationMode(.head).frame(maxWidth: .infinity, alignment: .leading)
+                        (Text(f.path[..<cut]).foregroundStyle(Color(t.muted)) + Text(f.path[cut...]).fontWeight(.semibold)).font(monoFont(13)).lineLimit(1).truncationMode(.head).frame(maxWidth: .infinity, alignment: .leading)
                         Group {
                             if let state = ["added": "New", "new": "New", "deleted": "Deleted", "conflict": "Conflict"][f.status] { Text(state).foregroundStyle(Color(t.muted)) }
                             if f.added > 0 { Text("+\(f.added)").foregroundStyle(Color(t.good)) }

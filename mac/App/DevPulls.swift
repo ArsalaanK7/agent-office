@@ -164,7 +164,7 @@ private struct PullView: View {
             }
             if shown.contains(key) {
                 if let log = logs[key], !log.bad {
-                    ScrollView { Text(linked(log.text)).font(.system(size: 12, design: .monospaced)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(8) }.frame(height: 240).background(Color(t.panel))
+                    ScrollView { Text(linked(log.text)).font(monoFont(12)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(8) }.frame(height: 240).background(Color(t.panel))
                     Button("Send to an agent") { store.sheet = .hand(Hand(title: "Send the failed log", text: log.text, say: "The check \(c.name) failed on pull request #\(n), branch \(p.branch). Find out why.", folder: place.folder)) }.buttonStyle(.pixel)
                 } else if let log = logs[key] { Outcome(log.text, bad: true) } else { Hint("Reading the log") }
             }
@@ -215,7 +215,7 @@ private struct PullView: View {
         Button { opened[f.path] = !open } label: {
             HStack(spacing: 10) {
                 Image(systemName: "arrowtriangle.right.fill").font(.system(size: 9)).rotationEffect(.degrees(open ? 90 : 0))
-                Text(f.path).font(.system(size: 13, weight: .semibold, design: .monospaced)).lineLimit(1).truncationMode(.head).frame(maxWidth: .infinity, alignment: .leading)
+                Text(f.path).font(monoFont(13, .semibold)).lineLimit(1).truncationMode(.head).frame(maxWidth: .infinity, alignment: .leading)
                 if let state = ["added": "New", "deleted": "Deleted", "renamed": "Renamed"][f.status] { Text(state).foregroundStyle(Color(t.muted)) }
                 Text("+\(f.added)").foregroundStyle(Color(t.good)); Text("-\(f.removed)").foregroundStyle(Color(t.bad))
             }.font(reading(13)).padding(.horizontal, 12).frame(minHeight: 40).background(Color(t.bg)).contentShape(Rectangle())

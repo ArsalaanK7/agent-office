@@ -114,7 +114,7 @@ private struct TreeList: View {
                         Text(x.name).font(reading(16, .semibold)).fixedSize(horizontal: false, vertical: true)
                         ForEach(marks(x), id: \.0) { m in Label(m.0, systemImage: m.1).font(reading(13, .semibold)).fixedSize() }
                     }
-                    Text((x.path as NSString).abbreviatingWithTildeInPath).font(.system(size: 12, design: .monospaced)).foregroundStyle(Color(t.muted)).lineLimit(1).truncationMode(.middle).help(x.path)
+                    Text((x.path as NSString).abbreviatingWithTildeInPath).font(monoFont(12)).foregroundStyle(Color(t.muted)).lineLimit(1).truncationMode(.middle).help(x.path)
                     Text(([x.branch.isEmpty ? "Not on a branch, at \(x.head)" : "On \(x.branch)", x.at > 0 ? "last commit: \(when(x.at))" : "no commit yet"]).joined(separator: ", ")).font(reading(14)).foregroundStyle(Color(t.muted)).fixedSize(horizontal: false, vertical: true)
                     if !holds(x).isEmpty { Text(holds(x)).font(reading(14)).fixedSize(horizontal: false, vertical: true) }
                     ForEach(x.who.filter { !x.why.hasPrefix("\($0.name) ") }, id: \.id) { p in Label("\(p.name) \(p.busy ? "is at work here" : "rests here")", systemImage: p.busy ? "person.fill" : "person").font(reading(14)).fixedSize(horizontal: false, vertical: true) }

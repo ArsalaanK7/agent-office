@@ -57,7 +57,7 @@ struct HandSheet: View {
                 VStack(alignment: .leading, spacing: 22) {
                     HelperPicker(name: "Who gets it", folder: hand.folder, value: who) { who = $0 }.field("Who gets it")
                     WriteBox(label: "Message", text: $say, lines: 2...8, skills: false, focused: $focus, send: send).field("What to say")
-                    TextEditor(text: $text).font(.system(size: 13, design: .monospaced)).scrollContentBackground(.hidden).focused($typing).padding(8).frame(height: 220).modifier(Boxed(focused: typing)).accessibilityLabel("What goes with it").field("What goes with it", hint: "Take out what it should not see.")
+                    TextEditor(text: $text).font(monoFont(13)).scrollContentBackground(.hidden).focused($typing).padding(8).frame(height: 220).modifier(Boxed(focused: typing)).accessibilityLabel("What goes with it").field("What goes with it", hint: "Take out what it should not see.")
                 }.padding(EdgeInsets(top: 8, leading: 20, bottom: 20, trailing: 20))
             }
             VStack(alignment: .leading, spacing: 10) {

@@ -51,7 +51,7 @@ struct WriteBox: View {
     let send: () -> Void
     @State private var shown: [Skill] = []
     @State private var at = 0
-    private let line: CGFloat = 22
+    private var line: CGFloat { 22 * Comfort.shared.text }
     private var typed: String? { text.range(of: #"^/[\w.:-]*$"#, options: .regularExpression) != nil ? String(text.dropFirst()) : nil }
 
     var body: some View {
@@ -152,7 +152,7 @@ struct TalkBox: View {
         return Framed(label: ["permission": "Asks for permission", "input": "Waits for your input"][ask.kind] ?? "Has a question") {
             Text(linked(ask.text)).font(reading(17)).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
             if !ask.detail.isEmpty {
-                ScrollView { Text(linked(ask.detail)).font(.system(size: 14, design: .monospaced)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(12).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tall = $0 } }
+                ScrollView { Text(linked(ask.detail)).font(monoFont(14)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(12).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tall = $0 } }
                     .frame(maxHeight: 200).fixedSize(horizontal: false, vertical: ask.detail.count < 400).background(Color(store.theme.bg)).accessibilityLabel(ask.kind == "permission" ? "What it wants to do" : "Details")
                 if tall > 201 { Hint("There is more. Scroll to read all of it.") }
             }

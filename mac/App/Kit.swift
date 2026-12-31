@@ -4,11 +4,23 @@ import SwiftUI
 
 extension Color { init(_ c: NSColor) { self.init(nsColor: c) } }
 extension Theme {
-    func head(_ size: CGFloat = 14) -> Font { Font(headFont(size)) }
-    func body(_ size: CGFloat? = nil) -> Font { Font(bodyFont(size)) }
+    func head(_ size: CGFloat = 14) -> Font { Font(headFont(size * Comfort.shared.text)) }
+    func body(_ size: CGFloat? = nil) -> Font { Font(bodyFont((size ?? rem) * Comfort.shared.text)) }
+}
+// How large the words are and how a chat is laid out, as picked in Settings, Look. What reads it draws again when it changes.
+@Observable final class Comfort {
+    static let shared = Comfort()
+    static let sizes: [(id: String, label: String, by: CGFloat)] = [("small", "Small", 0.9), ("normal", "Normal", 1), ("large", "Large", 1.15), ("larger", "Larger", 1.3)]
+    static let widths: [(id: String, label: String)] = [("normal", "Normal"), ("wide", "Wide"), ("full", "Full")]
+    var size = "normal"
+    var width = "normal"
+    var steps = false
+    var text: CGFloat { Self.sizes.first { $0.id == size }?.by ?? 1 }
+    var chatWidth: CGFloat { width == "full" ? .infinity : width == "wide" ? 1200 : 800 }
 }
 // Sentences are always in the system's own face, sized like the pixel font next to it.
-func reading(_ size: CGFloat = 16, _ weight: Font.Weight = .regular) -> Font { .system(size: size, weight: weight) }
+func reading(_ size: CGFloat = 16, _ weight: Font.Weight = .regular) -> Font { .system(size: size * Comfort.shared.text, weight: weight) }
+func monoFont(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font { .system(size: size * Comfort.shared.text, weight: weight, design: .monospaced) }
 
 // ---- text
 // A text of an agent or a program, as it is, with its web addresses clickable.

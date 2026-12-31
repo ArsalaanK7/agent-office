@@ -60,6 +60,7 @@ struct TerminalOrder: Equatable { var id = UUID(); var folder: String?; var agen
 
     init() {
         looks = prefs["looks", [:]]; lookOrder = prefs["lookOrder", []]; replies = prefs["replies", [:]]; putAway = prefs["reviews", []]; drafts = prefs["drafts", [:]]; readWarnings = prefs["warnings", []]
+        (Comfort.shared.size, Comfort.shared.width, Comfort.shared.steps) = (prefs["textSize", "normal"], prefs["chatWidth", "normal"], prefs["stepsOpen", false])
         world = prefs["world", "office"]; time = prefs["time", "auto"]; tab = prefs["tab", "desk"]; panelOpen = prefs["panel", true]
         theme = Theme.load(prefs["theme", "original"]) ?? Theme.load("original")!
         dress()

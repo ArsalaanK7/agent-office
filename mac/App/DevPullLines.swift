@@ -95,7 +95,7 @@ struct LineRow: View {
         let t = store.theme!, l = lines[at], range = notes.picked.flatMap { $0.path == path && lines.indices.contains($0.from) ? span(lines, $0.from, $0.to) : nil }
         VStack(alignment: .leading, spacing: 0) {
             if l.kind == .gap {
-                Text(l.text.isEmpty ? "…" : "… \(l.text)").font(.system(size: 12, design: .monospaced)).foregroundStyle(Color(t.muted)).padding(.horizontal, 12).padding(.vertical, 4).frame(maxWidth: .infinity, alignment: .leading).background(Color(t.panel2)).accessibilityLabel("Lines left out. \(l.text)")
+                Text(l.text.isEmpty ? "…" : "… \(l.text)").font(monoFont(12)).foregroundStyle(Color(t.muted)).padding(.horizontal, 12).padding(.vertical, 4).frame(maxWidth: .infinity, alignment: .leading).background(Color(t.panel2)).accessibilityLabel("Lines left out. \(l.text)")
             } else {
                 row(l, t, picked: range?.contains(at) == true)
                 let mine = ["old \(l.old)", "new \(l.now)"].filter { !$0.hasSuffix(" 0") }
@@ -123,7 +123,7 @@ struct LineRow: View {
             Text([.add: "+", .del: "-"][l.kind, default: " "]).foregroundStyle(Color(l.kind == .add || l.kind == .del ? t.ink : t.muted)).frame(width: 14)
             Text(linked(text.isEmpty ? " " : String(text))).foregroundStyle(Color(t.ink)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
         }
-        .font(.system(size: 12, design: .monospaced)).padding(.vertical, 1)
+        .font(monoFont(12)).padding(.vertical, 1)
         .background(Color(t.bg))
         .overlay { (picked ? Color(t.accent).opacity(0.25) : l.kind == .add ? Color(t.good).opacity(0.16) : l.kind == .del ? Color(t.bad).opacity(0.16) : Color.clear).allowsHitTesting(false) }
         .overlay(alignment: .leading) { if picked { Color(t.accent).frame(width: 3) } }

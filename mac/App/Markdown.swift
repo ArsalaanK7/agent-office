@@ -9,7 +9,7 @@ struct Prose: View {
     var place: Place? // where a path in the text is looked up; without one a file is only code
     init(_ text: String, size: CGFloat = 16, place: Place? = nil) { self.text = text; self.size = size; self.place = place }
     var body: some View {
-        let t = store.theme!, laid = Laid.of(text, size, t, files: place != nil), store = store
+        let t = store.theme!, size = self.size * Comfort.shared.text, laid = Laid.of(text, size, t, files: place != nil), store = store
         let open: OpenPath? = place.map { p in { store.openPath(p, $0, $1) } }
         VStack(alignment: .leading, spacing: (size * 0.7).rounded()) {
             ForEach(Array(laid.pieces.enumerated()), id: \.offset) { _, p in

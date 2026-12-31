@@ -272,7 +272,7 @@ struct FilesTab: View {
         return Button { if r.folder { if open { s.openFolders.remove(r.path) } else { s.openFolders.insert(r.path) } } else { s.open(r.path) } } label: {
             HStack(spacing: 6) {
                 Image(systemName: r.folder ? "arrowtriangle.right.fill" : "doc").font(.system(size: r.folder ? 8 : 10)).rotationEffect(.degrees(r.folder && open ? 90 : 0)).frame(width: 12).accessibilityHidden(true)
-                Text(r.name).font(.system(size: 13, design: .monospaced)).lineLimit(1).truncationMode(.head).frame(maxWidth: .infinity, alignment: .leading)
+                Text(r.name).font(monoFont(13)).lineLimit(1).truncationMode(.head).frame(maxWidth: .infinity, alignment: .leading)
                 if let state { Text(state).font(reading(12)).foregroundStyle(Color(readable(state == "Conflict" || state == "Deleted" ? t.bad : state == "Changed" ? t.accent : t.good, on: t))).fixedSize() }
                 if dot { Text("•").foregroundStyle(Color(readable(t.accent, on: t))).accessibilityLabel("Holds changes") }
             }.padding(.leading, 10 + CGFloat(r.depth) * 14).padding(.trailing, 10).frame(minHeight: 30).background(Color(s.file?.path == r.path && s.file?.guest == false && !r.folder ? t.panel2 : .clear)).contentShape(Rectangle())
@@ -301,7 +301,7 @@ struct FilesTab: View {
         return HStack(spacing: 0) {
             Button { s.current = f.id } label: {
                 HStack(spacing: 6) {
-                    Text(f.guest ? "\(name) in \(lastPart(f.place.folder))" : twice ? f.path : name).font(.system(size: 13, design: .monospaced)).lineLimit(1)
+                    Text(f.guest ? "\(name) in \(lastPart(f.place.folder))" : twice ? f.path : name).font(monoFont(13)).lineLimit(1)
                     if f.dirty { Text("• unsaved").font(reading(12)).foregroundStyle(Color(t.muted)) }
                 }.padding(.leading, 12).frame(minHeight: 38).contentShape(Rectangle())
             }.buttonStyle(.plain).help(f.path).accessibilityAddTraits(on ? .isSelected : [])
@@ -312,7 +312,7 @@ struct FilesTab: View {
         let differs = !f.guest && s.list?.changed[f.path] != nil, compare = f.compare && differs
         return VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 8) {
-                Text(f.guest ? "\(f.place.folder)/\(f.path)" : f.path).font(.system(size: 13, design: .monospaced)).lineLimit(1).truncationMode(.head).help(f.path).textSelection(.enabled)
+                Text(f.guest ? "\(f.place.folder)/\(f.path)" : f.path).font(monoFont(13)).lineLimit(1).truncationMode(.head).help(f.path).textSelection(.enabled)
                 let buttons = Group {
                     Button("Save") { Task { if await f.save(store.api) { await s.load(store.api, place) } } }.buttonStyle(.go).disabled(!f.dirty || f.saving)
                     if differs { Choices(label: "How to show the file", options: [Choice(id: "edit", label: "Edit"), Choice(id: "compare", label: "Compare")], value: compare ? "compare" : "edit") { f.compare = $0 == "compare" } }

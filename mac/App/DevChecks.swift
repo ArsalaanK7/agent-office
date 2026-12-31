@@ -24,14 +24,16 @@ struct LogBox: View {
 }
 private struct LogText: NSViewRepresentable {
     let text: String, ink: NSColor, back: NSColor
+    var size = 12 * Comfort.shared.text
     func makeNSView(context: Context) -> NSScrollView {
         let scroll = NSTextView.scrollableTextView(), view = scroll.documentView as! NSTextView
-        view.isEditable = false; view.linkTextAttributes = linkLook; view.font = .monospacedSystemFont(ofSize: 12, weight: .regular); view.textContainerInset = NSSize(width: 8, height: 8); view.setAccessibilityLabel("Log")
+        view.isEditable = false; view.linkTextAttributes = linkLook; view.textContainerInset = NSSize(width: 8, height: 8); view.setAccessibilityLabel("Log")
         return scroll
     }
     func updateNSView(_ scroll: NSScrollView, context: Context) {
         let view = scroll.documentView as! NSTextView
         view.textColor = ink; view.backgroundColor = back
+        if view.font?.pointSize != size { view.font = .monospacedSystemFont(ofSize: size, weight: .regular) }
         guard view.string != text else { return }
         // Follows the end, unless the reader has gone back up.
         let atEnd = view.string.isEmpty || scroll.contentView.bounds.maxY >= view.frame.height - 30
@@ -166,7 +168,7 @@ private struct Checks: View {
                 Outcome(note, bad: true)
                 if let run {
                     TimelineView(.periodic(from: .now, by: 1)) { c in status(run, now: c.date) }
-                    if run.command != line { Text(linked("Ran: \(run.command)")).font(.system(size: 13, design: .monospaced)).textSelection(.enabled) }
+                    if run.command != line { Text(linked("Ran: \(run.command)")).font(monoFont(13)).textSelection(.enabled) }
                     LogBox(text: run.output, title: "Send the failed tests", say: run.status == "failed" ? "These tests fail. Find out why and fix it." : "", folder: place.folder)
                 }
             }

@@ -79,7 +79,7 @@ struct ChatView: View {
                         if !log.place.end { Button(log.place.news ? "New messages below" : "Jump to latest") { log.place.news = false; log.place.end = true }.buttonStyle(.pixel(log.place.news ? .go : .plain, small: true)).padding(.bottom, 12) }
                     }
                     Color(t.panel2).frame(height: 2)
-                    Capped(most: g.size.height * 0.6) { VStack(alignment: .leading, spacing: 12) { ReviewCard(agent: a); TalkBox(agent: a, chat: true); HStack(spacing: 24) { PermissionSwitch(agent: a).fixedSize(); EffortSwitch(agent: a).fixedSize() } }.frame(maxWidth: 800).frame(maxWidth: .infinity).padding(EdgeInsets(top: 12, leading: 24, bottom: 14, trailing: 24)) }
+                    Capped(most: g.size.height * 0.6) { VStack(alignment: .leading, spacing: 12) { ReviewCard(agent: a); TalkBox(agent: a, chat: true); HStack(spacing: 24) { PermissionSwitch(agent: a).fixedSize(); EffortSwitch(agent: a).fixedSize() } }.frame(maxWidth: Comfort.shared.chatWidth).frame(maxWidth: .infinity).padding(EdgeInsets(top: 12, leading: 24, bottom: 14, trailing: 24)) }
                 }
             }
             .onChange(of: a, initial: true) { _, now in
@@ -103,6 +103,7 @@ struct ChatView: View {
                 }
             }.frame(maxWidth: .infinity, alignment: .leading)
             StatusChip(agent: a)
+            IconButton(symbol: "textformat.size", label: "Text size and chat width") { store.sheet = .settings("look") }
             Opener(agent: a, menu: true).fixedSize()
         }.padding(.horizontal, 20).padding(.vertical, 8)
     }
@@ -119,7 +120,7 @@ private struct Log: View {
         let turns = Dictionary(log.list.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a }), t = store.theme!, store = store, heads = log.heads
         let failed = log.error.isEmpty ? log.olderError : log.error
         let top = !failed.isEmpty ? failed : log.page == nil ? "Loading" : log.list.isEmpty ? "Nothing has been said yet." : log.older ? "Loading what was said before" : log.page?.before == nil ? "This is where the chat begins." : ""
-        LongList(ids: [" top"] + log.list.map(\.id) + (busy.isEmpty ? [] : [" busy"]), label: "Conversation", place: log.place, nearTop: { log.readOlder(store.api) }) { id in
+        LongList(ids: [" top"] + log.list.map(\.id) + (busy.isEmpty ? [] : [" busy"]), label: "Conversation", place: log.place, most: Comfort.shared.chatWidth, nearTop: { log.readOlder(store.api) }) { id in
             Group {
                 if let turn = turns[id] { TurnRow(turn: turn, name: name, head: heads.contains(id), log: log) }
                 else if id == " busy" { HStack(spacing: 12) { Dots(colour: t.muted).accessibilityHidden(true); Text(busy) }.font(reading(15)).foregroundStyle(Color(t.muted)).padding(.bottom, 6) }
@@ -165,9 +166,9 @@ private struct TurnRow: View {
     private func toggle(_ keys: [String], _ on: Bool) { if on { log.opened.insert(keys[0]) } else { log.opened.subtract(keys) } }
     private var steps: some View {
         // Older steps can join in front of these, so any of them keeps it open.
-        let t = store.theme!, keys = turn.items.map { "all \($0.id)" }, open = !log.opened.isDisjoint(with: keys)
+        let t = store.theme!, keys = turn.items.map { "all \($0.id)" }, flipped = !log.opened.isDisjoint(with: keys), open = flipped != Comfort.shared.steps
         return VStack(alignment: .leading, spacing: 0) {
-            Line(open: open, act: { toggle(keys, !open) }) {
+            Line(open: open, act: { toggle(keys, !flipped) }) {
                 HStack(alignment: .firstTextBaseline, spacing: 10) { Text(plural(turn.items.count, "step")).fontWeight(.semibold).fixedSize(); Text(turn.items.last!.text.components(separatedBy: "\n")[0]).lineLimit(1).truncationMode(.tail) }
             }
             if open {
@@ -175,7 +176,7 @@ private struct TurnRow: View {
                     ForEach(turn.items, id: \.id) { i in
                         let on = log.opened.contains(i.id), detail = i.detail ?? ""
                         Line(open: on, act: detail.isEmpty ? nil : { toggle([i.id], !on) }) { Text(i.text).multilineTextAlignment(.leading) }
-                        if on && !detail.isEmpty { Sideways(rich: Rich.code(detail, size: 12, colour: t.ink), tall: 280, back: t.bg).padding(.bottom, 8).accessibilityElement(children: .contain).accessibilityLabel("Details") }
+                        if on && !detail.isEmpty { Sideways(rich: Rich.code(detail, size: 12 * Comfort.shared.text, colour: t.ink), tall: 280, back: t.bg).padding(.bottom, 8).accessibilityElement(children: .contain).accessibilityLabel("Details") }
                     }
                 }.padding(.leading, 20).overlay(alignment: .leading) { Color(t.panel2).frame(width: 2) }.padding(.leading, 3)
             }

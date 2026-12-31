@@ -121,7 +121,7 @@ private struct AlertCard: View {
             if long { Button(all ? "Show less" : "Show all of it") { all.toggle() }.buttonStyle(.plain).font(reading(13, .semibold)).underline().frame(minHeight: 28).contentShape(Rectangle()) }
         }.padding(.horizontal, 8).padding(.vertical, 6).frame(maxWidth: .infinity, alignment: .leading).background(mac ? Color.primary.opacity(0.07) : Color(store.theme.bg)).clipShape(RoundedRectangle(cornerRadius: mac ? 8 : 0))
     }
-    private func code(_ text: String) -> some View { Text(linked(text)).font(.system(size: 12, design: .monospaced)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }
+    private func code(_ text: String) -> some View { Text(linked(text)).font(monoFont(12)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }
     @ViewBuilder private func answers(_ ask: Ask) -> some View {
         let buttons = ForEach(Array(ask.options.enumerated()), id: \.element.id) { i, o in
             Button(o.label) { answer(ask, o) }.buttonStyle(AlertButton(go: ask.kind == "permission" && i == 0)).help(o.description).lineLimit(1)

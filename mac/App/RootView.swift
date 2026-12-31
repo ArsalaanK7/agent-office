@@ -13,7 +13,7 @@ struct RootView: View {
                     Notice()
                     World()
                 }
-                if store.panelShows { Color(t.line).frame(width: 3); Panel().frame(width: 420).frame(maxHeight: .infinity).background(Color(t.panel)) }
+                if store.panelShows { Color(t.line).frame(width: 3); Panel().frame(width: 420 * max(1, Comfort.shared.text)).frame(maxHeight: .infinity).background(Color(t.panel)) }
             }
         }
         .foregroundStyle(Color(t.ink)).font(t.body()).background(Color(t.bg)).tint(Color(t.accent))

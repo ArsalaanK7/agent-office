@@ -10,12 +10,14 @@ import SwiftUI
 }
 struct LongList<Row: View>: NSViewRepresentable {
     let ids: [String], label: String, place: ListPlace
+    var most: CGFloat = 800 // how wide a row may be
     let nearTop: () -> Void
     @ViewBuilder let row: (String) -> Row
     func makeNSView(context: Context) -> LongListView { LongListView(place) }
     func updateNSView(_ v: LongListView, context: Context) {
         _ = place.end
         v.nearTop = nearTop
+        if v.most != most { v.most = most; v.needsLayout = true }
         v.setAccessibilityLabel(label)
         v.show(ids) { AnyView(row($0)) }
     }
@@ -48,6 +50,7 @@ final class LongListView: NSScrollView {
     private var ids: [String] = [], tops: [CGFloat] = [], heights: [String: CGFloat] = [:], stale: Set<String> = [], hosts: [String: Host] = [:], width: CGFloat = 0, last: CGFloat = 0, busy = false
     private var make: (String) -> AnyView = { _ in AnyView(EmptyView()) }
     var nearTop: () -> Void = {}
+    var most: CGFloat = 800
 
     init(_ place: ListPlace) {
         self.place = place
@@ -91,7 +94,7 @@ final class LongListView: NSScrollView {
     // Rows whose id starts with a space say something about the list, and are never what one reads.
     private func hold(_ y: CGFloat) { if let i = ids.indices.first(where: { tops[$0] + (heights[ids[$0]] ?? 0) > y && !ids[$0].hasPrefix(" ") }) { place.at = (ids[i], y - tops[i]) } }
     private func arrange() {
-        let whole = contentView.bounds.width, w = min(800, whole - 48), high = contentView.bounds.height
+        let whole = contentView.bounds.width, w = min(most, whole - 48), high = contentView.bounds.height
         guard !busy, w > 0, high > 0 else { return }
         busy = true
         defer { busy = false }

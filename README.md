@@ -68,6 +68,8 @@ The room in the office (the basement in the tower), or **Developer room** at the
 
 In the tower, an agent's screen shows a paper plane while it opens a pull request, and a smile for ten minutes after the pull request of its branch is merged. For that, Agent Office asks GitHub through your `gh` every two minutes about each branch an agent is on.
 
+**Text size and chat width.** **Settings**, **Look** (or the **Aa** button at the top of a chat) makes the words larger or smaller, lets a chat use more of the window, and can show tool steps opened. The office drawing and the terminal stay as they are.
+
 A file named in a chat or a response (`src/app.ts:12`) opens in **Files** at that line, or in the editor you pick under **Settings**, **Tools**, **Open files in**. Web addresses can be clicked.
 
 All of this is read by fixed rules from git, `gh`, macOS and your own command line tools, and uses no model. A model runs only when you press a button that asks an agent.

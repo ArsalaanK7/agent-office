@@ -73,12 +73,12 @@ struct ServersTab: View {
         let t = store.theme!
         return VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top, spacing: 16) {
-                Text(String(x.port)).font(.system(size: 22, weight: .bold, design: .monospaced)).frame(width: 80, alignment: .leading).accessibilityLabel("Port \(x.port)").textSelection(.enabled)
+                Text(String(x.port)).font(monoFont(22, .bold)).frame(width: 80, alignment: .leading).accessibilityLabel("Port \(x.port)").textSelection(.enabled)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(x.name).font(reading(16, .semibold))
                     Text([x.project, x.from.isEmpty ? "" : "started in \(x.from)", x.startedAt > 0 ? when(x.startedAt) == "Just now" ? "just started" : "running since \(when(x.startedAt))" : ""].filter { !$0.isEmpty }.joined(separator: ", ")).font(reading(14)).foregroundStyle(Color(t.muted))
                     if x.open { Label("Other computers can reach it", systemImage: "network").font(reading(14)) }
-                    Text(linked(x.command)).font(.system(size: 12, design: .monospaced)).foregroundStyle(Color(t.muted)).lineLimit(1).truncationMode(.middle).help(x.command)
+                    Text(linked(x.command)).font(monoFont(12)).foregroundStyle(Color(t.muted)).lineLimit(1).truncationMode(.middle).help(x.command)
                     Hint(x.stop.isEmpty ? x.why : "")
                 }.fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
                 Button("Open") { if let url = URL(string: "http://localhost:\(x.port)") { NSWorkspace.shared.open(url) } }.buttonStyle(.pixel(.plain, small: true)).accessibilityLabel("Open port \(x.port) in the browser")
