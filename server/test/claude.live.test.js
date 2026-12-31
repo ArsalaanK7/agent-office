@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
+import claude from '../adapters/claude.js';
 import { which } from '../lib.js';
 import { fakeModel, lastText } from '../pretend/fake-model.js';
 import { cleanEnv, sleep, startOffice, tempDir, until, withChange } from '../pretend/helpers.js';
@@ -175,6 +176,41 @@ test('a chat that was already resting before Connect takes a task, also after th
     await office.when(a.id, 'it to listen again', x => x.can.send);
     await office.post(`/agents/${a.id}/message`, { text: 'AGAIN MSG' });
     await until('it to wake again', () => heard.includes('AGAIN MSG'));
+  } finally { p.stdin.end(); p.kill(); await office.post('/connect/claude', { on: false }); }
+});
+
+test('one of ours that is opened in the Claude app keeps its mode there, and still takes messages here', { skip }, async () => {
+  const file = path.join(env.CLAUDE_CONFIG_DIR, 'settings.json');
+  fs.writeFileSync(file, '{}');
+  await office.post('/connect/claude', { on: true });
+  const { id } = await office.post('/agents', { provider: 'anthropic', harness: 'claude', account: '', model: 'haiku', folder: work, task: 'FIRST MSG', permission: 'auto' });
+  await office.when(id, 'it to finish', x => /FIRST MSG/.test(x.line) && x.can.send);
+  const raw = id.slice('claude:'.length), projects = path.join(env.CLAUDE_CONFIG_DIR, 'projects');
+  const log = fs.readdirSync(projects).map(d => path.join(projects, d, `${raw}.jsonl`)).find(f => fs.existsSync(f));
+  // A long turn: more than the app reads lies behind the user's message.
+  fs.appendFileSync(log, `${JSON.stringify({ type: 'last-prompt', lastPrompt: 'x'.repeat(1000), sessionId: raw })}\n`.repeat(300));
+  const calls = heard.length;
+  // Not through /open: that would open this Mac's own Claude app.
+  await office.post(`/agents/${id}/stop`);
+  await office.when(id, 'its program to close', x => !x.can.stop);
+  process.env.CLAUDE_CONFIG_DIR = env.CLAUDE_CONFIG_DIR;
+  const { app } = claude({ owned: new Map() }), rec = { id: raw, folder: work, permission: 'auto' };
+  await app.handOver(rec);
+  await app.handOver(rec); // it is there already: nothing is added
+  const end = () => fs.readFileSync(log).subarray(-(256 << 10)).toString().split('\n').slice(1).filter(Boolean).map(l => JSON.parse(l));
+  assert.deepEqual(end().filter(r => r.type === 'user').map(r => [r.permissionMode, r.isMeta]), [['auto', true]]);
+  assert.equal(heard.length, calls, 'no model was asked');
+
+  // What the app then does: the same chat, in a program that is not ours.
+  const p = spawn(which('claude'), ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--permission-prompt-tool', 'stdio', '--model', 'haiku', '--resume', raw], { cwd: work, env: window(), stdio: ['pipe', 'ignore', 'ignore'] });
+  try {
+    p.stdin.write(JSON.stringify({ type: 'control_request', request_id: 'hello', request: { subtype: 'initialize' } }) + '\n');
+    await office.when(id, 'it to listen in the other window', x => !x.owned && x.can.send);
+    await office.post(`/agents/${id}/message`, { text: 'WAKE MSG' });
+    await until('it to wake', () => heard.includes('WAKE MSG'));
+    await office.when(id, 'it to rest again', x => /WAKE MSG/.test(x.line) && x.can.send);
+    const { items } = (await office.call('GET', `/api/agents/${id}/log`)).json;
+    assert.ok(!items.some(i => /opened this chat|No response requested/.test(i.text)));
   } finally { p.stdin.end(); p.kill(); await office.post('/connect/claude', { on: false }); }
 });
 

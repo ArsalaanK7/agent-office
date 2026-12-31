@@ -621,7 +621,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
       return { ok: true, ...await inTerminal(a.cliArgs, title), ...(a.cliArgs.includes('--fork-session') && { note: 'That chat is still open in another window, so this is a copy of it.' }) };
     }
     const link = await adapter.app.link?.(rawId(a), a);
-    if (rec) await adapter.release(rec);
+    if (rec) { await adapter.release(rec); await adapter.app.handOver?.(rec); }
     if (!link) {
       await mac.openApp(apps[adapter.app.scheme]);
       return { ok: true, note: `${adapter.app.cannot} Look for "${clip(title, 60)}" in its list.` };

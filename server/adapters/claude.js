@@ -93,6 +93,7 @@ export default ctx => {
   const strangers = new Map(); // sessions started elsewhere that our hooks have spoken for: id -> { now, later, wake, pending }
   const sessionFile = pid => path.join(base(), 'sessions', `${pid}.json`);
   const mine = () => [...ctx.owned.values()].filter(r => r.harness === 'claude');
+  const nudged = new Set(); // programs that were asked once to listen while they rest
   let info = null;
 
   // ---- agents this app starts: one long-running `claude -p` each, over its stream-json protocol ----
@@ -262,6 +263,8 @@ export default ctx => {
       : stays(file && lastTurn(file, claudeTurn), { busy: atWork, window: ctx.window(`claude:${s.sessionId}`), kept: ctx.kept(`claude:${s.sessionId}`) });
     const waking = !busy && Date.now() - (x?.sentAt || 0) < 8000;
     if (!since) return null;
+    // Opened a moment ago and not at work since, so no hook of its has run yet.
+    if (connected && !atWork && !waking && !x?.wake && !nudged.has(s.pid) && Date.now() - s.startedAt > 3000 && hooksCurrent(base(), ctx.dir)) { nudged.add(s.pid); nudge(base()); }
     const ask = x?.pending[0]?.ask || (waiting && t.open ? readOnly(t.open) : null);
     // Claude names a chat after its folder until it has a title, and that is not a name.
     const given = s.name && (s.nameSource === 'user' || !s.name.startsWith(path.basename(s.cwd))) ? s.name : '';
@@ -296,7 +299,7 @@ export default ctx => {
 
   // Answers one hook call. `closed` fires when Claude no longer waits for it.
   function hook({ mode, session_id: id, agent_id, hook_event_name: event, tool_name, tool_input }, closed) {
-    if (typeof id !== 'string' || ctx.owned.has(`claude:${id}`)) return null;
+    if (typeof id !== 'string') return null; // one of ours can call too, once it is open in another window: hook.js keeps quiet in the programs we run
     const x = speak(id);
     ctx.changed();
     if (event === 'PermissionRequest') {
@@ -499,6 +502,15 @@ export default ctx => {
         if (/^local_[\w-]+$/.test(s.hostSessionId || '')) return `claude://code/continue?session=${s.hostSessionId}`;
         throw new Problem('This chat is still open in a terminal. Close it there first, or open it in the command line.', 409);
       },
+      // The app takes the mode from the last 256 KB of a transcript and asks for everything when it finds none there. After a long turn
+      // Claude Code writes it down again, with a note only the model sees. No model is called.
+      async handOver(rec) {
+        const file = transcript(rec.id, rec.folder);
+        if (!file || mode(rec) !== 'auto' || tail(file, modeIn) === 'auto') return;
+        const note = { type: 'user', message: { role: 'user', content: 'The user opened this chat in the Claude app.' }, parent_tool_use_id: null, shouldQuery: false, isSynthetic: true };
+        await run(which('claude'), ['-p', '--safe-mode', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--permission-mode', 'auto', '--resume', rec.id],
+          { input: JSON.stringify(note) + '\n', cwd: rec.folder, env: { AGENT_OFFICE_AGENT: '1' } }).catch(() => {}); // it opens all the same, and asks
+      },
     },
 
     // Chats that rested while the office was closed do not listen any more: ask them to start again.
@@ -527,11 +539,16 @@ export default ctx => {
   };
 };
 
+const modeIn = rows => rows.findLast(r => r.type === 'user' && !r.isSidechain && r.permissionMode)?.permissionMode || '';
+// Rows that are no part of the talk: our note from `handOver`, and what Claude Code puts after a message nobody answered.
+const filler = r => !!r.queueTranscriptOnly || (r.message?.model === '<synthetic>' && r.message.content?.[0]?.text === 'No response requested.');
+
 // What the end of a transcript says about its session.
 export function summary(rows) {
   const s = { line: '', said: '', error: '', mcp: '', model: '', title: '', cwd: '', phase: 'thinking', open: null, done: false, steps: [], changes: [], talks: [] };
   const open = new Map();
   for (const r of rows) {
+    if (filler(r)) continue;
     if (r.cwd) s.cwd = r.cwd;
     if (r.type === 'custom-title') s.title = r.customTitle;
     else if (r.type === 'ai-title' && !s.title) s.title = r.aiTitle;
@@ -592,6 +609,7 @@ export function chat(rows) {
     }
   }
   for (const [n, r] of rows.entries()) {
+    if (filler(r)) continue;
     const at = Date.parse(r.timestamp) || 0, c = r.message?.content;
     let i = 0;
     const push = (who, text, detail = '') => {
