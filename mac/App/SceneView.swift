@@ -355,7 +355,16 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
         }
         let boards = m.props.filter { $0.name == "board" }, ask = Eggs.initialled(bosses, boards.count)
         if let id = ask.desk, let w = m.workers.first(where: { $0.id == id }) { // the other end of the desk from the duck
-            secrets.append(Eggs.mug(CGRect(x: CGFloat(w.x + w.w) * s - 34, y: CGFloat(w.y + w.h) * s - 25, width: 34, height: 18)))
+            // On the desk top: beside the screen in the tower, at the right end of the counter in the office.
+            let dot: CGFloat = 1.5, size = CGSize(width: 10 * dot, height: 7 * dot), at: CGPoint
+            if store.world == "tower", let desk = Eggs.desks[t.id] {
+                let body = t.pose("boss"), x = (desk.boss.item.x - body.x) * s
+                at = CGPoint(x: CGFloat(w.x) * s + (w.flip ? CGFloat(w.w) * s - x - size.width : x), y: CGFloat(w.y) * s + (desk.boss.item.y - body.y) * s - size.height)
+            } else {
+                let front = t.propSize("front") ?? .zero
+                at = CGPoint(x: (CGFloat(w.x) + CGFloat(w.w) / 2 + front.width / 2 - 8) * s - size.width, y: (CGFloat(w.y + w.h) - front.height + (t.id == "retro" ? 6 : t.id == "handheld" ? 3 : 4)) * s - size.height) // retro draws the desk top lower
+            }
+            secrets.append(Eggs.mug(CGRect(origin: at, size: size), cup: t.accent, moon: t.accentInk, edge: t.isLight ? t.ink : t.bg))
         }
         if let i = ask.board {
             let b = boards[i]
@@ -390,7 +399,7 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
         // Pumpkins on 31 October, coffee from two to four at night, beside the screen of everyone at a desk in the tower.
         _ = store.hour // so that the hour's turn draws them, and takes them away
         if store.world == "tower", let desk = Eggs.desks[t.id], Eggs.halloween || Eggs.smallHours {
-            for w in m.workers where w.kind == .boss || w.kind == .helper {
+            for w in m.workers where (w.kind == .boss && w.id != ask.desk) || w.kind == .helper { // the mug has that spot
                 let body = t.pose(w.kind.rawValue), at = (w.kind == .boss ? desk.boss : desk.helper).item, side = (t.id == "retro" || t.id == "handheld" ? 5 : 7) * s
                 let x = (at.x - CGFloat(body.x)) * s, r = CGRect(x: CGFloat(w.x) * s + (w.flip ? CGFloat(w.w) * s - x - side : x), y: CGFloat(w.y) * s + (at.y - CGFloat(body.y)) * s - side, width: side, height: side)
                 secrets.append(Eggs.halloween ? Eggs.pumpkin(r) : Eggs.coffee(r))

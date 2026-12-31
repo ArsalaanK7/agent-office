@@ -27,7 +27,7 @@ import AppKit
         guard let p = pizza, now < p.until, desks.contains(p.id) else { return nil }
         return (p.id, p.until)
     }
-    // The initials, about one hour in eight: on a mug on a manager's desk, or written on a whiteboard.
+    // The initials, about one hour in eight: on a whiteboard; in its place, a crescent moon mug on a manager's desk.
     static func initialled(_ desks: [String], _ boards: Int) -> (desk: String?, board: Int?) {
         let n = desks.count + boards
         guard n > 0, roll(3) % 8 == 0 else { return (nil, nil) }
@@ -269,15 +269,9 @@ import AppKit
             } }
         }
     }
-    static func mug(_ r: CGRect) -> Piece {
-        Piece(r, key: "mug \(r.width)") { c, size in
-            let cup = CGRect(x: 0, y: 0, width: size.width - 6, height: size.height)
-            c.setStrokeColor(NSColor.white.cgColor); c.setLineWidth(3); c.stroke(CGRect(x: cup.maxX - 1, y: 4, width: 5, height: size.height - 9))
-            c.setFillColor(NSColor.white.cgColor); c.fill(cup)
-            let text = NSAttributedString(string: initials, attributes: [.font: NSFont.monospacedSystemFont(ofSize: 7, weight: .heavy), .foregroundColor: NSColor.black])
-            c.textPosition = CGPoint(x: (cup.width - text.size().width) / 2, y: size.height / 2 - 3)
-            CTLineDraw(CTLineCreateWithAttributedString(text), c)
-        }
+    // A crescent moon on a small cup, in the theme's colours. 10 by 7 dots.
+    static func mug(_ r: CGRect, cup: NSColor, moon: NSColor, edge: NSColor) -> Piece {
+        pixels(["kkkkkkkk..", "kaammaakk.", "kammaaak.k", "kammaaak.k", "kaammaakk.", "kaaaaaak..", ".kkkkkk..."], r, key: "mug \(r.width) \(cup.hash) \(moon.hash)", ["k": edge, "a": cup, "m": moon])
     }
     // Words drawn from their lower left corner.
     static let brass = (ink: NSColor(srgbRed: 0.2, green: 0.13, blue: 0.02, alpha: 1), back: NSColor(srgbRed: 0.91, green: 0.72, blue: 0.29, alpha: 1), edge: NSColor(srgbRed: 0.55, green: 0.39, blue: 0.08, alpha: 1))
