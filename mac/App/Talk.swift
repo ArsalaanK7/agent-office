@@ -23,6 +23,10 @@ extension Store {
         guard mode != a.permission else { return }
         Task { await run(a.id, "permission", ["mode": mode], done: mode == "auto" ? "Auto is on. \(harness(a.harness)?.auto?.note ?? "")" : "It asks you again before it does something new.") }
     }
+    func setEffort(_ a: Agent, _ level: String) {
+        guard !level.isEmpty, level != a.effort else { return }
+        Task { await run(a.id, "effort", ["effort": level], done: "Effort is \(level) from your next message.") }
+    }
     func answer(_ id: String, _ ask: Ask, _ o: Ask.Option? = nil, text: String = "") {
         if o == nil && isAside(text) { Task { await run(id, text, "message", ["text": text]) }; return } // the question stays open
         Task { if await run(id, o?.label ?? text, "answer", o.map { ["askId": ask.id, "optionId": $0.id] } ?? ["askId": ask.id, "text": text], done: "Answer sent.") { answered.insert(ask.id) } }
@@ -248,6 +252,25 @@ struct PermissionSwitch: View {
                 }
             }
         }
+    }
+}
+
+// How hard one running agent thinks. Not there where its tool or model has no such setting.
+struct EffortSwitch: View {
+    @Environment(Store.self) var store
+    let agent: Agent
+    @State private var efforts: [String] = []
+    private struct Found: Decodable { let efforts: [String] }
+    var body: some View {
+        HStack {
+            if let now = agent.effort, !efforts.isEmpty {
+                let idle = !agent.isBusy && !agent.may.readOnly
+                Hint("Effort")
+                Drop(label: "Effort", options: (now.isEmpty ? [("", "Tool decides")] : []) + efforts.map { ($0, $0) }, value: now) { store.setEffort(agent, $0) }
+                    .disabled(!idle).opacity(idle ? 1 : 0.6).help(idle ? "" : "This cannot be changed while it runs.")
+            }
+        }
+        .task(id: "\(agent.harness) \(agent.model)") { efforts = []; if agent.effort != nil, let f = try? await store.api?.get(Found.self, "/windows" + API.query(["harness": agent.harness, "model": agent.model])), !Task.isCancelled { efforts = f.efforts } }
     }
 }
 

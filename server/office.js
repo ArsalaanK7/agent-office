@@ -108,7 +108,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
     view: (rec, { steer = false, close = false } = {}) => ({
       id: `${rec.harness}:${rec.id}`, harness: rec.harness, account: rec.account, model: rec.model, name: rec.name, folder: rec.folder, owned: true,
       status: rec.pending.length ? statusOf(rec.pending[0].ask) : rec.error ? 'error' : rec.busy ? rec.phase : ctx.rested(rec.finishedAt),
-      permission: rec.permission || 'ask', ...(rec.parent && { parentId: rec.parent }), ...(rec.role && { role: rec.role }), ...((rec.mcp || rec.parent) && { mcp: rec.mcp || 'Agent Office' }),
+      permission: rec.permission || 'ask', effort: rec.effort || '', ...(rec.parent && { parentId: rec.parent }), ...(rec.role && { role: rec.role }), ...((rec.mcp || rec.parent) && { mcp: rec.mcp || 'Agent Office' }),
       line: rec.line, said: lastWords(rec.answer), ask: rec.pending[0]?.ask || null, startedAt: rec.startedAt, updatedAt: rec.updatedAt,
       can: { steer: rec.busy && steer, queue: rec.busy, send: !rec.busy, answer: rec.pending.length > 0, stop: rec.busy || close, open: !rec.busy, permission: !rec.readOnly && !rec.locked },
     }),
@@ -418,6 +418,20 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
     rec.permission = mode;
     try { await adapters[a.harness].permission?.(rec); } catch (e) { rec.permission = before; throw e; }
     save();
+    await look(adapters[a.harness]);
+    return { ok: true };
+  }
+
+  // The tool takes a new effort when the chat is taken up again, so a resting one lets go now.
+  async function effort(id, { effort: level }) {
+    const a = agent(id), rec = ours(id);
+    if (!rec) throw new Problem('You can only change this for agents you started here. Change it in its own window.', 409);
+    if (rec.busy || rec.locked || rec.readOnly) throw new Problem('This cannot be changed while it runs.', 409);
+    if (!(await adapters[a.harness].efforts?.(rec.model) || []).includes(level)) throw new Problem('Pick an effort from the list.');
+    if (rec.busy) throw new Problem('This cannot be changed while it runs.', 409); // a message may have come in meanwhile
+    rec.effort = level;
+    save();
+    await adapters[a.harness].release(rec);
     await look(adapters[a.harness]);
     return { ok: true };
   }
@@ -797,7 +811,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
     changeMcp: ({ add, remove }) => { const r = typeof remove === 'string' ? mcp.remove(remove) : mcp.add(add); onChange(); return r; },
     windows, dir, state, start: b => start(b), setRoute, changeSettings, refresh, message, asked, answer: reply, stop, open, remove, connect, log,
     rename: (id, { name }) => rename(id, name ?? ''),
-    rest, pin, permission, history, search: find, activate, changes, commit, pr, createPr, fillPr, delegate,
+    rest, pin, permission, effort, history, search: find, activate, changes, commit, pr, createPr, fillPr, delegate,
     review: b => reviews.create(b), stopReview: id => reviews.stop(id), skills: folder => ({ items: skills(folder).map(({ file, ...s }) => s) }),
     listening: url => { delegateUrl = url; },
     hook: (input, signal) => adapters.claude?.hook(input, signal) ?? null,

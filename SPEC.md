@@ -73,6 +73,7 @@ POST /api/agents/:id/message  { text, when: now|done }      POST .../answer { as
 POST /api/agents/:id/name     { name }        "" goes back to the chat's own title                       NEW
 POST /api/agents/:id/pin     { to }           "desk", "break" or "" (unpin)                             NEW
 POST /api/agents/:id/permission { mode }      for a running agent, where the tool allows it              NEW
+POST /api/agents/:id/effort { effort }        for a resting one started here; used from the next message   NEW
 POST /api/agents/:id/open { in? } | /stop | /remove { deleteChat }
 GET  /api/history?q=&provider=&folder=&before=   { items:[{ id,provider,label,harness,via,name,folder,project,updatedAt,removed }], before }   NEW, replaces /api/hidden
 POST /api/history/:id/activate               puts that chat in the break room, ready for a task          NEW

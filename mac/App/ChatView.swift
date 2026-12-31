@@ -79,7 +79,7 @@ struct ChatView: View {
                         if !log.place.end { Button(log.place.news ? "New messages below" : "Jump to latest") { log.place.news = false; log.place.end = true }.buttonStyle(.pixel(log.place.news ? .go : .plain, small: true)).padding(.bottom, 12) }
                     }
                     Color(t.panel2).frame(height: 2)
-                    Capped(most: g.size.height * 0.6) { VStack(alignment: .leading, spacing: 12) { ReviewCard(agent: a); TalkBox(agent: a, chat: true); PermissionSwitch(agent: a).fixedSize() }.frame(maxWidth: 800).frame(maxWidth: .infinity).padding(EdgeInsets(top: 12, leading: 24, bottom: 14, trailing: 24)) }
+                    Capped(most: g.size.height * 0.6) { VStack(alignment: .leading, spacing: 12) { ReviewCard(agent: a); TalkBox(agent: a, chat: true); HStack(spacing: 24) { PermissionSwitch(agent: a).fixedSize(); EffortSwitch(agent: a).fixedSize() } }.frame(maxWidth: 800).frame(maxWidth: .infinity).padding(EdgeInsets(top: 12, leading: 24, bottom: 14, trailing: 24)) }
                 }
             }
             .onChange(of: a, initial: true) { _, now in

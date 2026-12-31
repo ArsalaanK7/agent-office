@@ -213,3 +213,14 @@ test('an agent that is here reviews read-only, and gets its mode back however th
   await until('the mode to come back', () => modes().join() === 'plan,auto');
   assert.equal((await office.agent(c.id)).permission, 'auto');
 });
+
+test('the effort of a resting agent can be changed, and it goes on with it', async () => {
+  const { id } = await office.post('/agents', { provider: 'anthropic', harness: 'claude', account: '', model: 'opus', folder: work, task: 'Build' });
+  await office.when(id, 'it to finish', a => a.can.send);
+  await assert.rejects(office.post(`/agents/${id}/effort`, { effort: 'silly' }));
+  await office.post(`/agents/${id}/effort`, { effort: 'high' });
+  assert.equal((await office.agent(id)).effort, 'high');
+  await office.post(`/agents/${id}/message`, { text: 'Build more' });
+  await office.when(id, 'it to finish again', a => a.can.send);
+  assert.equal((await office.agent(id)).effort, 'high');
+});
