@@ -53,7 +53,7 @@ Type `/btw your question` to a Claude Code agent to ask it something on the side
 
 ## Developer room
 
-The room in the office (the basement in the tower), or **Developer room** at the top. **Code** holds Git, Files and Worktrees, **Run** holds Checks, Servers and Cluster, and **More** holds Summary and Tools. Git, Files, Worktrees, the list of pull requests and the builds are read again when you come back from another app:
+The room in the office (the basement in the tower), or **Developer room** at the top. **Code** holds Git, Files and Worktrees, **Run** holds Checks, Servers and Cluster, and **More** holds GH summary and Tools. Git, Files, Worktrees, the list of pull requests and the builds are read again when you come back from another app:
 
 - **Git**: changes, commit, push and pull request for the folder, or for the copy (worktree) of the agent you pick. The next step is shown, the ones after it wait behind one line. In one column or side by side. **Choose a folder** under Folder opens one that no agent has used.
 - **Worktrees**: every copy of the repository, its branch, who works there, and what is only there: changed files, commits not in the default branch, commits not pushed. **Remove** moves the folder to the Trash and has git forget it; the branch stays unless you tick it. Agent Office refuses while an agent is at work there, when it is locked, or when commits would be lost, and asks twice when files have changed. **Remove all finished** takes those with nothing left in them. A pull request that was squashed still counts as "not in main".

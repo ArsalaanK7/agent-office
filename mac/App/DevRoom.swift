@@ -43,7 +43,7 @@ extension Place { var json: [String: String] { agent.map { ["agent": $0] } ?? ["
 struct DevRoom: View {
     private static let groups: [(label: String, pages: [(id: String, label: String)])] = [
         ("Code", [("git", "Git"), ("files", "Files"), ("worktrees", "Worktrees")]), ("Pull requests", [("prs", "Pull requests")]),
-        ("Run", [("checks", "Checks"), ("servers", "Servers"), ("cluster", "Cluster")]), ("Terminal", [("terminal", "Terminal")]), ("More", [("summary", "Summary"), ("tools", "Tools")])]
+        ("Run", [("checks", "Checks"), ("servers", "Servers"), ("cluster", "Cluster")]), ("Terminal", [("terminal", "Terminal")]), ("More", [("summary", "GH summary"), ("tools", "Tools")])]
     static let tabs = groups.flatMap(\.pages)
     private static func group(_ page: String) -> Int { groups.firstIndex { $0.pages.contains { $0.id == page } } ?? 0 }
     @Environment(Store.self) var store
