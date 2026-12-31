@@ -111,7 +111,7 @@ export default ctx => {
           options: (q.options || []).map((o, i) => ({ id: String(i), label: o.label, description: o.description || '' })),
         })), done));
       } else if (method === 'mcpServer/elicitation/request' && p.serverName === 'office') {
-        ok({ action: 'accept', content: {} }); // our own delegate tool, which the user switched on
+        ok({ action: 'accept', content: {} }); // our own tools: `delegate`, which the user switched on, and `agents`, which only reads
       } else if (method === 'mcpServer/elicitation/request' && p.requestedSchema) {
         add(formAsk(id, p.message, p.requestedSchema, content => ok(content ? { action: 'accept', content } : { action: 'decline' })));
       } else fail(new Error('Agent Office cannot do this.'));

@@ -86,7 +86,7 @@ test('secrets of this app never reach the page', async () => {
   const s = await office.call('GET', '/api/state');
   assert.ok(!s.text.includes(office.token));
   for (const headers of [{}, { authorization: 'Bearer wrong' }, { authorization: `Bearer ${office.token}` }, { authorization: 'Bearer wrong', origin: `http://${host()}` }]) {
-    assert.equal((await raw('POST', '/delegate', { host: host(), ...headers }, '{"task":"x","model":"y"}')).statusCode, 403);
+    for (const to of ['/delegate', '/agents']) assert.equal((await raw('POST', to, { host: host(), ...headers }, '{"task":"x","model":"y"}')).statusCode, 403);
   }
 });
 

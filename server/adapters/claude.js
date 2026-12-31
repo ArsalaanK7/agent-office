@@ -126,7 +126,7 @@ export default ctx => {
       ...(rec.readOnly ? ['--disallowedTools=Edit,Write,NotebookEdit'] : []),
       ...(tools?.note ? [`--append-system-prompt=${tools.note}`] : []),
       // The secret goes through a private file, because command lines can be read by other programs.
-      ...(Object.keys(servers).length ? [`--mcp-config=${ctx.privateJson(rec.id, { mcpServers: servers })}`] : []), ...(mcp ? ['--allowedTools=mcp__office__delegate'] : []), ...extra];
+      ...(Object.keys(servers).length ? [`--mcp-config=${ctx.privateJson(rec.id, { mcpServers: servers })}`] : []), ...(mcp ? ['--allowedTools=mcp__office__delegate,mcp__office__agents'] : []), ...extra];
     // Claude gives up on a slow tool after a while; a helper may take long.
     const p = spawn(which('claude'), args, { cwd: rec.folder, env: childEnv({ AGENT_OFFICE_AGENT: '1', ...windowFor(rec.compactWindow), ...(mcp && { MCP_TOOL_TIMEOUT: String(35 * MINUTE) }) }), stdio: ['pipe', 'pipe', 'pipe'] });
     rec.waits = new Map();

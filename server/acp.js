@@ -149,10 +149,10 @@ export const acpAdapter = tool => ctx => {
         const no = choices.find(o => /reject/.test(o.kind));
         const picked = o => ok({ outcome: o ? { outcome: 'selected', optionId: o.optionId } : { outcome: 'cancelled' } });
         const call = { ...rec.calls?.get(p.toolCall?.toolCallId), ...p.toolCall }, once = choices.find(o => o.kind === 'allow_once');
-        // A reviewer changes nothing. Otherwise: our own delegate tool is what the user switched on, and "auto" follows the fixed rules.
+        // A reviewer changes nothing. Otherwise: our own tools go through (`delegate` is what the user switched on, `agents` only reads), and "auto" follows the fixed rules.
         const reading = rec.readOnly || rec.locked;
         if (reading && ['edit', 'delete', 'move'].includes(call.kind)) return picked(no || null);
-        if (once && ((call.kind !== 'execute' && /^(mcp__)?office[_.]+delegate$/i.test(call.title || '')) || (rec.permission === 'auto' && !reading && autoAllows(call, rec.folder)))) return picked(once);
+        if (once && ((call.kind !== 'execute' && /^(mcp__)?office[_.]+(delegate|agents)$/i.test(call.title || '')) || (rec.permission === 'auto' && !reading && autoAllows(call, rec.folder)))) return picked(once);
         add({
           ask: {
             id, kind: 'permission', text: 'Can I do this?', detail: showAll(detail(call)), allowText: !!no,

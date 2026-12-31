@@ -154,7 +154,7 @@ export default acpAdapter({
   local: ollamaModels,
   id: 'opencode', bin: 'opencode', args: ['acp'], cli: 'opencode',
   // A reviewer may not edit at all.
-  env: rec => rules([['*', 'ask'], ...LOOK.map(a => [a, 'allow']), ['read', 'ask', '*.env'], ['office_delegate', 'allow'], ...(rec.readOnly ? [['edit', 'deny']] : [])]),
+  env: rec => rules([['*', 'ask'], ...LOOK.map(a => [a, 'allow']), ['read', 'ask', '*.env'], ['office_delegate', 'allow'], ['office_agents', 'allow'], ...(rec.readOnly ? [['edit', 'deny']] : [])]),
   install: 'opencode is not installed. Get it from opencode.ai, then come back.',
   login: 'opencode has no account yet. Run opencode auth login in a terminal.',
   resume: id => ['--session', id],

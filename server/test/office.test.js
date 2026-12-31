@@ -1,9 +1,10 @@
 // The whole server with stand-in tools: nothing but the user's own requests reaches a model, names, auto,
 // history, reviews and the pull request text.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import readline from 'node:readline';
 import { after, before, test } from 'node:test';
 import { sleep, startOffice, tempDir, until } from '../pretend/helpers.js';
 
@@ -206,6 +207,29 @@ test('an agent can only add helpers of its own, three at once, and they delegate
   assert.equal((await delegate('one more')).status, 429);
   await office.post(`/agents/${id}/stop`);
   for (const r of await Promise.all(three)) assert.ok(r.answer || r.error);
+});
+
+test('an agent finds another one by name and reads its chat, also with nothing to hand work to', async () => {
+  await office.post('/settings', { delegate: { local: false, elsewhere: false } });
+  const far = path.join(home, 'far'), way = { provider: 'openai', harness: 'opencode', account: 'github-copilot' };
+  fs.mkdirSync(far);
+  const b = await office.post('/agents', { ...way, folder: far, task: 'Paint the fence', name: 'Bee' }), a = await office.post('/agents', { ...way, folder: work, task: 'Lead', name: 'Ay' });
+  for (const x of [a, b]) await office.when(x.id, 'it to finish', s => s.can.send);
+  const env = Object.fromEntries(JSON.parse(fs.readFileSync(calls, 'utf8').split('\n').findLast(l => l.startsWith('opencode new 1 ')).slice(15)).map(e => [e.name, e.value]));
+  assert.equal(env.AGENT_OFFICE_MODELS, '');
+  // Through the real MCP server, as the agent's own tool would.
+  const rpc = (id, method, params) => JSON.stringify({ jsonrpc: '2.0', id, method, params }), use = (id, args) => rpc(id, 'tools/call', { name: 'agents', arguments: args });
+  const child = spawn(process.execPath, [path.join(import.meta.dirname, '../delegate-mcp.js')], { env }), got = new Map();
+  try {
+    readline.createInterface({ input: child.stdout }).on('line', l => { const m = JSON.parse(l); got.set(m.id, m.result); });
+    child.stdin.write([rpc(1, 'tools/list'), use(2, {}), use(3, { agent: 'bee' }), use(4, { agent: b.id }), use(5, { agent: 'Nobody' })].join('\n') + '\n');
+    await until('five answers', async () => got.size === 5);
+  } finally { child.kill(); }
+  const said = n => got.get(n).content[0].text;
+  assert.deepEqual(got.get(1).tools.map(t => t.name), ['agents']);
+  assert.ok(said(2).includes(`Bee (id ${b.id})`) && said(2).includes(far) && !said(2).includes(a.id), said(2));
+  for (const n of [3, 4]) assert.match(said(n), /\[user\] Paint the fence[\s\S]*\[agent\] /);
+  assert.ok(got.get(5).isError && said(5).includes('Bee'), 'a wrong name gets the list');
 });
 
 test('an agent that is here reviews read-only, and gets its mode back however the review ends', async () => {

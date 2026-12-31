@@ -133,6 +133,8 @@ It does not wake a Mac that sleeps, so a task scheduled for the night needs one 
 
 Every agent started here is told to work alone and to start a helper only when a task really needs one, because each helper costs extra. Settings > Helpers has three switches for when it does. **Use cheaper helpers** has it pick a cheaper model. **Use models on this Mac** adds local ones: install [Ollama](https://ollama.com), download a model, and use opencode, which finds it by itself. An Ollama model is offered as a helper only if it can use tools and holds at least 16,000 tokens (`num_ctx`). **Use my other providers too** tells agents about every other model you have; they decide whether to use one, and whoever they pick sees the task and your code. Untick single models under Settings > Providers. The helper shows as its employee, at most three at once, with the same Ask or Auto, and it hands nothing further on. Small and local models get no helpers.
 
+Agents started here can also look at each other, whatever folder or provider they are in. Ask for it in the chat: "look at what Bee is doing". The agent finds that one by its name and reads its chat. It is told to do so only when you ask. The provider of the agent that reads sees the other's chat. Chats you started in another window can be read, but have this tool themselves only once they go on here.
+
 What agents are told is about keeping costs down: read little, answer briefly, do the work alone. It is under Settings > Instructions, where you can change the texts.
 
 ## Code work

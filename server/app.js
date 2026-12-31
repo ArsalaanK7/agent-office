@@ -113,13 +113,14 @@ export function createApp({ office, token, hookToken }) {
     if (!res.destroyed) send(res, 200, answer || {});
   }
 
-  // An agent's delegate tool comes with that agent's own secret. No browser can: it would send an Origin.
+  // An agent's office tools come with that agent's own secret. No browser can: it would send an Origin.
   function secretOf(req) {
     const secret = req.headers.authorization?.match(/^Bearer ([\w-]+)$/)?.[1];
     if (req.headers.origin || !secret) throw new Problem('Not allowed.', 403);
     return secret;
   }
-  const unable = e => { if (!(e instanceof Problem)) console.error(e); return e instanceof Problem ? e.message : 'The helper could not start. Do this part yourself.'; };
+  const NO_HELPER = 'The helper could not start. Do this part yourself.', NO_CHAT = 'That chat could not be read.';
+  const unable = (e, failed) => { if (!(e instanceof Problem)) console.error(e); return e instanceof Problem ? e.message : failed; };
 
   // The tool itself, as an MCP server at an address, so that no agent needs a program of its own for it.
   const calls = new Map(); // secret and request id -> what cancels that call
@@ -133,6 +134,7 @@ export function createApp({ office, token, hookToken }) {
       return r ? send(res, 200, line(r)) : send(res, 202, '');
     }
     const stop = new AbortController(), token = m.params?._meta?.progressToken, tell = x => { if (!res.destroyed) res.write(`event: message\ndata: ${line(x)}\n\n`); };
+    const looking = m.params?.name === 'agents';
     let n = 0;
     res.on('close', () => stop.abort()); // the agent is gone
     res.writeHead(200, { ...HEADERS, 'content-type': 'text/event-stream' });
@@ -140,21 +142,21 @@ export function createApp({ office, token, hookToken }) {
     calls.set(key(m.id), stop);
     const pulse = setInterval(() => { if (token !== undefined) tell(beat(token, ++n)); else if (!res.destroyed) res.write(': still here\n\n'); }, BEAT);
     try {
-      tell(answered(m.id, (await office().delegate(secret, m.params?.arguments || {}, stop.signal)).answer));
-    } catch (e) { tell(answered(m.id, unable(e), true)); } finally { clearInterval(pulse); calls.delete(key(m.id)); }
+      tell(answered(m.id, (await office()[looking ? 'lookUp' : 'delegate'](secret, m.params?.arguments || {}, stop.signal)).answer));
+    } catch (e) { tell(answered(m.id, unable(e, looking ? NO_CHAT : NO_HELPER), true)); } finally { clearInterval(pulse); calls.delete(key(m.id)); }
     res.end();
   }
 
   // The same for the program that stands in where a tool takes no address: delegate-mcp.js.
-  async function delegate(req, res) {
+  async function tool(req, res, run, failed) {
     const secret = secretOf(req);
     const input = await body(req), closed = new AbortController();
     res.on('close', () => closed.abort());
     try {
-      const answer = await office().delegate(secret, input, closed.signal);
+      const answer = await run(secret, input, closed.signal);
       if (!res.destroyed) send(res, 200, answer);
     } catch (e) {
-      const error = unable(e);
+      const error = unable(e, failed);
       if (!res.destroyed) send(res, e.status || 500, { error });
     }
   }
@@ -171,7 +173,8 @@ export function createApp({ office, token, hookToken }) {
       if (![`127.0.0.1:${port}`, `localhost:${port}`].includes(host)) throw new Problem('Not allowed.', 403);
       const url = new URL(req.url, `http://${host}`);
       if (req.method === 'POST' && url.pathname === '/hook') return await hook(req, res);
-      if (req.method === 'POST' && url.pathname === '/delegate') return await delegate(req, res);
+      if (req.method === 'POST' && url.pathname === '/delegate') return await tool(req, res, office().delegate, NO_HELPER);
+      if (req.method === 'POST' && url.pathname === '/agents') return await tool(req, res, office().lookUp, NO_CHAT);
       if (url.pathname === '/mcp') return await mcp(req, res);
       const cookie = req.headers.cookie?.match(/(?:^|;\s*)agent_office=([^;]*)/)?.[1];
       if (!same(cookie, token)) throw new Problem('Quit Agent Office and open it again.', 401);
