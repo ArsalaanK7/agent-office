@@ -112,18 +112,18 @@ export function createApp({ office, token, hookToken }) {
     if (!res.destroyed) send(res, 200, answer || {});
   }
 
-  // An agent's delegate tool reports here with that agent's own secret. No browser can: it would send an Origin.
-  async function delegate(req, res) {
+  // An agent's office tools report here with that agent's own secret. No browser can: it would send an Origin.
+  async function tool(req, res, run, failed) {
     const secret = req.headers.authorization?.match(/^Bearer ([\w-]+)$/)?.[1];
     if (req.headers.origin || !secret) throw new Problem('Not allowed.', 403);
     const input = await body(req), closed = new AbortController();
     res.on('close', () => closed.abort());
     try {
-      const answer = await office().delegate(secret, input, closed.signal);
+      const answer = await run(secret, input, closed.signal);
       if (!res.destroyed) send(res, 200, answer);
     } catch (e) {
       if (!(e instanceof Problem)) console.error(e);
-      if (!res.destroyed) send(res, e.status || 500, { error: e instanceof Problem ? e.message : 'The helper could not start. Do this part yourself.' });
+      if (!res.destroyed) send(res, e.status || 500, { error: e instanceof Problem ? e.message : failed });
     }
   }
 
@@ -139,7 +139,8 @@ export function createApp({ office, token, hookToken }) {
       if (![`127.0.0.1:${port}`, `localhost:${port}`].includes(host)) throw new Problem('Not allowed.', 403);
       const url = new URL(req.url, `http://${host}`);
       if (req.method === 'POST' && url.pathname === '/hook') return await hook(req, res);
-      if (req.method === 'POST' && url.pathname === '/delegate') return await delegate(req, res);
+      if (req.method === 'POST' && url.pathname === '/delegate') return await tool(req, res, office().delegate, 'The helper could not start. Do this part yourself.');
+      if (req.method === 'POST' && url.pathname === '/agents') return await tool(req, res, office().lookUp, 'That chat could not be read.');
       const cookie = req.headers.cookie?.match(/(?:^|;\s*)agent_office=([^;]*)/)?.[1];
       if (!same(cookie, token)) throw new Problem('Quit Agent Office and open it again.', 401);
       if (req.method === 'POST' ? req.headers.origin !== `http://${host}` : req.method !== 'GET') throw new Problem('Not allowed.', 403);
