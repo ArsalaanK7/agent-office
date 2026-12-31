@@ -15,7 +15,7 @@ const modelPicker = s => (s?.configOptions || []).find(o => o.category === 'mode
 const modelsOf = s => (modelPicker(s)?.options || []).flatMap(o => o.options || [o]).map(o => ({ id: o.value, label: o.name }))
   .concat((modelPicker(s) ? [] : s?.models?.availableModels || []).map(m => ({ id: m.modelId, label: m.name })));
 
-// tool: { id, bin, args, env(rec)?, cli, install, login, resume(id), askMode?, logins?(bin), model?(m), local?(), remote?(folder), others?(window), history?(ctx), log?(session, before), parse?(rows), goesOn?, forget?(bin, id, ctx), forgot?, app? }
+// tool: { id, bin, args, env(rec)?, cli, install, login, resume(id), approvals?: { id, ask }, logins?(bin), model?(m), local?(), remote?(folder), others?(window), history?(ctx), log?(session, before), parse?(rows), goesOn?, forget?(bin, id, ctx), forgot?, app? }
 export const acpAdapter = tool => ctx => {
   const mine = () => [...ctx.owned.values()].filter(r => r.harness === tool.id);
   const cli = id => ({ label: tool.cli, command: [tool.bin, ...tool.resume(id)].join(' '), args: [tool.bin, ...tool.resume(id)] });
@@ -56,8 +56,18 @@ export const acpAdapter = tool => ctx => {
     } else rec.model = picker?.currentValue || session?.models?.currentModelId || '';
     const think = thinking(now?.configOptions ? now : session);
     if (rec.effort && values(think).includes(rec.effort)) await rec.conn.request('session/set_config_option', { sessionId: rec.id, configId: think.id, value: rec.effort }, MINUTE);
-    // Never inherit a mode that works without asking.
-    if (tool.askMode && session?.modes?.availableModes?.some(m => m.id === tool.askMode)) await rec.conn.request('session/set_mode', { sessionId: rec.id, modeId: tool.askMode }, MINUTE);
+    rec.switches = !!tool.approvals && (session?.configOptions || []).some(o => o.id === tool.approvals.id);
+    await approvals(rec);
+  }
+
+  // The tool's own switch between asking and its reviewed "auto". Always set, so a mode that works without asking is never inherited.
+  async function approvals(rec) {
+    if (!rec.switches) return;
+    const set = value => rec.conn.request('session/set_config_option', { sessionId: rec.id, configId: tool.approvals.id, value }, MINUTE);
+    if (rec.permission === 'auto' && !rec.readOnly && !rec.locked) {
+      try { return await set('auto'); } catch { /* an older tool, or one whose company forbids it: it asks, and the fixed rules answer */ }
+    }
+    await set(tool.approvals.ask);
   }
 
   async function wake(rec) {
@@ -286,6 +296,8 @@ export const acpAdapter = tool => ctx => {
       return 'Sent.';
     },
     pending: (id, rec) => rec?.pending,
+    // A resting chat gets its mode when it is taken up again.
+    permission: async rec => { if (rec.conn && !rec.loading) await approvals(rec); },
     stop(rec) {
       rec.queue = [];
       if (!rec.busy) return this.release(rec);

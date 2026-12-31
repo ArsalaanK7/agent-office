@@ -78,7 +78,7 @@ export function planOf(q) {
 }
 
 export default acpAdapter({
-  id: 'copilot', bin: 'copilot', args: ['--acp', '--stdio'], cli: 'Copilot CLI',
+  id: 'copilot', bin: 'copilot', args: ['--acp', '--stdio'], approvals: { id: 'allow_all', ask: 'off' }, cli: 'Copilot CLI',
   install: 'Copilot CLI is not installed. Get it from github.com/features/copilot/cli, then come back.',
   login: 'Copilot CLI is not signed in. Run copilot login in a terminal.',
   resume: id => [`--resume=${id}`],

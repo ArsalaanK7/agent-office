@@ -44,7 +44,9 @@ const CLI = { claude: { bin: 'claude', label: 'Claude Code CLI' }, codex: { bin:
 const AUTO = {
   claude: { available: true, note: 'Claude checks risky actions itself. Those checks use a little of your plan. It needs a recent model.' },
   codex: { available: true, note: 'Codex has its own reviewer check each step that leaves the folder. It uses a little of your plan.' },
-  antigravity: { available: true, note: RULES }, grok: { available: true, note: RULES }, opencode: { available: true, note: RULES }, copilot: { available: true, note: RULES },
+  antigravity: { available: true, note: 'Antigravity lets edits in the folder and safe commands through itself, and asks before what cannot be undone. Its checks may use a little of your plan.' },
+  copilot: { available: true, note: 'Copilot has a model check each step and asks when it is not sure. It may use a little of your plan.' },
+  grok: { available: true, note: RULES }, opencode: { available: true, note: RULES },
 };
 
 export function createOffice({ dir = officeDir(), makers = [claude, codex, antigravity, grok, opencode, copilot, other], onChange = () => {}, mac = realMac } = {}) {

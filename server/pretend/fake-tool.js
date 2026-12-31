@@ -41,7 +41,8 @@ function acp() {
   const waiting = new Map();
   let next = 100, sessions = 0, cancelled = null, model = models[0], reviews = 0;
   const ask = (method, params) => new Promise(ok => { waiting.set(next, ok); out({ jsonrpc: '2.0', id: next++, method, params }); });
-  const picker = () => ({ configOptions: [{ id: 'model', category: 'model', type: 'select', currentValue: model, options: models.map(m => ({ value: m, name: m })) }] });
+  const picker = () => ({ configOptions: [{ id: 'model', category: 'model', type: 'select', currentValue: model, options: models.map(m => ({ value: m, name: m })) },
+    ...({ agy: [{ id: 'mode', currentValue: 'default' }], copilot: [{ id: 'allow_all', currentValue: 'off' }] }[name] || [])] });
   lines(async m => {
     if (!m.method) return waiting.get(m.id)?.(m.result);
     const answer = result => out({ jsonrpc: '2.0', id: m.id, result }), sessionId = m.params?.sessionId;
@@ -52,6 +53,7 @@ function acp() {
     if (m.method === 'session/prompt' || m.method === '_session/steering') note('model');
     if (m.method === 'session/new') return signedOut ? out({ jsonrpc: '2.0', id: m.id, error: { code: -32000, message: 'Authentication required' } }) : answer({ sessionId: `${name}-${process.pid}-${++sessions}`, ...picker() });
     if (m.method === 'session/load') { say('an old message'); return answer(picker()); }
+    if (m.method === 'session/set_config_option' && m.params.configId !== 'model') { note(`${m.params.configId} ${m.params.value}`); return answer(picker()); }
     if (m.method === 'session/set_config_option') { model = m.params.value; return answer(picker()); }
     if (m.method === 'session/cancel') return cancelled?.();
     if (m.method !== 'session/prompt') return answer({});

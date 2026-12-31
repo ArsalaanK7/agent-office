@@ -253,6 +253,22 @@ test('an agent that is here reviews read-only, and gets its mode back however th
   assert.equal((await office.agent(c.id)).permission, 'auto');
 });
 
+test("auto switches on a tool's own reviewed mode, and asking or reviewing switches it off", async () => {
+  const way = { provider: 'openai', harness: 'copilot', account: '' };
+  const modes = () => fs.readFileSync(calls, 'utf8').split('\n').filter(l => l.startsWith('copilot allow_all ')).map(l => l.slice(18)).join();
+  const { id } = await office.post('/agents', { ...way, folder: work, task: 'Build', permission: 'auto' });
+  await office.when(id, 'it to finish', a => a.can.send);
+  assert.equal(modes(), 'auto');
+  await office.post(`/agents/${id}/permission`, { mode: 'ask' });
+  await office.post(`/agents/${id}/permission`, { mode: 'auto' });
+  assert.equal(modes(), 'auto,off,auto');
+  const dev = await office.post('/agents', { provider: 'openai', harness: 'opencode', account: 'github-copilot', folder: work, task: 'Build' });
+  await office.when(dev.id, 'it to finish', a => a.can.send);
+  const review = await office.post('/reviews', { developerId: dev.id, reviewerId: id });
+  await office.post(`/reviews/${review.id}/stop`);
+  await until('the mode to come back', () => modes() === 'auto,off,auto,off,auto');
+});
+
 test('the effort of a resting agent can be changed, and it goes on with it', async () => {
   const { id } = await office.post('/agents', { provider: 'anthropic', harness: 'claude', account: '', model: 'opus', folder: work, task: 'Build' });
   await office.when(id, 'it to finish', a => a.can.send);
