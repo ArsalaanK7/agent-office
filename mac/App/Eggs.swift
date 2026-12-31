@@ -2,7 +2,7 @@ import AppKit
 
 // Small secrets. They change with the clock hour, so they stay put while one looks and are seldom there.
 @MainActor enum Eggs {
-    static let maker = "Built by ArsalaanK7", initials = "A.S.K"
+    static let maker = "Made by ArsalaanK7", initials = "A.S.K"
     private static var hour: UInt64 { UInt64(Date().timeIntervalSince1970 / 3600) }
     // A number for this hour, a different one for each egg.
     private static func roll(_ egg: UInt64) -> UInt64 { var x = (hour &+ egg << 32) &* 0x9E3779B97F4A7C15; x ^= x >> 29; x &*= 0xBF58476D1CE4E5B9; return x ^ (x >> 32) }
@@ -280,10 +280,11 @@ import AppKit
         }
     }
     // Words drawn from their lower left corner.
+    static let brass = (ink: NSColor(srgbRed: 0.2, green: 0.13, blue: 0.02, alpha: 1), back: NSColor(srgbRed: 0.91, green: 0.72, blue: 0.29, alpha: 1), edge: NSColor(srgbRed: 0.55, green: 0.39, blue: 0.08, alpha: 1))
     // The plaque on the wall of the developer room: small and gold, near `x`, as high as it can hang. nil where nothing is free.
     static func plaque(in wall: CGRect, near x: CGFloat, clear of: [CGRect]) -> Piece? {
-        var p = words(initials, .zero, .monospacedSystemFont(ofSize: 9, weight: .bold), NSColor(srgbRed: 0.2, green: 0.13, blue: 0.02, alpha: 1), back: NSColor(srgbRed: 0.91, green: 0.72, blue: 0.29, alpha: 1))
-        p.border = NSColor(srgbRed: 0.55, green: 0.39, blue: 0.08, alpha: 1)
+        var p = words(initials, .zero, .monospacedSystemFont(ofSize: 9, weight: .bold), brass.ink, back: brass.back)
+        p.border = brass.edge
         let size = p.rect.size, xs = stride(from: wall.minX, through: wall.maxX - size.width, by: 4).sorted { abs($0 + size.width / 2 - x) < abs($1 + size.width / 2 - x) }
         for y in stride(from: wall.minY, through: wall.maxY - size.height, by: 4) {
             for x in xs {

@@ -117,6 +117,7 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
     private var selected: String?, wanted: String?, quacking = false, duckLeaves: Timer?, purring = false, blueLeaves: Timer?
     private var windows: [CGRect] = [], sparkClock: Timer?, sparkFrame = 0, santaClock: Timer?, santaWalk: Timer?, ufoWalk: Timer?, shipWalk: Timer?, laserWalk: Timer?, mergeLeaves: Timer?, typed: [UInt16] = [], keys: Any?, moonTaps = 0, faceUntil: Date?, catTaps: [Date] = []
     private var coffeeTaps: [Date] = [], spilling: Int?
+    private var makerShown = false // the plaque that says who made this, for five seconds
     private var clock: Timer?, watching = false, paused = false
 
     init(_ store: Store) {
@@ -410,16 +411,22 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
             secrets.append(sign)
         }
         if let moon, let until = faceUntil, Date() < until { secrets.append(Eggs.moonFace(moon)) }
-        if let room = m.boxes.first(where: { $0.id == "dev" }), let sign = m.signs.first(where: { $0.kind == .room && $0.id == "dev" }) {
+        if plan.tower, let room = m.boxes.first(where: { $0.id == "dev" }), let sign = m.signs.first(where: { $0.kind == .room && $0.id == "dev" }) {
             func points(_ x: Int, _ y: Int, _ w: Int, _ h: Int) -> CGRect { CGRect(x: CGFloat(x) * s, y: CGFloat(y) * s, width: CGFloat(w) * s, height: CGFloat(h) * s) }
             let box = points(room.x, room.y, room.w, room.h), under = CGFloat(sign.y + sign.h) * s + (plan.tower ? 18 : 6), wall = CGRect(x: box.minX + 8, y: under, width: box.width - 16, height: (box.maxY - under) * 0.6) // not down on the floor
             let things = m.props.map { points($0.x, $0.y, $0.w, $0.h) }.filter(box.intersects) + (cat.superlayer == nil ? [] : [cat.frame])
             if let p = Eggs.plaque(in: wall, near: m.props.first { $0.name == "developer" }.map { points($0.x, $0.y, $0.w, $0.h).midX } ?? box.midX, clear: things) {
                 secrets.append(p)
                 let x = spot("plaque")
-                (x.look, x.label, x.help, x.rect, x.act) = (.button, Eggs.maker, Eggs.maker, p.rect.offsetBy(dx: left, dy: 0), { [store] in store.openDev() })
+                (x.look, x.label, x.help, x.rect, x.act) = (.button, Eggs.maker, Eggs.maker, p.rect.offsetBy(dx: left, dy: 0), { [weak self] in self?.plaqueTapped() })
                 here.append(x)
             }
+        }
+        if plan.tower && makerShown, let seen = enclosingScrollView?.contentView.bounds { // over everything, in the middle of what is in view
+            var p = Eggs.words(Eggs.maker, .zero, .monospacedSystemFont(ofSize: 13, weight: .bold), Eggs.brass.ink, back: Eggs.brass.back)
+            p.border = Eggs.brass.edge
+            p.rect.origin = CGPoint(x: (seen.midX - left - p.rect.width / 2).rounded(), y: (seen.midY - p.rect.height / 2).rounded())
+            secrets.append(p)
         }
         plates.show(atTable + secrets, backing, sharp: sharp)
 
@@ -461,6 +468,12 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in self?.quacking = false; self?.show() }
     }
     // Ten clicks on the cat within three seconds: a red dot dances on the floor for it to chase. Each click still pets it.
+    private func plaqueTapped() {
+        guard !makerShown else { return }
+        makerShown = true; show()
+        NSAccessibility.post(element: self, notification: .announcementRequested, userInfo: [.announcement: Eggs.maker])
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in self?.makerShown = false; self?.show() }
+    }
     private func catTapped() {
         let now = Date()
         catTaps = (catTaps + [now]).filter { now.timeIntervalSince($0) < 3 }
