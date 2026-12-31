@@ -272,7 +272,7 @@ export default ctx => {
     return {
       id: `claude:${s.sessionId}`, harness: 'claude', name, folder: s.cwd, model: t.model || '',
       status: waiting || x?.pending.length ? (ask ? statusOf(ask) : 'alert') : busy ? t.phase || 'working' : waking ? 'thinking' : ctx.rested(since), line: t.line || '', said: t.said || '', ask,
-      can: { steer: !!x && busy, queue: (!!x && busy) || waking || (connected && waiting), send: !!x?.wake && !busy && !waking, answer: !!x?.pending.length, stop: false, open: true },
+      can: { steer: !!x && busy, queue: (!!x && busy) || waking || (connected && waiting), send: !!x?.wake && !busy && !waking, answer: !!x?.pending.length, stop: false, open: true, copy: !!file && !atWork && !waking },
       why: blocked || (!connected ? 'Connect Claude to send messages here.'
         : waiting && !x?.pending.length ? 'It asked before Agent Office was listening. Open the chat to answer.'
           : !x && busy ? 'You can send messages here after its next step.'
@@ -408,6 +408,15 @@ export default ctx => {
       const rec = ctx.own({ id: randomUUID() }, { ...extra, harness: 'claude', model, folder, name });
       launch(rec, ['--session-id', rec.id, `--name=${rec.name}`]);
       say(rec, task);
+      return rec;
+    },
+
+    // Claude takes what the hooks carry as an automatic note, not as the user's word, so it approves nothing. In a copy that
+    // runs here the user speaks for themselves, and the chat that is open elsewhere stays as it is.
+    copy(id, text, fields) {
+      const rec = ctx.own({ id: randomUUID() }, { ...fields, harness: 'claude' });
+      launch(rec, ['--resume', id, '--fork-session', '--session-id', rec.id, `--name=${rec.name}`]);
+      say(rec, text);
       return rec;
     },
 

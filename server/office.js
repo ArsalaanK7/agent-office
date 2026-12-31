@@ -136,7 +136,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
       account: '', parentId: null, model: '', line: '', mcp: '', ask: null, why: '', owned: false, permission: null, ...a, steps: a.steps || [], plan: a.plan || [],
       said: a.items ? a.said : replyOf(a), ...(a.status === 'error' && { said: a.line, limit: limitOf(a.line) }), // what stopped it is the last word
       role: a.role || 'Manager', name: a.name || 'New chat', where: a.folder || '',
-      can: { steer: false, queue: false, send: false, answer: false, stop: false, open: false, permission: false, rename: true, ...a.can, readOnly: LOCKS.includes(a.harness) && !!(a.owned || a.closed) },
+      can: { steer: false, queue: false, send: false, answer: false, stop: false, open: false, permission: false, copy: false, rename: true, ...a.can, readOnly: LOCKS.includes(a.harness) && !!(a.owned || a.closed) },
       cli: { label: a.cli?.label || '', command: a.cli?.command || '' }, cliArgs: a.cli?.args,
       provider, from: makerOf(provider, a.model), via: a.program || via(a.harness, a.account), label: provider === 'other' && a.program ? a.program : PROVIDERS[provider],
     };
@@ -560,15 +560,25 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
   }
 
   // The user's own message. A review loop steps aside for it.
-  async function message(id, { text: words, when = 'now' }) {
+  async function message(id, { text: words, when = 'now', copy = false }) {
     const a = agent(id);
     // "/btw question" is answered on the side: the chat and what it is doing stay as they are.
     const btw = text(words, 'Type a message first.').match(/^\/btw(?:\s+([\s\S]*))?$/);
     if (btw) return aside(a, (btw[1] || '').trim());
     words = spellOut(text(words, 'Type a message first.'), a.harness, a.where);
+    if (copy) return inCopy(a, words);
     await reviews.spoke(id);
     await unlock();
     return send(id, words, when);
+  }
+  async function inCopy(a, words) {
+    if (!a.can.copy) throw new Problem('Only a resting Claude chat that is open in another window can go on in a copy.', 409);
+    within(a.harness, a.model);
+    const adapter = adapters[a.harness], rec = adapter.copy(rawId(a), words, { model: a.model, folder: a.where, name: `${clip(names[a.id] || a.name, 60)} (copy)`, permission: 'ask' });
+    const id = `${rec.harness}:${rec.id}`;
+    keep(id); // work in the first chat must not hide it: they begin the same
+    await look(adapter);
+    return { ok: true, id, note: 'Sent in a copy of this chat.' };
   }
   async function aside(a, question) {
     const adapter = adapters[a.harness];

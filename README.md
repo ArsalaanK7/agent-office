@@ -174,6 +174,8 @@ In Settings, choose what runs each kind of agent, for example Gemini through ope
 
 Claude chats you start in another window are shown, but you can only watch them. **Connect** in Settings > Tools lets you message and answer them here too. It adds a few hooks to your Claude settings file and keeps a copy of the old file next to it. While Agent Office is closed the hooks do nothing. Turn Connect off to remove them.
 
+Claude treats messages that arrive this way as automatic notes, so "yes, push" sent from here does not count as your approval. Type it in the chat's own window, or use **Send in a copy here** while the chat rests: a copy of it goes on in Agent Office, where your messages are your own. It works in the same folder and starts in Ask me. The first chat stays as it is.
+
 If your company manages Claude Code's hooks, Connect is not available. Everything else works.
 
 ## Add a tool

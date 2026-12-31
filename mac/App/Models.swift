@@ -25,7 +25,7 @@ struct Ask: Decodable, Equatable {
 }
 struct Can: Decodable, Equatable {
     @L var steer = false; @L var queue = false; @L var send = false; @L var answer = false; @L var stop = false
-    @L var open = false; @L var rename = false; @L var permission = false; @L var readOnly = false
+    @L var open = false; @L var rename = false; @L var permission = false; @L var readOnly = false; @L var copy = false
 }
 struct GitInfo: Decodable, Equatable { @L var branch: String; @L var changed: Int; @L var ahead: Int; @L var behind: Int }
 struct Used: Decodable, Equatable { var tokens: Double?; var context: Double?; var window: Double?; var compact: Double?; var requests: Double?; var cost: Double? }

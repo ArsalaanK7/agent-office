@@ -176,6 +176,23 @@ test('a chat that was already resting before Connect takes a task, also after th
     await office.when(a.id, 'it to listen again', x => x.can.send);
     await office.post(`/agents/${a.id}/message`, { text: 'AGAIN MSG' });
     await until('it to wake again', () => heard.includes('AGAIN MSG'));
+    // In a copy the same words are the user's own, and the first chat is left alone.
+    await office.when(a.id, 'it to rest', x => x.can.copy && /AGAIN MSG/.test(x.line));
+    const logOf = async id => (await office.call('GET', `/api/agents/${id}/log`)).json.items, was = await logOf(a.id);
+    const { id } = await office.post(`/agents/${a.id}/message`, { text: 'COPY MSG', copy: true });
+    assert.notEqual(id, a.id);
+    const c = await office.when(id, 'the copy to answer', x => /COPY MSG/.test(x.line) && x.can.send);
+    assert.deepEqual([c.owned, c.permission, c.can.copy], [true, 'ask', false]);
+    const projects = path.join(env.CLAUDE_CONFIG_DIR, 'projects'), log = fs.readdirSync(projects).map(d => path.join(projects, d, `${id.slice(7)}.jsonl`)).find(f => fs.existsSync(f));
+    const rows = fs.readFileSync(log, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l));
+    assert.ok(rows.some(r => r.type === 'user' && [r.message.content].flat().some(b => (b.text ?? b) === 'COPY MSG')), 'not wrapped in a note');
+    assert.ok((await logOf(id)).some(i => i.text === 'FIRST MSG'), 'it knows what was said');
+    assert.deepEqual(await logOf(a.id), was);
+    // Work in the first chat does not hide the copy.
+    await office.post(`/agents/${a.id}/message`, { text: 'WAKE MSG' });
+    await office.when(a.id, 'the first chat to answer', x => /WAKE MSG/.test(x.line) && x.can.send);
+    assert.ok(await office.agent(id));
+    assert.equal((await office.call('POST', `/api/agents/${id}/message`, { text: 'NO MSG', copy: true })).status, 409);
   } finally { p.stdin.end(); p.kill(); await office.post('/connect/claude', { on: false }); }
 });
 

@@ -132,6 +132,10 @@ struct TalkBox: View {
                     Button("Start a new agent with this task") { newInstead() }.buttonStyle(.pixel(.go, wide: true))
                     connect
                 }
+                if a.may.copy {
+                    Button("Send in a copy here") { inCopy() }.buttonStyle(.pixel(.plain, small: chat))
+                    Hint("This chat is open in another window, where Claude does not take messages from here as your approval. In a copy it does.")
+                }
             case .none: if !act.why.isEmpty { Hint(act.why); connect }
             }
         }.disabled(busy)
@@ -190,6 +194,7 @@ struct TalkBox: View {
         Task { await store.run(id, t, "message", ["text": words, "when": b.when], to: b.to) }
     }
     private func giveTask() { if text.isEmpty { focus = true } else { store.giveTask(agent.id, text) } }
+    private func inCopy() { let t = text, id = agent.id; if t.isEmpty { focus = true } else { Task { await store.run(id, t, "message", ["text": t, "copy": true]) } } }
     private func newInstead() {
         let a = agent
         store.newAgent(task: text, folder: a.folder, route: Route(provider: a.provider, harness: a.harness, account: a.account, model: a.model))

@@ -69,7 +69,7 @@ Gone: `desk`, OpenRouter, everything that let a model run the front desk.
 GET  /api/state | /api/events (server-sent, at most 4 a second)
 GET  /api/agents/:id/log?before=<cursor>   { items:[{ id, who: you|agent|tool, text, detail, at }], before }   CHANGED: pages through the whole chat, 50 at a time
 POST /api/agents              { provider, task, folder, harness?, account?, model?, name?, permission? } -> { id }
-POST /api/agents/:id/message  { text, when: now|done }      POST .../answer { askId, optionId?, text? }
+POST /api/agents/:id/message  { text, when: now|done, copy? }      POST .../answer { askId, optionId?, text? }
 POST /api/agents/:id/name     { name }        "" goes back to the chat's own title                       NEW
 POST /api/agents/:id/pin     { to }           "desk", "break" or "" (unpin)                             NEW
 POST /api/agents/:id/permission { mode }      for a running agent, where the tool allows it              NEW

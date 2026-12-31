@@ -243,7 +243,7 @@ struct TerminalOrder: Equatable { var id = UUID(); var folder: String?; var agen
         if on { DispatchQueue.main.asyncAfter(deadline: .now() + 20.1) { self.ingest() } }
         ingest()
     }
-    private struct Answer: Decodable { var note: String?; struct Terminal: Decodable { let folder: String; var args: [String]?; var title: String? }; var terminal: Terminal? }
+    private struct Answer: Decodable { var note: String?; var id: String?; struct Terminal: Decodable { let folder: String; var args: [String]?; var title: String? }; var terminal: Terminal? }
     // Runs one request for an agent and shows how it went. The text stays in the box until it has arrived.
     @discardableResult func run(_ id: String, _ text: String = "", _ what: String, _ body: [String: Any] = [:], to: String? = nil, done: String = "Sent.") async -> Bool {
         guard let api, sent[id]?.kind != .sending else { return false }
@@ -254,6 +254,7 @@ struct TerminalOrder: Equatable { var id = UUID(); var folder: String?; var agen
             if !text.isEmpty && draft(id).trimmingCharacters(in: .whitespacesAndNewlines) == text { setDraft(id, "") }
             if let t = r.terminal { openTerminal(TerminalOrder(folder: t.folder, args: t.args, title: t.title)) }
             if !text.isEmpty { said += 1 }
+            if let new = r.id { goWhenHere(new) } // it went to a copy
             return true
         } catch { sent[id] = Sent(text: text, note: error.localizedDescription, kind: .failed); return false }
     }
