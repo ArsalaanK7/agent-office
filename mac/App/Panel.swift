@@ -474,7 +474,8 @@ private struct UsagePage: View {
                 if plans.isEmpty { Hint("No plan limits to show. Tools share them once you are signed in.") }
                 else { Button("Warnings and limits") { store.sheet = .settings("usage") }.buttonStyle(.quiet) }
                 ForEach(plans) { p in
-                    PlanSummary(plan: p).padding(.bottom, 10)
+                    PlanSummary(plan: p).padding(.bottom, 8)
+                    Color(store.theme.line).frame(height: 2).accessibilityHidden(true)
                 }
                 Heading("Chats in the office", 17)
                 Hint("Tokens count everything a chat has read and written, so the same text read again counts again.")
@@ -491,13 +492,15 @@ struct PlanSummary: View {
     let plan: Plan
     var body: some View {
         let t = store.theme!, p = plan
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 8) { MarkView(provider: p.provider, harness: p.id); Heading([p.label, p.plan.isEmpty ? "" : "\(p.plan.prefix(1).uppercased())\(p.plan.dropFirst()) plan"].filter { !$0.isEmpty }.joined(separator: ", ")) }
             ForEach(p.limits) { l in
-                HStack { Text(l.label); Spacer(); Text("\(Int(l.used.rounded()))% used\(l.used >= 90 ? ", nearly gone" : "")") }.font(reading(15)).accessibilityElement(children: .combine)
-                GeometryReader { g in ZStack(alignment: .leading) { Color(t.panel2); Color(l.used >= 90 ? t.bad : t.good).frame(width: g.size.width * min(1, l.used / 100)) } }.frame(height: 10).accessibilityHidden(true)
-                let back = resets(l.resets)
-                if !back.isEmpty { Hint(back.prefix(1).uppercased() + back.dropFirst()).padding(.bottom, 6) }
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack(alignment: .firstTextBaseline) { Text(l.label); Spacer(); Text("\(Int(l.used.rounded()))% used\(l.used >= 90 ? ", nearly gone" : "")").font(reading(17, .heavy)).foregroundStyle(Color(l.used >= 90 ? t.bad : t.ink)) }.font(reading(15)).accessibilityElement(children: .combine)
+                    GeometryReader { g in ZStack(alignment: .leading) { Color(t.panel2); Color(l.used >= 90 ? t.bad : t.good).frame(width: g.size.width * min(1, l.used / 100)) } }.frame(height: 10).accessibilityHidden(true)
+                    let back = resets(l.resets)
+                    if !back.isEmpty { Hint(back.prefix(1).uppercased() + back.dropFirst()) }
+                }
             }
             if !p.limits.isEmpty { HStack { Text("Today"); Spacer(); Text("\(Int(p.today.rounded()))% used") }.font(reading(15)).accessibilityElement(children: .combine) }
             ForEach(p.warnings) { Outcome($0.text, bad: true) }
