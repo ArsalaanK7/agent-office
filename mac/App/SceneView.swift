@@ -559,7 +559,7 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
             }
             // What level of model it runs on. Helpers in the hard hat are only a picture of their manager's work.
             let pose = t.pose(w.kind.rawValue)
-            if !a.level.isEmpty, !a.id.hasSuffix("/mcp"), let area = (store.world == "tower" ? pose.towerPlate : nil) ?? pose.plate, let p = Plate.make(t, provider: a.provider, level: a.level, area: area) {
+            if !a.level.isEmpty, !a.id.hasSuffix("/mcp"), let area = (store.world == "tower" ? pose.towerPlate : nil) ?? pose.plate, let p = Plate.make(t, provider: a.provider, level: a.level, area: area, small: a.parentId != nil && store.world == "tower") {
                 let r = CGRect(x: w.flip ? box.width - p.rect.maxX * s : p.rect.minX * s, y: p.rect.minY * s, width: p.rect.width * s, height: p.rect.height * s)
                 if w.kind == .meet { atTable.append(Piece(r.offsetBy(dx: box.minX, dy: box.minY), prop: p.image)) } else { over.append(Piece(r, prop: p.image)) }
             }

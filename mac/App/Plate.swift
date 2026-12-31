@@ -10,7 +10,7 @@ import AppKit
     private static var kept: [String: CGImage] = [:]
 
     // The picture and where it goes in the pose's box, in art units. The first three letters when the word does not fit, nothing when those do not.
-    static func make(_ t: Theme, provider: String, level: String, area a: [CGFloat]) -> (image: CGImage, rect: CGRect)? {
+    static func make(_ t: Theme, provider: String, level: String, area a: [CGFloat], small: Bool = false) -> (image: CGImage, rect: CGRect)? {
         func wide(_ n: Int) -> CGFloat { CGFloat(4 * n + 3) }
         guard a.count == 4 else { return nil }
         var word = level.uppercased().filter { font[$0] != nil }
@@ -18,16 +18,19 @@ import AppKit
         let w = wide(word.count), m = min(a[3], 9), h = m.truncatingRemainder(dividingBy: 2) == 0 ? m - 1 : m // an odd height puts the letters exactly in the middle
         guard !word.isEmpty, w <= a[2] else { return nil }
         let rect = CGRect(x: a[0] + ((a[2] - w) / 2).rounded(.down), y: a[1] + ((a[3] - h) / 2).rounded(.down), width: w, height: h)
-        let key = "\(t.id) \(provider) \(word) \(h)"
+        let key = "\(t.id) \(provider) \(word) \(h) \(small)"
         if let image = kept[key] { return (image, rect) }
-        let f = Int(t.fine), pw = Int(w) * f, ph = Int(h) * f
-        guard let c = CGContext(data: nil, width: pw, height: ph, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
-        c.translateBy(x: 0, y: CGFloat(ph)); c.scaleBy(x: 1, y: -1) // count from the top, like the page
+        let f = Int(t.fine), pw = Int(w) * f, ph = Int(h) * f, up = small ? 10 : 1
+        guard let c = CGContext(data: nil, width: pw * up, height: ph * up, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        c.translateBy(x: 0, y: CGFloat(ph * up)); c.scaleBy(x: CGFloat(up), y: -CGFloat(up)) // count from the top, like the page
         func fill(_ colour: NSColor, _ x: Int, _ y: Int, _ w: Int, _ h: Int) { c.setFillColor(colour.cgColor); c.fill(CGRect(x: x, y: y, width: w, height: h)) }
         let main = (t.provider(provider) ?? t.provider("other"))?.main ?? t.muted
         fill(t.line, 0, 0, pw, ph)
         fill(main, 1, 1, pw - 2, ph - 2)
         let ink = t.inkOn(main), top = (Int(h) - 5) / 2
+        if small { // the plate keeps its size, the word gets more room around it
+            c.translateBy(x: CGFloat(pw) / 2, y: CGFloat(ph) / 2); c.scaleBy(x: 0.9, y: 0.8); c.translateBy(x: -CGFloat(pw) / 2, y: -CGFloat(ph) / 2)
+        }
         for (i, ch) in word.enumerated() {
             let rows = font[ch]!.map(Array.init)
             func on(_ x: Int, _ y: Int) -> Bool { rows.indices.contains(y) && rows[y].indices.contains(x) && rows[y][x] == "#" }
