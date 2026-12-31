@@ -117,7 +117,6 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
     private var selected: String?, wanted: String?, quacking = false, duckLeaves: Timer?, purring = false, blueLeaves: Timer?
     private var windows: [CGRect] = [], sparkClock: Timer?, sparkFrame = 0, santaClock: Timer?, santaWalk: Timer?, ufoWalk: Timer?, shipWalk: Timer?, laserWalk: Timer?, mergeLeaves: Timer?, typed: [UInt16] = [], keys: Any?, moonTaps = 0, faceUntil: Date?, catTaps: [Date] = []
     private var coffeeTaps: [Date] = [], spilling: Int?
-    private var makerShown = false // the plaque that says who made this, for five seconds
     private var clock: Timer?, watching = false, paused = false
 
     init(_ store: Store) {
@@ -366,16 +365,12 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
             }
             secrets.append(Eggs.mug(CGRect(origin: at, size: size), cup: t.accent, moon: t.accentInk, edge: t.isLight ? t.ink : t.bg))
         }
-        if let i = ask.board {
-            let b = boards[i]
-            secrets.append(Eggs.words(Eggs.initials, CGPoint(x: CGFloat(b.x) * s + 8, y: CGFloat(b.y + 20) * s), .monospacedSystemFont(ofSize: 9, weight: .bold), .black))
-        }
         // On Pi Day a pie takes the desk that the pizza box would otherwise have, and the whiteboard gets the digits of pi.
         let pieDesk = Eggs.piDay ? bosses.sorted().first(where: { $0 != duckSeat?.id && $0 != ask.desk }) : nil
         if let id = pieDesk, let w = m.workers.first(where: { $0.id == id }) {
             secrets.append(Eggs.pie(CGRect(x: CGFloat(w.x) * s + 2, y: CGFloat(w.y + w.h) * s - 28, width: 30, height: 21)))
         }
-        if let i = boards.indices.last, Eggs.piDay, ask.board != i {
+        if let i = boards.indices.last, Eggs.piDay {
             let b = boards[i]
             secrets.append(Eggs.words(Eggs.pi, CGPoint(x: CGFloat(b.x) * s + 8, y: CGFloat(b.y + 20) * s), .monospacedSystemFont(ofSize: 9, weight: .bold), .black))
         }
@@ -426,16 +421,7 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
             let things = m.props.map { points($0.x, $0.y, $0.w, $0.h) }.filter(box.intersects) + (cat.superlayer == nil ? [] : [cat.frame])
             if let p = Eggs.plaque(in: wall, near: m.props.first { $0.name == "developer" }.map { points($0.x, $0.y, $0.w, $0.h).midX } ?? box.midX, clear: things) {
                 secrets.append(p)
-                let x = spot("plaque")
-                (x.look, x.label, x.help, x.rect, x.act) = (.button, Eggs.maker, Eggs.maker, p.rect.offsetBy(dx: left, dy: 0), { [weak self] in self?.plaqueTapped() })
-                here.append(x)
             }
-        }
-        if plan.tower && makerShown, let seen = enclosingScrollView?.contentView.bounds { // over everything, in the middle of what is in view
-            var p = Eggs.words(Eggs.maker, .zero, .monospacedSystemFont(ofSize: 13, weight: .bold), Eggs.brass.ink, back: Eggs.brass.back)
-            p.border = Eggs.brass.edge
-            p.rect.origin = CGPoint(x: (seen.midX - left - p.rect.width / 2).rounded(), y: (seen.midY - p.rect.height / 2).rounded())
-            secrets.append(p)
         }
         plates.show(atTable + secrets, backing, sharp: sharp)
 
@@ -477,12 +463,6 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in self?.quacking = false; self?.show() }
     }
     // Ten clicks on the cat within three seconds: a red dot dances on the floor for it to chase. Each click still pets it.
-    private func plaqueTapped() {
-        guard !makerShown else { return }
-        makerShown = true; show()
-        NSAccessibility.post(element: self, notification: .announcementRequested, userInfo: [.announcement: Eggs.maker])
-        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in self?.makerShown = false; self?.show() }
-    }
     private func catTapped() {
         let now = Date()
         catTaps = (catTaps + [now]).filter { now.timeIntervalSince($0) < 3 }

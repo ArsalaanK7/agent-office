@@ -2,7 +2,7 @@ import AppKit
 
 // Small secrets. They change with the clock hour, so they stay put while one looks and are seldom there.
 @MainActor enum Eggs {
-    static let maker = "Made by ArsalaanK7", initials = "A.S.K"
+    static let initials = "A.S.K"
     private static var hour: UInt64 { UInt64(Date().timeIntervalSince1970 / 3600) }
     // A number for this hour, a different one for each egg.
     private static func roll(_ egg: UInt64) -> UInt64 { var x = (hour &+ egg << 32) &* 0x9E3779B97F4A7C15; x ^= x >> 29; x &*= 0xBF58476D1CE4E5B9; return x ^ (x >> 32) }
@@ -27,7 +27,7 @@ import AppKit
         guard let p = pizza, now < p.until, desks.contains(p.id) else { return nil }
         return (p.id, p.until)
     }
-    // The initials, about one hour in eight: on a whiteboard; in its place, a crescent moon mug on a manager's desk.
+    // About one hour in eight, the mug goes on a manager's desk. A pick on a whiteboard shows nothing.
     static func initialled(_ desks: [String], _ boards: Int) -> (desk: String?, board: Int?) {
         let n = desks.count + boards
         guard n > 0, roll(3) % 8 == 0 else { return (nil, nil) }
