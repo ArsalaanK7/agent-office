@@ -159,6 +159,8 @@ private struct TurnRow: View {
             VStack(alignment: .leading, spacing: 6) {
                 if head { HStack(alignment: .firstTextBaseline, spacing: 12) { Text(you ? "You" : name).font(reading(14, .semibold)); if let at = turn.at, at > 0 { Text(when(at)).font(reading(13)).foregroundStyle(Color(t.muted)) } } }
                 Prose(turn.items[0].text, place: store.place(of: store.agent(store.chat)))
+                let pictures = turn.items[0].pictures ?? []
+                ForEach(Array(pictures.enumerated()), id: \.offset) { _, p in PictureView(picture: p, named: pictures.count > 1).id(p.path) }
             }.padding(.horizontal, you ? 16 : 0).padding(.vertical, you ? 12 : 0).background(Color(you ? t.panel2 : t.panel)).overlay(alignment: .leading) { if you { Color(t.accent).frame(width: 4) } }
                 .padding(.leading, you ? 96 : 0).frame(maxWidth: .infinity, alignment: you ? .trailing : .leading)
         }
@@ -181,6 +183,37 @@ private struct TurnRow: View {
                 }.padding(.leading, 20).overlay(alignment: .leading) { Color(t.panel2).frame(width: 2) }.padding(.leading, 3)
             }
         }.font(reading(14)).foregroundStyle(Color(t.muted))
+    }
+}
+// A picture from an agent, under its words. A click opens it in Preview, at its full size.
+private struct PictureView: View {
+    private static let kept: NSCache<NSString, NSImage> = { let c = NSCache<NSString, NSImage>(); c.countLimit = 12; return c }() // so that a row that comes back has its height at once
+    @Environment(Store.self) var store
+    let picture: Picture, named: Bool
+    @State private var read: NSImage?
+    @State private var failed = false
+    var body: some View {
+        let name = picture.name.isEmpty ? "Image" : picture.name, soft = Color(store.theme.muted)
+        VStack(alignment: .leading, spacing: 4) {
+            if let image = read ?? Self.kept.object(forKey: picture.path as NSString), image.size.width > 0, image.size.height > 0 {
+                Button(action: open) { Image(nsImage: image).resizable().scaledToFit().border(Color(store.theme.panel2), width: 2) }.buttonStyle(.plain)
+                    .frame(maxWidth: min(image.size.width, 640 * image.size.width / image.size.height)).help("Open in Preview").accessibilityLabel("\(name). Open in Preview")
+                if named { Text(name).font(reading(13)).foregroundStyle(soft) }
+            } else { Text(failed ? "\(name) cannot be shown. Its file is gone or is no image: \(picture.path)" : "Loading \(name)").font(reading(14)).foregroundStyle(soft).textSelection(.enabled) }
+        }.padding(.top, 6).task {
+            let path = picture.path
+            let data = await Task.detached { () -> Data? in
+                let file = URL(fileURLWithPath: path).resolvingSymlinksInPath()
+                guard let v = try? file.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]), v.isRegularFile == true, v.fileSize ?? 0 < 50 << 20 else { return nil }
+                return try? Data(contentsOf: file)
+            }.value
+            if let image = data.flatMap(NSImage.init(data:)) { Self.kept.setObject(image, forKey: path as NSString); read = image } else { failed = true }
+        }
+    }
+    // Always Preview: the file is an agent's, and another app could run what is in it.
+    private func open() {
+        guard let preview = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Preview") else { return }
+        NSWorkspace.shared.open([URL(fileURLWithPath: picture.path)], withApplicationAt: preview, configuration: NSWorkspace.OpenConfiguration())
     }
 }
 // A line that opens what is under it. Without `act` there is nothing under it.

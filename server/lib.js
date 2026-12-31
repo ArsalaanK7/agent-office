@@ -21,7 +21,7 @@ export const clip = (s, n = 280) => {
 };
 export const plain = s => clip(String(s ?? '')
   .replace(/```[\s\S]*?(```|$)/g, ' ')
-  .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+  .replace(/!?\[([^\]]+)\]\([^)]*\)/g, '$1')
   .replace(/^[ \t]*\|?[ \t:|-]*-[ \t:|-]*\|?[ \t]*$/gm, '').replace(/^[ \t]*\|(.*)\|[ \t]*$/gm, (_, row) => `${row.split('|').map(c => c.trim()).join(', ')}.`)
   .replace(/^\s*(#+|[-*>])\s+/gm, '')
   .replace(/\*\*|__|`/g, ''), 1200);

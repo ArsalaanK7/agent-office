@@ -33,6 +33,9 @@ export function offerOf(providers, { local, elsewhere }, own) {
 export const TOLD = `Keep costs down: read only what the task needs, do not repeat work, and stop when it is done. Your last message is shown in a small box, so keep it under 80 words, in Markdown: the result first, then anything the user has to answer. Do not retell your steps. Give detail only when asked.`;
 export const HANDOFF = `Helpers: do the work yourself. A subagent starts from nothing, reads everything again and costs extra. Start one only when the task really needs it: the user or a skill you were given asks for it, or a large part stands on its own and a cheaper model can do it for clearly less. Never start one to search, to read a few files, for a small edit or for a second look at your own work. Start one at a time, and say exactly what to do and what to return.`;
 
+// Said to every agent the user talks to, also when the text above is the user's own: the chat can only show what is written this way.
+export const SHOW = 'The chat shows images. When the user should see something, such as a proposed UI change, save a screenshot or drawing of it as a PNG outside the repository, under a new name each time, and put ![short name](/absolute/path.png) in your message.';
+
 // Two agents in one copy of a repository overwrite each other. The app only warns; making a worktree is the agent's own business.
 export const SHARED = 'Another agent is working in this copy of the repository right now. Before you change files, make a git worktree of your own on a new branch, do all your work there, and name both in your last message.';
 

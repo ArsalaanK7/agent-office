@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { answer, statusOf } from './asks.js';
 import { createAwake } from './awake.js';
-import { APART, cheapest, HANDOFF, isLocal, noteOf, offerOf, SHARED, tierOf, TOLD } from './delegation.js';
+import { APART, cheapest, HANDOFF, isLocal, noteOf, offerOf, SHARED, SHOW, tierOf, TOLD } from './delegation.js';
 import { createDevRoom } from './devroom.js';
 import * as devtools from './devtools.js';
 import * as git from './git.js';
@@ -14,6 +14,7 @@ import { clip, createIndex, home, isDir, lastWords, LEAVE, limitOf, MINUTE, plai
 import * as realMac from './mac.js';
 import { createMcp } from './mcp.js';
 import { atWork, letGo, running, seat, sharing, withHats } from './place.js';
+import { createPictures, withPictures } from './pictures.js';
 import * as pulls from './pr.js';
 import { buildProviders, findOption, HARNESSES, levelOf, makerOf, modelFor, providerOf, PROVIDERS, via } from './providers.js';
 import { AGAIN, BUILT_IN } from './review.js';
@@ -130,6 +131,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
   const isScratch = f => f.includes('/Application Support/Claude/scratch-workspaces/');
   const isPrivate = f => !!f && f.startsWith(file('folders') + path.sep);
   const replyOf = createReplies((a, before) => logOf(a, before), () => onChange());
+  const picturesOf = createPictures((a, before) => logOf(a, before), () => onChange());
   function dress(a) {
     const provider = providerOf(a.model, a.harness, infos[a.harness]?.models?.find(m => m.id === a.model)?.label);
     return {
@@ -155,6 +157,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
       modelLabel: labels.get(a.model) || a.model, level: levelOf(a.model, labels.get(a.model)),
       git: g ? { branch: g.branch, changed: g.changed, ahead: g.ahead, behind: g.behind } : null,
       merged: prs.merged(a.id), pr: prs.state(a.id),
+      images: a.hat ? null : picturesOf(a), // a hard hat has its manager's chat
       review: of?.id || null, reviewOf: of?.reviewerId === a.id ? of.id : null,
     };
   }
@@ -278,7 +281,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
   // What new agents are told: our words, which the user can change, and what agents of any maker could hand work to now.
   function telling() {
     const offer = offerOf(providers(), settings.values.delegate, '');
-    return { told: TOLD, handoff: HANDOFF, reviewer: BUILT_IN, reviewAgain: AGAIN, note: [noteOf(settings.values.delegate, offer, ''), `Only when someone is at work in the same copy of a repository: ${SHARED}`].filter(Boolean).join('\n\n'), offer: providers().flatMap(p => { const models = offer.filter(m => m.provider === p.id).map(m => m.model); return models.length ? [{ id: p.id, label: p.label, models }] : []; }) };
+    return { told: TOLD, handoff: HANDOFF, reviewer: BUILT_IN, reviewAgain: AGAIN, note: [SHOW, noteOf(settings.values.delegate, offer, ''), `Only when someone is at work in the same copy of a repository: ${SHARED}`].filter(Boolean).join('\n\n'), offer: providers().flatMap(p => { const models = offer.filter(m => m.provider === p.id).map(m => m.model); return models.length ? [{ id: p.id, label: p.label, models }] : []; }) };
   }
   // What it is at right now, for the line above it. A helper in a hard hat only stands for its manager's work.
   const doing = (a, hat) => (hat ? { step: '', steps: [], plan: [] } : { step: a.status === 'thinking' ? 'Thinking' : a.status === 'working' ? a.steps.at(-1) || 'Working' : '' });
@@ -491,7 +494,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
     const small = ['small', 'local'].includes(tierOf(rec.model));
     const offer = delegateUrl && !small ? offerOf(providers(), wanted, providerOf(rec.model, rec.harness)) : [];
     const root = rootOf(rec.folder), crowded = root && agents.some(a => a.id !== `${rec.harness}:${rec.id}` && !a.parentId && ['working', 'thinking', 'question', 'input', 'alert'].includes(a.status) && rootOf(a.where) === root);
-    const note = [told ?? TOLD, small ? alone : noteOf(wanted, offer, handoff ?? HANDOFF), crowded && SHARED].filter(Boolean).join('\n\n');
+    const note = [told ?? TOLD, SHOW, small ? alone : noteOf(wanted, offer, handoff ?? HANDOFF), crowded && SHARED].filter(Boolean).join('\n\n');
     if (!offer.length) return { note, mcp: null, more };
     rec.secret ||= randomBytes(32).toString('base64url');
     secrets.set(rec.secret, rec);
@@ -796,7 +799,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
     return { ok: true };
   }
 
-  const log = async (id, before) => { const a = agent(id); return logOf(a.hat ? agent(a.parentId) : a, before); };
+  const log = async (id, before) => { const a = agent(id), page = await logOf(a.hat ? agent(a.parentId) : a, before); return { ...page, items: withPictures(page.items, a.where) }; };
   // What the user last wrote to it. A long turn can push that a few pages back.
   // shortcut: ten pages at most, keep it with the agent if a turn ever gets longer than that.
   async function asked(id) {

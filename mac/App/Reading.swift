@@ -104,7 +104,7 @@ private func marked(_ all: String, _ label: String, _ target: String) -> Part {
     f.text = label.count > 2 && label.hasPrefix("`") && label.hasSuffix("`") ? String(label.dropFirst().dropLast()) : label
     return f
 }
-private let inside = Find(#"`([^`\n]+)`|\*\*((?:[^*\n]|\*(?!\*))+)\*\*|\[([^\]\n]+)\]\(((?:[^\s()]|\([^\s()]*\))+)\)|("# + address + #")|(?<![\w*])\*([^\s*](?:[^*\n]*[^\s*])?)\*(?![\w*])|(?<!\w)_([^\s_](?:[^_\n]*[^\s_])?)_(?!\w)|~~([^~\n]+)~~"#)
+private let inside = Find(#"`([^`\n]+)`|\*\*((?:[^*\n]|\*(?!\*))+)\*\*|\[([^\]\n]+)\]\(((?:[^\s()]|\([^\s()]*\))+)\)|("# + address + #")|(?<![\w*])\*([^\s*](?:[^*\n]*[^\s*])?)\*(?![\w*])|(?<!\w)_([^\s_](?:[^_\n]*[^\s_])?)_(?!\w)|~~([^~\n]+)~~|!\[([^\]\n]*)\]\(((?:[^()\n]|\([^()\n]*\))+)\)"#)
 func inline(_ text: String) -> [Part] {
     let s = text as NSString
     var out: [Part] = [], from = 0
@@ -116,7 +116,8 @@ func inline(_ text: String) -> [Part] {
         else if let label = g[3] { out.append(marked(g[0]!, label, g[4]!)) }
         else if let a = g[5] { out.append(Part(kind: .link, text: a, href: href(a))) }
         else if let t = g[6] ?? g[7] { out.append(Part(kind: .slanted, text: t)) }
-        else { out.append(Part(kind: .gone, text: g[8]!)) }
+        else if let t = g[8] { out.append(Part(kind: .gone, text: t)) }
+        else { let name = g[9]!.isEmpty ? "Image" : g[9]!; out.append(whole(g[10]!) != nil ? Part(kind: .link, text: name, href: href(g[10]!)) : Part(kind: .slanted, text: name)) } // the picture itself stands under the text
         from = m.range.upperBound
     }
     if from < s.length { out.append(Part(kind: .text, text: s.substring(from: from))) }
@@ -166,7 +167,8 @@ private func unquote(_ s: Substring) -> String {
 }
 
 // ---- a chat
-struct Said: Decodable, Equatable { let id: String; var who: String; var at: Double?; var text: String; var detail: String? }
+struct Picture: Decodable, Equatable { var name: String, path: String } // a file on this Mac
+struct Said: Decodable, Equatable { let id: String; var who: String; var at: Double?; var text: String; var detail: String?; var pictures: [Picture]? }
 struct LogPage: Decodable { var items: [Said]; var before: String? }
 struct Turn: Equatable, Identifiable { let id: String; var who: String; var at: Double?; var items: [Said] }
 // Puts a freshly read last page behind what was read before, without a gap or anything twice.
