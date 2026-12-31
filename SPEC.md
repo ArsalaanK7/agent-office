@@ -46,6 +46,7 @@ Agent {
   status        working | thinking | question | input | alert | done | idle | error      CHANGED: "needs" is split. question = it asked something with choices; input = it waits for the user to type something; alert = it wants permission
   place, table  section 4
   line          the last thing it said, plain text, up to 1200 characters
+  waiting       messages sent to it that it has not read yet, up to 300 characters each
   ask           null | { id, kind: question|permission|input, text, detail, options:[{id,label,description}], allowText }
   can           { steer, queue, send, answer, stop, open, rename, permission } ; why = one plain sentence when limited
   permission    "ask" | "auto" | null (unknown, started elsewhere)            NEW

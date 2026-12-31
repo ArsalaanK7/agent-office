@@ -118,6 +118,7 @@ struct TalkBox: View {
         let a = agent, settled = a.asks && a.ask != nil && ask == nil, act = settled ? Acts(kind: .none) : actions(a, store.agent(a.parentId)), sent = store.sent[a.id], busy = sent?.kind == .sending
         VStack(alignment: .leading, spacing: 12) {
             if let ask { asking(ask, act) }
+            if !a.waiting.isEmpty { unread(a.waiting) }
             switch act.kind {
             case .answer: EmptyView()
             case .message:
@@ -144,6 +145,15 @@ struct TalkBox: View {
             .onAppear { if !(agent.asks && !(agent.ask?.options.isEmpty ?? true)) { soon { true } } } // a question never puts a button under the Return key
             .onChange(of: agent.id) { _, _ in soon { true } }
             .onChange(of: act.kind) { _, now in if now != .answer { soon { let w = NSApp.keyWindow ?? NSApp.mainWindow ?? NSApp.windows.first; return w?.firstResponder === w } } }
+    }
+    private func unread(_ messages: [String]) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Hint("Sent. It has not read \(messages.count == 1 ? "this" : "these") yet.")
+            ForEach(Array(messages.enumerated()), id: \.offset) { _, m in
+                Text(m).font(reading(15)).lineLimit(3).help(m).padding(EdgeInsets(top: 8, leading: 14, bottom: 8, trailing: 12)).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color(store.theme.panel2)).overlay(alignment: .leading) { Color(store.theme.accent).frame(width: 4) }
+            }
+        }.accessibilityElement(children: .combine)
     }
     private func soon(_ when: @escaping () -> Bool) { Task { try? await Task.sleep(for: .milliseconds(80)); if when() { focus = true } } }
 

@@ -269,6 +269,19 @@ test("auto switches on a tool's own reviewed mode, and asking or reviewing switc
   await until('the mode to come back', () => modes() === 'auto,off,auto,off,auto');
 });
 
+test('a message shows as waiting until the agent reads it', async () => {
+  const c = await office.post('/agents', { provider: 'anthropic', harness: 'claude', account: '', model: 'opus', folder: work, task: 'SLOW STEP' });
+  await office.post(`/agents/${c.id}/message`, { text: 'Use blue' });
+  assert.deepEqual((await office.agent(c.id)).waiting, ['Use blue']);
+  await office.when(c.id, 'it to read this', a => a.can.send && !a.waiting.length);
+  const o = await office.post('/agents', { provider: 'openai', harness: 'opencode', account: 'github-copilot', folder: work, task: 'HANG' });
+  await office.when(o.id, 'it to ask', a => a.status === 'alert');
+  await office.post(`/agents/${o.id}/message`, { text: 'Then green' });
+  assert.deepEqual((await office.agent(o.id)).waiting, ['Then green']);
+  await office.post(`/agents/${o.id}/stop`);
+  await office.when(o.id, 'it to stop', a => !a.waiting.length);
+});
+
 test('the effort of a resting agent can be changed, and it goes on with it', async () => {
   const { id } = await office.post('/agents', { provider: 'anthropic', harness: 'claude', account: '', model: 'opus', folder: work, task: 'Build' });
   await office.when(id, 'it to finish', a => a.can.send);
