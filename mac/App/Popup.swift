@@ -39,9 +39,6 @@ struct Popup: View {
                 VStack(alignment: .leading, spacing: 10) { HStack(alignment: .top) { SpriteView(who: store.who(a)); Spacer(minLength: 0); tools }; about }
             }
             if context && hasUsage(a) { ContextFacts(agent: a) }
-            if !a.gone, let n = a.images?.count, n > 0 {
-                Text("\(plural(n, "image")) in the chat. Press Open chat below to see \(n == 1 ? "it" : "them").").font(reading(15, .semibold)).frame(maxWidth: .infinity, alignment: .leading).padding(10).background(Color(t.panel2)).overlay(alignment: .leading) { Color(t.accent).frame(width: 4) }
-            }
             if a.asks { TalkBox(agent: a) }
             if !a.plan.isEmpty || !a.step.isEmpty { Progress(agent: a, open: $plan) }
             // While the agent shows what it is doing, the last message and response wait behind one line.

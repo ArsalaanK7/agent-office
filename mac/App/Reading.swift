@@ -80,8 +80,8 @@ func webLinks(_ s: String) -> [(NSRange, URL)] {
     return anywhere.matches(in: s, range: NSRange(location: 0, length: n.length)).compactMap { m in URL(string: href(n.substring(with: m.range))).map { (m.range, $0) } }
 }
 
-// `code`, **bold**, *slanted*, ~~struck out~~, links and files inside a line. A link only ever leads to a web page.
-struct Part: Equatable { enum Kind { case text, code, bold, slanted, gone, link, file }; var kind: Kind, text: String, href = "", line = 0 } // href: of a file, its path
+// `code`, **bold**, *slanted*, ~~struck out~~, links, files and pictures inside a line. A link only ever leads to a web page.
+struct Part: Equatable { enum Kind { case text, code, bold, slanted, gone, link, file, picture }; var kind: Kind, text: String, href = "", line = 0 } // href: of a file, its path; of a picture, its path or web address
 private let atLine = try! NSRegularExpression(pattern: #"(?::(\d+)(?::\d+)?|#L(\d+)(?:-L?\d+)?)$"#)
 private let notPath = Find(#"^(?i)(#|//|[a-z][a-z0-9+.-]*:)"#), pathLike = Find(#"(?i)/|\.\w*[a-z]\w*$"#), ending = Find(#"(?i)\.\w*[a-z]\w*$"#)
 // "src/a.ts:12", "a.ts#L12-L20", "file:///a.ts". Nil where it is no path.
@@ -104,6 +104,19 @@ private func marked(_ all: String, _ label: String, _ target: String) -> Part {
     f.text = label.count > 2 && label.hasPrefix("`") && label.hasSuffix("`") ? String(label.dropFirst().dropLast()) : label
     return f
 }
+// ![name](path) as server/pictures.js reads it. One that cannot be opened leaves only its name.
+private let title = Find(#"\s+"[^"]*"$"#), drawn = Find(#"(?i)\.(png|jpe?g|gif|webp|svg|heic)$"#)
+private func picture(_ label: String, _ target: String) -> Part {
+    let name = label.isEmpty ? "Image" : label
+    var path = target.trimmingCharacters(in: .whitespaces)
+    if let t = title(path)?[0] { path.removeLast(t.count) }
+    if path.hasPrefix("<"), path.hasSuffix(">") { path = String(path.dropFirst().dropLast()) }
+    if whole(path) != nil { return Part(kind: .picture, text: name, href: href(path)) }
+    if path.hasPrefix("file://") { path.removeFirst(7) }
+    path = path.removingPercentEncoding ?? path
+    guard notPath(path) == nil, drawn(path) != nil else { return Part(kind: .slanted, text: name) }
+    return Part(kind: .picture, text: name, href: (path as NSString).expandingTildeInPath)
+}
 private let inside = Find(#"`([^`\n]+)`|\*\*((?:[^*\n]|\*(?!\*))+)\*\*|\[([^\]\n]+)\]\(((?:[^\s()]|\([^\s()]*\))+)\)|("# + address + #")|(?<![\w*])\*([^\s*](?:[^*\n]*[^\s*])?)\*(?![\w*])|(?<!\w)_([^\s_](?:[^_\n]*[^\s_])?)_(?!\w)|~~([^~\n]+)~~|!\[([^\]\n]*)\]\(((?:[^()\n]|\([^()\n]*\))+)\)"#)
 func inline(_ text: String) -> [Part] {
     let s = text as NSString
@@ -117,7 +130,7 @@ func inline(_ text: String) -> [Part] {
         else if let a = g[5] { out.append(Part(kind: .link, text: a, href: href(a))) }
         else if let t = g[6] ?? g[7] { out.append(Part(kind: .slanted, text: t)) }
         else if let t = g[8] { out.append(Part(kind: .gone, text: t)) }
-        else { let name = g[9]!.isEmpty ? "Image" : g[9]!; out.append(whole(g[10]!) != nil ? Part(kind: .link, text: name, href: href(g[10]!)) : Part(kind: .slanted, text: name)) } // the picture itself stands under the text
+        else { out.append(picture(g[9]!, g[10]!)) }
         from = m.range.upperBound
     }
     if from < s.length { out.append(Part(kind: .text, text: s.substring(from: from))) }

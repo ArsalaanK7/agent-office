@@ -14,7 +14,7 @@ import { clip, createIndex, home, isDir, lastWords, LEAVE, limitOf, MINUTE, plai
 import * as realMac from './mac.js';
 import { createMcp } from './mcp.js';
 import { atWork, letGo, running, seat, sharing, withHats } from './place.js';
-import { createPictures, withPictures } from './pictures.js';
+import { withPictures } from './pictures.js';
 import * as pulls from './pr.js';
 import { buildProviders, findOption, HARNESSES, levelOf, makerOf, modelFor, providerOf, PROVIDERS, via } from './providers.js';
 import { AGAIN, BUILT_IN } from './review.js';
@@ -133,7 +133,6 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
   const isScratch = f => f.includes('/Application Support/Claude/scratch-workspaces/');
   const isPrivate = f => !!f && f.startsWith(file('folders') + path.sep);
   const replyOf = createReplies((a, before) => logOf(a, before), () => onChange());
-  const picturesOf = createPictures((a, before) => logOf(a, before), () => onChange());
   function dress(a) {
     const provider = providerOf(a.model, a.harness, infos[a.harness]?.models?.find(m => m.id === a.model)?.label);
     return {
@@ -159,7 +158,6 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
       modelLabel: labels.get(a.model) || a.model, level: levelOf(a.model, labels.get(a.model)),
       git: g ? { branch: g.branch, changed: g.changed, ahead: g.ahead, behind: g.behind } : null,
       merged: prs.merged(a.id), pr: prs.state(a.id),
-      images: a.hat ? null : picturesOf(a), // a hard hat has its manager's chat
       review: of?.id || null, reviewOf: of?.reviewerId === a.id ? of.id : null,
     };
   }

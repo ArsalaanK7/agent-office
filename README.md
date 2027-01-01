@@ -74,7 +74,7 @@ In the tower, an agent's screen shows a paper plane while it opens a pull reques
 
 A file named in a chat or a response (`src/app.ts:12`) opens in **Files** at that line, or in the editor you pick under **Settings**, **Tools**, **Open files in**. Web addresses can be clicked.
 
-**Images.** Ask an agent to show you something, such as a UI change it proposes, and the image appears in its chat. Its panel in the office then says to press **Open chat**. Click the image to open it in Preview. Agents started here are told how: they save an image file and write `![name](/path/to/file.png)`. The chat reads that file each time, so an image that was deleted cannot be shown any more. Images from the web are never loaded, only linked.
+**Images.** Ask an agent to show you something, such as a UI change it proposes, and the image appears in its chat. Where the text names it, in the chat and in the agent's panel, stands a link with a camera. Click the link or the image to open it in Preview. Agents started here are told how: they save an image file and write `![name](/path/to/file.png)`. The chat reads that file each time, so an image that was deleted cannot be shown any more. Images from the web are never loaded, only linked.
 
 All of this is read by fixed rules from git, `gh`, macOS and your own command line tools, and uses no model. A model runs only when you press a button that asks an agent.
 

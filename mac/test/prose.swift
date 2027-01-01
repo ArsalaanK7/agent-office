@@ -29,7 +29,8 @@ import Foundation
         same(files("[foo.ts:12](src/foo.ts#L12) [`foo.ts`](src/foo.ts:12:3) [y](file:///abs/my%20file.ts#L2-L9) [z](app/(group)/page.tsx) [r](README.md) `src/a.ts:7`"), ["foo.ts:12|src/foo.ts|12", "foo.ts|src/foo.ts|12", "y|/abs/my file.ts|2", "z|app/(group)/page.tsx|0", "r|README.md|0", "src/a.ts:7|src/a.ts|7"], "files")
         same(files("`a/b` `npm run x/y.js` `@types/node` `foo.ts` `v1.2/3.5` `s3://b/c.txt`"), [], "code stays code")
         same(styled("*so* and _so_, ~~not~~, **very *much* so**"), [["slanted", "so"], ["slanted", "so"], ["gone", "not"], ["bold", "very *much* so"]], "slanted and struck out")
-        same(parts("![New header](/tmp/a b.png) ![](x.png) ![web](https://x.dev/a.png)"), [["slanted", "New header"], ["text", " "], ["slanted", "Image"], ["text", " "], ["link", "web"]], "a picture leaves its name in the text")
+        same(parts("![New header](/tmp/a b.png) ![](x.png) ![web](https://x.dev/a.png) ![no](/etc/passwd)"), [["picture", "New header"], ["text", " "], ["picture", "Image"], ["text", " "], ["picture", "web"], ["text", " "], ["slanted", "no"]], "a picture leaves its name in the text")
+        same(inline("![a](shots/a.PNG) ![c](file:///tmp/my%20c.webp) ![d](</tmp/d (1).svg>) ![e](/tmp/e e.png \"Title\") ![f](https://x.dev/a.png) ![g](data:image/png,a.png)").filter { $0.kind == .picture }.map(\.href), ["shots/a.PNG", "/tmp/my c.webp", "/tmp/d (1).svg", "/tmp/e e.png", "https://x.dev/a.png"], "where a picture is")
         for t in ["my_file_name.js", "2 * 3 * 4", "a*b*c", "* "] { same(styled(t), [], t) }
 
         same(blocks("All of it:\n| Model | Chats |\n|:---|---:|\n| `Haiku` | 5 |\n| a \\| b |\nDone"), [.text("All of it:"), .table(head: ["Model", "Chats"], sides: ["", "right"], rows: [["`Haiku`", "5"], ["a | b"]]), .text("Done")], "sides, short rows and escaped bars")

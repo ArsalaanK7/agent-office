@@ -30,7 +30,6 @@ struct Can: Decodable, Equatable {
 struct GitInfo: Decodable, Equatable { @L var branch: String; @L var changed: Int; @L var ahead: Int; @L var behind: Int }
 struct Used: Decodable, Equatable { var tokens: Double?; var context: Double?; var window: Double?; var compact: Double?; var requests: Double?; var cost: Double? }
 
-struct Images: Decodable, Equatable { @L var count: Int } // what it shows in its chat since the user last wrote
 
 struct PlanItem: Decodable, Equatable { @L var text: String; @L var status: String } // done, now or next
 
@@ -44,7 +43,7 @@ struct Agent: Decodable, Equatable, Identifiable {
     @L var waiting: [String] // sent to it, not read yet
     var ask: Ask?; var can: Can?; @L var why: String; var permission: String?; var effort: String?; @L var owned: Bool
     @L var model: String; @L var modelLabel: String; @L var level: String; @L var startedAt: Double; @L var updatedAt: Double
-    var git: GitInfo?; @L var merged: Double; @L var pr: String; var review: String?; var used: Used?; var images: Images?
+    var git: GitInfo?; @L var merged: Double; @L var pr: String; var review: String?; var used: Used?
     // Only here: a task is on its way to it; it has left while the user was looking.
     @L var starting: Bool; @L var gone: Bool
     @L var pinned: String

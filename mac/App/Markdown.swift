@@ -9,7 +9,7 @@ struct Prose: View {
     var place: Place? // where a path in the text is looked up; without one a file is only code
     init(_ text: String, size: CGFloat = 16, place: Place? = nil) { self.text = text; self.size = size; self.place = place }
     var body: some View {
-        let t = store.theme!, size = self.size * Comfort.shared.text, laid = Laid.of(text, size, t, files: place != nil), store = store
+        let t = store.theme!, size = self.size * Comfort.shared.text, laid = Laid.of(text, size, t, folder: place?.folder), store = store
         let open: OpenPath? = place.map { p in { store.openPath(p, $0, $1) } }
         VStack(alignment: .leading, spacing: (size * 0.7).rounded()) {
             ForEach(Array(laid.pieces.enumerated()), id: \.offset) { _, p in
@@ -31,10 +31,10 @@ struct Prose: View {
     let pieces: [Piece]
     init(_ pieces: [Piece]) { self.pieces = pieces }
     private static let kept: NSCache<NSString, Laid> = { let c = NSCache<NSString, Laid>(); c.countLimit = 150; return c }()
-    static func of(_ text: String, _ size: CGFloat, _ t: Theme, files: Bool) -> Laid {
-        let key = "\(t.id) \(size) \(files) \(text)" as NSString
+    static func of(_ text: String, _ size: CGFloat, _ t: Theme, folder: String?) -> Laid {
+        let key = "\(t.id) \(size) \(folder ?? "") \(text)" as NSString
         if let old = kept.object(forKey: key) { return old }
-        let now = Laid(read(text, Ink(size: size, t: t, files: files)))
+        let now = Laid(read(text, Ink(size: size, t: t, folder: folder)))
         kept.setObject(now, forKey: key)
         return now
     }
@@ -48,7 +48,7 @@ struct Prose: View {
             case .list(let items):
                 let marks = marks(items), wide = marks.map { ($0 as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: ink.size)]).width }.max() ?? 0
                 for (i, m) in zip(items.indices, marks) { run.append(ink.item(items[i], m, wide: wide, last: i == items.count - 1)) }
-            case .quote(let s): flush(); let q = Ink(size: ink.size, t: ink.t, files: ink.files, colour: ink.t.muted).block(s); q.deleteCharacters(in: NSRange(location: q.length - 1, length: 1)); out.append(.quote(Rich(q)))
+            case .quote(let s): flush(); let q = Ink(size: ink.size, t: ink.t, folder: ink.folder, colour: ink.t.muted).block(s); q.deleteCharacters(in: NSRange(location: q.length - 1, length: 1)); out.append(.quote(Rich(q)))
             case .code(let s): flush(); out.append(.code(Rich.code(s, size: ink.size * 0.85, colour: ink.t.ink)))
             case .table(let head, let sides, let rows): flush(); out.append(.table(ink.table(head, sides, rows)))
             case .line: flush(); out.append(.line)
@@ -60,7 +60,7 @@ struct Prose: View {
 }
 
 @MainActor private struct Ink {
-    let size: CGFloat, t: Theme, files: Bool
+    let size: CGFloat, t: Theme, folder: String? // where paths are looked up, nil where a file is only code
     var colour: NSColor? = nil
     func line(_ text: String, bold: Bool = false) -> NSMutableAttributedString {
         let out = NSMutableAttributedString(), plain = NSFont.systemFont(ofSize: size, weight: bold ? .bold : .regular), colour = colour ?? t.ink
@@ -70,14 +70,28 @@ struct Prose: View {
             case .text: break
             case .code, .file:
                 a[.font] = NSFont.monospacedSystemFont(ofSize: size * 0.88, weight: bold ? .semibold : .regular); a[.backgroundColor] = t.bg
-                if p.kind == .file && files { a[.link] = fileLink(p.href, p.line); a[.toolTip] = p.href }
+                if p.kind == .file && folder != nil { a[.link] = officeLink("officefile", p.href, p.line); a[.toolTip] = p.href }
             case .bold: a[.font] = NSFont.systemFont(ofSize: size, weight: .semibold)
             case .slanted: a[.font] = NSFontManager.shared.convert(plain, toHaveTrait: .italicFontMask)
             case .gone: a[.strikethroughStyle] = NSUnderlineStyle.single.rawValue
             case .link: a[.link] = URL(string: p.href); a[.toolTip] = p.href
+            case .picture:
+                let web = p.href.hasPrefix("http:") || p.href.hasPrefix("https:"), path = p.href.hasPrefix("/") ? p.href : folder.map { "\($0)/\(p.href)" }
+                a[.link] = web ? URL(string: p.href) : path.flatMap { officeLink("officepicture", $0) }; a[.toolTip] = p.href
+                out.append(camera(colour, a))
             }
             out.append(NSAttributedString(string: p.text, attributes: a))
         }
+        return out
+    }
+    // The sign in front of a picture's name, as large as the words.
+    private func camera(_ colour: NSColor, _ a: [NSAttributedString.Key: Any]) -> NSAttributedString {
+        let icon = NSTextAttachment(), look = NSImage.SymbolConfiguration(pointSize: size * 0.85, weight: .semibold).applying(.init(paletteColors: [colour]))
+        icon.image = NSImage(systemSymbolName: "camera.fill", accessibilityDescription: "Image")?.withSymbolConfiguration(look)
+        if let s = icon.image?.size { icon.bounds = CGRect(x: 0, y: (NSFont.systemFont(ofSize: size).capHeight - s.height) / 2, width: s.width, height: s.height) }
+        let out = NSMutableAttributedString(attachment: icon)
+        out.append(NSAttributedString(string: "\u{a0}")) // stays with the name
+        out.addAttributes(a, range: NSRange(location: 0, length: out.length))
         return out
     }
     // A block ends with a line end. Only its last line has room under it.
@@ -184,12 +198,23 @@ struct Prose: View {
     }
 }
 
-// A file in a text is a link of our own, which nothing outside this app ever opens.
+// A file or a picture in a text is a link of our own, which nothing outside this app ever opens.
 typealias OpenPath = (String, Int) -> Void
-private func fileLink(_ path: String, _ line: Int) -> URL? {
+private func officeLink(_ scheme: String, _ path: String, _ line: Int = 0) -> URL? {
     var c = URLComponents()
-    (c.scheme, c.queryItems) = ("officefile", [URLQueryItem(name: "path", value: path), URLQueryItem(name: "line", value: String(line))])
+    (c.scheme, c.queryItems) = (scheme, [URLQueryItem(name: "path", value: path), URLQueryItem(name: "line", value: String(line))])
     return c.url
+}
+// Always Preview: the file is an agent's, and another app could run what is in it.
+@MainActor func openPicture(_ path: String) {
+    let file = URL(fileURLWithPath: path).resolvingSymlinksInPath()
+    guard (try? file.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true, let preview = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Preview") else {
+        let box = NSAlert()
+        (box.messageText, box.informativeText) = ("This image cannot be opened.", "Its file is gone: \(path)")
+        box.runModal()
+        return
+    }
+    NSWorkspace.shared.open([file], withApplicationAt: preview, configuration: NSWorkspace.OpenConfiguration())
 }
 // Makes the web addresses in a text of a program clickable.
 func linkify(_ s: NSMutableAttributedString) { for (r, url) in webLinks(s.string) { s.addAttribute(.link, value: url, range: r) } }
@@ -199,7 +224,9 @@ final class WordsView: NSTextView {
     var openPath: OpenPath?
     override func clicked(onLink link: Any, at: Int) {
         guard let url = link as? URL else { return }
-        if url.scheme == "officefile", let q = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems, let path = q.first?.value { openPath?(path, Int(q.last?.value ?? "") ?? 0) }
+        if let scheme = url.scheme, ["officefile", "officepicture"].contains(scheme), let q = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems, let path = q.first?.value {
+            if scheme == "officepicture" { openPicture(path) } else { openPath?(path, Int(q.last?.value ?? "") ?? 0) }
+        }
         else if ["http", "https"].contains(url.scheme) { super.clicked(onLink: link, at: at) }
     }
     static func make(_ old: Bool) -> WordsView {
