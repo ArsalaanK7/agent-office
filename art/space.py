@@ -147,14 +147,32 @@ def shelf(g):
 def counter(g,x,y,w,h,c):
     g.box(x+1,y+3,w-2,h-3,O,SHADE); g.box(x,y,w,6,O,HULL,1); g.rect(x+1,y+4,w-2,1,DEEP); g.rect(x+3,y+h-3,w-6,1,c)
 def level(tint,trim):
-    g=Img(128,FLOOR,tint); hi,lo=mix(tint,'#ffffff',.09),mix(tint,O,.35)
-    for x in(0,32,64,96): g.rect(x,0,1,FLOOR-3,lo); g.rect(x+1,0,1,FLOOR-3,hi)
-    g.rect(0,27,128,1,lo); g.rect(0,28,128,1,trim); g.rect(0,29,128,FLOOR-32,lo)
-    for x in(48,112): g.disc(x,12,7,lo); g.disc(x,12,6,hi); g.disc(x,12,4,'#0d1533'); g.px(x-2,11,'#ffffff'); g.px(x+2,14,SHADE)
-    for x in(8,72): g.box(x,5,18,15,O,HULL); g.rect(x+2,7,14,11,'#0b0f22'); g.px(x+3,8,'#ffffff'); g.px(x+13,15,'#ffffff') # two photos
-    g.disc(17,12,3,'#e8c49a'); g.rect(11,13,13,1,HULL); g.rect(15,11,5,1,'#d8a478') # a ringed planet
-    g.disc(82,11,3,'#5a8cf0'); g.rect(80,10,2,2,'#46c49a'); g.rect(74,15,14,3,DIM) # the Earth over the moon
-    g.rect(0,FLOOR-3,128,1,SHADE); g.rect(0,FLOOR-2,128,1,DEEP); g.rect(0,FLOOR-1,128,1,O); return g
+    g=Img(64,FLOOR,tint); hi,lo=mix(tint,'#ffffff',.09),mix(tint,O,.35)
+    for x in(0,32): g.rect(x,0,1,FLOOR-3,lo); g.rect(x+1,0,1,FLOOR-3,hi)
+    g.rect(0,27,64,1,lo); g.rect(0,28,64,1,trim); g.rect(0,29,64,FLOOR-32,lo)
+    g.rect(0,FLOOR-3,64,1,SHADE); g.rect(0,FLOOR-2,64,1,DEEP); g.rect(0,FLOOR-1,64,1,O); return g
+def decos():
+    """What hangs on a tower floor's wall, where nothing stands in front: a porthole and photos, each different."""
+    def photo(draw,frame=HULL):
+        g=Img(18,15); g.box(0,0,18,15,O,frame); g.rect(2,2,14,11,'#0b0f22'); draw(g); return g
+    def stars(g,*at):
+        for x,y in at: g.px(x,y,'#ffffff')
+    def porthole(g):
+        g=Img(15,15); g.disc(7,7,7,O); g.disc(7,7,6,HULL); g.disc(7,7,4,'#0d1533'); stars(g,(5,6),(9,9)); return g
+    def saturn(g): g.disc(9,7,3,'#e8c49a'); g.rect(3,8,13,1,HULL); g.rect(7,6,5,1,'#d8a478'); stars(g,(3,3),(14,11))
+    def earth(g): g.disc(10,6,3,'#5a8cf0'); g.rect(8,5,2,2,'#46c49a'); g.rect(11,7,2,1,'#46c49a'); g.rect(2,10,14,3,DIM); g.rect(5,11,3,1,SHADE); stars(g,(4,4))
+    def rocket(g): g.rect(7,4,4,6,HULL); g.rect(8,2,2,2,'#ff5a4d'); g.rect(8,5,2,2,GLOW); g.rect(5,8,2,3,'#ff5a4d'); g.rect(11,8,2,3,'#ff5a4d'); g.rect(8,10,2,3,'#ff8a2a'); stars(g,(3,3),(14,5))
+    def nebula(g): g.disc(7,7,4,'#8d63d6'); g.disc(11,8,3,'#5a8cf0'); g.disc(8,8,2,'#e07a8f'); stars(g,(3,3),(8,6),(12,9),(14,3),(4,11))
+    def astronaut(g): g.disc(9,5,3,HULL); g.rect(8,4,3,2,'#1a2350'); g.rect(7,8,5,4,HULL); g.rect(5,8,2,2,HULL); g.rect(12,7,2,2,HULL); g.rect(8,9,3,1,'#ff5a4d'); stars(g,(3,3),(14,11))
+    def comet(g):
+        for i,c in enumerate((SHADE,DIM,'#b6b0ff',GLOW)): g.rect(3+i*2,10-i*2,3,2,c)
+        g.disc(12,4,2,'#ffffff'); stars(g,(4,4),(13,10))
+    def galaxy(g):
+        g.rect(5,5,7,1,'#b6b0ff'); g.rect(3,6,3,2,'#8d63d6'); g.rect(7,7,4,2,'#ffffff'); g.rect(12,7,3,2,'#8d63d6'); g.rect(6,9,7,1,'#b6b0ff'); stars(g,(3,3),(14,4),(4,11))
+    def mars(g): g.disc(9,7,4,'#e07a3f'); g.rect(7,5,2,2,'#ff8a2a'); g.rect(10,8,2,1,'#d8a478'); g.rect(8,9,1,1,'#d8a478'); stars(g,(3,11),(14,3))
+    def saucer(g): g.disc(9,6,3,GLOW); g.rect(4,7,11,2,HULL); g.rect(6,9,7,1,SHADE); [g.px(x,8,'#ff5a4d') for x in(6,9,12)]; g.rect(7,11,5,1,'#54e08a')
+    shots=(saturn,earth,rocket,nebula,astronaut,comet,galaxy,mars,saucer)
+    return [porthole(None)]+[photo(f,SHADE if i%3==1 else HULL) for i,f in enumerate(shots)]
 def props():
     d=badges('#e8f1ff'); P=Space.P
     g=d['wallTile']=Img(32,WALL,'#2a3557'); g.rect(0,0,32,3,'#1a2140'); g.rect(0,3,32,1,'#46568a'); g.rect(0,4,1,27,'#1f2847'); g.rect(1,4,1,27,'#34416a'); g.rect(0,31,32,7,'#1a2140'); g.rect(0,31,32,1,DIM); g.rect(0,37,32,1,O)
@@ -179,6 +197,7 @@ def props():
     g=d['table']=Img(88,18); g.box(4,12,80,6,O,SHADE); [g.rect(x-1,14,1,3,DEEP) for x in(24,44,64)] # the meeting table, its light on
     g.box(0,8,88,6,O,HULL,1); g.rect(1,12,86,1,GLOW); g.rect(41,9,6,1,DIM); g.rect(40,0,8,7,'#0b2340'); g.rect(41,1,5,1,GLOW); g.rect(41,3,3,1,GLOW); g.rect(39,0,1,7,DIM); g.rect(48,0,1,7,DIM)
     g=d['front']=Img(56,17); counter(g,0,3,56,14,GLOW); g.box(17,9,22,6,O,Space.P['desk'][0]); g.rect(20,11,16,1,'#ffffff'); g.rect(45,0,4,3,'#ff5a4d'); g.box(4,0,8,5,O,'#0b2340'); g.rect(6,2,4,1,GLOW)
+    for i,g in enumerate(decos()): d[f'deco.{i}']=g
     d.update(extras(BIG,o=O,wood=SHADE,top=HULL,dark=DEEP,case=HULL,shade=SHADE,glass='#0b2340',water=DIM,paper='#ffffff',bean='#5a5fb0',beanLight='#7f86da',beanDark='#3b3f80',glow=GLOW,goods=['#ff5a4d','#e8c49a',GLOW,'#8d63d6']))
     for k in('snackbar','vending','rack'): g=d[k]; g.rect(2,g.h-1,g.w-4,1,GLOW) # they hover, like the desks
     return d
