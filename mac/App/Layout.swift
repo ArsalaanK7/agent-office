@@ -565,14 +565,14 @@ enum Geometry {
     private struct Part { var id: String, blocks: [Block], w: Int, look = 0 }
     private struct Cell { var id: String, kind = BoxKind.shared, room: String? = nil, name: String? = nil, provider: String? = nil, text = "", w: Int, blocks: [Block] = [], names: [String]? = nil, teams: [Part]? = nil, look = 1, meeting: Table? = nil, plant = false; var place: String { room ?? id } }
 
-    static let DIRT = 24 // the ground between the front desk's floor and the basement
+    static let DIRT = 14, BED = 14 // the ground between the front desk's floor and the basement, and under it
     // Floors from the bottom up, each a row of cells. The lowest is the basement, under the street: the developer room.
     // A folder is one cell with its teams in a line: the manager at the left,
     // its employees to its right. Folders of one provider share a floor as long as they fit.
     static func tower(_ crew: Seats, _ given: Options) -> Picture {
         let o = withDeveloper(given)
         let desk = o.desk, rest = o.rest, side = o.lift + 3, full = o.w - 2 * EDGE - side, tall = max(o.floor, o.boss.h, o.helper.h, rest.h + o.tag2 - o.tag, o.meet.h + o.tag2 - o.tag, desk.h) // names in two lines reach down into the room
-        let pitch = tall + o.head + o.tag, under = o.all ? 0 : 1, low = under * (tallest(musts("dev", o)) + o.head), street = under > 0 ? 1 : o.size["ground"]!.h, dirt = under * DIRT, roof = EDGE + o.size["roof"]!.h // low: the least height of the basement; street: what shows below it
+        let pitch = tall + o.head + o.tag, under = o.all ? 0 : 1, low = under * (tallest(musts("dev", o)) + o.head), street = under > 0 ? BED : o.size["ground"]!.h, dirt = under * DIRT, roof = EDGE + o.size["roof"]!.h // low: the least height of the basement; street: what shows below it
         func least(_ id: String) -> Int { sum(musts(id, o)) { $0.w + AIR } + AIR }
         func rests(_ floors: [[Cell]]) -> Int { floors.filter { $0[0].id == "break" }.count }
         let breakNames = o.breakProps + ["window"], upstairs = breakNames.filter { $0 != "snackbar" }, plant = musts("meeting", o)[0]
