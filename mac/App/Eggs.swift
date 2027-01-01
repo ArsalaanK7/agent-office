@@ -71,21 +71,29 @@ import AppKit
     private static let hillColors: [[UInt32]] = hill.map { row in row.map { paint[$0]! } }
     static func painting(_ c: CGContext, _ r: CGRect, _ i: Int, hill isHill: Bool) {
         let rows = isHill ? hillColors : pictures[i % pictures.count], wide = rows.map(\.count).max()!
+        // Cropped to fill, never stretched: a cell stays square whatever shape the frame is.
+        let cell = max(r.width / CGFloat(wide), r.height / CGFloat(rows.count)), left = r.midX - cell * CGFloat(wide) / 2, top = r.midY + cell * CGFloat(rows.count) / 2
+        c.saveGState(); defer { c.restoreGState() }
+        c.clip(to: r)
         for (y, cells) in rows.enumerated() {
             for x in 0..<wide {
                 let v = cells[min(x, cells.count - 1)]
                 c.setFillColor(red: CGFloat(v >> 16) / 255, green: CGFloat(v >> 8 & 255) / 255, blue: CGFloat(v & 255) / 255, alpha: 1)
-                c.fill(CGRect(x: r.minX + CGFloat(x) * r.width / CGFloat(wide), y: r.maxY - CGFloat(y + 1) * r.height / CGFloat(rows.count), width: r.width / CGFloat(wide), height: r.height / CGFloat(rows.count)))
+                c.fill(CGRect(x: left + CGFloat(x) * cell, y: top - CGFloat(y + 1) * cell, width: cell, height: cell))
             }
         }
     }
-    // The part of a picture that is not see-through, in fractions of it, from the bottom left.
+    // The part of a picture that is not see-through, in fractions of it, from the bottom left. Thin lines, like a
+    // sign's hanging cord, are no part of it.
     static func solid(_ image: CGImage) -> CGRect {
         let w = image.width, h = image.height
         var px = [UInt8](repeating: 0, count: w * h * 4)
         px.withUnsafeMutableBytes { CGContext(data: $0.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h)) }
         var (x0, y0, x1, y1) = (w, h, 0, 0)
-        for y in 0..<h { for x in 0..<w where px[(y * w + x) * 4 + 3] > 0 { (x0, y0, x1, y1) = (min(x0, x), min(y0, y), max(x1, x + 1), max(y1, y + 1)) } }
+        for y in 0..<h {
+            let row = (0..<w).filter { px[(y * w + $0) * 4 + 3] > 0 }
+            if row.count > w / 4 { (x0, y0, x1, y1) = (min(x0, row[0]), min(y0, y), max(x1, row[row.count - 1] + 1), max(y1, y + 1)) }
+        }
         return x1 > x0 ? CGRect(x: CGFloat(x0) / CGFloat(w), y: CGFloat(h - y1) / CGFloat(h), width: CGFloat(x1 - x0) / CGFloat(w), height: CGFloat(y1 - y0) / CGFloat(h)) : .zero
     }
     // The front desk's PC shows an old green-hill desktop: about one hour in thirty.

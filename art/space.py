@@ -101,6 +101,24 @@ def art(g):
     g.box(0,5,22,26,O,DEEP); g.box(2,7,18,22,O,'#1a2350'); g.disc(5,25,4,'#e8a24a')
     g.rect(9,11,4,11,HULL); g.rect(10,9,2,2,'#ff5a4d'); g.rect(10,13,2,3,GLOW); g.rect(7,18,2,5,'#ff5a4d'); g.rect(13,18,2,5,'#ff5a4d'); g.rect(10,22,2,4,'#ff8a2a')
     for x,y in((5,10),(16,12),(17,24)): g.px(x,y,'#ffffff')
+def saturn(g):
+    """A photo of a ringed planet."""
+    g.box(0,8,30,22,O,HULL); g.rect(2,10,26,18,'#0b0f22'); g.disc(15,19,6,'#e8c49a'); g.rect(10,17,11,1,'#d8a478'); g.rect(11,22,9,1,'#e07a3f')
+    g.rect(4,21,6,1,HULL); g.rect(9,20,13,1,HULL); g.rect(21,19,5,1,HULL)
+    for x,y in((5,12),(24,13),(22,25),(7,25)): g.px(x,y,'#ffffff')
+def earthrise(g):
+    """The Earth over the moon's edge."""
+    g.box(0,7,34,24,O,SHADE); g.rect(2,9,30,20,'#0b0f22'); g.disc(21,17,5,'#5a8cf0'); g.rect(19,14,3,3,'#46c49a'); g.rect(23,19,2,2,'#46c49a'); g.rect(18,18,3,1,'#ffffff')
+    g.rect(2,25,30,4,DIM); g.rect(8,24,12,1,DIM); g.rect(6,27,4,1,SHADE); g.rect(22,26,5,1,SHADE)
+    for x,y in((5,12),(11,18),(28,11),(8,22)): g.px(x,y,'#ffffff')
+def porthole(g):
+    ring(g,11,18,11,HULL,'#0b0f22'); g.disc(11,18,8,'#1a2350'); g.disc(14,21,3,'#8d63d6'); g.rect(9,21,10,1,'#b6b0ff')
+    for x,y in((7,14),(12,12),(6,20),(15,15)): g.px(x,y,'#ffffff')
+    for x,y in((11,8),(11,28),(1,18),(21,18)): g.px(x,y,SHADE)
+def rocket(g):
+    """A model rocket on a wall bracket."""
+    g.box(6,8,8,19,O,HULL); g.rect(8,5,4,3,'#ff5a4d'); g.rect(9,3,2,2,'#ff5a4d'); g.box(8,12,4,5,O,GLOW)
+    g.rect(3,21,3,7,'#ff5a4d'); g.rect(14,21,3,7,'#ff5a4d'); g.rect(8,27,4,3,'#ff8a2a'); g.rect(9,30,2,2,'#ff8a2a'); g.rect(1,33,18,2,SHADE); g.rect(1,35,18,1,O)
 def board(g):
     g.box(0,4,44,24,O,SHADE); g.box(2,6,40,20,O,'#0b2340')
     for r in(5,8): 
@@ -151,7 +169,7 @@ def props():
     g=d['roof']=Img(128,30); g.disc(24,26,13,O); g.disc(24,26,12,'#2f6f8f'); g.disc(21,23,6,'#5fb6d0'); g.rect(9,25,31,1,HULL); g.rect(0,26,128,4,O); g.rect(0,27,128,2,SHADE)
     for x in(56,68): g.box(x,12,11,9,O,'#2c4a9c'); g.rect(x+5,13,1,7,GLOW); g.rect(x+1,16,9,1,GLOW)
     g.rect(66,21,2,5,SHADE); g.rect(104,14,2,12,SHADE); g.disc(102,10,6,O); g.disc(102,10,5,HULL); g.disc(104,8,4,SHADE); g.rect(105,4,3,3,'#ff5a4d')
-    for k,w,f in(('art',22,art),('board',44,board),('door',32,door),('clock',15,clock),('shelf',42,shelf)): d[k]=on_wall(w,f)
+    for k,w,f in(('art',22,art),('board',44,board),('door',32,door),('clock',15,clock),('shelf',42,shelf),('saturn',30,saturn),('earthrise',34,earthrise),('porthole',23,porthole),('rocket',20,rocket)): d[k]=on_wall(w,f)
     g=d['plant']=Img(14,22); g.disc(6,7,6,'#2b5f7c'); g.rect(0,7,13,7,'#2b5f7c'); g.rect(5,4,2,10,'#3f9b5a'); g.rect(3,6,2,3,'#6fcf7f'); g.rect(7,5,3,2,'#6fcf7f'); g.rect(8,9,2,3,'#3f9b5a'); g.rect(2,4,1,4,GLOW); g.box(0,14,13,8,O,HULL); g.rect(2,17,9,1,GLOW)
     g=d['coffee']=Img(36,32); counter(g,0,14,36,18,GLOW); brewer(g,2,0,17,17,O,HULL,'#9fdcec','#4a2612',GLOW); g.box(21,10,5,6,O,'#ffffff'); g.box(28,10,5,6,O,'#ffffff')
     g=d['game']=Img(22,36); g.box(0,0,22,36,O,HULL,1); g.rect(2,2,18,4,'#8d63d6'); g.box(2,8,18,13,O,'#120c30'); g.disc(11,14,3,'#f6e8be'); g.rect(5,11,2,2,GLOW); g.rect(15,17,2,1,'#ff5a4d'); g.box(1,23,20,4,O,SHADE); g.rect(4,24,2,2,'#ff5a4d'); g.rect(15,24,2,2,GLOW); g.rect(4,30,14,1,'#8d63d6')
@@ -164,4 +182,4 @@ def props():
 THEME=dict(id='space',name='Space Station',scale=4,
     css={'--bg':VOID,'--panel':'#141b33','--panel2':'#1f2a49','--ink':'#e8f1ff','--muted':'#a9b8d8','--line':'#3b4a78','--accent':'#b6b0ff','--accentInk':'#0b0f22','--alert':'#ffd23f','--alertInk':'#1b1626','--good':'#7df0a8','--bad':'#ff9b93'},
     fonts=dict(head="'Press Start 2P', monospace",body="VT323, monospace",bodySize=22),provider=tones(Space()),fps=4,
-    office=dict(wall=WALL,wallProps=['window','art','board','door','art','clock','shelf']),tower=dict(floor=FLOOR,lift=22),breakProps=BREAK,crew=Space(),props=props,phases=lights(.7))
+    office=dict(wall=WALL,wallProps=['window','art','board','door','saturn','clock','shelf']),tower=dict(floor=FLOOR,lift=22),breakProps=BREAK,crew=Space(),props=props,phases=lights(.7))
