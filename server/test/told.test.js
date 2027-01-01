@@ -98,6 +98,16 @@ test('minutes are typed, buttons of one\'s own are checked', () => {
   fs.rmSync(dir, { recursive: true });
 });
 
+test('openIn defaults to CLI and merges checked harness choices', () => {
+  const dir = temp(), s = createSettings(dir);
+  assert.deepEqual(s.values.openIn, {});
+  s.set({ openIn: { claude: 'app' } }, []);
+  s.set({ openIn: { codex: 'cli' } }, []);
+  assert.deepEqual(createSettings(dir).values.openIn, { claude: 'app', codex: 'cli' });
+  assert.throws(() => s.set({ openIn: { nope: 'app' } }, []), /Pick the command line or the app\./);
+  assert.throws(() => s.set({ openIn: { claude: 'web' } }, []), /Pick the command line or the app\./);
+});
+
 test('a table in a preview line reads as words', () => {
   assert.equal(plain('Done:\n| File | Lines |\n|---|---:|\n| `a.py` | 1 |'), 'Done: File, Lines. a.py, 1.');
   assert.equal(plain('a - b\n- one'), 'a - b one');

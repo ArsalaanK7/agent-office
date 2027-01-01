@@ -397,6 +397,9 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
     names = { ...names, [id]: clean };
     if (!clean) delete names[id];
     writePrivate(file('names.json'), JSON.stringify(names));
+    // The tool's own chat gets the name too where it can take one. It holds here either way, so nothing waits for that.
+    const at = id.indexOf(':'), raw = id.slice(at + 1);
+    if (/^[\w-]+$/.test(raw)) adapters[id.slice(0, at)].rename?.(raw, clean, ours(id))?.catch(() => {});
     onChange();
     return { ok: true };
   }
@@ -441,16 +444,16 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
     return { ok: true };
   }
 
-  // The tool takes a new effort when the chat is taken up again, so a resting one lets go now.
+  // Never stops a turn: each tool takes the new level up as soon as it can.
   async function effort(id, { effort: level }) {
     const a = agent(id), rec = ours(id);
     if (!rec) throw new Problem('You can only change this for agents you started here. Change it in its own window.', 409);
-    if (rec.busy || rec.locked || rec.readOnly) throw new Problem('This cannot be changed while it runs.', 409);
+    if (rec.locked || rec.readOnly) throw new Problem('This cannot be changed for a reviewer.', 409);
     if (!(await adapters[a.harness].efforts?.(rec.model) || []).includes(level)) throw new Problem('Pick an effort from the list.');
-    if (rec.busy) throw new Problem('This cannot be changed while it runs.', 409); // a message may have come in meanwhile
+    const before = rec.effort;
     rec.effort = level;
+    try { await adapters[a.harness].effort?.(rec); } catch (e) { rec.effort = before; throw e; }
     save();
-    await adapters[a.harness].release(rec);
     await look(adapters[a.harness]);
     return { ok: true };
   }

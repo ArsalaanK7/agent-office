@@ -110,7 +110,7 @@ def props():
     g=d['front']=Img(40,14); g.box(0,2,40,4,INK,W); g.box(1,5,38,9,INK,WOOD); g.box(14,7,12,5,INK,'#38b4c4'); g.rect(17,9,6,1,W); g.rect(4,8,7,3,DEEP); g.rect(29,8,7,3,DEEP); g.box(31,0,6,3,INK,SAND)
     d.update(extras(SMALL,o=INK,wood=WOOD,top=W,dark=DEEP,case='#d4d8e4',shade='#a8b0c8',glass='#34507c',water='#8cc8f4',paper=W,bean=PINK,beanLight='#fcc8dc',beanDark='#d86c94',glow=LEAF,goods=[RED,SAND,BLU,W])); return d
 THEME=dict(id='retro',name='8-Bit',scale=6,tileColours=4,
-    css={'--bg':'#cdeafa','--panel':'#fffdf4','--panel2':'#f1efe0','--ink':INK,'--muted':'#565e78','--line':INK,'--accent':'#2f62c4','--accentInk':W,'--alert':YEL,'--alertInk':INK,'--good':'#1a7442','--bad':'#b82c2c'},
+    css={'--bg':'#cdeafa','--panel':'#fffdf4','--panel2':'#f1efe0','--ink':INK,'--muted':'#565e78','--line':INK,'--accent':'#3f30d6','--accentInk':W,'--alert':YEL,'--alertInk':INK,'--good':'#1a7442','--bad':'#b82c2c'},
     fonts=dict(head="'Press Start 2P', monospace",body="VT323, monospace",bodySize=22),provider={p:dict(main=MAIN[p],dark=STRIP[p]) for p in MAIN},fps=3,
     office=dict(wall=WALL,wallProps=['window','art','board','door','art','clock','shelf']),tower=dict(floor=FLOOR,lift=20),breakProps=BREAK,
     crew=Pocket(INK,['#ffe2c4','#fccca0','#eab080','#d09464','#b47848','#9a6040'],FAMILY,THINGS,{'#b8602c':'#c06a34','#d9b25c':'#f0c050','#a3a2ad':'#b8b8c4','#7a4a2c':'#90583a'}),props=props,phases=lights(.8))

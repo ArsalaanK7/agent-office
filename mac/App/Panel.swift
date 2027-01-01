@@ -2,10 +2,11 @@
 import SwiftUI
 
 struct Panel: View {
-    static let tabs: [(id: String, label: String)] = [("desk", "Front desk"), ("agents", "Agents"), ("history", "History"), ("usage", "Usage")]
+    static let tabs: [(id: String, label: String)] = [("desk", "New agent"), ("agents", "Agents"), ("history", "History"), ("usage", "Usage")]
     @Environment(Store.self) var store
     var body: some View {
         VStack(spacing: 0) {
+            HStack { Heading("Front desk", 15); Spacer() }.padding(.horizontal, 18).frame(maxWidth: .infinity, minHeight: 40, alignment: .leading).background(Color(store.theme.bg))
             Tabs(tabs: Self.tabs, value: store.tab) { store.show($0) }
             switch store.tab {
             case "agents": AgentsPage()
@@ -13,7 +14,7 @@ struct Panel: View {
             case "usage": UsagePage()
             default: FrontDesk()
             }
-        }.accessibilityElement(children: .contain).accessibilityLabel("Side panel")
+        }.accessibilityElement(children: .contain).accessibilityLabel("Front desk")
     }
 }
 struct Tabs: View {
@@ -70,6 +71,7 @@ private struct FrontDesk: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
+                    LineField(label: "Name", placeholder: "Named after its task if left empty", text: $form.name).field("Name")
                     Scheduled(edit: edit)
                     if form.editing != nil { HStack(spacing: 12) { Heading("Edit the scheduled task"); Spacer(); Button("Cancel", action: done).buttonStyle(.quiet) } } else { Heading("What should a new agent do?") }
                     WriteBox(label: "Task", placeholder: "Describe the task. The more it knows, the better it works.", text: $task, lines: 6...18, folder: folderPath, focused: $focus, send: send)
@@ -81,7 +83,6 @@ private struct FrontDesk: View {
                     }
                     FolderPicker(value: form.folder) { form.folder = $0; status = ("", false) }.field("Folder")
                     startField.field("Start")
-                    LineField(label: "Name", placeholder: "Named after its task if left empty", text: $form.name).field("Name")
                     Fold("Permissions: \(now == "auto" ? "Auto" : "Ask me")\(windows.isEmpty ? "" : ", and auto-compact")", open: $more) {
                         VStack(alignment: .leading, spacing: 16) {
                             if !windows.isEmpty {

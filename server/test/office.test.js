@@ -292,3 +292,45 @@ test('the effort of a resting agent can be changed, and it goes on with it', asy
   await office.when(id, 'it to finish again', a => a.can.send);
   assert.equal((await office.agent(id)).effort, 'high');
 });
+
+test('a name given here becomes the name of the chat in its tool too', async () => {
+  const titles = name => fs.readFileSync(calls, 'utf8').split('\n').filter(l => l === `${name}`).length;
+  const start = (harness, provider, account, name) => office.post('/agents', { provider, harness, account, folder: work, task: 'Build', name, ...(harness === 'claude' && { model: 'opus' }) });
+  for (const [tool, provider, account] of [['claude', 'anthropic', ''], ['codex', 'openai', ''], ['copilot', 'openai', ''], ['opencode', 'openai', 'github-copilot']]) {
+    const { id } = await start(tool, provider, account, `Ada ${tool}`);
+    await until(`${tool} to be told the name`, () => titles(`${tool} title Ada ${tool}`));
+    await office.when(id, 'it to finish', a => a.can.send);
+    await office.post(`/agents/${id}/name`, { name: 'Bea' });
+    await until(`${tool} to be told the new name`, () => titles(`${tool} title Bea`));
+    await office.post(`/agents/${id}/name`, { name: '' });
+    assert.equal((await get(`/agents/${id}/log`)).items.filter(i => /renamed|\/rename/.test(i.text)).length, 0);
+  }
+  assert.ok(!/ title $/m.test(fs.readFileSync(calls, 'utf8')), 'an emptied name is not written');
+  await office.post(`/agents/${OLD}/name`, { name: 'Cleo' }); // a chat no program has open
+  const file = path.join(home, '.claude/projects', work.replace(/[^a-zA-Z0-9]/g, '-'), `${OLD.slice(7)}.jsonl`);
+  await until('the title in its file', () => fs.readFileSync(file, 'utf8').includes('"customTitle":"Cleo"'));
+});
+
+test('effort can be changed while an agent works, without stopping it', async () => {
+  const a = await office.post('/agents', { provider: 'anthropic', harness: 'claude', account: '', model: 'opus', folder: work, task: 'SLOW STEP' });
+  await office.post(`/agents/${a.id}/effort`, { effort: 'max' });
+  const now = await office.agent(a.id);
+  assert.deepEqual([now.effort, now.can.send && now.status === 'done'], ['max', false]);
+  assert.ok(fs.readFileSync(calls, 'utf8').includes('claude effort max'));
+  const o = await office.post('/agents', { provider: 'openai', harness: 'opencode', account: 'github-copilot', folder: work, task: 'HANG' });
+  await office.when(o.id, 'it to ask', x => x.status === 'alert');
+  await office.post(`/agents/${o.id}/effort`, { effort: 'high' });
+  assert.deepEqual((({ effort, status }) => [effort, status])(await office.agent(o.id)), ['high', 'alert']);
+  await office.post(`/agents/${o.id}/message`, { text: 'Then this' });
+  await office.post(`/agents/${o.id}/stop`);
+  await office.when(o.id, 'it to stop', x => x.can.send);
+  await office.post(`/agents/${o.id}/message`, { text: 'Go on' });
+  await until('the new effort', () => fs.readFileSync(calls, 'utf8').includes('opencode effort high'));
+  const c = await office.post('/agents', { provider: 'openai', harness: 'codex', account: '', folder: work, task: 'Build' });
+  await office.when(c.id, 'it to finish', x => x.can.send);
+  fs.mkdirSync(path.join(home, '.codex'), { recursive: true });
+  fs.writeFileSync(path.join(home, '.codex/models_cache.json'), JSON.stringify({ models: [{ slug: 'gpt-test', supported_reasoning_levels: [{ effort: 'high' }] }] }));
+  await office.post(`/agents/${c.id}/effort`, { effort: 'high' });
+  await office.post(`/agents/${c.id}/message`, { text: 'More' });
+  await until('the next turn to carry it', () => fs.readFileSync(calls, 'utf8').includes('codex effort high'));
+});

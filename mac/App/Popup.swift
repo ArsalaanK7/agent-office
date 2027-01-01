@@ -12,6 +12,9 @@ struct Popup: View {
     @State private var plan = false
     @State private var quotes = false
     @State private var asked = (id: "", text: "")   // what the user last wrote to it
+    @State private var efforts: [String] = []
+    private static var effortLists: [String: [String]] = [:]
+    private struct Efforts: Decodable { let efforts: [String] }
 
     var body: some View { Group { if let a = store.agent(id) ?? last.map(store.current) { if foot { actions(a) } else { content(a) } } }.onChange(of: store.agent(id), initial: true) { _, now in if let now { last = now } }.onChange(of: id) { _, _ in stopping = false; context = false; plan = false } }
 
@@ -80,7 +83,7 @@ struct Popup: View {
     // What is needed now and then, so that the window itself shows only what the agent is doing.
     @ViewBuilder private func more(_ a: Agent) -> some View {
         let mode = a.permission ?? "", mine = a.parentId == nil && !a.gone, tests = mine && !a.isBusy && !a.asks && a.git != nil && !store.project(a.folder).test.isEmpty
-        if tests || canRest(a) || !mode.isEmpty {
+        if tests || canRest(a) || !mode.isEmpty || a.effort != nil {
             Menu {
                 if tests { Button("Run tests") { store.runTests(a) } }
                 if canRest(a) { Button("Send to break room") { Task { await store.run(a.id, "rest", [:], done: "Sent to the break room.") } } }
@@ -91,8 +94,24 @@ struct Popup: View {
                         }
                     }
                 }
+                if a.effort != nil && !a.may.readOnly && !efforts.isEmpty {
+                    Section("Effort") {
+                        ForEach(efforts, id: \.self) { level in
+                            Button { store.setEffort(a, level) } label: { if level == a.effort { Label(level, systemImage: "checkmark") } else { Text(level) } }
+                        }
+                    }
+                }
             } label: { Image(systemName: "ellipsis").font(.system(size: 17, weight: .semibold)).frame(width: 30, height: 34) }
                 .menuStyle(.button).buttonStyle(.bare).menuIndicator(.hidden).fixedSize().help("More").accessibilityLabel("More")
+                .task(id: "\(a.harness) \(a.model) \(a.effort != nil)") {
+                    let key = "\(a.harness) \(a.model)"
+                    if let cached = Self.effortLists[key] { efforts = cached; return }
+                    efforts = []
+                    if a.effort != nil, let found = try? await store.api?.get(Efforts.self, "/windows" + API.query(["harness": a.harness, "model": a.model])), !Task.isCancelled {
+                        efforts = found.efforts
+                        Self.effortLists[key] = found.efforts
+                    }
+                }
         }
     }
     // Pins where the agent is now: the desk or the break room.
@@ -103,7 +122,7 @@ struct Popup: View {
         } else if ["desk", "break"].contains(a.place) {
             let on = !a.pinned.isEmpty, room = (on ? a.pinned : a.place) == "break" ? "break room" : "desk"
             Button { Task { await store.run(a.id, "pin", ["to": on ? "" : a.place], done: on ? "Unpinned." : "Pinned to the \(room).") } } label: {
-                Image(systemName: on ? "pin.fill" : "pin").font(.system(size: 17, weight: .semibold)).foregroundStyle(on ? Color.yellow : Color(store.theme.ink)).frame(width: 30, height: 34)
+                Image(systemName: on ? "pin.fill" : "pin").font(.system(size: 17, weight: .semibold)).foregroundStyle(Color(on ? store.theme.accent : store.theme.ink)).frame(width: 30, height: 34)
             }.buttonStyle(.bare).help(on ? "Pinned to the \(room)" : "Pin to the \(room)").accessibilityLabel(on ? "Pinned to the \(room)" : "Pin to the \(room)")
         }
     }

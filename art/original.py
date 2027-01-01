@@ -160,7 +160,7 @@ def level(wall,trim):
     g.rect(0,y,42,1,'#b98f72'); g.rect(0,y+1,42,1,'#8a6a55'); g.rect(0,y+2,42,1,O); return g
 def tones(crew,deep=.72): return {p:dict(main=hexs(crew.lamp(p)),dark=hexs(mix(c[1],crew.O,deep))) for p,c in crew.P.items()}
 THEME=dict(id='original',name='Original',scale=4,
-    css={'--bg':'#14162e','--panel':'#262b42','--panel2':'#2f3550','--ink':'#f6f2e4','--muted':'#b9bdd6','--line':'#1b1626','--accent':'#62d0e3','--accentInk':'#1b1626','--alert':'#ffd23f','--alertInk':'#1b1626','--good':'#6fe0a0','--bad':'#ff9a8f'},
+    css={'--bg':'#14162e','--panel':'#262b42','--panel2':'#2f3550','--ink':'#f6f2e4','--muted':'#b9bdd6','--line':'#1b1626','--accent':'#b9a2ff','--accentInk':'#1b1626','--alert':'#ffd23f','--alertInk':'#1b1626','--good':'#6fe0a0','--bad':'#ff9a8f'},
     fonts=dict(head="'Press Start 2P', monospace",body="VT323, monospace",bodySize=22),provider=tones(Original()),fps=4,
     office=dict(wall=WALL,wallProps=['window','art','board','door','art','clock','shelf']),tower=dict(floor=FLOOR,lift=22),breakProps=BREAK,
     crew=Original(),props=props,phases=lights())

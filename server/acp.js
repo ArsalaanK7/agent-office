@@ -15,7 +15,7 @@ const modelPicker = s => (s?.configOptions || []).find(o => o.category === 'mode
 const modelsOf = s => (modelPicker(s)?.options || []).flatMap(o => o.options || [o]).map(o => ({ id: o.value, label: o.name }))
   .concat((modelPicker(s) ? [] : s?.models?.availableModels || []).map(m => ({ id: m.modelId, label: m.name })));
 
-// tool: { id, bin, args, env(rec)?, cli, install, login, resume(id), approvals?: { id, ask }, logins?(bin), model?(m), local?(), remote?(folder), others?(window), history?(ctx), log?(session, before), parse?(rows), goesOn?, forget?(bin, id, ctx), forgot?, app? }
+// tool: { id, bin, args, env(rec)?, cli, install, login, resume(id), approvals?: { id, ask }, logins?(bin), model?(m), local?(), remote?(folder), rename?(bin, id, name), renameCommand?(name), others?(window), history?(ctx), log?(session, before), parse?(rows), goesOn?, forget?(bin, id, ctx), forgot?, app? }
 export const acpAdapter = tool => ctx => {
   const mine = () => [...ctx.owned.values()].filter(r => r.harness === tool.id);
   const cli = id => ({ label: tool.cli, command: [tool.bin, ...tool.resume(id)].join(' '), args: [tool.bin, ...tool.resume(id)] });
@@ -54,11 +54,29 @@ export const acpAdapter = tool => ctx => {
       if (picker) now = await rec.conn.request('session/set_config_option', { sessionId: rec.id, configId: picker.id, value: rec.model }, MINUTE);
       else await rec.conn.request('session/set_model', { sessionId: rec.id, modelId: rec.model }, MINUTE);
     } else rec.model = picker?.currentValue || session?.models?.currentModelId || '';
-    const think = thinking(now?.configOptions ? now : session);
-    if (rec.effort && values(think).includes(rec.effort)) await rec.conn.request('session/set_config_option', { sessionId: rec.id, configId: think.id, value: rec.effort }, MINUTE);
+    rec.think = thinking(now?.configOptions ? now : session);
+    rec.retune = true;
+    await retune(rec);
     rec.switches = !!tool.approvals && (session?.configOptions || []).some(o => o.id === tool.approvals.id);
     await approvals(rec);
   }
+
+  async function retune(rec) {
+    if (!rec.retune) return;
+    rec.retune = false;
+    if (rec.effort && values(rec.think).includes(rec.effort)) await rec.conn.request('session/set_config_option', { sessionId: rec.id, configId: rec.think.id, value: rec.effort }, MINUTE);
+  }
+
+  // Gives the chat the name waiting for it, by the tool's own command or call. Never during a turn for a command.
+  async function entitle(rec) {
+    const name = rec.title;
+    rec.title = '';
+    if (tool.rename) return tool.rename(which(tool.bin), rec.id, name);
+    if (!rec.conn) await wake(rec);
+    rec.loading = true; // what it says back is no part of the chat
+    try { await rec.conn.request('session/prompt', { sessionId: rec.id, prompt: [{ type: 'text', text: tool.renameCommand(name) }] }, MINUTE); } finally { rec.loading = false; }
+  }
+  const named = rec => (rec.entitling = entitle(rec).catch(() => {}));
 
   // The tool's own switch between asking and its reviewed "auto". Always set, so a mode that works without asking is never inherited.
   async function approvals(rec) {
@@ -87,7 +105,8 @@ export const acpAdapter = tool => ctx => {
     note(rec, 'you', words);
     let error = '';
     try {
-      if (!rec.conn) await wake(rec);
+      await rec.entitling;
+      if (!rec.conn) await wake(rec); else await retune(rec);
       const { stopReason } = await rec.conn.request('session/prompt', { sessionId: rec.id, prompt: [{ type: 'text', text: lead ? `${lead}\n\n---\n\n${words}` : words }] });
       if (stopReason === 'refusal') error = 'The model refused this request. Try asking in another way.';
     } catch (e) { error = rec.stopping ? '' : clip(login(e).message); }
@@ -95,6 +114,7 @@ export const acpAdapter = tool => ctx => {
     ctx.finish(rec, error);
     rec.stopping = false;
     if (!error && rec.queue.length) prompt(rec, rec.queue.shift());
+    else if (rec.title) named(rec);
     ctx.changed();
   }
 
@@ -298,6 +318,16 @@ export const acpAdapter = tool => ctx => {
     pending: (id, rec) => rec?.pending,
     // A resting chat gets its mode when it is taken up again.
     permission: async rec => { if (rec.conn && !rec.loading) await approvals(rec); },
+    // A resting chat gets it when it is taken up again.
+    effort: async rec => { rec.retune = true; if (rec.conn && !rec.busy && !rec.loading) await retune(rec); },
+    async rename(id, name, rec) {
+      if (rec) rec.title = '';
+      if (!name || !(tool.rename || tool.renameCommand)) return;
+      // A title the tool makes up during the first turn could replace this one, so it is said again when the turn ends.
+      if (rec?.busy) rec.title = name;
+      if (tool.rename) return tool.rename(which(tool.bin), id, name);
+      if (rec && !rec.busy) { rec.title = name; await named(rec); }
+    },
     stop(rec) {
       rec.queue = [];
       if (!rec.busy) return this.release(rec);

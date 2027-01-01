@@ -39,7 +39,7 @@ The engine computes this once as `place: "desk"|"break"|"meeting"` plus `table: 
 Agent {
   id            "claude:<session>" ; employees "claude:<session>/<agent>"
   provider, label, harness, account, via
-  name          NEW: the user's own name for it, else the chat's title in its tool, else the first words of its task. Never the folder.
+  name          NEW: the user's own name for it, else the chat's title in its tool, else the first words of its task. Never the folder. A name also renames its chat in Claude Code, Codex, opencode and Copilot CLI; Grok Build and Antigravity keep it only in Agent Office. Clearing it restores the chat's own title in Agent Office without changing the tool. It does not rename a Claude Code or Codex chat open in another window.
   named         true when the user named it
   role          "Manager", "Reviewer", or the employee's type
   parentId, folder (null = no folder), project (last part of folder, or "No folder")
@@ -59,7 +59,7 @@ GET /api/state {
   providers:[{ id,label,route,options:[{ harness,account,label,ready,why,models:[{id,label,tier,local}] }] }],
   folders, recentModels, settings }
 settings {
-  provider, folder ("" last used | "none" | path), theme, world, time, openWith:{<provider>:<harness>}, terminal:"cli"|"here", setupDone,
+  provider, folder ("" last used | "none" | path), theme, world, time, openWith:{<provider>:<harness>}, openIn:{<harness>:cli|app} (CLI by default, for tools with an installed app), terminal:"cli"|"here", setupDone,
   breakMinutes, restMinutes, permission:{<harness>:"ask"|"auto"},                                            NEW
   delegate:{ cheaper:true, local:false, elsewhere:false } }                                                      NEW
 ```
@@ -71,10 +71,10 @@ GET  /api/state | /api/events (server-sent, at most 4 a second)
 GET  /api/agents/:id/log?before=<cursor>   { items:[{ id, who: you|agent|tool, text, detail, at }], before }   CHANGED: pages through the whole chat, 50 at a time
 POST /api/agents              { provider, task, folder, harness?, account?, model?, name?, permission? } -> { id }
 POST /api/agents/:id/message  { text, when: now|done, copy? }      POST .../answer { askId, optionId?, text? }
-POST /api/agents/:id/name     { name }        "" goes back to the chat's own title                       NEW
+POST /api/agents/:id/name     { name }        "" goes back to the chat's own title; a name also renames the chat in its tool where supported                       NEW
 POST /api/agents/:id/pin     { to }           "desk", "break" or "" (unpin)                             NEW
 POST /api/agents/:id/permission { mode }      for a running agent, where the tool allows it              NEW
-POST /api/agents/:id/effort { effort }        for a resting one started here; used from the next message   NEW
+POST /api/agents/:id/effort { effort }        for an agent started here, while working or resting; never interrupts a turn. Claude applies it at once, other tools from the next turn   NEW
 POST /api/agents/:id/open { in? } | /stop | /remove { deleteChat }
 GET  /api/history?q=&provider=&folder=&before=   { items:[{ id,provider,label,harness,via,name,folder,project,updatedAt,removed }], before }   NEW, replaces /api/hidden
 POST /api/history/:id/activate               puts that chat in the break room, ready for a task          NEW
@@ -84,8 +84,8 @@ POST /api/routes/:provider | /api/settings | /api/connect/:harness | /api/refres
 Security stays as built: 127.0.0.1 only, token in a private file and an HttpOnly strict cookie, Host and Origin checks, strict CSP, argument arrays only, existing folders only, agent text rendered as text, Trash rather than erase, never delete a chat that is open or busy elsewhere.
 
 ## 7. Starting agents and delegation
-**Front desk. CHANGED.** It is not an agent. It is the friendly face of "New agent": the receptionist in the scene, the first tab of the side panel and the New agent button all lead to the same form.
-Form, in this order: a large task box (6 lines or more, grows, focused), model picker (search, grouped by provider, recent on top, real names, quiet "via", local models marked "On this Mac"), effort and worktree, folder (No folder, recent, Choose in Finder), when to start (Now, when the picked tool's plan resets, or a time picked with controls, which can repeat; never read out of the text), name (optional), then a line that opens with permissions (Ask me / Auto) and auto-compact. Command+Enter starts, or schedules. Command+N opens it from anywhere.
+**Front desk. CHANGED.** It is not an agent. The whole right panel is the Front desk; its first tab and the New agent button both open the same form.
+Form, in this order: name (optional), a large task box (6 lines or more, grows, focused), model picker (search, grouped by provider, recent on top, real names, quiet "via", local models marked "On this Mac"), effort and worktree, folder (No folder, recent, Choose in Finder), when to start (Now, when the picked tool's plan resets, or a time picked with controls, which can repeat; never read out of the text), then a line that opens with permissions (Ask me / Auto) and auto-compact. The cursor starts in the task box. Command+Enter starts or schedules. Command+N opens it from anywhere.
 
 **Local models. NEW.** They come from opencode, which finds a running Ollama by itself, and from LM Studio the same way if opencode lists it. When nothing is found, Settings says in one line how to get it (install Ollama, download a model). `local: true` on a model means it runs on this Mac and costs nothing.
 
@@ -103,9 +103,9 @@ Form, in this order: a large task box (6 lines or more, grows, focused), model p
 **Too full. CHANGED.** Nobody is ever hidden. When everyone does not fit at the smallest readable size, the wall with windows goes first, then the scene grows and scrolls. **Maximise** still shows one room alone; Escape or the same button goes back.
 **Tower.** A manager and its employees are always on one floor (a team wider than the floor stands closer). The same grouping by floor: a provider's floors together, folders side by side on them, manager left and employees in one line to the right, everyone in side profile. The same no-hiding rule applies: the wall with windows goes first, then the scene grows and scrolls. **Maximise** shows one room alone.
 **Time of day** follows the clock (dawn, morning, afternoon, dusk, evening, night, late night), or a fixed one.
-**Side panel**, tabs: **Front desk** (the form), **Agents** (by provider, then folder; those that need the user on top; search and filters; quick task, rename, remove one or several), **History** NEW (every chat on this Mac from every tool, read from the tools' own files; newest first; search, provider and folder filter; "Bring back" and "Give it a task"; removed ones marked). A narrow edge beside the panel is always visible; click it or press Command+0 to hide or show the panel. It starts hidden next to a chat or the developer room. The top bar has no Hide panel button.
-**Pop-up** on a worker: name (click to rename), who and via, folder and branch, status; **Last response** in a bordered box with its label sitting in the border line (a `fieldset` with a `legend`), readable. The rest scrolls while controls stay at the lower edge: the message or task box, then one row with Open chat, Changes, Code review, Stop, Open in (a menu). The message box says Send now / Send when done. A permission request highlights its first answer, as on an alert card. The three-dot menu at the top holds tests, break room and Ask/Auto. Remove is the trash can beside it.
-**Chat view. NEW.** A full-size view inside the app for any agent: the whole conversation (you, agent, tools folded to one line that opens), loads older parts on scroll, follows new text unless the user scrolled up, code blocks in a code font, answers and permissions inline, the same message box, Ask/Auto switch, and "Open in <app>" / "Open in <command line>" at the top. A second tab, **Changes**, shows section 9. If a chat is watch-only, reading still works and one line says why writing does not.
+**Front desk**, the whole panel on the right, has tabs: **New agent** (the form), **Agents** (by provider, then folder; those that need the user on top; search and filters; quick task, rename, remove one or several), **History** (every chat on this Mac from every tool, read from the tools' own files; newest first; search, provider and folder filter; "Bring back" and "Give it a task"; removed ones marked), and **Usage** (section 9). Its accent-colour edge arrow is always visible; click it or press Command+0 to hide or show the panel. It starts hidden next to a chat or the developer room. The top bar has no Hide panel button.
+**Pop-up** on a worker: name (click to rename), who and via, folder and branch, status; **Last response** in a bordered box with its label sitting in the border line (a `fieldset` with a `legend`), readable. The rest scrolls while controls stay at the lower edge: the message or task box, then one row with Open chat, Changes, Code review, Stop, and one button to open elsewhere. It says **Open in CLI** or **Open in app**, as set in Settings > Tools > Open chats in, or **Open terminal** when only the folder is known. It waits until an agent started here is done. The message box says Send now / Send when done. A permission request highlights its first answer, as on an alert card. The three-dot menu at the top holds tests, break room and Ask/Auto. Remove is the trash can beside it.
+**Chat view. NEW.** A full-size view inside the app for any agent: the whole conversation (you, agent, tools folded to one line that opens), loads older parts on scroll, follows new text unless the user scrolled up, code blocks in a code font, answers and permissions inline, the same message box, Ask/Auto switch, and one button at the top to open elsewhere. It says **Open in CLI** or **Open in app**, or **Open terminal** when only the folder is known. It waits until an agent started here is done. A second tab, **Changes**, shows section 9. If a chat is watch-only, reading still works and one line says why writing does not.
 **Settings** (gear, Command+comma), grouped pages down the side: **Agents** (New agents, Helpers, Instructions, Alerts and breaks), **Models and tools** (Providers, Tools, MCP servers, Usage limits), **Appearance** (Look, Developer). What is rarely needed waits behind a line that opens.
 **Themes menu**: name and preview only, no descriptions. CHANGED.
 **Easy to read and click**: controls at least 36 px high, body text 20 px pixel face or 16 px readable face, long text always in the readable face, --accent marks what to press and the bar for what is picked, one main action per area, few nested borders.
@@ -190,7 +190,7 @@ Seats: `x` runs from the table's left edge to the visible `meet` box; the first 
 - **Skills.** `/name` at the start of a task or message becomes the tool's own way to start that skill.
 - **Waiting agents** always have a message box next to the question. Employees need no reading before they leave, and leave after an error too.
 - **Open.** `POST .../open { in: here }` returns `{ terminal: { folder, args, title } }` for the page to open.
-- **Opening.** `openWith: { <provider>: <harness>|"" }` and `terminal: cli|here` replace `openIn`. `POST .../open { in: app|cli|shell }`. A tool that is not the chat's own opens a new chat in the folder. `harnesses[].cli` names each command line.
+- **Opening.** `openWith: { <provider>: <harness>|"" }` says which tool, `openIn: { <harness>: cli|app }` whether in its command line (the default) or its app, and `terminal: cli|here` whether terminals open in the user's terminal app or in Agent Office. The pop-up and the chat have one button for it; where only the folder is known it opens a terminal there. `POST .../open { in: app|cli|shell }`. A tool that is not the chat's own opens a new chat in the folder. `harnesses[].cli` names each command line.
 - **Running out.** `agent.limit: usage|context|null`, by fixed words in the tool's own error (`limitOf`). `said` is that error then.
 - **MCP outfits.** `agent.mcp`: the MCP server used in the current turn, or "Agent Office" for a helper started through the delegate tool. Drawn with the rows `<provider>.<kind>.mcp`.
 - **Auto-compact window.** `compactWindow` (0: the tool decides) replaces `compactAt`; also a field of `POST /api/agents`. `GET /api/windows?harness=&model=` -> `{ items, efforts }`, only sizes the model can hold, and the efforts it takes (none where the tool has no such setting; ACP tools say it as their `thought_level` option; `effort` in `POST /api/agents`).

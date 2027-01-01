@@ -130,7 +130,7 @@ export default ctx => {
         rec.conn = conn;
       }
       const { sandbox, ...approvals } = rights(rec);
-      await rec.conn.request('turn/start', { threadId: rec.id, input: [{ type: 'text', text }], ...approvals }, MINUTE);
+      await rec.conn.request('turn/start', { threadId: rec.id, input: [{ type: 'text', text }], ...approvals, ...(rec.effort && { effort: rec.effort }) }, MINUTE);
     } catch (e) { ctx.finish(rec, clip(e.message)); }
     ctx.changed();
   }
@@ -257,6 +257,12 @@ export default ctx => {
     // lets go and takes it up again with the next message.
     permission(rec) { if (!rec.busy) return this.release(rec); },
     pending: (id, rec) => rec?.pending,
+    async rename(id, name, rec) {
+      const open = rec?.conn;
+      if (!name || (!open && await held(id))) return; // another window is writing to it
+      const conn = open || await connect({}, ctx.empty());
+      try { await conn.request('thread/name/set', { threadId: id, name }, 15_000); } finally { if (!open) conn.close(); }
+    },
     async stop(rec) {
       rec.queue = [];
       if (!rec.busy) return this.release(rec);

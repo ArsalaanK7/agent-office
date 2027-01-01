@@ -161,6 +161,7 @@ export default acpAdapter({
   logins: async bin => JSON.parse(await run(bin, ['auth', 'list', '--standalone', '--format', 'json'], { timeout: 60_000 }).catch(() => '[]')).map(l => l.id),
   // "github-copilot/gemini-3-pro", named "GitHub Copilot / Gemini 3 Pro": the first part is the login.
   model: ({ id, label }) => ({ id, account: id.split('/')[0], label: label.split(' / ').pop() }),
+  rename: async (bin, id, name) => { await run(bin, ['api', '--standalone', 'patch', `/api/session/${id}`, '--data', JSON.stringify({ title: name })]); seen.key = ''; },
   others: chats,
   history,
   log,

@@ -1,6 +1,8 @@
 # Agent Office
 
-One window for every AI agent on this Mac. Each agent is a worker at a desk; its helpers sit with it. Click one to message it, answer it or open its chat. Start new ones from the Front Desk or the New agent button, which open the same form. A small sign on the desk, sofa or table says which model it runs on: Opus, Sonnet, Sol, Luna and so on, or the family of an open model.
+One window for every AI agent on this Mac. Each agent is a worker at a desk; its helpers sit with it. Click one to message it, answer it or open its chat. A small sign on the desk, sofa or table says which model it runs on: Opus, Sonnet, Sol, Luna and so on, or the family of an open model.
+
+The whole panel on the right is the **Front desk**, with **New agent**, **Agents**, **History** and **Usage** tabs. Its accent-colour edge arrow or **Command+0** hides or shows it. In **New agent**, you start with optional **Name**, then the task (the cursor starts there), model, effort and worktree, folder, start, and a line that opens with permissions and auto-compact. You can also change effort while an agent works, in its chat or the pop-up's three-dot menu, without interrupting a turn; Claude applies it at once, and the others next turn.
 
 It runs only on your computer. It needs Node 24 and nothing else. The app itself never asks a model anything: a model runs only when you start or schedule an agent, send it something, answer it, ask for a review or a pull request text, or when an agent hands work to a helper.
 
@@ -49,7 +51,7 @@ To use it on another Mac, copy this folder there. Your settings stay on each Mac
 
 Type `/btw your question` to a Claude Code agent to ask it something on the side. A `/btw` helper appears beside it; click the helper to read the answer. It leaves 20 seconds after answering, like any helper. It answers from the chat so far, using no tools; the agent is not interrupted and the chat does not keep it. It uses a little of your plan.
 
-"Open in" on an agent has its tool's command line, its tool's app and a plain terminal in its folder. The first two wait until an agent started here is done. Settings > Tools says whether terminals open in your terminal app (iTerm, or Terminal if you do not have it) or inside Agent Office. Settings > Providers can send a provider's agents to another tool, for example Gemini agents to opencode: that tool cannot show the old chat, so it starts a new one in the same folder. macOS asks once if it may control your terminal app. The Claude and ChatGPT apps open the very chat. The opencode and Antigravity apps cannot be told which chat to open, so they open and you pick it from their list.
+The pop-up and chat have one button to open the chat elsewhere: **Open in CLI** or **Open in app**. **Settings > Tools > Open chats in** picks which for each tool with an installed app; CLI is the default. It waits until an agent started here is done. If only the folder is known, the button is **Open terminal**. Settings > Tools says whether terminals open in your terminal app (iTerm, or Terminal if you do not have it) or inside Agent Office. Settings > Providers can send a provider's agents to another tool, for example Gemini agents to opencode: that tool cannot show the old chat, so it starts a new one in the same folder. macOS asks once if it may control your terminal app. The Claude and ChatGPT apps open the very chat. The opencode and Antigravity apps cannot be told which chat to open, so they open and you pick it from their list.
 
 ## Developer room
 
@@ -159,7 +161,7 @@ Every chat from every tool, newest first.
 
 A chat you started in another window comes into the office only after **you typed a message** in it. Opening or resuming one, scripted runs such as `claude -p`, and messages from other agents bring nobody in. Going back in a Claude chat leaves an older copy of it behind; only the newest copy shows.
 
-A chat that finished falls asleep at its desk after a minute, stays there for 15 minutes, then rests in the break room for an hour (Settings > Alerts and breaks changes all three), then waits in History, where **Bring back** puts it in the office again. **Pin to desk** and **Pin to break room**, under the pin at the top of an agent's pop-up, keep it there until you unpin or remove it (while working it is at its desk). When an agent you started here goes to the break room, its program is closed to free memory, and your next message starts it again. Names you give agents are kept by Agent Office.
+A chat that finished falls asleep at its desk after a minute, stays there for 15 minutes, then rests in the break room for an hour (Settings > Alerts and breaks changes all three), then waits in History, where **Bring back** puts it in the office again. **Pin to desk** and **Pin to break room**, under the pin at the top of an agent's pop-up, keep it there until you unpin or remove it (while working it is at its desk). When an agent you started here goes to the break room, its program is closed to free memory, and your next message starts it again. A name you give an agent also names its chat in Claude Code, Codex, opencode and Copilot CLI; Grok Build and Antigravity keep it only in Agent Office. Clearing the name restores the chat's own title without changing the tool. A name here does not rename a Claude Code or Codex chat open in another window.
 
 ## Sign in first
 

@@ -92,6 +92,7 @@ export default acpAdapter({
   // GitHub's docs: a chat in the app and a chat in the command line are different things, with different ids.
   app: { scheme: 'ghapp', name: 'GitHub Copilot app', cannot: 'The GitHub Copilot app cannot open chats from Copilot CLI.' },
   used,
+  renameCommand: name => `/rename ${name}`, // handled by Copilot itself: no model is asked and nothing is added to the chat
   plan: async bin => planOf(await quota(bin)),
   others: async window => (await chats(null, window)).map(({ id, file, ...x }) => ({ id: `copilot:${id}`, ...x, ...tail(file, about), used: used(id), status: Date.now() - x.updatedAt < 15_000 ? 'working' : 'idle', turn: lastTurn(file, copilotTurn) })),
   history: ctx => chats(ctx),

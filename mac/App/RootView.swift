@@ -31,14 +31,14 @@ private struct Rail: View {
     @Environment(Store.self) var store
     @State private var over = false
     var body: some View {
-        let t = store.theme!, on = store.panelShows, name = Panel.tabs.first(where: { $0.id == store.tab })?.label ?? "Panel"
+        let t = store.theme!, on = store.panelShows
         Button { store.togglePanel() } label: {
             VStack(spacing: 14) {
-                Image(systemName: on ? "chevron.right.2" : "chevron.left.2").font(.system(size: 13, weight: .black)).frame(width: 30, height: 46).background(Color(over ? t.rim : t.key))
-                if !on { Text(name).font(t.body()).fixedSize().rotationEffect(.degrees(90)).frame(width: 30).padding(.top, 50) }
+                Image(systemName: on ? "chevron.right.2" : "chevron.left.2").font(.system(size: 13, weight: .black)).foregroundStyle(Color(t.accentInk)).frame(width: 30, height: 46).background(Color(over ? (t.accent.blended(withFraction: 0.14, of: t.ink) ?? t.accent) : t.accent))
+                if !on { Text("Front desk").font(t.body()).fixedSize().rotationEffect(.degrees(90)).frame(width: 30).padding(.top, 50) }
                 Spacer(minLength: 0)
             }.frame(width: 30).background(Color(over ? t.panel2 : t.bg)).overlay(alignment: .leading) { Color(t.line).frame(width: 3) }.contentShape(Rectangle())
-        }.buttonStyle(.plain).onHover { over = $0 }.help("\(on ? "Hide" : "Show") the panel (Command+0)").accessibilityLabel(on ? "Hide panel" : "Show panel")
+        }.buttonStyle(.plain).onHover { over = $0 }.help("\(on ? "Hide the front desk" : "Show the front desk") (Command+0)").accessibilityLabel(on ? "Hide front desk" : "Show front desk")
     }
 }
 

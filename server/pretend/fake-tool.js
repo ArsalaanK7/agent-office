@@ -15,6 +15,8 @@ else if (name === 'claude') {
   if (args[0] === 'auth') { console.log(JSON.stringify({ loggedIn: !signedOut })); process.exitCode = signedOut ? 1 : 0; }
   else { let held = null; lines(m => {
     if (m.request?.subtype === 'set_permission_mode') note(`mode ${m.request.mode}`);
+    if (m.request?.subtype === 'rename_session') note(`title ${m.request.title}`);
+    if (m.request?.subtype === 'apply_flag_settings') note(`effort ${m.request.settings.effortLevel}`);
     if (m.request?.subtype === 'side_question') { note('model'); return out({ type: 'control_response', response: { subtype: 'success', request_id: m.request_id, response: { response: `Aside: ${m.request.question}` } } }); }
     if (m.type === 'control_request') return out({ type: 'control_response', response: { subtype: 'success', request_id: m.request_id, response: { models: [{ value: 'default', displayName: 'Default' }, { value: 'haiku', displayName: 'Haiku 5.5' }, { value: 'opus', displayName: 'Opus 5.6' }] } } });
     if (m.type !== 'user') return;
@@ -32,6 +34,8 @@ else if (name === 'claude') {
     if (m.method === 'thread/start') return out({ id: m.id, result: { thread: { id: 'thread-1' }, model: 'gpt-test' } });
     if (m.id) out({ id: m.id, result: {} });
     if (m.method === 'turn/start' || m.method === 'turn/steer') note('model');
+    if (m.method === 'turn/start' && m.params.effort) note(`effort ${m.params.effort}`);
+    if (m.method === 'thread/name/set') note(`title ${m.params.name}`);
     if (m.method === 'turn/start') {
       const say = (method, p) => out({ method, params: { threadId: 'thread-1', ...p } });
       say('turn/started', { turn: { id: 't1' } });
@@ -44,12 +48,16 @@ else if (name === 'claude') {
 function acp() {
   if (args[0] === 'auth') return console.log(process.env.FAKE_LOGINS || '[]');
   if (args[0] === 'debug') return console.log(args[1] === 'config' ? process.env.FAKE_CONFIG || '[]' : '/nowhere/opencode.db');
-  if (args[0] === 'api') return console.log('{"data":[],"cursor":{}}');
+  if (args[0] === 'api') {
+    if (args[2] === 'patch') note(`title ${JSON.parse(args.at(-1)).title}`);
+    return console.log('{"data":[],"cursor":{}}');
+  }
   const models = (process.env.FAKE_MODELS || '').split(',').filter(Boolean);
   const waiting = new Map();
   let next = 100, sessions = 0, cancelled = null, model = models[0], reviews = 0;
   const ask = (method, params) => new Promise(ok => { waiting.set(next, ok); out({ jsonrpc: '2.0', id: next++, method, params }); });
   const picker = () => ({ configOptions: [{ id: 'model', category: 'model', type: 'select', currentValue: model, options: models.map(m => ({ value: m, name: m })) },
+    { id: 'effort', category: 'thought_level', type: 'select', currentValue: 'low', options: ['low', 'high'].map(v => ({ value: v, name: v })) },
     ...({ agy: [{ id: 'mode', currentValue: 'default' }], copilot: [{ id: 'allow_all', currentValue: 'off' }] }[name] || [])] });
   lines(async m => {
     if (!m.method) return waiting.get(m.id)?.(m.result);
@@ -58,6 +66,7 @@ function acp() {
     const say = (text, meta) => update({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text } }, meta);
     if (m.method === 'initialize') return answer({ protocolVersion: 1, agentCapabilities: { loadSession: true } });
     if (m.method === 'session/new') note(`new ${m.params.mcpServers.length} ${JSON.stringify(m.params.mcpServers[0]?.env || [])}`);
+    if (m.method === 'session/prompt' && m.params.prompt[0].text.startsWith('/rename ')) { note(`title ${m.params.prompt[0].text.slice(8)}`); say('Session renamed'); return answer({ stopReason: 'end_turn' }); }
     if (m.method === 'session/prompt' || m.method === '_session/steering') note('model');
     if (m.method === 'session/new') return signedOut ? out({ jsonrpc: '2.0', id: m.id, error: { code: -32000, message: 'Authentication required' } }) : answer({ sessionId: `${name}-${process.pid}-${++sessions}`, ...picker() });
     if (m.method === 'session/load') { say('an old message'); return answer(picker()); }

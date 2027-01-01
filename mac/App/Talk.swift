@@ -25,7 +25,7 @@ extension Store {
     }
     func setEffort(_ a: Agent, _ level: String) {
         guard !level.isEmpty, level != a.effort else { return }
-        Task { await run(a.id, "effort", ["effort": level], done: "Effort is \(level) from your next message.") }
+        Task { await run(a.id, "effort", ["effort": level], done: "Effort is \(level) from its next message.") }
     }
     func answer(_ id: String, _ ask: Ask, _ o: Ask.Option? = nil, text: String = "") {
         if o == nil && isAside(text) { Task { await run(id, text, "message", ["text": text]) }; return } // the question stays open
@@ -280,10 +280,10 @@ struct EffortSwitch: View {
     var body: some View {
         HStack {
             if let now = agent.effort, !efforts.isEmpty {
-                let idle = !agent.isBusy && !agent.may.readOnly
+                let able = !agent.may.readOnly
                 Hint("Effort")
                 Drop(label: "Effort", options: (now.isEmpty ? [("", "Tool decides")] : []) + efforts.map { ($0, $0) }, value: now) { store.setEffort(agent, $0) }
-                    .disabled(!idle).opacity(idle ? 1 : 0.6).help(idle ? "" : "This cannot be changed while it runs.")
+                    .disabled(!able).opacity(able ? 1 : 0.6).help(able ? "" : "This cannot be changed here.")
             }
         }
         .task(id: "\(agent.harness) \(agent.model)") { efforts = []; if agent.effort != nil, let f = try? await store.api?.get(Found.self, "/windows" + API.query(["harness": agent.harness, "model": agent.model])), !Task.isCancelled { efforts = f.efforts } }
@@ -300,19 +300,16 @@ struct Opener: View {
         // One of ours at work holds its own chat. The buttons stay in sight, and work again when it is done.
         let held = chat == nil && !foreign && agent.owned && agent.parentId == nil && (agent.isBusy || agent.asks)
         if !agent.gone, let here = chat ?? (agent.folder != nil ? agent : nil) {
-            Menu {
-                if held { Text("Once it is done") }
-                if chat != nil || foreign || held {
-                    Group {
-                        if let cli = h?.cli, !cli.isEmpty { go(here, "cli", cli, "Opening \(cli).") }
-                        if let app = h?.app, app.installed { go(here, "app", app.label, "Opening the \(app.label).") }
-                    }.disabled(held)
-                }
-                go(here, "shell", "Terminal", "Opening a terminal.")
-            } label: { Text("Open in").fixedSize() }.menuStyle(.button).buttonStyle(.pixel(.plain, small: true, wide: true)).menuIndicator(.hidden)
+            if chat != nil || foreign || held {
+                let app = h?.app?.installed == true, inApp = app && (store.settings.openIn[h?.id ?? ""] == "app" || h?.cli.isEmpty == true)
+                let label = inApp ? "Open in app" : "Open in CLI"
+                let help = held ? "It is at work here. Wait until it is done, or stop it." : "Opens this chat in \(h?.label ?? "the tool") \(inApp ? "app" : "CLI")"
+                Button { Task { await store.run(agent.id, "", "open", ["in": inApp ? "app" : "cli"], to: here.id, done: "Opening \(h?.label ?? "the tool") \(inApp ? "app" : "CLI").") } } label: { Text(label).fixedSize() }
+                    .buttonStyle(.pixel(.plain, small: true, wide: true)).disabled(held).help(help)
+            } else {
+                Button { Task { await store.run(agent.id, "", "open", ["in": "shell"], to: here.id, done: "Opening a terminal.") } } label: { Text("Open terminal").fixedSize() }
+                    .buttonStyle(.pixel(.plain, small: true, wide: true))
+            }
         }
-    }
-    private func go(_ here: Agent, _ where_: String, _ label: String, _ done: String) -> some View {
-        Button(label) { Task { await store.run(agent.id, "", "open", ["in": where_], to: here.id, done: done) } }
     }
 }

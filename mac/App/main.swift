@@ -196,7 +196,7 @@ bar.addItem(menu("Edit", [
     item("Cut", #selector(NSText.cut(_:)), "x"), item("Copy", #selector(NSText.copy(_:)), "c"), item("Paste", #selector(NSText.paste(_:)), "v"), item("Select All", #selector(NSText.selectAll(_:)), "a"), .separator(),
     item("Find…", #selector(App.find(_:)), "f"), item("Search Everything…", #selector(App.search(_:)), "f", [.command, .shift]), find("Find Next", .nextMatch, "g"), find("Find Previous", .previousMatch, "g", [.command, .shift]),
 ]))
-bar.addItem(menu("View", [item("Show or Hide Panel", #selector(App.panel(_:)), "0"), item("Next Agent That Needs You", #selector(App.nextWaiting(_:)), "j"), .separator(), item("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control])]))
+bar.addItem(menu("View", [item("Show or Hide Front Desk", #selector(App.panel(_:)), "0"), item("Next Agent That Needs You", #selector(App.nextWaiting(_:)), "j"), .separator(), item("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control])]))
 let windows = menu("Window", [item("Close", #selector(App.close(_:)), "w"), item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"), item("Zoom", #selector(NSWindow.performZoom(_:)))])
 bar.addItem(windows)
 app.mainMenu = bar

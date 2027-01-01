@@ -177,6 +177,6 @@ def props():
     for k,c in(('snackbar',PINK),('vending',CYAN),('rack',LIME),('bench',PINK)): g=d[k]; g.rect(2,g.h-2,g.w-4,1,c)
     return d
 THEME=dict(id='neon',name='Night Arcade',scale=4,
-    css={'--bg':NIGHT,'--panel':'#191130','--panel2':'#261a45','--ink':'#f4ecff','--muted':'#c0b2e2','--line':'#4a3a7a','--accent':CYAN,'--accentInk':'#04201f','--alert':GOLD,'--alertInk':'#1b1626','--good':'#7dffb0','--bad':'#ff8fa6'},
+    css={'--bg':NIGHT,'--panel':'#191130','--panel2':'#261a45','--ink':'#f4ecff','--muted':'#c0b2e2','--line':'#4a3a7a','--accent':'#ce94f9','--accentInk':'#14061f','--alert':GOLD,'--alertInk':'#1b1626','--good':'#7dffb0','--bad':'#ff8fa6'},
     fonts=dict(head="'Press Start 2P', monospace",body="VT323, monospace",bodySize=22),provider=tones(Neon()),fps=4,
     office=dict(wall=WALL,wallProps=['window','art','board','door','art','clock','shelf']),tower=dict(floor=FLOOR,lift=22),breakProps=BREAK,crew=Neon(),props=props,phases=lights(.7))

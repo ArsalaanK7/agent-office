@@ -157,6 +157,18 @@ export default ctx => {
     write(rec, { type: 'user', uuid, message: { role: 'user', content: text }, parent_tool_use_id: null, ...(priority && { priority }) });
   }
 
+  // Changes something in a running chat, and waits to hear that it took.
+  async function change(rec, request) {
+    const request_id = randomUUID();
+    const answer = await new Promise(ok => {
+      rec.waits.set(request_id, ok);
+      setTimeout(ok, 10_000, { subtype: 'error', error: 'It did not answer.' }).unref();
+      write(rec, { type: 'control_request', request_id, request });
+    });
+    rec.waits.delete(request_id);
+    if (answer.subtype !== 'success') throw new Problem(`Claude Code did not change it. ${clip(answer.error, 160)}`, 409);
+  }
+
   function event(rec, m) {
     rec.updatedAt = Date.now();
     if (m.type === 'control_response') {
@@ -442,16 +454,20 @@ export default ctx => {
     },
 
     // Claude takes a new mode in the middle of a chat. A resting one gets it when it starts again.
-    async permission(rec) {
-      if (!rec.proc) return;
-      const request_id = randomUUID();
-      const answer = await new Promise(ok => {
-        rec.waits.set(request_id, ok);
-        setTimeout(ok, 10_000, { subtype: 'error', error: 'It did not answer.' }).unref();
-        write(rec, { type: 'control_request', request_id, request: { subtype: 'set_permission_mode', mode: mode(rec) } });
-      });
-      rec.waits.delete(request_id);
-      if (answer.subtype !== 'success') throw new Problem(`Claude Code did not change it. ${clip(answer.error, 160)}`, 409);
+    async permission(rec) { if (rec.proc) await change(rec, { subtype: 'set_permission_mode', mode: mode(rec) }); },
+
+    // Also in the middle of a turn. A resting one starts again with --effort.
+    async effort(rec) { if (rec.proc) await change(rec, { subtype: 'apply_flag_settings', settings: { effortLevel: rec.effort } }); },
+
+    async rename(id, name, rec) {
+      if (!name) return;
+      if (rec?.proc) return change(rec, { subtype: 'rename_session', title: name });
+      // Only a chat no program is writing to gets the line Claude Code itself would add.
+      const file = transcript(id);
+      if (!file || live(await ps()).some(s => s.sessionId === id)) return;
+      const { atime, mtime } = stat(file);
+      fs.appendFileSync(file, `${JSON.stringify({ type: 'custom-title', customTitle: name, sessionId: id })}\n`);
+      fs.utimesSync(file, atime, mtime); // a new name is not new work
     },
 
     async windowOf(model) { const known = sizes.get(`${model} 0`)?.window; return known || (await measure(model, 0))?.maxTokens || 0; },

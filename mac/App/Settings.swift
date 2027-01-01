@@ -188,6 +188,9 @@ private struct ToolsPage: View {
             BadgeView(harness: h.id).frame(width: 24)
             VStack(alignment: .leading, spacing: 4) {
                 Text(h.label).font(store.theme.body()); Hint(facts)
+                if h.installed && h.app?.installed == true {
+                    HStack(spacing: 8) { Hint("Open chats in").fixedSize(); Choices(label: "Open chats in \(h.label)", options: [Choice(id: "cli", label: "CLI"), Choice(id: "app", label: "App")], value: store.settings.openIn[h.id] ?? "cli") { store.save("openin", ["openIn": [h.id: $0]]) }.fixedSize() }
+                }
                 if h.installed { Outcome(h.why, bad: true) } else { Hint(h.why) }
                 Hint(h.installed ? h.app?.note ?? "" : "")
                 if can && !h.connected { Hint(connectNote(h, true)) }

@@ -97,7 +97,7 @@ struct SearchSheet: View {
     // ---- what there is
     private func screens(_ words: [String]) -> [Hit] {
         func group(_ name: String, _ symbol: String, _ tabs: [(id: String, label: String)], _ go: @escaping (String) -> Void) -> [Hit] { tabs.filter { has("\($0.label) \(name)", words) }.map { x in Hit(id: "\(name) \(x.id)", group: "Screens", title: x.label, quiet: name, symbol: symbol) { go(x.id) } } }
-        return group("Side panel", "sidebar.right", Panel.tabs) { id in leave { store.show(id) } } + group("Settings", "gearshape.fill", SettingsSheet.tabs) { store.sheet = .settings($0) } + group("Developer room", "hammer.fill", DevRoom.tabs) { id in leave { store.openDev(tab: id) } }
+        return group("Front desk", "sidebar.right", Panel.tabs) { id in leave { store.show(id) } } + group("Settings", "gearshape.fill", SettingsSheet.tabs) { store.sheet = .settings($0) } + group("Developer room", "hammer.fill", DevRoom.tabs) { id in leave { store.openDev(tab: id) } }
     }
     private func fits(_ a: Agent, _ words: [String]) -> Bool { has([a.title, a.name, a.project, a.git?.branch ?? "", clean(a.line)].joined(separator: "\n"), words) }
     private func agents(_ words: [String]) -> [Hit] {
