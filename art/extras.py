@@ -82,6 +82,11 @@ def rack(c,w,h):
     g=Img(w,h); o=c['o']; g.box(0,0,w,h-1,o,c['case']); g.rect(2,h-1,3,1,o); g.rect(w-5,h-1,3,1,o); g.box(2,2,w-4,h-5,o,c['glass'])
     for n,y in enumerate(range(4,h-7,5)): g.rect(4,y,w-8,3,c['shade']); g.rect(5,y+1,w//2-5,1,o); g.rect(w-7,y+1,1,1,c['glow']); g.rect(w-9,y+1,1,1,c['goods'][n%4])
     return g
+def brewer(g,x,y,w,h,o,body,glass,coffee,lamp):
+    """A drip coffee machine: a tank, a head over it, and a glass pot of coffee with a handle on the warming plate."""
+    g.box(x,y,5,h,o,body); g.box(x,y,w,5,o,body); g.box(x,y+h-3,w,3,o,body); g.rect(x+1,y+1,3,h-2,body); g.px(x+w-3,y+2,lamp)
+    a,b,p,q=x+5,y+5,w-8,h-8; g.rect(a+2,b,p-4,1,o); g.box(a,b+1,p,q-1,o,glass,1); g.rect(a+1,b+3,p-2,q-4,coffee)
+    g.rect(a+p,b+2,2,1,o); g.rect(a+p+1,b+2,1,q-4,o); g.rect(a+p,b+q-3,2,1,o)
 def bench(c,w,h):
     """A workbench: a screen full of code, a keyboard, a mug, drawers."""
     g=Img(w,h); o=c['o']; y=h*3//5; m=w//2; x=w//4

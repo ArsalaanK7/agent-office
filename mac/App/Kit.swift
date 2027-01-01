@@ -7,7 +7,7 @@ extension Theme {
     func head(_ size: CGFloat = 14) -> Font { Font(headFont(size * Comfort.shared.text)) }
     func body(_ size: CGFloat? = nil) -> Font { Font(bodyFont((size ?? rem) * Comfort.shared.text)) }
 }
-// How large the words are and how a chat is laid out, as picked in Settings, Look. What reads it draws again when it changes.
+// How large the words are and how a chat is laid out, as picked in Settings, Appearance. What reads it draws again when it changes.
 @Observable final class Comfort {
     static let shared = Comfort()
     static let sizes: [(id: String, label: String, by: CGFloat)] = [("small", "Small", 0.9), ("normal", "Normal", 1), ("large", "Large", 1.15), ("larger", "Larger", 1.3)]
@@ -43,7 +43,23 @@ struct Outcome: View {
     }
 }
 extension View {
-    func field(_ title: String, hint: String = "") -> some View { VStack(alignment: .leading, spacing: 8) { Heading(title); Hint(hint); self }.frame(maxWidth: .infinity, alignment: .leading) }
+    func field(_ title: String, hint: String = "") -> some View { VStack(alignment: .leading, spacing: 8) { Heading(title); Hint(hint); self }.frame(maxWidth: .infinity, alignment: .leading).id(title) } // the search in Settings scrolls to it
+}
+// Where an agent works: its folder and its branch, each in a box of its own.
+struct Places: View {
+    @Environment(Store.self) var store
+    let agent: Agent
+    var body: some View {
+        HStack(spacing: 6) {
+            if !agent.project.isEmpty { box("folder.fill", agent.project, "Folder").help(agent.folder ?? "") }
+            if let git = agent.git { box("arrow.triangle.branch", git.branch, "Branch").help("Branch \(git.branch)") }
+        }
+    }
+    private func box(_ symbol: String, _ text: String, _ what: String) -> some View {
+        let t = store.theme!
+        return HStack(spacing: 5) { Image(systemName: symbol).font(.system(size: 11, weight: .bold)).foregroundStyle(Color(t.muted)).accessibilityHidden(true); Text(text).font(reading(14, .semibold)).foregroundStyle(Color(t.ink)).lineLimit(1).truncationMode(.middle).textSelection(.enabled).accessibilityLabel("\(what) \(text)") }
+            .padding(.horizontal, 8).padding(.vertical, 3).background(Color(t.panel2)).overlay(Rectangle().strokeBorder(Color(t.muted), lineWidth: 1))
+    }
 }
 
 // ---- buttons

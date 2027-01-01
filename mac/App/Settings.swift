@@ -26,16 +26,30 @@ private struct UsualModel: View {
 }
 
 struct SettingsSheet: View {
-    static let groups: [(label: String, tabs: [(id: String, label: String)])] = [("Agents", [("defaults", "New agents"), ("helpers", "Helpers"), ("texts", "Instructions"), ("staff", "Alerts and breaks")]), ("Models and tools", [("providers", "Providers"), ("tools", "Tools"), ("mcp", "MCP servers"), ("usage", "Usage limits")]), ("Appearance", [("look", "Look"), ("developer", "Developer")])]
+    static let groups: [(label: String, tabs: [(id: String, label: String)])] = [("Agents", [("defaults", "New agents"), ("helpers", "Helpers"), ("texts", "Instructions"), ("staff", "Alerts and breaks")]), ("Models and tools", [("providers", "Providers"), ("tools", "Tools"), ("mcp", "MCP servers"), ("usage", "Usage limits")]), ("Your office", [("look", "Appearance"), ("developer", "Your character")])]
     static let tabs = groups.flatMap(\.tabs)
+    // What the search finds: the page, the title of the field on it ("" is the whole page), and other words for what is there.
+    static let fields: [(page: String, title: String, words: String)] = [
+        ("defaults", "New agents use", "default model provider"), ("defaults", "Start folder", "project directory"), ("defaults", "Permissions", "ask auto allow"), ("defaults", "Auto-compact window", "tokens context"), ("defaults", "", "setup again welcome"),
+        ("helpers", "Helpers", "use cheaper models on this mac local ollama other providers delegate subagents"),
+        ("texts", "What new agents are told", "instructions prompt how to answer you hand on work"), ("texts", "What reviewers are asked", "review prompt rounds"),
+        ("staff", "Show an alert when an agent", "alerts mac notifications"), ("staff", "Grey out after", "sleep asleep minutes"), ("staff", "Go to the break room after", "minutes memory"), ("staff", "Rest in the break room for", "minutes history"),
+        ("providers", "", "models model claude openai gemini options open its agents in"),
+        ("tools", "Terminals open in", "iterm cli"), ("tools", "Open files in", "editor"), ("tools", "Keep this Mac awake", "sleep amphetamine screen"), ("tools", "On this Mac", "installed connect disconnect re-check claude code codex copilot opencode grok antigravity"),
+        ("mcp", "MCP servers", "add remove"), ("usage", "", "warn stop plan percent tokens"),
+        ("look", "Text size", "font bigger smaller"), ("look", "Chat", "width tool steps opened"), ("look", "Theme", "colours colors dark light"), ("look", "World", "office tower"), ("look", "Rooms", "by provider project split group"), ("look", "Time of day", "night light clock sky"), ("look", "Pet cat", "ginger calico grey"),
+        ("developer", "Your character", "developer person hair skin glasses clothes show in the room duck robot"),
+    ]
     @Environment(Store.self) var store
     @State var page: String
+    @State private var find = ""
+    @State private var goal = (title: "", turn: 0) // the field that was picked in the search; the turn counts, so that the same one can be picked again
     var body: some View {
         VStack(spacing: 0) {
             SheetHead(title: "Settings")
             HStack(spacing: 0) {
-                SideTabs(groups: Self.groups, value: page) { page = $0 }
-                ScrollView {
+                SideTabs(groups: Self.groups, value: page, find: $find) { page = $0; goal = ($1, goal.turn + 1) }
+                ScrollViewReader { view in ScrollView {
                     VStack(alignment: .leading, spacing: 30) {
                         switch page {
                         case "providers": ProvidersPage()
@@ -46,11 +60,11 @@ struct SettingsSheet: View {
                         case "helpers": HelpersPage()
                         case "texts": TextsPage()
                         case "look": LookPage()
-                        case "developer": DeveloperEditor().field("Your developer", hint: "The person in the developer room. Each theme draws them in its own colours.")
+                        case "developer": DeveloperEditor().field("Your character", hint: "The person in the developer room. Each theme draws them in its own colours.")
                         default: DefaultsPage()
                         }
                     }.padding(22).frame(maxWidth: .infinity, alignment: .leading)
-                }.id(page)
+                }.id(page).onChange(of: goal.turn) { _, _ in let to = goal.title; if !to.isEmpty { DispatchQueue.main.async { view.scrollTo(to, anchor: .top) } } } }
             }
         }.frame(width: 860, height: 720).onAppear { store.notes = [:] }
     }
@@ -60,20 +74,49 @@ struct SettingsSheet: View {
 private struct SideTabs: View {
     @Environment(Store.self) var store
     let groups: [(label: String, tabs: [(id: String, label: String)])], value: String
-    let pick: (String) -> Void
+    @Binding var find: String
+    let pick: (_ page: String, _ field: String) -> Void
+    private var hits: [(page: String, title: String, label: String)] {
+        let words = find.split(whereSeparator: \.isWhitespace).map(String.init)
+        return SettingsSheet.fields.compactMap { f in
+            let page = SettingsSheet.tabs.first { $0.id == f.page }?.label ?? ""
+            return has("\(f.title) \(page) \(f.words)", words) ? (f.page, f.title, page) : nil
+        }
+    }
     var body: some View {
         let t = store.theme!
+        VStack(spacing: 0) {
+            LineField(label: "Search settings", placeholder: "Search settings", text: $find) { if let x = hits.first { pick(x.page, x.title) } }.padding(.horizontal, 12).padding(.bottom, 8)
+            if find.allSatisfy(\.isWhitespace) { pages(t) } else { found(t) }
+            Spacer(minLength: 0)
+        }.padding(.top, 12).frame(width: 200 * max(1, Comfort.shared.text)).background(Color(t.bg))
+    }
+    private func found(_ t: Theme) -> some View {
+        let hits = hits
+        return ScrollView {
+            VStack(spacing: 0) {
+                if hits.isEmpty { Hint("No setting matches.").padding(18).frame(maxWidth: .infinity, alignment: .leading) }
+                ForEach(hits.indices, id: \.self) { i in
+                    let x = hits[i]
+                    Button { pick(x.page, x.title) } label: {
+                        VStack(alignment: .leading, spacing: 2) { Text(x.title.isEmpty ? x.label : x.title).font(reading(15, .semibold)); if !x.title.isEmpty { Text(x.label).font(reading(13)).foregroundStyle(Color(t.muted)) } }
+                            .multilineTextAlignment(.leading).padding(.horizontal, 18).padding(.vertical, 7).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                    }.buttonStyle(.plain)
+                }
+            }
+        }
+    }
+    private func pages(_ t: Theme) -> some View {
         VStack(spacing: 0) {
             ForEach(groups.indices, id: \.self) { i in
                 let group = groups[i]
                 Text(group.label).font(reading(13, .semibold)).foregroundStyle(Color(t.muted)).padding(.leading, 18).padding(.top, i == 0 ? 4 : 16).padding(.bottom, 4).frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.isHeader)
                 ForEach(group.tabs, id: \.id) { x in
-                    Button { pick(x.id) } label: { Text(x.label).font(t.body(min(t.rem, 21))).lineLimit(1).padding(.horizontal, 18).frame(maxWidth: .infinity, minHeight: 38, alignment: .leading).background(Color(x.id == value ? t.panel : t.bg)).overlay(alignment: .leading) { if x.id == value { Color(t.accent).frame(width: 4) } }.contentShape(Rectangle()) }
+                    Button { pick(x.id, "") } label: { Text(x.label).font(t.body(min(t.rem, 21))).lineLimit(1).padding(.horizontal, 18).frame(maxWidth: .infinity, minHeight: 38, alignment: .leading).background(Color(x.id == value ? t.panel : t.bg)).overlay(alignment: .leading) { if x.id == value { Color(t.accent).frame(width: 4) } }.contentShape(Rectangle()) }
                         .buttonStyle(.plain).accessibilityAddTraits(x.id == value ? .isSelected : [])
                 }
             }
-            Spacer(minLength: 0)
-        }.padding(.top, 10).frame(width: 200 * max(1, Comfort.shared.text)).background(Color(t.bg)).accessibilityElement(children: .contain).accessibilityAddTraits(.isTabBar).accessibilityLabel("Settings pages")
+        }.accessibilityElement(children: .contain).accessibilityAddTraits(.isTabBar).accessibilityLabel("Settings pages")
     }
 }
 

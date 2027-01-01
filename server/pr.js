@@ -50,7 +50,7 @@ export async function reach(root) {
 // when it was merged. A branch is remembered after the agent left it, and an open pull request also after a restart (`store`).
 // shortcut: only branches an agent was seen on; a pull request it only named by number is not watched.
 export function watchPulls(changed, store = { read: () => ({}), write: () => {} }) {
-  const branches = new Map(), seen = new Map(), met = new Set(), key = on => `${on.root}\0${on.branch}`;
+  const branches = new Map(), seen = new Map(), met = new Set(), began = new Map(), busy = new Set(), key = on => `${on.root}\0${on.branch}`;
   for (const [id, { root, branch, open, changes }] of Object.entries(store.read())) {
     met.add(id);
     branches.set(id, { root, branch });
@@ -79,15 +79,18 @@ export function watchPulls(changed, store = { read: () => ({}), write: () => {} 
         met.add(id);
         if (!['main', 'master', '(detached)'].includes(branch)) branches.set(id, { root, branch });
       }
-      const on = branches.get(id);
+      if (working ? !busy.has(id) : !began.has(id)) began.set(id, Date.now());
+      const on = branches.get(id), stopped = !working && busy.has(id);
+      if (working) busy.add(id); else busy.delete(id);
       if (!on) return;
       const k = seen.get(key(on)) || { at: 0, merged: 0, open: false, changes: false };
       seen.set(key(on), k);
-      if (Date.now() - k.at < 120_000) return;
+      if (!stopped && Date.now() - k.at < 120_000) return; // it may have merged just now, and it is soon asleep
       k.at = Date.now();
       ask(on, k).catch(() => {}); // no pull request, or GitHub is out of reach
     },
-    merged: id => of(id)?.merged || 0,
+    // Only a merge since its latest work began: new work ends the smile.
+    merged: id => (of(id)?.merged >= began.get(id) ? of(id).merged : 0),
     state: id => (of(id)?.open ? (of(id).changes ? 'changes' : 'open') : ''),
     open: () => [...branches.keys()].filter(id => of(id)?.open),
   };

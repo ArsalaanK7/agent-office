@@ -6,37 +6,29 @@ import AppKit
     private static var hour: UInt64 { UInt64(Date().timeIntervalSince1970 / 3600) }
     // A number for this hour, a different one for each egg.
     private static func roll(_ egg: UInt64) -> UInt64 { var x = (hour &+ egg << 32) &* 0x9E3779B97F4A7C15; x ^= x >> 29; x &*= 0xBF58476D1CE4E5B9; return x ^ (x >> 32) }
-    // The duck: about one hour in twelve, on one manager's desk only. It stays ten minutes at most, and leaves with its manager.
+    // The duck: about one hour in thirty-six, on one manager's desk only. It stays ten minutes at most, and leaves with its manager.
     private static var perch: (hour: UInt64, id: String, until: Date)?
     static func duckDesk(_ desks: [String], now: Date = Date()) -> (id: String, until: Date)? {
         if perch?.hour != hour {
-            guard !desks.isEmpty, roll(1) % 12 == 0 else { return nil }
+            guard !desks.isEmpty, roll(1) % 36 == 0 else { return nil }
             perch = (hour, desks.sorted()[Int(roll(2) % UInt64(desks.count))], now + 600)
         }
         guard let p = perch, now < p.until, desks.contains(p.id) else { return nil }
         return (p.id, p.until)
     }
-    // The pizza box: about one hour in twelve, on a manager's desk that no duck or mug is on, for ten minutes at most.
+    // The pizza box: about one hour in thirty-six, on a manager's desk that no duck is on, for ten minutes at most.
     private static var pizza: (hour: UInt64, id: String, until: Date)?
     static func pizzaDesk(_ desks: [String], avoid: [String], now: Date = Date()) -> (id: String, until: Date)? {
         if pizza?.hour != hour {
             let free = desks.filter { !avoid.contains($0) }.sorted()
-            guard !free.isEmpty, roll(9) % 12 == 0 else { return nil }
+            guard !free.isEmpty, roll(9) % 36 == 0 else { return nil }
             pizza = (hour, free[Int(roll(10) % UInt64(free.count))], now + 600)
         }
         guard let p = pizza, now < p.until, desks.contains(p.id) else { return nil }
         return (p.id, p.until)
     }
-    // About one hour in eight, the mug goes on a manager's desk. A pick on a whiteboard shows nothing.
-    static func initialled(_ desks: [String], _ boards: Int) -> (desk: String?, board: Int?) {
-        let n = desks.count + boards
-        guard n > 0, roll(3) % 8 == 0 else { return (nil, nil) }
-        let i = Int(roll(4) % UInt64(n))
-        return i < desks.count ? (desks.sorted()[i], nil) : (nil, i - desks.count)
-    }
-
-    // The front desk plays Minesweeper: about one hour in fifteen.
-    static var sweeping: Bool { roll(5) % 15 == 0 }
+    // The front desk plays Minesweeper: about one hour in forty-five.
+    static var sweeping: Bool { roll(5) % 45 == 0 }
     static func minesweeper(_ r: CGRect) -> Piece {
         // top row first; "#" not opened yet, "F" a flag, "." empty
         let rows = ["..1###F#", "..12####", "...1F###", "111122##", "##F#####"]
@@ -72,8 +64,8 @@ import AppKit
     ]
     private static let hill = ["ccccccccccc", "cwwccccccc", "ccccccwwwcc", "cccccccccc", "cccgggccccc", "ggggggggccg", "lllggggglll", "llllllllll"]
     private static let paint: [Character: UInt32] = ["p": 0x7b4a8c, "o": 0xf08a3c, "y": 0xffe066, "b": 0x2f6db5, "d": 0x1f4a80, "n": 0x14183c, "w": 0xf4f4f4, "s": 0x6d7390, "g": 0x4ea83a, "l": 0x7cc84a, "c": 0x6fb7ee, "r": 0xd23b3b, "k": 0x2a1d14, "t": 0x8a5a2b]
-    // Which frame has the green hill this hour: about one hour in four has one.
-    static func hillFrame(_ frames: Int) -> Int? { frames == 0 || roll(6) % 4 != 0 ? nil : Int(roll(7) % UInt64(frames)) }
+    // Which frame has the green hill this hour: about one hour in twelve has one.
+    static func hillFrame(_ frames: Int) -> Int? { frames == 0 || roll(6) % 12 != 0 ? nil : Int(roll(7) % UInt64(frames)) }
     // The pixel-art paintings above, then the artist's own pictures from PaintingArt, as colours per cell.
     private static let pictures: [[[UInt32]]] = paintings.map { rows in rows.map { row in row.map { paint[$0]! } } } + PaintingArt.all
     private static let hillColors: [[UInt32]] = hill.map { row in row.map { paint[$0]! } }
@@ -96,8 +88,8 @@ import AppKit
         for y in 0..<h { for x in 0..<w where px[(y * w + x) * 4 + 3] > 0 { (x0, y0, x1, y1) = (min(x0, x), min(y0, y), max(x1, x + 1), max(y1, y + 1)) } }
         return x1 > x0 ? CGRect(x: CGFloat(x0) / CGFloat(w), y: CGFloat(h - y1) / CGFloat(h), width: CGFloat(x1 - x0) / CGFloat(w), height: CGFloat(y1 - y0) / CGFloat(h)) : .zero
     }
-    // The front desk's PC shows an old green-hill desktop: about one hour in ten.
-    static var desktop: Bool { roll(8) % 10 == 0 }
+    // The front desk's PC shows an old green-hill desktop: about one hour in thirty.
+    static var desktop: Bool { roll(8) % 30 == 0 }
     static func wallpaper(_ r: CGRect) -> Piece {
         Piece(r, key: "desktop \(r.width)") { c, size in
             painting(c, CGRect(origin: .zero, size: size), 0, hill: true)
@@ -115,12 +107,12 @@ import AppKit
             } } }
         }
     }
-    // The front desk's PC shows a blue screen for ten seconds, once for each agent that falls into error: about one hour in ten.
+    // The front desk's PC shows a blue screen for ten seconds, once for each agent that falls into error: about one hour in thirty.
     private static var failed = Set<String>(), crashUntil: Date?
     static func crash(_ errors: [String], now: Date = Date()) -> Date? {
         let fresh = Set(errors).subtracting(failed)
         failed = Set(errors)
-        if !fresh.isEmpty, roll(11) % 10 == 0 { crashUntil = now + 10 }
+        if !fresh.isEmpty, roll(11) % 30 == 0 { crashUntil = now + 10 }
         guard let until = crashUntil, now < until else { return nil }
         return until
     }
@@ -149,22 +141,24 @@ import AppKit
     }
     // New Year: 31 December and 1 January, by the local date.
     static var newYear: Bool { let d = Calendar.current.dateComponents([.month, .day], from: Date()); return (d.month == 12 && d.day == 31) || (d.month == 1 && d.day == 1) }
-    // Each window bursts in turn, four frames out of six, starting at its own place in the cycle.
-    static func fireworks(_ windows: [CGRect], frame: Int) -> [Piece] {
-        let colours: [NSColor] = [.systemRed, .systemYellow, .systemCyan, .systemPink]
-        return windows.enumerated().compactMap { i, r in
+    // Five places in the sky burst in turn, four frames out of six, each starting at its own place in the cycle.
+    static func fireworks(_ sky: CGRect, frame: Int) -> [Piece] {
+        let colours: [NSColor] = [.systemRed, .systemYellow, .systemCyan, .systemPink, .systemGreen], wide = min(110, sky.height * 0.8, sky.width / 5)
+        guard wide >= 16 else { return [] }
+        return [(0.5, 0.3), (0.16, 0.45), (0.82, 0.55), (0.34, 0.7), (0.67, 0.15)].enumerated().compactMap { i, at in
             let phase = (frame + i * 2) % 6
             guard phase < 4 else { return nil }
-            return Piece(r, key: "firework \(r.minX) \(r.minY) \(r.width) \(r.height) \(phase) \(i)") { c, size in
-                let mid = CGPoint(x: size.width / 2, y: size.height / 2), reach = min(size.width, size.height) / 2 * CGFloat(phase + 1) / 4
-                c.setFillColor(colours[i % colours.count].cgColor)
-                for k in 0..<8 { let a = CGFloat(k) * .pi / 4; c.fill(CGRect(x: mid.x + reach * cos(a) - 1, y: mid.y + reach * sin(a) - 1, width: 2, height: 2)) }
+            let r = CGRect(x: sky.minX + at.0 * (sky.width - wide), y: sky.minY + at.1 * (sky.height - wide), width: wide, height: wide)
+            return Piece(r, key: "firework \(r.minX) \(r.minY) \(wide) \(phase) \(i)") { c, size in
+                let dot = max(2, (wide / 28).rounded()), reach = (wide - dot) / 2 * CGFloat(phase + 1) / 4
+                c.setFillColor(colours[i].cgColor)
+                for ring in [1, 0.55] { for k in 0..<12 { let a = CGFloat(k) * .pi / 6; c.fill(CGRect(x: size.width / 2 + reach * ring * cos(a) - dot / 2, y: size.height / 2 + reach * ring * sin(a) - dot / 2, width: dot, height: dot)) } }
             }
         }
     }
     static var halloween: Bool { let d = Calendar.current.dateComponents([.month, .day], from: Date()); return d.month == 10 && d.day == 31 }
     static var friday13: Bool { let d = Calendar.current.dateComponents([.day, .weekday], from: Date()); return d.day == 13 && d.weekday == 6 }
-    static var smallHours: Bool { (2..<4).contains(Calendar.current.component(.hour, from: Date())) }
+    static var smallHours: Bool { let h = Calendar.current.component(.hour, from: Date()); return h >= 23 || h < 5 }
     static func pumpkin(_ r: CGRect) -> Piece {
         pixels(["....g...", "...g....", ".oooooo.", "oykooyko", "oooooooo", "okykykko", "ookkkkoo", ".oooooo."], r, key: "pumpkin \(r.width)", ["o": .systemOrange, "g": .systemGreen, "k": .black, "y": .systemYellow])
     }
@@ -194,7 +188,7 @@ import AppKit
     }
     // Five clicks on the coffee machine and it overflows.
     static func overflow(_ r: CGRect) -> Piece {
-        pixels(["....s..s....", "...s..s.....", "....s..s....", "..bbbbbbbb..", ".bbbbbbbbbb.", ".b.bb...b.b.", ".b......b.b.", "........b...", "...bbbbbbb..", "bbbbbbbbbbbb"], r, key: "overflow \(r.width) \(r.height)", ["b": .systemBrown, "s": .systemGray])
+        pixels(["...s..s.....", "..s..s......", "...s..s.....", "...b...b....", "..bb...bb...", ".bbbbbbbbbb.", ".b.bb...b.b.", ".b......b.b.", "...bbbbbbb..", "bbbbbbbbbbbb"], r, key: "overflow \(r.width) \(r.height)", ["b": NSColor(srgbRed: 0.23, green: 0.11, blue: 0.04, alpha: 1), "s": .systemGray])
     }
     // Where each theme draws a manager's and a helper's screen, and the desk top beside it, in the units of its cell.
     static let desks: [String: (boss: (screen: CGRect, item: CGPoint), helper: (screen: CGRect, item: CGPoint))] = {
@@ -268,10 +262,6 @@ import AppKit
                 c.fill(CGRect(x: CGFloat(j) * w, y: size.height - CGFloat(i + 1) * h, width: w, height: h)) // drawn from the bottom
             } }
         }
-    }
-    // A crescent moon on a small cup, in the theme's colours. 10 by 7 dots.
-    static func mug(_ r: CGRect, cup: NSColor, moon: NSColor, edge: NSColor) -> Piece {
-        pixels(["kkkkkkkk..", "kaammaakk.", "kammaaak.k", "kammaaak.k", "kaammaakk.", "kaaaaaak..", ".kkkkkk..."], r, key: "mug \(r.width) \(cup.hash) \(moon.hash)", ["k": edge, "a": cup, "m": moon])
     }
     // Words drawn from their lower left corner.
     static let brass = (ink: NSColor(srgbRed: 0.2, green: 0.13, blue: 0.02, alpha: 1), back: NSColor(srgbRed: 0.91, green: 0.72, blue: 0.29, alpha: 1), edge: NSColor(srgbRed: 0.55, green: 0.39, blue: 0.08, alpha: 1))

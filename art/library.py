@@ -5,7 +5,7 @@ from crew import SKIN as SKINS
 from original import on_wall
 from sky import BODY, body, lights, cloud
 import functools, random
-from extras import BIG, BREAK, cellar, earth, extras
+from extras import BIG, BREAK, brewer, cellar, earth, extras
 INK,WALNUT,BARK,OAK,PINE,PAPER,VELLUM,SKIN,BRASS,NIGHT,HAZE='#241c1a','#3f2c24','#6b4530','#935f3c','#c4935c','#f4e9d0','#d3bf96','#efc49c','#e3b24e','#1c2333','#bcd6e6'
 TINT=dict(anthropic=('#dc8452','#6f3d30'),openai=('#74b08c','#2e5446'),google=('#74a2d4','#304b76'),xai=('#ab8dc8','#53416a'),open=('#8799b0','#323d4d'),other=('#a9a193','#4d4842'),desk=(BRASS,OAK)); HOODIE='#4a5a70'
 GREEN,LEAF=TINT['openai'][1],TINT['openai'][0]; SLATE,STONE=TINT['open'][0],TINT['other'][0]
@@ -242,8 +242,8 @@ def props():
     for k,w,f in(('art',20,art),('board',36,drawers),('door',26,door),('clock',14,clock),('shelf',54,shelf)): d[k]=on_wall(w,f,WALL)
     g=d['plant']=Img(14,22); g.box(2,13,10,9,INK,TINT['anthropic'][0]); g.rect(3,19,8,2,TINT['anthropic'][1]); g.box(1,11,12,4,INK,TINT['anthropic'][0]); g.rect(2,12,10,1,BARK)
     g.spr(0,0,LEAVES,{'o':INK,'l':LEAF,'g':GREEN})
-    g=d['coffee']=Img(36,28); bench(g,0,11,36,3,[(4,11),(21,11)],VELLUM); g.rect(17,17,1,10,INK); g.px(15,21,VELLUM); g.px(19,21,VELLUM)
-    g.box(4,4,11,9,INK,PAPER,1); g.rect(5,10,9,2,VELLUM); g.rect(8,2,3,2,INK); g.rect(14,5,4,2,INK); g.rect(14,6,2,2,PAPER); g.rect(1,6,3,5,INK); g.px(2,7,VELLUM); g.box(21,8,5,5,INK,PAPER); g.box(28,8,5,5,INK,PAPER)
+    g=d['coffee']=Img(36,28); bench(g,0,13,36,2,[(4,11),(21,11)],VELLUM); g.rect(17,18,1,9,INK); g.px(15,22,VELLUM); g.px(19,22,VELLUM)
+    brewer(g,2,0,17,16,INK,TINT['anthropic'][0],PAPER,BARK,LEAF); g.box(21,10,5,5,INK,PAPER); g.box(28,10,5,5,INK,PAPER)
     g=d['game']=Img(26,26); g.box(11,15,4,9,INK,OAK); g.box(5,23,16,3,INK,OAK); g.box(0,10,26,6,INK,VELLUM); g.rect(1,14,24,1,OAK) # a chess table
     for x in range(5,21,2): g.rect(x,11+x//2%2,2,1,BARK); g.rect(x,13-x//2%2,2,1,BARK)
     for x,h,c in((3,4,PAPER),(8,7,PAPER),(15,4,INK),(20,7,INK)): g.box(x-1,11-h,4,h+1,INK,c)

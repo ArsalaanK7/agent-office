@@ -25,7 +25,7 @@ enum Geometry {
         var seats: [(x: Int, flip: Bool)] = []
         var boss = Size(), helper = Size(), rest = Size(), meet = Size(), desk = Size()
         var wall = 0, wallProps: [String] = [], breakProps: [String] = [] // office
-        var floor = 0, lift = 0                                         // tower
+        var floor = 0, lift = 0, sky = 0                                // tower. sky: what stays free above the roof, for the fireworks
         var all = false            // a maximised room: no front desk or break room around it
         var last: [String: Cuts]?  // the cuts of the picture on screen, so that small changes stay small
         var was: [String: Int]?    // tower: who was on which floor
@@ -120,7 +120,7 @@ enum Geometry {
         return size
     }
     // What a window of px by py gives at each scale.
-    static func setup(_ t: ThemeFile, tower: Bool, _ px: Double, _ py: Double) -> (Double) -> Options {
+    static func setup(_ t: ThemeFile, tower: Bool, _ px: Double, _ py: Double, sky: Double = 0) -> (Double) -> Options {
         func dims(_ p: Pose) -> Size { Size(w: Int(p.w), h: Int(p.h)) }
         let size = sizesOf(t.props), boss = dims(t.workers.boss)
         var o = Options()
@@ -131,7 +131,7 @@ enum Geometry {
             func up(_ px: Double) -> Int { Int((px / s).rounded(.up)) }
             var o = o
             (o.w, o.h) = (Int((px / s).rounded(.down)), Int((py / s).rounded(.down)))
-            (o.head, o.tag, o.tag2, o.name, o.minRoom) = (up(38), up(30), up(52), up(47), up(188))
+            (o.head, o.tag, o.tag2, o.name, o.minRoom, o.sky) = (up(38), up(30), up(52), up(47), up(188), up(sky))
             return o
         }
     }
@@ -670,7 +670,7 @@ enum Geometry {
         // One that scrolls is always full width, so that it does not change back and forth.
         if built.moved > 0 || high(floors.count) + roof > o.h || rests(floors) > 1 || crew.rooms.contains(where: { r in floors.filter { $0[0].room == r.id }.count > 1 }) { let more = build(full); if more.cells.count < floors.count || more.moved < built.moved || o.most > 0 { inner = full; built = more; floors = more.cells } }
 
-        let fits = high(floors.count) <= o.h, ok = fits || high(floors.count) + roof <= o.most, cellar = under * max(low, min(o.floor + o.head, fits ? o.h - street - dirt - (floors.count - under) * pitch : Int.max)), h = max(o.h, high(floors.count) + (fits ? 0 : cellar - low + roof)), w = inner + side, left = over(o.w - w, 2), ground = h - street - cellar - dirt // the basement is as high as a floor when there is height left, or the tower scrolls anyway
+        let fits = high(floors.count) <= o.h, ok = fits || high(floors.count) + roof <= o.most, cellar = under * max(low, min(o.floor + o.head, fits ? o.h - street - dirt - (floors.count - under) * pitch : Int.max)), h = max(o.h, high(floors.count) + (fits && o.sky == 0 ? 0 : cellar - low + roof + o.sky)), w = inner + side, left = over(o.w - w, 2), ground = h - street - cellar - dirt // the basement is as high as a floor when there is height left, or the tower scrolls anyway
         let out = Picture(w: o.w, h: h)
         out.ground = ground; out.ok = ok; out.cost = !o.all && rests(floors) > 1 ? 1 : nil; out.need = Double(high(floors.count)) / Double(o.h)
         var named: [String: Int] = [:], count: [String: Int] = [:] // room -> its lowest floor, which has the button to maximise it

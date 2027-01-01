@@ -2,7 +2,7 @@
 from crew import *
 from original import on_wall, tones
 from sky import *
-from extras import BIG, BREAK, cellar, earth, extras
+from extras import BIG, BREAK, brewer, cellar, earth, extras
 O='#10131f'; HULL,SHADE,DEEP='#dfe6f2','#a9b4ca','#5a6684'; GLOW,DIM='#5fe3ff','#2b7f9c'; VOID='#070a18'; WALL=38; FLOOR=46
 class Space(Crew):
     O=O; PANTS,BOOTS=['#c3ccdf','#aab8d0','#d8d4cc','#b4b0cc'],'#5a6684'; SOFA=('#5a5fb0','#7f86da','#3b3f80',HULL); SMOKE=('#9aa5bd','#5a6684')
@@ -153,7 +153,7 @@ def props():
     g.rect(66,21,2,5,SHADE); g.rect(104,14,2,12,SHADE); g.disc(102,10,6,O); g.disc(102,10,5,HULL); g.disc(104,8,4,SHADE); g.rect(105,4,3,3,'#ff5a4d')
     for k,w,f in(('art',22,art),('board',44,board),('door',32,door),('clock',15,clock),('shelf',42,shelf)): d[k]=on_wall(w,f)
     g=d['plant']=Img(14,22); g.disc(6,7,6,'#2b5f7c'); g.rect(0,7,13,7,'#2b5f7c'); g.rect(5,4,2,10,'#3f9b5a'); g.rect(3,6,2,3,'#6fcf7f'); g.rect(7,5,3,2,'#6fcf7f'); g.rect(8,9,2,3,'#3f9b5a'); g.rect(2,4,1,4,GLOW); g.box(0,14,13,8,O,HULL); g.rect(2,17,9,1,GLOW)
-    g=d['coffee']=Img(36,32); counter(g,0,13,36,19,GLOW); g.box(3,0,15,14,O,HULL); g.box(5,2,11,6,O,'#0b2340'); g.rect(7,4,5,1,GLOW); g.rect(7,6,3,1,'#d8a478'); g.rect(9,8,3,2,DEEP); g.rect(9,11,3,2,'#e07a3f'); g.box(21,8,5,6,O,'#ffffff'); g.box(28,8,5,6,O,'#ffffff')
+    g=d['coffee']=Img(36,32); counter(g,0,14,36,18,GLOW); brewer(g,2,0,17,17,O,HULL,'#9fdcec','#4a2612',GLOW); g.box(21,10,5,6,O,'#ffffff'); g.box(28,10,5,6,O,'#ffffff')
     g=d['game']=Img(22,36); g.box(0,0,22,36,O,HULL,1); g.rect(2,2,18,4,'#8d63d6'); g.box(2,8,18,13,O,'#120c30'); g.disc(11,14,3,'#f6e8be'); g.rect(5,11,2,2,GLOW); g.rect(15,17,2,1,'#ff5a4d'); g.box(1,23,20,4,O,SHADE); g.rect(4,24,2,2,'#ff5a4d'); g.rect(15,24,2,2,GLOW); g.rect(4,30,14,1,'#8d63d6')
     g=d['table']=Img(88,18); g.box(4,12,80,6,O,SHADE); [g.rect(x-1,14,1,3,DEEP) for x in(24,44,64)] # the meeting table, its light on
     g.box(0,8,88,6,O,HULL,1); g.rect(1,12,86,1,GLOW); g.rect(41,9,6,1,DIM); g.rect(40,0,8,7,'#0b2340'); g.rect(41,1,5,1,GLOW); g.rect(41,3,3,1,GLOW); g.rect(39,0,1,7,DIM); g.rect(48,0,1,7,DIM)

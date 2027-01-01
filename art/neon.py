@@ -2,7 +2,7 @@
 from crew import *
 from original import on_wall, tones
 from sky import *
-from extras import BIG, BREAK, cellar, earth, extras
+from extras import BIG, BREAK, brewer, cellar, earth, extras
 O='#07050e'; CASE,EDGE,LOW='#2a1f4a','#43326f','#1a1230'; PINK,CYAN,GOLD,LIME='#ff4fb0','#28f0e4','#ffd23f','#7dff8a'; NIGHT='#0c0818'; WALL=40; FLOOR=46
 class Neon(Crew):
     O=O; PANTS,BOOTS=['#3a2f66','#4a2f4e','#24446a','#4a4a66'],'#efe9ff'; SOFA=('#2a1f4a',PINK,'#140d26','#3a2a66'); SMOKE=('#8f86b5','#574c80'); Z=CYAN
@@ -160,11 +160,8 @@ def props():
     g=d['plant']=Img(15,22); C=["....xx....","....xx....","xx..xx..xx","xx..xx..xx","xx..xx..xx","xxxxxxxxxx",".xxxxxxxx.","....xx....","....xx....","....xx....","....xx...."]
     for dx,dy in((1,0),(-1,0),(0,1),(0,-1)): g.spr(2+dx,2+dy,C,{'x':'#1a6a3a'})
     g.spr(2,2,C,{'x':LIME}); g.spr(3,3,["....x",".....",".....","....."],{'x':'#e8ffe0'}); g.box(2,13,10,9,O,'#ff7d33',0); g.rect(3,14,8,1,'#f4e4c4')
-    g=d['coffee']=Img(24,38); g.box(0,0,24,38,O,'#a3215e',1); g.rect(2,2,20,4,PINK); g.rect(5,3,10,2,'#ffffff'); g.box(2,8,14,22,O,'#1d1240')
-    for j in range(3):
-        for i in range(3): c=(CYAN,LIME,'#e8d0a8','#ff7d33','#ffffff',CYAN,'#e8d0a8',PINK,LIME)[j*3+i]; g.rect(4+i*4,10+j*7,2,4,c); g.px(4+i*4,10+j*7,'#ffffff')
-        g.rect(3,14+j*7,12,1,EDGE)
-    g.rect(18,10,3,5,O); g.rect(18,11,3,1,LIME); g.rect(18,18,3,1,'#e8d0a8'); g.box(3,32,12,4,O,O); g.rect(1,30,22,1,CYAN)
+    g=d['coffee']=Img(24,38); g.box(1,20,22,18,O,CASE); g.box(0,17,24,5,O,EDGE,1); g.rect(1,22,22,1,CYAN); g.rect(11,24,1,13,O); g.rect(4,28,5,1,PINK); g.rect(15,28,5,1,PINK)
+    brewer(g,1,1,17,18,O,'#a3215e','#9ff3ee','#5a2f16',LIME); g.rect(6,2,7,1,PINK); g.box(19,13,5,5,O,'#ffffff')
     g=d['game']=cabinet(CYAN); g.spr(8,16,["...x...","..xxx..",".xxxxx.","xx.x.xx"],{'x':LIME}); g.rect(11,13,1,2,'#ffffff') # a little ship and falling rocks
     for x,y,c in((5,11,PINK),(14,12,'#f4e4c4'),(9,10,EDGE),(17,17,PINK)): g.rect(x,y,2,2,c)
     g=d['table']=Img(88,18); g.box(4,12,80,6,O,CASE); g.rect(6,15,76,1,'#b065ff') # the meeting table: an old cabinet laid flat

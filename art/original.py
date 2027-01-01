@@ -1,7 +1,7 @@
 """The approved look: front view in the office, side view in the tower."""
 from crew import *
 from sky import *
-from extras import BIG, BREAK, cellar, earth, extras
+from extras import BIG, BREAK, brewer, cellar, earth, extras
 class Original(Crew):
     def front(s,p,kind,look,st,f):
         g=Img(48,48); big=kind=='boss'; L=s.look(p,look); O,WOOD,WD,WL=s.O,s.WOOD,s.WD,s.WL; c,d=s.lamp(p),s.P[p][1]
@@ -145,8 +145,8 @@ def props():
     g.box(56,15,18,8,O,'#8f98a6'); g.rect(58,17,14,1,'#5d6472'); g.rect(58,19,14,1,'#5d6472')
     g.rect(104,4,1,18,'#8a879c'); g.rect(100,8,9,1,'#8a879c'); g.rect(102,12,5,1,'#8a879c'); g.rect(103,2,3,3,'#ff5a4d')
     d['door']=on_wall(37,door); d['clock']=on_wall(13,clock); d['board']=on_wall(44,board); d['shelf']=on_wall(46,shelf); d['art']=on_wall(26,art); d['plant']=plant(); d['table']=table()
-    g=d['coffee']=Img(36,30); g.box(0,10,36,20,O,'#a8683f'); g.rect(1,11,34,3,'#e9e3d0'); g.rect(1,14,34,1,O); g.rect(17,15,1,14,'#7a4529')
-    g.box(4,0,12,12,O,'#c33d3d'); g.rect(6,2,8,3,'#2a2233'); g.rect(8,7,4,4,CREAM); g.px(13,6,'#54e08a'); g.box(21,6,5,5,O,CREAM); g.box(28,6,5,5,O,CREAM)
+    g=d['coffee']=Img(36,30); g.box(0,13,36,17,O,'#a8683f'); g.rect(1,14,34,3,'#e9e3d0'); g.rect(1,17,34,1,O); g.rect(17,18,1,11,'#7a4529')
+    brewer(g,2,0,17,16,O,'#c33d3d','#cfe6ec','#4a2612','#54e08a'); g.box(21,10,5,5,O,CREAM); g.box(28,10,5,5,O,CREAM)
     g=d['game']=Img(20,36); g.box(0,0,20,36,O,'#5f3fa3'); g.rect(2,2,16,4,'#e9e3d0'); g.box(2,8,16,12,O,'#12263a'); g.rect(5,11,2,2,'#46c49a'); g.rect(10,11,2,2,'#46c49a'); g.rect(8,16,3,2,'#e07a3f'); g.rect(1,22,18,3,'#8d63d6'); g.px(5,23,'#ff5a4d'); g.px(13,23,'#54e08a'); g.rect(4,29,12,5,'#3c2768')
     g=d['front']=Img(56,17); g.box(1,5,54,12,O,'#a8683f'); g.rect(0,3,56,4,O); g.rect(1,4,54,2,'#e9e3d0'); g.rect(4,9,8,5,'#7a4529'); g.rect(44,9,8,5,'#7a4529'); g.box(17,8,22,7,O,'#3fb9cc'); g.rect(20,11,16,1,CREAM)
     g.rect(44,2,6,1,O); g.rect(45,0,4,2,'#d8a273'); g.box(4,0,8,5,O,CREAM,0); g.rect(6,2,4,1,'#a59e8c')

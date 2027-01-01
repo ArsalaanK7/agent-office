@@ -110,7 +110,7 @@ struct ChatView: View {
             VStack(alignment: .leading, spacing: 4) {
                 NamePlate(agent: a, lines: 1)
                 HStack(spacing: 8) {
-                    let place = Hint([a.project, a.git.map { "on \($0.branch)" } ?? "", usedText(a.used)].filter { !$0.isEmpty }.joined(separator: ", ")).help(a.folder ?? "")
+                    let place = HStack(spacing: 8) { Places(agent: a).layoutPriority(1); Hint(usedText(a.used)) }.layoutPriority(1)
                     MarkView(provider: a.provider, harness: a.harness)
                     ViewThatFits(in: .horizontal) { HStack(spacing: 10) { Hint(a.runs); place }; VStack(alignment: .leading, spacing: 2) { Hint(a.runs); place } }.lineLimit(1)
                 }

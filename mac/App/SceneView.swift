@@ -115,7 +115,7 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
     private var hovered: Spot?, pressed: Spot?, byKey = false
     private(set) var focused: String?
     private var selected: String?, wanted: String?, quacking = false, duckLeaves: Timer?, purring = false, blueLeaves: Timer?
-    private var windows: [CGRect] = [], sparkClock: Timer?, sparkFrame = 0, santaClock: Timer?, santaWalk: Timer?, ufoWalk: Timer?, shipWalk: Timer?, laserWalk: Timer?, mergeLeaves: Timer?, typed: [UInt16] = [], keys: Any?, moonTaps = 0, faceUntil: Date?, catTaps: [Date] = []
+    private var windows: [CGRect] = [], sky = CGRect.zero, saucerNight: Date?, sparkClock: Timer?, sparkFrame = 0, santaClock: Timer?, santaWalk: Timer?, ufoWalk: Timer?, shipWalk: Timer?, laserWalk: Timer?, typed: [UInt16] = [], keys: Any?, moonTaps = 0, faceUntil: Date?, catTaps: [Date] = []
     private var coffeeTaps: [Date] = [], spilling: Int?
     private var clock: Timer?, watching = false, paused = false
 
@@ -157,8 +157,9 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
     func moved() { hover(); DispatchQueue.main.async { self.store.sceneMoved += 1 } }
     private func tick() {
         let hour = Calendar.current.component(.hour, from: Date()); if hour != store.hour { store.hour = hour }
-        // A saucer past one of the night's windows: about once in half an hour.
-        if !paused, store.phase == "night", let window = windows.randomElement(), Int.random(in: 0..<30) == 0 { saucer(window) }
+        // A saucer past one of the night's windows: once a night at most, at some minute of it. From noon to noon is one night.
+        let night = Calendar.current.startOfDay(for: Date() - 43_200)
+        if !paused, store.phase == "night", night != saucerNight, let window = windows.randomElement(), Int.random(in: 0..<60) == 0 { saucerNight = night; saucer(window) }
     }
     // Up up down down left right left right B A, anywhere but in a text field. The keys still do what they do.
     private static let code: [UInt16] = [126, 126, 125, 125, 123, 124, 123, 124, 11, 0]
@@ -219,7 +220,7 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
         let plan = Plan(theme: theme.id, tower: tower, size: size, step: window?.backingScaleFactor ?? 2 >= 2 ? 0.5 : 1, big: one == nil ? nil : store.big, crew: crew)
         if plan != planned {
             planned = plan
-            let job = Job(), setup = Geometry.setup(theme.file, tower: tower, size.width, size.height), scale = Double(theme.file.scale), before = shown?.sameplace(plan) == true ? last : nil, was = one == nil ? stays : nil
+            let job = Job(), setup = Geometry.setup(theme.file, tower: tower, size.width, size.height, sky: one == nil && Eggs.newYear ? 150 : 0), scale = Double(theme.file.scale), before = shown?.sameplace(plan) == true ? last : nil, was = one == nil ? stays : nil
             jobs.cancelAllOperations()
             jobs.addOperation {
                 job.picture = Geometry.fit(tower ? Geometry.tower : Geometry.office, crew, scale, step: plan.step, all: plan.big != nil, last: before, was: was, setup)
@@ -311,8 +312,9 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
             (x.look, x.label, x.help, x.rect, x.act) = (.button, "Cat", "Cat", cat.frame.offsetBy(dx: left, dy: 0), { [weak self] in self?.catTapped() })
             here.append(x)
         } else { cat.removeFromSuperlayer() }
-        // The windows' fireworks, on New Year's days.
         windows = m.props.filter { $0.name == "window" }.map { CGRect(x: CGFloat($0.x) * s, y: CGFloat($0.y) * s, width: CGFloat($0.w) * s, height: CGFloat($0.h) * s) }
+        // The fireworks over the tower's roof, on New Year's days.
+        sky = plan.tower ? CGRect(x: 0, y: 0, width: CGFloat(m.w) * s, height: max(0, CGFloat(m.building.y) * s - (t.propSize("roof")?.height ?? 0) * s)) : .zero
         spark(backing, sharp: sharp)
         santaTimer()
         // The painted moon at night, where SceneArt puts the real phase (Eggs.moon). The sky tile is drawn k times its art size.
@@ -350,21 +352,9 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
             let h = Eggs.heart(CGRect(x: cat.frame.midX - 7, y: cat.frame.minY - 14, width: 14, height: 12))
             secrets += [h, Eggs.words("Meow", CGPoint(x: h.rect.minX, y: h.rect.minY - 2), t.bodyFont(t.rem), t.ink, back: t.panel)]
         }
-        let boards = m.props.filter { $0.name == "board" }, ask = Eggs.initialled(bosses, boards.count)
-        if let id = ask.desk, let w = m.workers.first(where: { $0.id == id }) { // the other end of the desk from the duck
-            // On the desk top: beside the screen in the tower, at the right end of the counter in the office.
-            let dot: CGFloat = 1.5, size = CGSize(width: 10 * dot, height: 7 * dot), at: CGPoint
-            if store.world == "tower", let desk = Eggs.desks[t.id] {
-                let body = t.pose("boss"), x = (desk.boss.item.x - body.x) * s
-                at = CGPoint(x: CGFloat(w.x) * s + (w.flip ? CGFloat(w.w) * s - x - size.width : x), y: CGFloat(w.y) * s + (desk.boss.item.y - body.y) * s - size.height)
-            } else {
-                let front = t.propSize("front") ?? .zero
-                at = CGPoint(x: (CGFloat(w.x) + CGFloat(w.w) / 2 + front.width / 2 - 8) * s - size.width, y: (CGFloat(w.y + w.h) - front.height + (t.id == "retro" ? 6 : t.id == "handheld" ? 3 : 4)) * s - size.height) // retro draws the desk top lower
-            }
-            secrets.append(Eggs.mug(CGRect(origin: at, size: size), cup: t.accent, moon: t.accentInk, edge: t.isLight ? t.ink : t.bg))
-        }
+        let boards = m.props.filter { $0.name == "board" }
         // On Pi Day a pie takes the desk that the pizza box would otherwise have, and the whiteboard gets the digits of pi.
-        let pieDesk = Eggs.piDay ? bosses.sorted().first(where: { $0 != duckSeat?.id && $0 != ask.desk }) : nil
+        let pieDesk = Eggs.piDay ? bosses.sorted().first(where: { $0 != duckSeat?.id }) : nil
         if let id = pieDesk, let w = m.workers.first(where: { $0.id == id }) {
             secrets.append(Eggs.pie(CGRect(x: CGFloat(w.x) * s + 2, y: CGFloat(w.y + w.h) * s - 28, width: 30, height: 21)))
         }
@@ -372,7 +362,7 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
             let b = boards[i]
             secrets.append(Eggs.words(Eggs.pi, CGPoint(x: CGFloat(b.x) * s + 8, y: CGFloat(b.y + 20) * s), .monospacedSystemFont(ofSize: 9, weight: .bold), .black))
         }
-        if let pizza = Eggs.pizzaDesk(bosses, avoid: [duckSeat?.id, ask.desk, pieDesk].compactMap { $0 }), let w = m.workers.first(where: { $0.id == pizza.id }) {
+        if let pizza = Eggs.pizzaDesk(bosses, avoid: [duckSeat?.id, pieDesk].compactMap { $0 }), let w = m.workers.first(where: { $0.id == pizza.id }) {
             secrets.append(Eggs.pizza(CGRect(x: CGFloat(w.x) * s + 2, y: CGFloat(w.y + w.h) * s - 28, width: 30, height: 21)))
         }
         if Eggs.sweeping, let w = m.workers.first(where: { $0.kind == .desk }) { // beside her head
@@ -389,10 +379,10 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
                 secrets.append(Eggs.bluescreen(screen))
             } else if Eggs.desktop { secrets.append(Eggs.wallpaper(screen)) }
         }
-        // Pumpkins on 31 October, coffee from two to four at night, beside the screen of everyone at a desk in the tower.
+        // Pumpkins on 31 October, coffee from eleven at night to five, beside the screen of everyone at a desk in the tower.
         _ = store.hour // so that the hour's turn draws them, and takes them away
         if store.world == "tower", let desk = Eggs.desks[t.id], Eggs.halloween || Eggs.smallHours {
-            for w in m.workers where (w.kind == .boss && w.id != ask.desk) || w.kind == .helper { // the mug has that spot
+            for w in m.workers where w.kind == .boss || w.kind == .helper {
                 let body = t.pose(w.kind.rawValue), at = (w.kind == .boss ? desk.boss : desk.helper).item, side = (t.id == "retro" || t.id == "handheld" ? 5 : 7) * s
                 let x = (at.x - CGFloat(body.x)) * s, r = CGRect(x: CGFloat(w.x) * s + (w.flip ? CGFloat(w.w) * s - x - side : x), y: CGFloat(w.y) * s + (at.y - CGFloat(body.y)) * s - side, width: side, height: side)
                 secrets.append(Eggs.halloween ? Eggs.pumpkin(r) : Eggs.coffee(r))
@@ -428,10 +418,6 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
         steps.show(doing.flatMap(\.pieces), backing, sharp: sharp)
         for d in doing { d.spot.rect.origin.x += left; here.append(d.spot) }
 
-        mergeLeaves?.invalidate(); mergeLeaves = nil
-        if let next = store.agents.map({ $0.merged / 1000 + 600 - Date().timeIntervalSince1970 }).filter({ $0 > 0 }).min() {
-            mergeLeaves = Timer.scheduledTimer(withTimeInterval: next + 1, repeats: false) { [weak self] _ in MainActor.assumeIsolated { self?.show() } }
-        }
         order = here
         let keys = Set(here.map(\.key))
         spots = spots.filter { keys.contains($0.key) }
@@ -489,8 +475,8 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
     }
     // Turns the fireworks over every half second, and stops when it is no longer the date. Reduce motion keeps one still burst.
     private func spark(_ backing: CGFloat, sharp: Bool) {
-        let on = Eggs.newYear && !windows.isEmpty
-        sparks.show(on ? Eggs.fireworks(windows, frame: sparkFrame) : [], backing, sharp: sharp)
+        let on = Eggs.newYear && !sky.isEmpty
+        sparks.show(on ? Eggs.fireworks(sky, frame: sparkFrame) : [], backing, sharp: sharp)
         guard on, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { sparkClock?.invalidate(); sparkClock = nil; return }
         guard sparkClock == nil else { return }
         sparkClock = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.sparkFrame += 1; self?.spark(self?.window?.backingScaleFactor ?? 2, sharp: self?.store.theme.fine == 1) } }
@@ -562,7 +548,7 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
                 if w.kind == .meet { atTable.append(Piece(r.offsetBy(dx: box.minX, dy: box.minY), prop: p.image)) } else { over.append(Piece(r, prop: p.image)) }
             }
             if store.world == "tower", w.kind == .boss || w.kind == .helper, let desk = Eggs.desks[t.id] {
-                let merged = Date().timeIntervalSince1970 - a.merged / 1000 < 600
+                let merged = a.merged > 0 && a.status != "idle" // until it starts new work (server/pr.js) or falls asleep
                 if merged || a.step == "Opening a pull request" {
                     let q = (w.kind == .boss ? desk.boss : desk.helper).screen, x = (q.minX - pose.x) * s
                     over.append(Eggs.screen(CGRect(x: w.flip ? box.width - x - q.width * s : x, y: (q.minY - pose.y) * s, width: q.width * s, height: q.height * s), merged: merged))

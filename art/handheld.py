@@ -30,7 +30,7 @@ def furniture(c,line):
         for i in range(8): h=r.choice((4,5,6)); books.append((4+i*3,y+6-h,2,h,r.choice(('red','sky','yellow','white','leaf','pink'))))
     prop('shelf',30,32,(1,7,28,25,'wood'),*[(3,y,24,6,'black') for y in(9,17,25)],*books)
     prop('plant',11,15,(3,10,5,4,'pot'),(2,9,7,2,'pot'),(5,3,1,6,'leaf'),(2,2,3,2,'leaf'),(3,4,2,2,'leaf'),(6,1,3,2,'leaf'),(6,3,2,2,'leaf'),(1,6,3,2,'leaf'),(7,6,3,2,'leaf'))
-    prop('coffee',20,21,(2,2,10,10,'red'),(4,4,6,2,'black'),(6,8,2,3,'white'),(14,8,3,3,'white'),(1,12,18,2,'case'),(2,14,16,6,'wood'))
+    prop('coffee',20,21,(1,1,2,11,'red'),(1,1,12,2,'red'),(1,11,12,1,'red'),(6,3,3,1,'black'),(4,4,6,6,'white'),(5,6,4,3,'black'),(10,5,2,1,'white'),(11,6,1,2,'white'),(10,8,2,1,'white'),(15,8,3,3,'white'),(1,12,18,2,'case'),(2,14,16,6,'wood'))
     g=prop('game',15,25,(1,1,13,23,'cabinet'),(2,2,11,3,'yellow'),(3,7,9,7,'black'),(2,16,11,2,'case'),(3,16,2,1,'red'),(9,16,2,1,'yellow'),(4,20,7,3,'black')); g.spr(5,9,["..l..",".lll.","lllll","l.l.l"],{'l':c['lit']}); g.px(4,7,c['yellow']); g.px(10,8,c['white'])
     g=d['table']=Img(68,12); g.box(2,6,64,6,line,c['wood']); g.box(0,4,68,4,line,c['white']); g.rect(1,6,66,1,c['case']); g.box(32,0,5,5,line,c['white']); g.px(37,2,line)
     prop('art',20,32,(1,8,18,14,'yellow'),(3,10,14,10,'black'),(11,11,4,4,'red'),(3,16,6,4,'leaf'),(5,14,3,2,'leaf'),(9,18,8,2,'leaf'))

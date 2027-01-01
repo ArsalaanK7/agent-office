@@ -4,7 +4,7 @@ from crew import PHASES, badges
 import random
 from original import on_wall
 from sky import *
-from extras import SMALL, BREAK, cellar, earth, extras
+from extras import SMALL, BREAK, brewer, cellar, earth, extras
 INK,W,PAPER,SAND='#2c3148','#ffffff','#fff6dc','#f4dfae'; WOOD,LIGHT,DEEP='#e0a060','#f6cc8c','#b06a3c'; RED,YEL,GRN,LEAF,BLU,PINK='#e0503c','#fcd048','#48b068','#8cd880','#6cb0ec','#f49cb8'
 WALL=36; FLOOR=40
 FAMILY={'anthropic':('#e04a34',['#f59a4a','#fbbf7c','#c9713a','#f2c04e']),'openai':('#ffffff',['#4cc498','#8be0b8','#2f9a86','#5cc4c8']),'google':('#dcf2ff',['#4a8ce8','#86baf4','#3468c0','#58c0e0']),
@@ -104,7 +104,7 @@ def props():
     g.rect(66,1,1,18,INK); g.box(66,1,11,8,INK,YEL); g.rect(68,4,6,1,W)
     for k,wd,f in(('board',34,board),('art',22,art),('door',22,door),('clock',15,clock),('shelf',34,shelf)): d[k]=on_wall(wd,f,WALL)
     g=d['plant']=Img(14,20); [g.disc(x,y,4,INK,1) for x,y in((4,8),(9,7),(7,4))]; [g.disc(x,y,3,GRN,1) for x,y in((4,8),(9,7),(7,4))]; g.px(6,3,LEAF); g.px(3,7,LEAF); g.px(9,6,LEAF); g.box(2,11,10,3,INK,'#f09060'); g.box(3,13,8,7,INK,'#f09060')
-    g=d['coffee']=Img(30,26); g.box(0,13,30,13,INK,WOOD); g.rect(1,14,28,2,W); g.rect(0,16,30,1,INK); g.rect(15,17,1,8,INK); g.px(12,20,PAPER); g.px(18,20,PAPER); g.box(3,2,11,12,INK,RED); g.rect(5,4,7,2,W); g.box(6,8,5,5,INK,W); g.box(18,9,5,5,INK,W); g.box(24,9,5,5,INK,W); g.px(20,6,W); g.px(26,6,W)
+    g=d['coffee']=Img(30,26); g.box(0,13,30,13,INK,WOOD); g.rect(1,14,28,2,W); g.rect(0,16,30,1,INK); g.rect(15,17,1,8,INK); g.px(12,20,PAPER); g.px(18,20,PAPER); brewer(g,1,0,16,15,INK,RED,W,'#6b3a1c',W); g.box(18,9,5,5,INK,W); g.box(24,9,5,5,INK,W)
     g=d['game']=Img(26,26); g.box(1,17,24,9,INK,WOOD); g.box(3,1,20,14,INK,'#d4d8e4'); g.box(5,3,13,10,INK,'#4470b0'); g.rect(7,10,9,1,LEAF); g.rect(9,8,3,2,RED); g.rect(13,5,2,1,W); g.px(20,5,RED); g.px(20,8,INK); g.rect(8,15,2,2,INK); g.rect(16,15,2,2,INK); g.box(4,19,9,4,INK,W); g.rect(15,20,7,3,INK); g.px(17,21,RED); g.px(20,21,W)
     g=d['table']=Img(68,12); g.box(2,6,64,6,INK,WOOD); g.box(0,4,68,4,INK,LIGHT); [g.rect(x,4,5,1,W) for x in(10,23,40,53)]; g.box(32,0,5,5,INK,W); g.px(37,2,INK)
     g=d['front']=Img(40,14); g.box(0,2,40,4,INK,W); g.box(1,5,38,9,INK,WOOD); g.box(14,7,12,5,INK,'#38b4c4'); g.rect(17,9,6,1,W); g.rect(4,8,7,3,DEEP); g.rect(29,8,7,3,DEEP); g.box(31,0,6,3,INK,SAND)

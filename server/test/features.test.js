@@ -459,7 +459,20 @@ test('pull requests of branches: open, changes asked for, merged, and remembered
     assert.deepEqual(pulls.watchPulls(() => {}, store).open(), ['a']);
     prs = await run({ state: 'MERGED', mergedAt: '2026-01-01T00:00:00Z' }, 'a');
     assert.equal(prs.state('a'), '');
-    assert.ok(prs.merged('a'));
+    assert.equal(prs.merged('a'), 0, 'merged before it was seen here');
+    prs = await run({ state: 'MERGED', mergedAt: new Date(Date.now() + 1000).toISOString() }, 'c', 'feature');
+    assert.ok(prs.merged('c'));
+    await new Promise(r => setTimeout(r, 1100));
+    prs.see('c', work, 'feature', true);
+    assert.equal(prs.merged('c'), 0, 'new work ends the smile');
     assert.deepEqual(kept, {});
   } finally { process.env.PATH = was; }
+});
+
+test('the search in Settings knows every field, and every field it names is there', () => {
+  const read = f => fs.readFileSync(path.join(import.meta.dirname, '../../mac/App', f), 'utf8'), source = read('Settings.swift');
+  const sheet = source.slice(source.indexOf('struct SettingsSheet'), source.indexOf('struct SetupSheet')), list = sheet.slice(sheet.indexOf('static let fields'), sheet.indexOf('    ]\n'));
+  const listed = new Set([...list.matchAll(/\("\w+", "([^"]+)", "/g)].map(m => m[1])), shown = new Set([...source.matchAll(/\.field\("([^"]+)"/g)].map(m => m[1]));
+  shown.delete('Not set up yet'); // no setting
+  assert.deepEqual([...listed].sort(), [...shown].sort());
 });

@@ -8,7 +8,7 @@ private struct Found: Decodable {
 }
 private struct Hit: Identifiable { let id: String, group: String, title: String; var quiet = "", text = "", provider = "", symbol = ""; let act: () -> Void }
 
-private func has(_ text: String, _ words: [String]) -> Bool { words.allSatisfy { text.range(of: $0, options: .caseInsensitive) != nil } }
+func has(_ text: String, _ words: [String]) -> Bool { words.allSatisfy { text.range(of: $0, options: .caseInsensitive) != nil } }
 // Some of the text around the first word that is in it, on one line.
 private func around(_ text: String, _ words: [String]) -> String {
     let flat = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")

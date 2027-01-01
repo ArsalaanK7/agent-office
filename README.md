@@ -68,7 +68,7 @@ The room in the office (the basement in the tower), or **Developer room** at the
 - **GitHub summary**: what you did on GitHub today, yesterday or in the last 7 days, in all your repositories: pull requests opened, merged, closed and reviewed, and pushes with their commits. It is made when you press **Make summary**, through your own `gh`, by fixed rules and without a model. **Copy** it, or press **Send to an agent** and then **Send** to have one do something with it; only that uses a model.
 - **Apps**: opens the folder in Finder, VS Code, PyCharm or IntelliJ IDEA, and starts Bruno, MongoDB Compass and Docker, whichever are installed. It also shows the folder's Python. **Add a button** makes your own: an app that opens the folder, or a command that runs in the terminal.
 
-In the tower, an agent's screen shows a paper plane while it opens a pull request, and a smile for ten minutes after the pull request of its branch is merged. For that, Agent Office asks GitHub through your `gh` every two minutes about each branch an agent is on.
+In the tower, an agent's screen shows a paper plane while it opens a pull request, and a smile once the pull request of its branch is merged, until it starts new work or falls asleep. For that, Agent Office asks GitHub through your `gh` every two minutes about each branch an agent is on.
 
 **Text size and chat width.** **Settings**, **Look** (or the **Aa** button at the top of a chat) makes the words larger or smaller, lets a chat use more of the window, and can show tool steps opened. The office drawing and the terminal stay as they are.
 
