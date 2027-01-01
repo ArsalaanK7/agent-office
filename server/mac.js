@@ -13,10 +13,10 @@ export const SCRIPTS = {
     'if wasOn or (count of windows) is 0 then create window with default profile', 'tell current session of current window to write text (item 1 of argv)', 'end tell', 'end run'],
   Terminal: ['on run argv', 'set wasOn to application "Terminal" is running', 'tell application "Terminal"', 'activate', 'if not wasOn then', 'repeat 50 times', 'if (count of windows) > 0 then exit repeat', 'delay 0.1', 'end repeat', 'end if',
     'if wasOn or (count of windows) is 0 then', 'do script (item 1 of argv)', 'else', 'do script (item 1 of argv) in window 1', 'end if', 'end tell', 'end run'],
-  // "look", "start" or "end". Never starts one while another is on, because that would end the other. "ours": like the ones started here.
-  Amphetamine: ['on run argv', 'set what to item 1 of argv', 'tell application "Amphetamine"', 'if not ((session is active) as boolean) then', 'if what is not "start" then return "none"',
-    'start new session with options {duration:0, interval:0, displaySleepAllowed:true}', 'return "started"', 'end if',
-    'if ((session is Trigger) as boolean) or ((session time remaining) as integer) is not 0 or not ((display sleep allowed) as boolean) then return "other"',
+  // "look", "start" or "end", then "lit" for a screen that stays on. Never starts one while another is on, because that would end the other. "ours": like the ones started here.
+  Amphetamine: ['on run argv', 'set what to item 1 of argv', 'set lit to (item 2 of argv) is "lit"', 'tell application "Amphetamine"', 'if not ((session is active) as boolean) then', 'if what is not "start" then return "none"',
+    'start new session with options {duration:0, interval:0, displaySleepAllowed:(not lit)}', 'return "started"', 'end if',
+    'if ((session is Trigger) as boolean) or ((session time remaining) as integer) is not 0 or ((display sleep allowed) as boolean) is lit then return "other"',
     'if what is not "end" then return "ours"', 'end session', 'return "ended"', 'end tell', 'end run'],
 };
 const js = (source, args = [], timeout = 15_000) => run('/usr/bin/osascript', ['-l', 'JavaScript', '-e', source, ...args], { timeout }).then(s => s.trimEnd());
@@ -59,17 +59,17 @@ export async function trash(files) {
   if (failed) throw new Problem('macOS did not move it to the Trash. Nothing else was changed. Try again.', 502);
 }
 
-// Until it is killed, this Mac does not go to sleep by itself; its display may. -w: it ends with this engine, however that ends.
-export const caffeinate = () => spawn('/usr/bin/caffeinate', ['-i', '-w', String(process.pid)], { stdio: 'ignore' });
+// Until it is killed, this Mac does not go to sleep by itself, nor its display if `screen`. -w: it ends with this engine, however that ends.
+export const caffeinate = screen => spawn('/usr/bin/caffeinate', [screen ? '-di' : '-i', '-w', String(process.pid)], { stdio: 'ignore' });
 
 export const amphetamine = {
   installed: () => !!stat('/Applications/Amphetamine.app'),
   missing: 'Amphetamine is not on this Mac any more. Install it again, or pick another choice. Until then macOS itself keeps this Mac awake.',
   // When the running one was opened, 0 if it is not running. Asking the app itself would open it.
   since: async () => (await ps()).find(p => p.command.startsWith('/Applications/Amphetamine.app/Contents/MacOS/'))?.startedAt || 0,
-  async ask(what, osascript = '/usr/bin/osascript') {
+  async ask(what, screen, osascript = '/usr/bin/osascript') {
     if (!this.installed()) throw new Problem(this.missing, 409);
-    try { return (await run(osascript, [...SCRIPTS.Amphetamine.flatMap(l => ['-e', l]), what], { timeout: 60_000 })).trim(); } catch (e) {
+    try { return (await run(osascript, [...SCRIPTS.Amphetamine.flatMap(l => ['-e', l]), what, screen ? 'lit' : 'dark'], { timeout: 60_000 })).trim(); } catch (e) {
       throw new Problem(`${/-1743/.test(e.err) ? 'macOS does not let Agent Office control Amphetamine. Allow it in System Settings, Privacy & Security, Automation.' : 'Amphetamine did not answer. If macOS asks whether Agent Office may control it, allow it.'} Until then macOS itself keeps this Mac awake.`, 502);
     }
   },

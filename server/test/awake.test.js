@@ -16,16 +16,16 @@ after(() => dirs.forEach(d => fs.rmSync(d, { recursive: true, force: true })));
 
 // A Mac with an Amphetamine that behaves as its scripting dictionary says, and a clock that only the test moves.
 function desk(mode = 'mac') {
-  const t = { now: 1.8e12, mode, session: null, up: 0, asked: [], caffeine: 0, installed: true, refuse: false, file: path.join(temp(), 'awake.json') };
+  const t = { now: 1.8e12, mode, screen: false, session: null, up: 0, asked: [], caffeine: 0, installed: true, refuse: false, file: path.join(temp(), 'awake.json') };
   const mac = {
-    caffeinate() { t.caffeine++; const p = new EventEmitter(); p.kill = () => { t.caffeine--; p.emit('exit'); }; t.power = p; return p; },
+    caffeinate(screen) { t.lit = screen; t.caffeine++; const p = new EventEmitter(); p.kill = () => { t.caffeine--; p.emit('exit'); }; t.power = p; return p; },
     amphetamine: {
       missing: 'Not here.', installed: () => t.installed, since: async () => t.up,
-      async ask(what) {
+      async ask(what, screen) {
         t.asked.push(what);
         if (t.refuse) throw new Problem('Not allowed.');
         t.up ||= t.now;
-        if (!t.session) { if (what !== 'start') return 'none'; t.session = { by: 'us' }; return 'started'; }
+        if (!t.session) { if (what !== 'start') return 'none'; t.session = { by: 'us' }; t.sessionLit = screen; return 'started'; }
         if (t.session.timed) return 'other';
         if (what !== 'end') return 'ours';
         t.session = null;
@@ -33,73 +33,85 @@ function desk(mode = 'mac') {
       },
     },
   };
-  t.open = () => { t.awake = createAwake({ file: t.file, mac, mode: () => t.mode, clock: () => t.now }); return t; };
-  t.tick = async (atWork, minutes = 0) => { t.now += minutes * MINUTE; await t.awake.tick(atWork); const { on, by, why } = t.awake.state(); return [on, by, why]; };
+  t.open = () => { t.awake = createAwake({ file: t.file, mac, mode: () => t.mode, screen: () => t.screen, clock: () => t.now }); return t; };
+  t.tick = async (minutes = 0) => { t.now += minutes * MINUTE; await t.awake.tick(); const { on, by, why } = t.awake.state(); return [on, by, why]; };
   return t.open();
 }
 
-test('macOS itself: only while agents work, and for a minute after', async () => {
+test('macOS itself: for as long as it is on, with or without agents', async () => {
   const d = desk('off');
-  assert.deepEqual([await d.tick(true), d.caffeine], [[false, '', ''], 0]);
+  assert.deepEqual([await d.tick(), d.caffeine], [[false, '', ''], 0]);
   d.mode = 'mac';
-  assert.deepEqual([await d.tick(false), d.caffeine], [[true, 'mac', ''], 1], 'one was at work a moment ago');
-  assert.deepEqual([await d.tick(true, 30), d.caffeine], [[true, 'mac', ''], 1]);
-  assert.deepEqual([await d.tick(false, 0.9), d.caffeine], [[true, 'mac', ''], 1]);
-  assert.deepEqual([await d.tick(false, 0.1), d.caffeine], [[false, '', ''], 0]);
-  await d.tick(true);
+  assert.deepEqual([await d.tick(), d.caffeine], [[true, 'mac', ''], 1]);
+  assert.deepEqual([await d.tick(30), d.caffeine], [[true, 'mac', ''], 1]);
+  d.mode = 'off';
+  assert.deepEqual([await d.tick(), d.caffeine], [[false, '', ''], 0]);
+  d.mode = 'mac';
+  await d.tick();
   d.caffeine--;
   d.power.emit('exit');
-  await d.tick(true);
+  await d.tick();
   assert.equal(d.caffeine, 1, 'started again when something ended it');
   await d.awake.close();
   assert.deepEqual([d.caffeine, d.asked], [0, []]);
 });
 
-test('Amphetamine: a session of ours, ended when the work is, when another choice is made, and on quitting', async () => {
+test('Amphetamine: a session of ours, ended when another choice is made, and on quitting', async () => {
   const d = desk('amphetamine');
-  await d.tick(false);
-  assert.deepEqual(d.asked, [], 'nothing before there is work');
-  for (const end of [() => d.tick(false, 1), () => { d.mode = 'off'; return d.tick(true); }, () => d.awake.close()]) {
+  for (const end of [() => { d.mode = 'off'; return d.tick(); }, () => d.awake.close()]) {
     Object.assign(d, { mode: 'amphetamine', now: d.now + MINUTE });
-    assert.deepEqual(await d.tick(true), [true, 'amphetamine', '']);
-    assert.deepEqual([d.session, d.caffeine, fs.existsSync(d.file)], [{ by: 'us' }, 0, true]);
-    await d.tick(true, 5);
+    assert.deepEqual(await d.tick(), [true, 'amphetamine', '']);
+    assert.deepEqual([d.session, d.caffeine, fs.existsSync(d.file)], [{ by: 'us' }, 1, true]);
+    await d.tick(5);
     await end();
     assert.deepEqual([d.session, fs.existsSync(d.file), d.awake.state().on], [null, false, false]);
   }
 });
 
+test('the screen: may turn off unless chosen, and a change applies at once', async () => {
+  const d = desk('amphetamine');
+  await d.tick();
+  assert.deepEqual([d.sessionLit, d.lit], [false, false]);
+  for (const screen of [true, false]) {
+    d.screen = screen;
+    await d.tick();
+    assert.deepEqual([d.session, d.sessionLit, d.lit, d.caffeine], [{ by: 'us' }, screen, screen, 1]);
+  }
+});
+
 test('a session of the user is never ended', async () => {
-  // It is there first, and ends while agents still work.
+  // It is there first, and ends while this is still on.
   let d = desk('amphetamine');
   d.session = { by: 'user' };
-  assert.deepEqual(await d.tick(true), [true, 'amphetamine', '']);
-  await d.tick(false, 1);
+  assert.deepEqual(await d.tick(), [true, 'amphetamine', '']);
   await d.awake.close();
   assert.deepEqual(d.session, { by: 'user' });
   d.open();
-  await d.tick(true);
+  await d.tick();
   d.session = null;
-  await d.tick(true, 1);
+  await d.tick(1);
   assert.deepEqual(d.session, { by: 'us' }, 'then ours takes over');
 
   // It takes the place of ours.
   d.session = { by: 'user', timed: true };
-  await d.tick(true, 1);
-  await d.tick(false, 1);
+  await d.tick(1);
+  d.mode = 'off';
+  await d.tick(1);
   assert.deepEqual([d.session, fs.existsSync(d.file)], [{ by: 'user', timed: true }, false]);
 
-  // The user ends ours: it stays ended until the next time agents start to work.
+  // The user ends ours: it stays ended until this is turned off and on.
   d = desk('amphetamine');
-  await d.tick(true);
+  await d.tick();
   d.session = null;
-  const [on, , why] = await d.tick(true, 1);
+  const [on, , why] = await d.tick(1);
   assert.deepEqual([on, d.session, d.caffeine], [false, null, 0]);
   assert.match(why, /ended in Amphetamine/);
-  await d.tick(true, 1);
+  await d.tick(1);
   assert.equal(d.session, null);
-  await d.tick(false, 1);
-  assert.deepEqual(await d.tick(true), [true, 'amphetamine', '']);
+  d.mode = 'off';
+  await d.tick(1);
+  d.mode = 'amphetamine';
+  assert.deepEqual(await d.tick(), [true, 'amphetamine', '']);
   assert.deepEqual(d.session, { by: 'us' });
 });
 
@@ -112,12 +124,13 @@ test('after a crash ours is ended, unless it can be told that it is another one'
     ['none, and Amphetamine closed', d => { d.session = null; d.up = 0; }, false],
   ]) {
     const d = desk('amphetamine');
-    await d.tick(true);
+    await d.tick();
     change(d);
     d.now += MINUTE;
     d.open(); // the old one is simply gone
     d.asked.length = 0;
-    await d.tick(false);
+    d.mode = 'off';
+    await d.tick();
     assert.deepEqual([!!d.session, fs.existsSync(d.file)], [stays, false], what);
     if (!d.up) assert.deepEqual(d.asked, [], 'asking would open it');
   }
@@ -125,23 +138,24 @@ test('after a crash ours is ended, unless it can be told that it is another one'
   const d = desk('amphetamine');
   fs.writeFileSync(d.file, JSON.stringify({ at: d.now + MINUTE }));
   Object.assign(d, { session: { by: 'us' }, up: d.now + 2000, now: d.now + 5 * MINUTE });
-  await d.open().tick(false);
+  d.mode = 'off';
+  await d.open().tick();
   assert.equal(d.session, null);
   // A damaged file is no session of ours.
   fs.writeFileSync(d.file, '{"at":');
   d.session = { by: 'user' };
-  await d.open().tick(false);
+  await d.open().tick();
   assert.deepEqual(d.session, { by: 'user' });
 });
 
 test('refused or missing: it says so, and macOS itself does it meanwhile', async () => {
   const d = desk('amphetamine');
   d.refuse = true;
-  assert.deepEqual([await d.tick(true), d.caffeine, fs.existsSync(d.file)], [[true, 'mac', 'Not allowed.'], 1, false]);
-  await d.tick(true, 0.5);
+  assert.deepEqual([await d.tick(), d.caffeine, fs.existsSync(d.file)], [[true, 'mac', 'Not allowed.'], 1, false]);
+  await d.tick(0.5);
   assert.equal(d.asked.length, 1, 'asks again only after a minute');
   d.refuse = false;
-  assert.deepEqual([await d.tick(true, 0.5), d.caffeine], [[true, 'amphetamine', ''], 0]);
+  assert.deepEqual([await d.tick(0.5), d.caffeine], [[true, 'amphetamine', ''], 1]);
   d.refuse = true;
   await d.awake.chosen();
   assert.equal(d.awake.state().why, 'Not allowed.', 'known as soon as it is chosen');
@@ -155,13 +169,13 @@ test('osascript: a fixed script, the wish as its argument, and plain words when 
   const bin = path.join(temp(), 'osascript'), script = text => fs.writeFileSync(bin, `#!/bin/sh\n${text}\n`, { mode: 0o755 });
   const here = { ...amphetamine, installed: () => true };
   script(`printf '%s\\n' "$@" > '${bin}.args'; echo started`);
-  assert.equal(await here.ask('start', bin), 'started');
-  assert.deepEqual(fs.readFileSync(`${bin}.args`, 'utf8').trimEnd().split('\n'), [...SCRIPTS.Amphetamine.flatMap(l => ['-e', l]), 'start']);
+  assert.equal(await here.ask('start', false, bin), 'started');
+  assert.deepEqual(fs.readFileSync(`${bin}.args`, 'utf8').trimEnd().split('\n'), [...SCRIPTS.Amphetamine.flatMap(l => ['-e', l]), 'start', 'dark']);
   script('echo "execution error: Not authorized to send Apple events to Amphetamine. (-1743)" >&2; exit 1');
-  await assert.rejects(here.ask('look', bin), /Privacy & Security, Automation/);
+  await assert.rejects(here.ask('look', false, bin), /Privacy & Security, Automation/);
   script('exit 1');
-  await assert.rejects(here.ask('look', bin), /did not answer/);
-  await assert.rejects({ ...amphetamine, installed: () => false }.ask('look', bin), /not on this Mac/);
+  await assert.rejects(here.ask('look', false, bin), /did not answer/);
+  await assert.rejects({ ...amphetamine, installed: () => false }.ask('look', false, bin), /not on this Mac/);
 });
 
 test('the setting, and that caffeinate cannot outlive the engine, not even a killed one', async () => {
@@ -179,7 +193,7 @@ test('the setting, and that caffeinate cannot outlive the engine, not even a kil
   await until('caffeinate to end', () => !command());
 });
 
-test('the whole server: awake once an agent works, and says so', async () => {
+test('the whole server: awake as soon as it is turned on, and says so', async () => {
   const home = temp(), bin = path.join(home, 'bin');
   fs.mkdirSync(bin);
   fs.writeFileSync(path.join(bin, 'opencode'), `#!/bin/sh\nexec '${process.execPath}' '${path.join(import.meta.dirname, '../pretend/fake-tool.js')}' opencode "$@"\n`, { mode: 0o755 });
@@ -188,10 +202,8 @@ test('the whole server: awake once an agent works, and says so', async () => {
   const drinks = () => { try { return execFileSync('/usr/bin/pgrep', ['-f', `caffeinate -i -w ${office.proc.pid}$`], { encoding: 'utf8' }).trim(); } catch { return ''; } };
   try {
     await until('the tools', async () => (await office.state()).harnesses.length === 6);
+    assert.deepEqual([(await office.state()).awake.on, drinks()], [false, '']);
     await office.post('/settings', { awake: 'mac' });
-    const { on, by, why } = (await office.state()).awake;
-    assert.deepEqual([on, by, why, drinks()], [false, '', '', '']);
-    await office.post('/agents', { provider: 'open', harness: 'opencode', account: 'ollama', folder: home, task: 'CHILD' });
     await until('it to stay awake', async () => (await office.state()).awake.by === 'mac' && drinks());
     await office.post('/settings', { awake: 'off' });
     await until('it to let go', async () => !(await office.state()).awake.on && !drinks());

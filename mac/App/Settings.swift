@@ -167,7 +167,7 @@ private struct ToolsPage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) { Choices(label: "Terminals open in", options: [Choice(id: "cli", label: "Your terminal app"), Choice(id: "here", label: "Agent Office")], value: store.settings.terminal) { store.save("term", ["terminal": $0]) }; Outcome(store, "term") }.field("Terminals open in")
         VStack(alignment: .leading, spacing: 8) { Drop(label: "Open files in", options: [("", "The developer room")] + (store.state?.editors ?? []).map { ($0.id, $0.name) }, value: store.settings.filesIn) { store.save("files", ["filesIn": $0]) }; Outcome(store, "files") }.field("Open files in", hint: "Where a file that an agent names opens.")
-        AwakeTool().field("Keep this Mac awake", hint: "Only while agents work, so that they can go on while you are away.")
+        AwakeTool().field("Keep this Mac awake", hint: "Until you turn it off, so that agents can go on while you are away.")
         let all = store.state?.harnesses ?? [], rest = all.filter { !$0.installed }
         VStack(alignment: .leading, spacing: 18) {
             ForEach(all.filter(\.installed)) { tool($0) }
@@ -204,9 +204,10 @@ private struct AwakeTool: View {
     private func awake(_ a: Awake, _ now: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Choices(label: "Keep this Mac awake", options: [Choice(id: "off", label: "No"), Choice(id: "mac", label: "With macOS"), Choice(id: "amphetamine", label: "With Amphetamine", off: a.amphetamine ? "" : "Amphetamine is not installed.")], value: now) { store.save("awake", ["awake": $0]) }
-            if now == "mac" { Hint("This Mac does not go to sleep by itself while an agent works, nor for a minute after. Its screen may turn off. Closing the lid still puts a MacBook to sleep.") }
-            if now == "amphetamine" { Hint("Agent Office starts a session in Amphetamine when an agent works and ends it a minute after. A session you started yourself is left alone. macOS asks once if Agent Office may control Amphetamine: allow it. Closing the lid still puts a MacBook to sleep, unless you allow a closed lid in Amphetamine's own settings.") }
-            if !a.amphetamine && now != "amphetamine" { Hint("Amphetamine is not installed. Get it from the App Store to use it here.") }
+            if now == "mac" { Hint("This Mac does not go to sleep by itself until you turn this off. Closing the lid still puts a MacBook to sleep.") }
+            if now == "amphetamine" { Hint("Agent Office starts a session without an end in Amphetamine and ends it when you turn this off or quit. A session you started yourself is left alone. macOS asks once if Agent Office may control Amphetamine: allow it. Closing the lid still puts a MacBook to sleep, unless you allow a closed lid in Amphetamine's own settings.") }
+            if now != "off" { Check(label: "Keep the screen on too", on: store.settings.awakeScreen == true) { store.save("awake", ["awakeScreen": $0]) } }
+            if !a.amphetamine && now != "amphetamine" { Hint("Amphetamine is not installed. You do not need it: With macOS works without it. Get it from the App Store to use it here.") }
             Outcome(a.why, bad: true)
             if a.on { Hint("Awake now, \(a.by == "amphetamine" ? "with Amphetamine" : "with macOS itself").") }
             Outcome(store, "awake")

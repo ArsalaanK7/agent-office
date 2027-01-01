@@ -8,7 +8,7 @@ import { findOption, HARNESSES, PROVIDERS } from './providers.js';
 
 const EMPTY = { provider: '', folder: '', theme: '', world: '', time: 'auto', openWith: {}, terminal: 'cli', filesIn: '', shortcuts: [], setupDone: false,
   sleepMinutes: 1, breakMinutes: 15, restMinutes: 60, permission: {}, delegate: { local: false, cheaper: true, elsewhere: false }, review: { skill: '', rounds: 1 }, modelsOff: [],
-  groupBy: 'provider', splitRooms: true, told: null, handoff: null, reviewer: null, reviewAgain: null, compactWindow: 0, projects: {}, errand: null, awake: 'off', alerts: 'all', macAlerts: false, cat: 'ginger', developerShown: true, usage: {},
+  groupBy: 'provider', splitRooms: true, told: null, handoff: null, reviewer: null, reviewAgain: null, compactWindow: 0, projects: {}, errand: null, awake: 'off', awakeScreen: false, alerts: 'all', macAlerts: false, cat: 'ginger', developerShown: true, usage: {},
   developer: { who: 'person', skin: '#c68642', hair: { kind: 'waves', color: '#2b1b14' }, beard: 'none', glasses: { kind: 'none', color: '#1b1626' },
     top: { kind: 'hoodie', color: '#2f7d73', second: '#f6f2e4' }, bottom: { kind: 'jeans', color: '#3d5a8c', second: '#e0a43a' }, shoes: '#f6f2e4' } }; // told, handoff, reviewer, reviewAgain: null means our own words. errand: the model for small jobs, null: the cheapest
 // Auto-compact windows a new agent can be given, in tokens. 0: the tool decides.
@@ -68,6 +68,7 @@ const FITS = {
   cat: oneOf('ginger', 'calico', 'grey'),
   alerts: v => ['all', 'asks', 'off'].includes(v),
   macAlerts: v => typeof v === 'boolean',
+  awakeScreen: v => typeof v === 'boolean',
   developerShown: v => typeof v === 'boolean',
   usage: v => every(v, (plan, b) => Object.hasOwn(HARNESSES, plan) && every(b, (k, x) => ['day', 'dayStop', 'cycle', 'cycleStop'].includes(k) && Number.isSafeInteger(x) && x >= 0)),
 };
@@ -77,7 +78,7 @@ const WRONG = {
   world: 'Pick Office or Tower.', time: 'Pick a time of day from the list.', openWith: 'Pick a tool from the list.', terminal: 'Pick where terminals open.', filesIn: 'Pick where files open from the list.', shortcuts: 'Give each button a name of its own, and an app or a command.', splitRooms: 'Turn that on or off.', setupDone: 'That setting has a value it cannot have.',
   sleepMinutes: 'Type a number of minutes from 1 to 300.', breakMinutes: 'Type a number of minutes from 1 to 300.', restMinutes: 'Type a number of minutes from 0 to 300.', permission: 'Pick Ask me or Auto.', delegate: 'Turn that helper setting on or off.', review: 'Pick 1 to 5 rounds.',
   groupBy: 'Pick by provider or by folder.', told: 'That text is too long. Use 4,000 characters or fewer.', handoff: 'That text is too long. Use 4,000 characters or fewer.', reviewer: 'Say how to review, in 4,000 characters or fewer.', reviewAgain: 'Say how to review again, in 4,000 characters or fewer.', compactWindow: 'Pick a size from the list.', modelsOff: 'Pick models from the list.',
-  projects: 'Check what you typed: a test command is one line, and a Jenkins address is that of a job, without a name or password in it.', errand: 'Pick a model from the list.', awake: 'Pick how to keep this Mac awake from the list.', alerts: 'Pick when to be told.', macAlerts: 'Turn that on or off.', developerShown: 'Turn that on or off.', usage: 'Type a whole number, or leave it empty.', developer: 'Pick a look from the choices, and colours written like #2b1b14.',
+  projects: 'Check what you typed: a test command is one line, and a Jenkins address is that of a job, without a name or password in it.', errand: 'Pick a model from the list.', awake: 'Pick how to keep this Mac awake from the list.', alerts: 'Pick when to be told.', macAlerts: 'Turn that on or off.', awakeScreen: 'Turn that on or off.', developerShown: 'Turn that on or off.', usage: 'Type a whole number, or leave it empty.', developer: 'Pick a look from the choices, and colours written like #2b1b14.',
 };
 
 // Everything the user chose, in one file in the app's own folder.

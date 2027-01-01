@@ -151,9 +151,9 @@ private struct TopBar: View {
     private var cup: some View {
         let a = store.state?.awake ?? Awake(), on = !["", "off"].contains(store.settings.awake), note = store.notes["awake"]
         let bad = note?.bad == true ? note?.text ?? "" : a.why
-        let says = !bad.isEmpty ? bad : on ? "This Mac stays awake while agents work\(a.on ? ", and is awake now" : ""). Click to let it sleep." : "Keep this Mac awake while agents work, \(a.amphetamine ? "with Amphetamine" : "with macOS")"
-        return Button { store.save("awake", ["awake": on ? "off" : a.amphetamine ? "amphetamine" : "mac"]) } label: { if bad.isEmpty { PixelCup().frame(width: 18, height: 16) } else { Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 16, weight: .semibold)) } }
-            .buttonStyle(on ? .go : .pixel).help(says).accessibilityLabel("Keep this Mac awake").accessibilityHint(says).accessibilityAddTraits(on ? .isSelected : [])
+        let says = !bad.isEmpty ? bad : on ? "On: this Mac stays awake, \(store.settings.awakeScreen == true ? "and so does its screen" : "its screen may turn off"). Click to let it sleep." : "Keep this Mac awake, \(a.amphetamine ? "with Amphetamine" : "with macOS")"
+        return Button { store.save("awake", ["awake": on ? "off" : a.amphetamine ? "amphetamine" : "mac"]) } label: { HStack(spacing: 6) { if bad.isEmpty { PixelCup().frame(width: 18, height: 16) } else { Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 16, weight: .semibold)) }; if on { Text("Awake ON").fixedSize() } } }
+            .buttonStyle(on ? .go : .pixel).help(says).accessibilityLabel("Keep this Mac awake").accessibilityValue(on ? "On" : "Off").accessibilityHint(says).accessibilityAddTraits(on ? .isSelected : [])
     }
     private func button(_ label: String, _ symbol: String, _ words: Bool, _ look: Pixel, key: String = "", _ act: @escaping () -> Void) -> some View {
         Button(action: act) { if words { Text(label) } else { Image(systemName: symbol).font(.system(size: 16, weight: .semibold)) } }.buttonStyle(look).help(key.isEmpty ? label : "\(label) (\(key))").accessibilityLabel(label)

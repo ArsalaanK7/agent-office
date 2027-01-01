@@ -208,7 +208,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
     for (const [id, a] of asides) if (a.status !== 'working' && Date.now() - a.updatedAt > LEAVE) asides.delete(id);
     agents = withHats([...Object.keys(adapters).flatMap(id => last[id] || []), ...[...asides.values()].map(dress)].filter(a => !gone.has(a.id) && !gone.has(a.parentId)));
     if (closed) return;
-    awake.tick(agents.some(a => ['working', 'thinking'].includes(a.status)));
+    awake.tick();
     onChange();
     // Also without git: a remembered pull request is asked about after its worktree is gone, from the main copy.
     for (const a of agents) { const g = a.where && !isPrivate(a.where) && git.known(a.where); prs.see(a.id, g?.main || g?.root, g?.branch, atWork(a)); }
@@ -846,7 +846,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
   });
 
   const later = createLater({ file: file('later.json'), check: checked, start: b => start(b), changed: () => onChange() });
-  const awake = createAwake({ file: file('awake.json'), mac, mode: () => settings.values.awake });
+  const awake = createAwake({ file: file('awake.json'), mac, mode: () => settings.values.awake, screen: () => settings.values.awakeScreen });
 
   // Settings asks for this after the user installed something or signed in.
   async function refresh() { await useLoginPath(); await refreshInfo(true); await poll(); return { ok: true }; }
