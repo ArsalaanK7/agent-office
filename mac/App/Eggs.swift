@@ -101,6 +101,7 @@ import AppKit
     private static func pixels(_ rows: [String], _ r: CGRect, key: String, _ colour: [Character: NSColor]) -> Piece {
         Piece(r, key: key) { c, size in
             let w = size.width / CGFloat(rows[0].count), h = size.height / CGFloat(rows.count)
+            c.setShouldAntialias(false) // dots of a fraction of a point would leave faint lines between them
             for (i, row) in rows.enumerated() { for (j, dot) in row.enumerated() { if let k = colour[dot] {
                 c.setFillColor(k.cgColor)
                 c.fill(CGRect(x: CGFloat(j) * w, y: size.height - CGFloat(i + 1) * h, width: w, height: h))
@@ -125,19 +126,50 @@ import AppKit
     static func heart(_ r: CGRect) -> Piece {
         pixels([".rr.rr.", "rrrrrrr", "rrrrrrr", ".rrrrr.", "..rrr..", "...r..."], r, key: "heart \(r.width)", ["r": .systemRed])
     }
-    // The pizza box on a manager's desk: a pizza on a cardboard box.
+    // The pizza box on a manager's desk: a pizza lying in a shallow box, 14 by 5 dots.
     static func pizza(_ r: CGRect) -> Piece {
-        pixels(["...oooo...", "..oyyyyo..", ".oyrryyyo.", ".oyyryyyo.", "..oyyyoo..", "bbbbbbbbbb", "bbbbbbbbbb"], r, key: "pizza \(r.width)", ["o": .systemOrange, "y": .systemYellow, "r": .systemRed, "b": .systemBrown])
+        pixels(["....oooooo....", "..ooryyyryoo..", "bboyyyryyyyobb", "bbbboooooobbbb", "dddddddddddddd"], r, key: "pizza \(r.width)", ["o": .systemOrange, "y": .systemYellow, "r": .systemRed, "b": .systemBrown, "d": NSColor(srgbRed: 0.45, green: 0.3, blue: 0.16, alpha: 1)])
     }
-    // Pi Day: 14 March, by the local date. A pie on a manager's desk, and the digits of pi on a whiteboard.
+    // Pi Day: 14 March, by the local date. A pie on a manager's desk, and a drawing of one on a whiteboard.
     static var piDay: Bool { let d = Calendar.current.dateComponents([.month, .day], from: Date()); return d.month == 3 && d.day == 14 }
-    static let pi = "3.14159265"
     static func pie(_ r: CGRect) -> Piece {
         pixels(["..oooooo..", "oorrwrrroo", "orrwrrwrro", "orrrrrrrro", "oooooooooo", "..gggggg..", ".gggggggg."], r, key: "pie \(r.width)", ["o": .systemOrange, "r": .systemRed, "w": .white, "g": .systemGray])
     }
-    // The laser dot the cat chases, a red spot with a pale centre.
-    static func laser(_ r: CGRect) -> Piece {
-        pixels([".rr.", "rwwr", "rwwr", ".rr."], r, key: "laser \(r.width)", ["r": .systemRed, "w": .white])
+    // On Pi Day the whiteboard has a pie drawn on it instead of its notes. The white part of each theme's board, in its
+    // picture's units from the top left. Library and line art have no such board.
+    private static let surfaces = ["original": CGRect(x: 1, y: 6, width: 42, height: 18), "retro": CGRect(x: 2, y: 9, width: 30, height: 15), "handheld": CGRect(x: 2, y: 7, width: 27, height: 15), "neon": CGRect(x: 2, y: 7, width: 40, height: 22), "space": CGRect(x: 3, y: 6, width: 38, height: 19)]
+    // `board` is where the whole board was drawn, counted from the bottom, and `size` its size in those units.
+    static func drawnPie(_ c: CGContext, _ theme: String, _ image: CGImage, _ board: CGRect, size: CGSize) {
+        guard let s = surfaces[theme], let blank = pixel(image, Int((s.minX + 0.5) * CGFloat(image.width) / size.width), Int((s.minY + 0.5) * CGFloat(image.height) / size.height)) else { return }
+        c.setFillColor(blank); c.fill(CGRect(x: board.minX + s.minX, y: board.maxY - s.maxY, width: s.width, height: s.height))
+        let rows = ["........s...s.......", ".......s...s........", "........s...s.......", "....................", "......kkkkkkkk......", "....kkcrccccrckk....", "..kkccccrccrcccckk..", ".kccrccccrrccccrcck.", "kcccccrccccccrccccck", "kkkkkkkkkkkkkkkkkkkk", ".kmmmmmmmmmmmmmmmmk.", "..kmmmmmmmmmmmmmmk..", "...kkkkkkkkkkkkkk..."]
+        let colour: [Character: UInt32] = ["k": 0x5a3418, "c": 0xe0a040, "r": 0xc0392b, "m": 0xb8bcc8, "s": 0x9aa0b0]
+        let x = board.minX + (s.midX - 10).rounded(), top = board.maxY - (s.midY - CGFloat(rows.count) / 2).rounded(.down)
+        for (i, row) in rows.enumerated() { for (j, dot) in row.enumerated() { if let v = colour[dot] {
+            c.setFillColor(red: CGFloat(v >> 16) / 255, green: CGFloat(v >> 8 & 255) / 255, blue: CGFloat(v & 255) / 255, alpha: 1)
+            c.fill(CGRect(x: x + CGFloat(j), y: top - CGFloat(i + 1), width: 1, height: 1))
+        } } }
+    }
+    // The toys the cat chases, one or the other: a ball of yarn that rolls, a mouse that runs the way it faces.
+    private static let outline = NSColor(srgbRed: 0.16, green: 0.11, blue: 0.08, alpha: 1)
+    static func toy(_ r: CGRect, mouse: Bool, turn: Bool, roll: CGFloat) -> Piece {
+        var rows = mouse ? ["...........kk.....", "..........kppk....", "......kkkkkppk....", "....kkggggggkkk...", "...kgggggggggggk..", "p..kgggggggggwegk.", "p.kggggggggggggggp", "p.kgggllllllllkk..", ".ppkklllllllkk....", "...ppk....ppk....."]
+            : yarn(roll)
+        if mouse && turn { rows = rows.map { String($0.reversed()) } }
+        return pixels(rows, r, key: "toy \(mouse) \(turn) \(roll) \(r.minX) \(r.width)", ["k": outline, "p": .systemPink, "g": .lightGray, "l": NSColor(white: 0.88, alpha: 1), "w": .white, "e": .black,
+            "r": .systemRed, "d": NSColor(srgbRed: 0.6, green: 0.07, blue: 0.1, alpha: 1), "h": NSColor(srgbRed: 1, green: 0.55, blue: 0.5, alpha: 1)])
+    }
+    // A ball of yarn: two bundles of strands wound across each other, turned by `roll` radians as it goes.
+    private static func yarn(_ roll: CGFloat) -> [String] {
+        (0..<18).map { j in String((0..<18).map { i -> Character in
+            let x = (CGFloat(i) - 8.5) / 9, y = (CGFloat(j) - 8.5) / 9, far = hypot(x, y)
+            if far > 1 { return "." }
+            if far > 0.87 { return "k" }
+            let u = x * cos(roll) + y * sin(roll), v = y * cos(roll) - x * sin(roll)
+            let strand = v > u * 0.4 ? hypot(u + 1.1, v - 0.3) : hypot(u - 0.2, v + 1.3)
+            let at = (strand * 4.5).truncatingRemainder(dividingBy: 1)
+            return at < 0.3 ? "d" : at > 0.75 ? "h" : "r"
+        }) }
     }
     // New Year: 31 December and 1 January, by the local date.
     static var newYear: Bool { let d = Calendar.current.dateComponents([.month, .day], from: Date()); return (d.month == 12 && d.day == 31) || (d.month == 1 && d.day == 1) }
@@ -159,8 +191,34 @@ import AppKit
     static var halloween: Bool { let d = Calendar.current.dateComponents([.month, .day], from: Date()); return d.month == 10 && d.day == 31 }
     static var friday13: Bool { let d = Calendar.current.dateComponents([.day, .weekday], from: Date()); return d.day == 13 && d.weekday == 6 }
     static var smallHours: Bool { let h = Calendar.current.component(.hour, from: Date()); return h >= 23 || h < 5 }
+    // Round, with ribs that curve from the stem to the bottom, lit from the top left.
     static func pumpkin(_ r: CGRect) -> Piece {
-        pixels(["....g...", "...g....", ".oooooo.", "oykooyko", "oooooooo", "okykykko", "ookkkkoo", ".oooooo."], r, key: "pumpkin \(r.width)", ["o": .systemOrange, "g": .systemGreen, "k": .black, "y": .systemYellow])
+        var rows = (0..<18).map { j in (0..<20).map { i -> Character in
+            let x = (CGFloat(i) - 9.5) / 10, y = (CGFloat(j) - 10.5) / 7.5, far = hypot(x, y)
+            if far > 1 { return "." }
+            let round = max(0.15, (1 - y * y).squareRoot())
+            if [-0.62, -0.22, 0.22, 0.62].contains(where: { abs(x - $0 * round) < 0.055 }) { return "d" }
+            return hypot(x + 0.35, y + 0.4) < 0.32 ? "h" : far > 0.82 && x + y > 0 ? "d" : "o"
+        } }
+        for (j, i, k) in [(0, 11, "g"), (0, 12, "g"), (1, 10, "g"), (1, 11, "g"), (2, 9, "g"), (2, 10, "g"), (3, 9, "g"), (3, 10, "g")] as [(Int, Int, Character)] { rows[j][i] = k }
+        return pixels(rows.map { String($0) }, r, key: "pumpkin \(r.width)", ["o": NSColor(srgbRed: 1, green: 0.58, blue: 0.1, alpha: 1), "d": NSColor(srgbRed: 0.9, green: 0.46, blue: 0.05, alpha: 1), "h": NSColor(srgbRed: 1, green: 0.7, blue: 0.28, alpha: 1), "g": NSColor(srgbRed: 0.3, green: 0.55, blue: 0.2, alpha: 1)])
+    }
+    // A cobweb in a top corner: spokes from the corner and sagging threads between them.
+    static func cobweb(_ r: CGRect, right: Bool, colour: NSColor) -> Piece {
+        Piece(r, key: "cobweb \(r.width) \(right) \(colour.hash)") { c, size in
+            let corner = CGPoint(x: right ? size.width : 0, y: size.height)
+            func at(_ spoke: Int, _ far: CGFloat) -> CGPoint {
+                let a = CGFloat(spoke) * .pi / 8
+                return CGPoint(x: corner.x + (right ? -1 : 1) * cos(a) * far * size.width, y: corner.y - sin(a) * far * size.height)
+            }
+            c.setStrokeColor(colour.cgColor); c.setLineWidth(1)
+            for i in 0...4 { c.move(to: corner); c.addLine(to: at(i, 1)) }
+            for far: CGFloat in [0.3, 0.55, 0.8] {
+                c.move(to: at(0, far))
+                for i in 1...4 { let a = at(i - 1, far), b = at(i, far); c.addQuadCurve(to: b, control: CGPoint(x: (a.x + b.x) / 2 * 0.86 + corner.x * 0.14, y: (a.y + b.y) / 2 * 0.86 + corner.y * 0.14)) }
+            }
+            c.strokePath()
+        }
     }
     static func coffee(_ r: CGRect) -> Piece {
         pixels(["..s..s..", "...s..s.", "..s..s..", "wwwwww..", "wbbbbwww", "wwwwww.w", "wwwwwwww", ".wwww..."], r, key: "coffee \(r.width)", ["w": .white, "b": .systemBrown, "s": .systemGray])
@@ -218,10 +276,10 @@ import AppKit
     }
     // Christmas: 25 December, by the local date.
     static var christmas: Bool { let d = Calendar.current.dateComponents([.month, .day], from: Date()); return d.month == 12 && d.day == 25 }
-    // Santa in his sleigh, the reindeer ahead of it, flying right.
-    static func santa(_ r: CGRect) -> Piece {
-        let rows = ["..........w..........k.k.......k.k......", "........rrrr..........k.........k.......", ".......rrrrrr.........nnnnn.....nnnnn...", "......rrrrrrrr........nnnnnn..n.nnnnnn..", ".....wwwwwwwwww......nnnnnnnnn.nnnnnnnnn", ".....ssksssksss......nnnnnnnnn.nnnnnnnnn", ".....ssssssssss......nnnnnnnnn.nnnnnnnnn", ".....wwwwwwwwww.......n....n....n....n..", "....rrrrrrrrrrrr........................", ".rrrrrrrrrrrrrrrrr......................", ".rrrrrrrrrrrrrrrrr......................", "kkkkkkkkkkkkkkkkkkk.....................", ".yyyyyyyyyyyyyyyyyy....................."]
-        return pixels(rows, r, key: "santa \(r.minX)", ["w": .white, "r": .systemRed, "s": NSColor(srgbRed: 1, green: 0.8, blue: 0.65, alpha: 1), "k": .black, "n": .brown, "y": .systemYellow])
+    // Santa in his sleigh, two reindeer ahead of it, flying right. Two frames of galloping.
+    private static let sleighs = [[".....................................a..a.............a..a.", "...........ww.........................a.a..............a.a.", "..........rrr........................aaa..............aaa..", ".........rrrrr........................nnn..............nnn.", ".........wwwww........................nknn.............nknn", "....gg...sksss.......................nnnnn............nnnnr", "...gyyg..sssss.............c........nnn.....c........nnn...", "..SSyySSwwwwww.............cnnnnnnnnnnn.....cnnnnnnnnnnn...", ".SSSSSSSrwwwwrr.............nnnnnnnnnnn......nnnnnnnnnnn...", ".SSSSSSrrrwwrrrssllllllllllllnnccccccnn...ll..nnccccccnn...", ".SSSSSSrrrrrrr........y......nn.....nn.........nn...nn.....", "yRRRRRRRRRRRRRRRRRRRRRy.....n..n...n..n........n.n..n.n....", "yRRyyyyyyyyyyyyyyyRRRRy....................................", ".yRRRRRRRRRRRRRRRRRRRy.....................................", "...y.....y.......y.........................................", ".yyyyyyyyyyyyyyyyyyyyyy...................................."], [".....................................a..a.............a..a.", "...........ww.........................a.a..............a.a.", "..........rrr........................aaa..............aaa..", ".........rrrrr........................nnn..............nnn.", ".........wwwww........................nknn.............nknn", "....gg...sksss.......................nnnnn............nnnnr", "...gyyg..sssss.............c........nnn.....c........nnn...", "..SSyySSwwwwww.............cnnnnnnnnnnn.....cnnnnnnnnnnn...", ".SSSSSSSrwwwwrr.............nnnnnnnnnnn......nnnnnnnnnnn...", ".SSSSSSrrrwwrrrssllllllllllllnnccccccnn...ll..nnccccccnn...", ".SSSSSSrrrrrrr........y.......nn...nn.........nn.....nn....", "yRRRRRRRRRRRRRRRRRRRRRy.......n.n..n.n.......n..n...n..n...", "yRRyyyyyyyyyyyyyyyRRRRy....................................", ".yRRRRRRRRRRRRRRRRRRRy.....................................", "...y.....y.......y.........................................", ".yyyyyyyyyyyyyyyyyyyyyy...................................."]]
+    static func santa(_ r: CGRect, frame: Int) -> Piece {
+        pixels(sleighs[frame], r, key: "santa \(r.minX) \(frame)", ["w": .white, "r": .systemRed, "R": NSColor(srgbRed: 0.65, green: 0.05, blue: 0.08, alpha: 1), "s": NSColor(srgbRed: 1, green: 0.8, blue: 0.65, alpha: 1), "k": .black, "g": .systemGreen, "y": .systemYellow, "S": NSColor(srgbRed: 0.55, green: 0.39, blue: 0.2, alpha: 1), "n": .brown, "c": NSColor(srgbRed: 0.92, green: 0.84, blue: 0.7, alpha: 1), "a": NSColor(srgbRed: 0.35, green: 0.22, blue: 0.1, alpha: 1), "l": outline])
     }
     // The moon's age in days since a new moon (6 January 2000, 18:14 UTC) and the length of its cycle.
     static let synodic = 29.530588853

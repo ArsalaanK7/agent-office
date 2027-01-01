@@ -101,11 +101,11 @@ private final class Figure {
 
 final class SceneCanvas: NSView, NSViewToolTipOwner {
     private struct Plan: Equatable { var theme: String, tower: Bool, size: CGSize, step: Double, big: String?, crew: Seats; func sameplace(_ o: Plan) -> Bool { theme == o.theme && tower == o.tower && step == o.step && big == o.big } }
-    private struct Art: Equatable { var theme: String, phase: String, s: Double, w: Int, h: Int, wall: Int, boxes: [Geometry.Box], props: [Geometry.Thing], hill: Int? }
+    private struct Art: Equatable { var theme: String, phase: String, s: Double, w: Int, h: Int, wall: Int, boxes: [Geometry.Box], props: [Geometry.Thing], hill: Int?, pi: Bool }
     private final class Job: @unchecked Sendable { var picture: Geometry.Picture?; let done = DispatchSemaphore(value: 0) }
 
     let store: Store
-    private let stage = CALayer(), ground = CALayer(), before = CALayer(), sparks = CALayer(), santa = CALayer(), ufo = CALayer(), ship = CALayer(), laser = CALayer(), signs = CALayer(), people = CALayer(), tables = CALayer(), plates = CALayer(), steps = CALayer(), glow = CALayer(), ring = CALayer()
+    private let stage = CALayer(), ground = CALayer(), before = CALayer(), sparks = CALayer(), santa = CALayer(), ufo = CALayer(), ship = CALayer(), toy = CALayer(), signs = CALayer(), people = CALayer(), tables = CALayer(), plates = CALayer(), steps = CALayer(), glow = CALayer(), ring = CALayer()
     private let jobs = OperationQueue()
     private var planned: Plan?, shown: Plan?, last: Geometry.Picture?, art: Art?
     private var stays: [String: Int]? // who is on which floor of the tower, kept while other views are shown
@@ -115,7 +115,7 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
     private var hovered: Spot?, pressed: Spot?, byKey = false
     private(set) var focused: String?
     private var selected: String?, wanted: String?, quacking = false, duckLeaves: Timer?, purring = false, blueLeaves: Timer?
-    private var windows: [CGRect] = [], sky = CGRect.zero, saucerNight: Date?, sparkClock: Timer?, sparkFrame = 0, santaClock: Timer?, santaWalk: Timer?, ufoWalk: Timer?, shipWalk: Timer?, laserWalk: Timer?, typed: [UInt16] = [], keys: Any?, moonTaps = 0, faceUntil: Date?, catTaps: [Date] = []
+    private var windows: [CGRect] = [], sky = CGRect.zero, saucerNight: Date?, sparkClock: Timer?, sparkFrame = 0, santaClock: Timer?, santaWalk: Timer?, ufoWalk: Timer?, shipWalk: Timer?, toyWalk: Timer?, typed: [UInt16] = [], keys: Any?, moonTaps = 0, faceUntil: Date?, catTaps: [Date] = []
     private var coffeeTaps: [Date] = [], spilling: Int?
     private var clock: Timer?, watching = false, paused = false
 
@@ -126,7 +126,7 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
         layerContentsRedrawPolicy = .never
         focusRingType = .none
         jobs.maxConcurrentOperationCount = 1; jobs.qualityOfService = .userInitiated
-        for l in [ground, before, sparks, ufo, santa, signs, people, tables, plates, steps, glow, ring, ship, laser] { stage.addSublayer(l) }
+        for l in [ground, before, sparks, ufo, santa, signs, people, tables, plates, steps, glow, ring, ship, toy] { stage.addSublayer(l) }
         ground.contentsGravity = .resize; before.contentsGravity = .resize
         ring.borderWidth = 3
         setAccessibilityRole(.group); setAccessibilityLabel("Agents at work")
@@ -352,18 +352,13 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
             let h = Eggs.heart(CGRect(x: cat.frame.midX - 7, y: cat.frame.minY - 14, width: 14, height: 12))
             secrets += [h, Eggs.words("Meow", CGPoint(x: h.rect.minX, y: h.rect.minY - 2), t.bodyFont(t.rem), t.ink, back: t.panel)]
         }
-        let boards = m.props.filter { $0.name == "board" }
         // On Pi Day a pie takes the desk that the pizza box would otherwise have, and the whiteboard gets the digits of pi.
         let pieDesk = Eggs.piDay ? bosses.sorted().first(where: { $0 != duckSeat?.id }) : nil
         if let id = pieDesk, let w = m.workers.first(where: { $0.id == id }) {
             secrets.append(Eggs.pie(CGRect(x: CGFloat(w.x) * s + 2, y: CGFloat(w.y + w.h) * s - 28, width: 30, height: 21)))
         }
-        if let i = boards.indices.last, Eggs.piDay {
-            let b = boards[i]
-            secrets.append(Eggs.words(Eggs.pi, CGPoint(x: CGFloat(b.x) * s + 8, y: CGFloat(b.y + 20) * s), .monospacedSystemFont(ofSize: 9, weight: .bold), .black))
-        }
         if let pizza = Eggs.pizzaDesk(bosses, avoid: [duckSeat?.id, pieDesk].compactMap { $0 }), let w = m.workers.first(where: { $0.id == pizza.id }) {
-            secrets.append(Eggs.pizza(CGRect(x: CGFloat(w.x) * s + 2, y: CGFloat(w.y + w.h) * s - 28, width: 30, height: 21)))
+            secrets.append(Eggs.pizza(CGRect(x: CGFloat(w.x) * s + 2, y: CGFloat(w.y + w.h) * s - 18, width: 30, height: 11)))
         }
         if Eggs.sweeping, let w = m.workers.first(where: { $0.kind == .desk }) { // beside her head
             secrets.append(Eggs.minesweeper(CGRect(x: CGFloat(w.x) * s + 48, y: CGFloat(w.y) * s - 4, width: 56, height: 41)))
@@ -379,13 +374,20 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
                 secrets.append(Eggs.bluescreen(screen))
             } else if Eggs.desktop { secrets.append(Eggs.wallpaper(screen)) }
         }
-        // Pumpkins on 31 October, coffee from eleven at night to five, beside the screen of everyone at a desk in the tower.
+        // Pumpkins and cobwebs on 31 October, coffee from eleven at night to five, beside the screen of everyone at a desk in the tower.
         _ = store.hour // so that the hour's turn draws them, and takes them away
         if store.world == "tower", let desk = Eggs.desks[t.id], Eggs.halloween || Eggs.smallHours {
             for w in m.workers where w.kind == .boss || w.kind == .helper {
                 let body = t.pose(w.kind.rawValue), at = (w.kind == .boss ? desk.boss : desk.helper).item, side = (t.id == "retro" || t.id == "handheld" ? 5 : 7) * s
                 let x = (at.x - CGFloat(body.x)) * s, r = CGRect(x: CGFloat(w.x) * s + (w.flip ? CGFloat(w.w) * s - x - side : x), y: CGFloat(w.y) * s + (at.y - CGFloat(body.y)) * s - side, width: side, height: side)
                 secrets.append(Eggs.halloween ? Eggs.pumpkin(r) : Eggs.coffee(r))
+            }
+        }
+        if Eggs.halloween { // cobwebs in a few top corners, left and right in turn
+            for (i, b) in m.boxes.prefix(4).enumerated() {
+                let side = min(44, CGFloat(min(b.w, b.h)) * s / 2), right = i % 2 == 1
+                let sign = m.signs.first { $0.kind == .room && $0.id == b.id }, top = sign.map { $0.y + $0.h } ?? b.y // under the room's sign
+                secrets.append(Eggs.cobweb(CGRect(x: CGFloat(right ? b.x + b.w : b.x) * s - (right ? side : 0), y: CGFloat(top) * s, width: side, height: side), right: right, colour: t.isLight ? NSColor(white: 0.35, alpha: 0.7) : NSColor(white: 0.9, alpha: 0.6)))
             }
         }
         // Five quick clicks on a coffee machine (see coffeeTapped).
@@ -446,11 +448,11 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
         NSAccessibility.post(element: self, notification: .announcementRequested, userInfo: [.announcement: Self.quip])
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in self?.quacking = false; self?.show() }
     }
-    // Ten clicks on the cat within three seconds: a red dot dances on the floor for it to chase. Each click still pets it.
+    // Ten clicks on the cat within three seconds: a ball of yarn or a toy mouse goes back and forth for it to watch. Each click still pets it.
     private func catTapped() {
         let now = Date()
         catTaps = (catTaps + [now]).filter { now.timeIntervalSince($0) < 3 }
-        if catTaps.count == 10 { catTaps = []; laserDance() }
+        if catTaps.count == 10 { catTaps = []; playtime() }
         purr()
     }
     private func coffeeTapped(_ machine: Int) {
@@ -461,10 +463,18 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
         NSAccessibility.post(element: self, notification: .announcementRequested, userInfo: [.announcement: "The coffee overflows"])
         DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in self?.spilling = nil; self?.show() }
     }
-    private func laserDance() {
-        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, cat.superlayer != nil else { return }
-        let x = cat.frame.midX, floor = cat.frame.maxY, reach = cat.frame.width * 3
-        flight(laser, &laserWalk, seconds: 6) { f, _ in Eggs.laser(CGRect(x: x + sin(f * 6 * CGFloat.pi) * reach, y: floor - 4, width: 4, height: 4)) }
+    private func playtime() {
+        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, cat.superlayer != nil, let m = last, let room = m.boxes.first(where: { $0.id == "dev" }) else { return }
+        let scale = CGFloat(m.s), mouse = Bool.random(), middle = cat.frame.midX, floor = cat.frame.maxY, reach = cat.frame.width * 3
+        let size = CGSize(width: (mouse ? 18 : 12) * scale, height: (mouse ? 10 : 12) * scale)
+        let low = max(CGFloat(room.x) * scale, middle - reach), high = min(CGFloat(room.x + room.w) * scale - size.width, middle + reach) // not through a wall
+        flight(toy, &toyWalk, seconds: 6) { [weak self] f, _ in
+            let a = f * 4 * CGFloat.pi, x = (low + high) / 2 + (high - low) / 2 * sin(a), left = cos(a) < 0
+            // The cat is drawn looking left, and turns to the side the toy is on.
+            self?.cat.transform = f < 0.95 && x + size.width / 2 > middle ? CATransform3DMakeScale(-1, 1, 1) : CATransform3DIdentity
+            return Eggs.toy(CGRect(x: x, y: floor - size.height, width: size.width, height: size.height), mouse: mouse, turn: left, roll: mouse ? 0 : x / (size.width / 2))
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6.2) { [weak self] in self?.cat.transform = CATransform3DIdentity }
     }
     // Petting the cat: a heart and a purr for two seconds, as the duck quacks.
     private func purr() {
@@ -501,10 +511,10 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
     // A flight takes 14 seconds, left to right above the scene.
     private func fly() {
         let width = bounds.width
-        flight(santa, &santaWalk, seconds: 14) { f, _ in Eggs.santa(CGRect(x: -50 + f * (width + 50), y: 10, width: 50, height: 16)) }
+        flight(santa, &santaWalk, seconds: 14) { [weak self] f, tick in Eggs.santa(CGRect(x: -118 + f * (width + 118), y: (self?.visibleRect.minY ?? 0) + 10, width: 118, height: 32), frame: tick / 2 % 2) }
     }
     private func paint(_ m: Geometry.Picture, _ t: Theme) {
-        let now = Art(theme: t.id, phase: store.phase, s: m.s, w: m.w, h: m.h, wall: m.o.wall, boxes: m.boxes, props: m.props, hill: Eggs.hillFrame(m.props.filter { $0.name == "art" }.count))
+        let now = Art(theme: t.id, phase: store.phase, s: m.s, w: m.w, h: m.h, wall: m.o.wall, boxes: m.boxes, props: m.props, hill: Eggs.hillFrame(m.props.filter { $0.name == "art" }.count), pi: Eggs.piDay)
         for l in [ground, before] { l.frame = stage.bounds; l.magnificationFilter = t.fine > 1 ? .linear : .nearest; l.minificationFilter = l.magnificationFilter }
         guard now != art else { return }
         // When only the hour changed, the old picture fades out over the new one.

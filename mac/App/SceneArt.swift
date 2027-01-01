@@ -37,6 +37,10 @@ let SHARED = ["desk": "Front desk", "break": "Break room", "meeting": "Meeting r
         let frames = m.props.filter { $0.name == "art" }, hill = Eggs.hillFrame(frames.count), inside = t.prop("art").map(Eggs.solid) ?? .zero
         func things() {
             for p in m.props where p.name != "window" { put(p.name, p.x, p.y) }
+            if Eggs.piDay, let p = m.props.last(where: { $0.name == "board" }), let image = t.prop("board") {
+                let s = size("board")
+                Eggs.drawnPie(c, t.id, image, box(p.x, p.y, s.w, s.h), size: CGSize(width: s.w, height: s.h))
+            }
             for (i, p) in frames.enumerated() { // our own pictures, inside the theme's frame
                 let s = size("art"), whole = box(p.x, p.y, s.w, s.h)
                 let r = CGRect(x: whole.minX + inside.minX * whole.width, y: whole.minY + inside.minY * whole.height, width: inside.width * whole.width, height: inside.height * whole.height).insetBy(dx: 2, dy: 2)
