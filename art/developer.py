@@ -11,7 +11,7 @@ import handheld, library, lineart, neon, original, retro, space
 MAKERS=[m.THEME for m in(original,retro,handheld,space,library,neon,lineart)]
 HAIRS=['waves','curls','crop','buzz','bob','long','bun','none']
 ORDER=['stand','figure','hairBack','bottom','shoes','boots','top','gear','head','beard','hair','glasses']
-FIGURES=dict(duck=['#ffd23f','#f28c28'],robot=['#9fb0c3','#5fe3ff']) # a and d of those who are not a person
+FIGURES=dict(duck=['#ffd23f','#f28c28'],robot=['#66717f','#5fe3ff']) # a and d of those who are not a person
 CUT=dict(curls='curly',crop='short',none='bald')
 
 # ---- the drawing, 78 by 108. Roles: o outline, k eye, s skin, a the colour of the part, b the lines in it, d the second colour.

@@ -65,7 +65,7 @@ enum Geometry {
 
     static let EDGE = 3, GAP = 3, PAD = 3, AIR = 4, LINES = 14
     static let STEP = (24.0, 14.0), HUGE = 1e12
-    static let FLOOR = ["plant", "shelf", "beanbag", "lamp", "cactus"], WALL = ["window", "art", "board", "clock", "saturn", "earthrise", "porthole", "rocket"], ONE: Set = ["sofa", "coffee", "game", "clock", "door", "snackbar", "cooler", "vending", "bench", "fountain", "aquarium", "pingpong"]
+    static let FLOOR = ["plant", "shelf", "beanbag", "lamp", "cactus"], ONE: Set = ["sofa", "coffee", "game", "clock", "door", "snackbar", "cooler", "vending", "bench", "fountain", "aquarium", "pingpong"]
 
     // ---- arithmetic as JavaScript does it
     static func over(_ a: Int, _ b: Int) -> Int { let q = a / b; return a % b != 0 && (a < 0) != (b < 0) ? q - 1 : q } // Math.floor(a / b)
@@ -543,20 +543,18 @@ enum Geometry {
 
     // ---- Tower
 
-    // A few things on the wall and the floor where nobody sits.
+    // A few things on the floor where nobody sits. What hangs on a tower's wall is part of its background (art/scenes.py).
     static func decorate(_ w: Int, _ free: Int, _ look: Int, _ must: Bool, _ o: Options) -> [Block] {
         func pick(_ list: [String], _ n: Int) -> Block? {
             let all = list.map { Block(name: $0, w: o.size[$0]?.w ?? 0, h: o.size[$0]?.h ?? 0) }.filter { $0.w > 0 && $0.h <= o.floor }
             return all.isEmpty ? nil : all[(look + n) % all.count]
         }
-        // By threes, something on the wall, something on the floor and something on the wall, as often as the space asks for it.
         let sets = max(1, min(4, Int((Double(free) / (2 * Double(o.boss.w))).rounded(.down)))) // free space gets decor sets, denser than before
-        func some(_ n: Int) -> [Block?] { [pick(WALL, 2 * n), (look + n) % 3 != 0 ? pick(["plant"], 0) : pick(["shelf", "plant"], look >> 2), pick(WALL, 2 * n + 1)] }
-        let lounge = must && Double(free) > 3.5 * Double(o.boss.w) ? [pick(["sofa"], 0), pick(["art", "clock"], 0), pick(["fountain"], 0)].compactMap { $0 } : [] // a wide front desk is a lobby
-        let extras: [Block] = (must ? musts("desk", o) : []) + lounge + (0..<sets).flatMap(some).compactMap { $0 }
+        func some(_ n: Int) -> Block? { (look + n) % 3 != 0 ? pick(["plant"], 0) : pick(["shelf", "plant"], look >> 2) }
+        let lounge = must && Double(free) > 3.5 * Double(o.boss.w) ? [pick(["sofa"], 0), pick(["fountain"], 0)].compactMap { $0 } : [] // a wide front desk is a lobby
+        let extras: [Block] = (must ? musts("desk", o) : []) + lounge + (0..<sets).compactMap(some)
         var fits: [Block] = []
         for p in extras where sum(fits + [p], { $0.w + (must ? 2 : 3) * AIR }) <= free && !fits.contains(where: { $0.name == p.name && (must || ONE.contains(p.name)) }) { fits.append(p) }
-        if sets == 1 { fits = fits.ranked { WALL.contains($0.name) ? 0 : 1 } } // what stands on the floor goes to the far end
         var space = free - sum(fits) { $0.w }, x = w - free
         for i in fits.indices { let g = over(space, fits.count - i + 1); space -= g; x += g; fits[i].x = x; x += fits[i].w }
         return fits
@@ -565,7 +563,7 @@ enum Geometry {
     private struct Part { var id: String, blocks: [Block], w: Int, look = 0 }
     private struct Cell { var id: String, kind = BoxKind.shared, room: String? = nil, name: String? = nil, provider: String? = nil, text = "", w: Int, blocks: [Block] = [], names: [String]? = nil, teams: [Part]? = nil, look = 1, meeting: Table? = nil, plant = false; var place: String { room ?? id } }
 
-    static let DIRT = 14, BED = 14 // the ground between the front desk's floor and the basement, and under it
+    static let DIRT = 17, BED = 14 // the ground between the front desk's floor and the basement, and under it
     // Floors from the bottom up, each a row of cells. The lowest is the basement, under the street: the developer room.
     // A folder is one cell with its teams in a line: the manager at the left,
     // its employees to its right. Folders of one provider share a floor as long as they fit.
@@ -575,7 +573,7 @@ enum Geometry {
         let pitch = tall + o.head + o.tag, under = o.all ? 0 : 1, low = under * (tallest(musts("dev", o)) + o.head), street = under > 0 ? BED : o.size["ground"]!.h, dirt = under * DIRT, roof = EDGE + o.size["roof"]!.h // low: the least height of the basement; street: what shows below it
         func least(_ id: String) -> Int { sum(musts(id, o)) { $0.w + AIR } + AIR }
         func rests(_ floors: [[Cell]]) -> Int { floors.filter { $0[0].id == "break" }.count }
-        let breakNames = o.breakProps + ["window"], upstairs = breakNames.filter { $0 != "snackbar" }, plant = musts("meeting", o)[0]
+        let breakNames = o.breakProps, upstairs = breakNames.filter { $0 != "snackbar" }, plant = musts("meeting", o)[0]
 
         func teamPart(_ t: Team, _ inner: Int) -> Part { // one piece, so that a manager and its helpers are never on two floors
             let blocks = (t.boss ? seats([t.id], .boss, o.boss) : []) + seats(t.helpers, .helper, o.helper)
@@ -627,7 +625,7 @@ enum Geometry {
             func perSofa(_ w: Int) -> Int { max(0, over(w - AIR, (couch.first?.w ?? rest.w) + AIR)) }
             // The front desk at street level and the break room over it, each a full floor. Sofas that do not fit go on upstairs.
             let must = musts("break", o), here = min(couch.count, perSofa(inner - least("break") + AIR))
-            if under > 0 { floors = [[Cell(id: "dev", w: inner, blocks: musts("dev", o), names: DEV)], [Cell(id: "desk", w: inner, blocks: seats(["desk"], .desk, desk))]] }
+            if under > 0 { floors = [[Cell(id: "dev", w: inner, blocks: musts("dev", o), names: DEV.filter { $0 != "board" })], [Cell(id: "desk", w: inner, blocks: seats(["desk"], .desk, desk))]] }
             if !o.all || !couch.isEmpty { floors.append([Cell(id: "break", w: inner, blocks: [must[0]] + couch[..<here] + [must[1]], names: breakNames)]) }
             for some in chunks(Array(couch[here...]), max(1, perSofa(inner))) { floors.append([Cell(id: "break", w: inner, blocks: some, names: upstairs)]) }
             let shared = crew.meetings.map { m in let t = meeting(m, o); return Cell(id: "meeting", w: min(inner, max(t.w + 2 * AIR, o.minRoom)), meeting: t) }
@@ -695,7 +693,7 @@ enum Geometry {
                     if green > 0 { out.props.append(Thing(name: plant.name, x: x + c.w - green + AIR, y: base - plant.h, w: plant.w, h: plant.h)) }
                 } else if let names = c.names {
                     var seen = Set(c.blocks.map(\.name).filter(ONE.contains))
-                    for var b in furnish(roomy(c.blocks, c.w, o), names, o, 0, c.w, below ? base - y : o.floor, 6, &seen) { b.x += x; b.y = !WALL.contains(b.name) ? base - b.h : below ? y : base - o.floor; add(out, b, o) }
+                    for var b in furnish(roomy(c.blocks, c.w, o), names, o, 0, c.w, below ? base - y : o.floor, 6, &seen) { b.x += x; b.y = base - b.h; add(out, b, o) }
                 } else {
                     let parts = c.teams ?? [Part(id: "", blocks: c.blocks, w: min(c.w, desk.w + 2 * AIR))]
                     var at = x
@@ -708,7 +706,7 @@ enum Geometry {
                         at += t.w
                     }
                     let end = (c.teams != nil ? at - parts.last!.w : x) + sum(parts.last!.blocks) { $0.w + AIR } + AIR
-                    for p in decorate(c.w, x + c.w - end, c.look, c.id == "desk", o) { out.props.append(Thing(name: p.name, x: x + p.x, y: WALL.contains(p.name) ? base - o.floor : base - p.h, w: p.w, h: p.h)) }
+                    for p in decorate(c.w, x + c.w - end, c.look, c.id == "desk", o) { out.props.append(Thing(name: p.name, x: x + p.x, y: base - p.h, w: p.w, h: p.h)) }
                 }
                 x += c.w + 1
             }

@@ -3,6 +3,7 @@ from pocket import *
 from crew import PHASES, badges
 from sky import *
 from extras import SMALL, BREAK, earth, extras
+from scenes import hang
 import random
 A,B,C,E='#08200f','#1f4f2a','#9cc653','#dcf0a4'; WALL=32; FLOOR=36
 THINGS=dict(vest=E,vestBand=A,tools=B,alert=A,alertInk=E,ink=A,white=E,case=C,glass=A,line=C,dim=B,yellow=E,alarm=E,lit=E,tick=A,cross=A,zed=A,smoke=A,smoke2=B,wood=B,woodLight=C,sofa=E,sofaBack=C)
@@ -108,7 +109,7 @@ def props():
         d['skyTile.'+p]=sky(p); g=d['window.'+p]=Img(28,WALL); window(g,p)
     g=d['ground']=Img(16,8,B); g.rect(0,0,16,1,A); g.rect(0,1,16,1,E); g.px(3,4,C); g.px(11,6,C)
     r=roof(GC); r.rect(0,16,80,3,B); r.rect(0,16,80,1,A); d['roof']=r.outlined(A); d['lift']=lift(GC,B)
-    d.update(extras(SMALL,o=A,wood=B,top=E,dark=A,case=E,shade=C,glass=A,water=C,paper=E,bean=B,beanLight=C,beanDark=A,glow=E,goods=[C,E,C,E])); return d
+    d.update(extras(SMALL,o=A,wood=B,top=E,dark=A,case=E,shade=C,glass=A,water=C,paper=E,bean=B,beanLight=C,beanDark=A,glow=E,goods=[C,E,C,E])); hang(d,FLOOR,lambda p: (E,C,C)); return d
 CREW=Pocket(A,[E,E,C,C,C,C],GREEN,THINGS,{'#b8602c':C,'#d9b25c':E,'#a3a2ad':C,'#7a4a2c':B,'#3a2a2a':B},True); CREW.turned=True
 THEME=dict(id='handheld',name='Handheld',scale=5,maxColours=4,
     css={'--bg':C,'--panel':E,'--panel2':C,'--ink':A,'--muted':B,'--line':A,'--accent':A,'--accentInk':E,'--alert':A,'--alertInk':E,'--good':B,'--bad':A,'--awake':'#8a2b1c'},

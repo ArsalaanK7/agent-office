@@ -228,8 +228,8 @@ SCENE=dict(anthropic=_t(TINT['anthropic'][1],WALNUT,WALNUT,BARK,OAK,TINT['anthro
     open=_t(TINT['open'][1],NIGHT,NIGHT,HOODIE,HOODIE,SLATE,OAK),other=_t(TINT['other'][1],WALNUT,WALNUT,TINT['other'][1],BARK,STONE,BRASS),
     meeting=_t(STONE,TINT['other'][1],SLATE,VELLUM,VELLUM,SLATE,VELLUM,g=SLATE),**{'break':_t(VELLUM,STONE,STONE,PAPER,PINE,PAPER,PINE)})
 def strip(g,p):
-    """The foot of a tower floor: a skirting board and planks."""
-    w=g.w; g.rect(0,45,w,1,INK); g.rect(0,46,w,2,BARK); g.rect(0,48,w,1,INK); g.rect(0,49,w,2,OAK); g.rect(0,51,w,1,INK); [g.rect(x,49,1,2,BARK) for x in(23,71)]; return 7
+    """The foot of a tower floor: planks, right under the scene, so that its furniture stands on them like everything else."""
+    w=g.w; g.rect(0,48,w,1,INK); g.rect(0,49,w,2,OAK); g.rect(0,51,w,1,INK); [g.rect(x,49,1,2,BARK) for x in(23,71)]; return 4
 def archive():
     """The basement: the archive, boxed papers on iron racks over flagstones."""
     g=Img(48,FLOOR,WALNUT); h=FLOOR

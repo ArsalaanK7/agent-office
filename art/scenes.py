@@ -72,9 +72,11 @@ def filing(s):
 def kitchen(s):
     [s.hl(y,s.l) for y in range(20,34,5)]; [s.rect(x,20,1,14,s.l) for x in range(0,W,8)]
     s.hl(16,s.m,2); s.hl(18,s.d)
-    for i,x in enumerate(range(4,44,9)): s.rect(x,11 if i%2 else 9,6,5 if i%2 else 7,(s.e,s.m,s.f)[i%3]); i%2 or s.rect(x+1,8,4,1,s.k); i%2 and s.rect(x+6,12,1,2,s.m)
-    s.box(50,2,24,13,s.m,s.k); [s.rect(53,5+i*3,n,1,s.m) for i,n in enumerate((8,10,6))]; s.rect(66,6,5,4,s.f); s.rect(71,7,1,2,s.f)
-    for x in(84,): s.rect(x,0,1,5,s.k); [s.rect(x-1-i,5+i,3+2*i,1,s.f) for i in range(5)]; s.rect(x-1,10,3,1,s.m)
+    for i,x in enumerate(range(4,26,9)): s.rect(x,11 if i%2 else 9,6,5 if i%2 else 7,(s.e,s.m,s.f)[i%3]); i%2 or s.rect(x+1,8,4,1,s.k); i%2 and s.rect(x+6,12,1,2,s.m)
+    s.disc(36,8,6,s.k); s.disc(36,8,5,s.m); s.rect(36,4,1,5,s.k); s.rect(36,8,4,1,s.k) # clock
+    s.box(46,2,20,13,s.m,s.k); [s.rect(49,5+i*3,n,1,s.m) for i,n in enumerate((6,7,5))]; s.rect(58,6,5,4,s.f); s.rect(63,7,1,2,s.f)
+    s.box(69,2,15,13,s.k,s.m); s.rect(71,4,11,9,s.f); s.disc(78,7,1,s.m); s.rect(71,10,11,3,s.e); s.rect(73,9,4,1,s.e) # a painting
+    for x in(90,): s.rect(x,0,1,5,s.k); [s.rect(x-1-i,5+i,3+2*i,1,s.f) for i in range(5)]; s.rect(x-1,10,3,1,s.m)
     s.hl(34,s.d,2)
 def whiteboard(s):
     s.rect(5,4,58,25,s.k); s.rect(6,5,56,23,s.m); s.rect(6,29,56,1,s.l)
@@ -142,7 +144,7 @@ def bunks(s):
     [s.rect(44,y,6,1,s.m) for y in range(5,s.G,5)]
 def galley(s):
     panels(s)
-    for x in(2,18,34): s.box(x,2,15,12,s.d,s.l); s.rect(x+5,11,5,1,s.m)
+    s.box(2,2,15,12,s.d,s.l); s.rect(7,11,5,1,s.m); s.disc(41,7,6,s.k); s.disc(41,7,5,s.m); s.disc(41,7,4,s.k); s.rect(41,4,1,4,s.f); s.rect(41,7,3,1,s.f) # a cupboard, a clock
     photo(s,18,2,'earth',15,12)
     s.hl(28,s.m); s.hl(29,s.d)
     s.box(52,8,22,15,s.d,s.m,1); s.rect(54,10,13,10,s.k); s.rect(69,10,3,2,s.f); s.rect(69,14,3,1,s.d); s.rect(69,17,3,1,s.d); s.rect(57,16,7,2,s.l) # oven
@@ -212,7 +214,8 @@ def snack(s):
     for x in range(0,W,12): s.rect(x,0,6,5,s.e); s.rect(x+6,0,6,5,s.m); s.rect(x+1,5,4,1,s.e); s.rect(x+7,5,4,1,s.m)
     s.box(4,10,22,s.G-14,s.m,s.k); s.rect(4,10,22,4,s.f); [s.disc(x,y,2,s.m) for x,y in((9,27),(13,25),(17,27),(21,26),(11,29),(19,29))]; s.rect(12,17,6,3,s.l) # popcorn
     s.box(33,10,30,16,s.f,s.k,1); s.rect(37,17,16,4,s.e); s.rect(36,16,18,2,s.m); s.rect(36,20,18,2,s.m); s.seg(55,14,59,14,s.m); s.rect(56,17,4,1,s.m); s.rect(56,20,3,1,s.m) # hot dog sign
-    for x,c in((70,s.e),(82,s.f)): [s.rect(x+j//5,15+j,9-2*(j//5),1,c) for j in range(13)]; s.rect(x-1,14,11,1,s.m); s.rect(x+5,8,1,6,s.m); s.rect(x+2,19,5,3,s.m)
+    for x,c in((70,s.e),): [s.rect(x+j//5,15+j,9-2*(j//5),1,c) for j in range(13)]; s.rect(x-1,14,11,1,s.m); s.rect(x+5,8,1,6,s.m); s.rect(x+2,19,5,3,s.m)
+    s.arc(88,16,6,s.f); s.arc(88,16,5,s.f); s.rect(88,12,1,5,s.m); s.rect(88,16,3,1,s.m) # a neon clock
     s.hl(29,s.m); s.hl(30,s.d)
 def vip(s):
     for y in range(s.G):
@@ -273,11 +276,21 @@ def parlour(s):
     s.rect(20,21,10,5,s.e); s.rect(22,20,6,1,s.e); s.px(25,19,s.k); s.rect(30,22,2,1,s.e); s.rect(32,21,1,1,s.e); s.rect(18,22,1,3,s.e); s.rect(19,22,1,1,s.e)
     s.rect(71,0,1,7,s.k); s.dome(62,7,20,8,s.f); [s.rect(x,15,1,1,s.k) for x in range(63,82,3)]
     s.rect(58,28,26,2,s.m); s.rect(70,30,2,s.G-30,s.m); s.rect(61,24,5,4,s.e); s.rect(75,24,5,4,s.e); s.rect(66,25,1,2,s.e); s.rect(80,25,1,2,s.e)
+    s.box(85,7,13,16,s.k,s.m); s.rect(87,9,9,12,s.e); s.seg(91,11,91,19,s.k); [s.seg(91,y+2,91+q,y,s.k) for y in(11,14) for q in(-3,3)] # a pressed fern
+    s.rect(48,6,9,s.G-6,s.k); s.rect(49,7,7,s.G-8,s.m); s.rect(47,5,11,1,s.k); s.disc(52,11,2,s.e); s.px(52,11,s.k); s.px(52,10,s.k); s.rect(50,16,5,14,s.k); s.rect(52,17,1,9,s.e); s.disc(52,27,1,s.e) # a grandfather clock
 def roundtable(s):
     for x in(2,50): s.rect(x,2,8,s.G-2,s.l); s.rect(x-2,0,12,3,s.m); s.rect(x-2,s.G-4,12,4,s.m); s.rect(x+2,4,1,s.G-9,s.d); s.rect(x+5,4,1,s.G-9,s.d)
     s.rect(18,4,24,1,s.k); [s.rect(19,5+j,22 if j<14 else 22-2*(j-13),1,s.e) if j<14 else s.rect(19+j-13,5+j,22-2*(j-13),1,s.e) for j in range(23)]; s.spr(26,9,["x.x.x.x","xxxxxxx",".xxxxx.",".xxxxx."],{'x':s.f})
     s.disc(76,13,9,s.k); s.disc(76,13,8,s.g); s.rect(75,5,2,17,s.m); s.rect(68,12,17,2,s.m)
-    s.rect(16,33,30,2,s.k); s.rect(64,33,26,2,s.k)
+def hang(d,floor,tones):
+    """For a theme whose walls are a plain pattern: its picture and its clock on every floor of the tower, as faint drawings.
+    tones(room): what their dark, middle and light parts become."""
+    for room in ROOMS:
+        wall=d['level.'+room]; g=Img(W,floor); assert W%wall.w==0,f'{room} would not join'; g.tile(wall,0,0,W,floor)
+        for k,x in(('art',14),('clock',64)):
+            for y,row in enumerate(d[k].b):
+                for i,c in enumerate(row): c[3] and g.px(x+i,y,tones(room)[sum(c[:3])//256])
+        d['level.'+room]=g
 SCENES=dict(original=[records,billiards,classroom,nightloft,garage,filing,kitchen,whiteboard],space=[hangar,hydro,observatory,airlock,cargo,bunks,galley,bridge],
     neon=[jukebox,laser,aquarium,drive,diy,prizes,snack,vip],library=[bakery,lamps,stained,clocktower,press,cards,parlour,roundtable])
 def ramp(wall,dark,accent,second,k=.42):

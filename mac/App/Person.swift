@@ -53,7 +53,7 @@ import SwiftUI
 
     // What the letters of a layer are painted with: o outline, k eye, s skin, a the colour of the part, b the lines in it, d the second colour.
     // `gear` and `boots` are what a theme adds, in its own colours.
-    private static func colours(_ t: Art.Style, _ d: Developer, _ layer: String) -> [Character: RGB] {
+    private static func colours(_ t: Art.Style, _ d: Developer, _ layer: String, _ theme: String) -> [Character: RGB] {
         if layer == "gear" || layer == "boots" { return Dictionary(uniqueKeysWithValues: (t.gear ?? [:]).map { (Character($0.key), rgb($0.value)) }).merging(["o": rgb(t.ink)]) { $1 } }
         let ink = rgb(t.ink), ground = t.ground.map(rgb), hairy = ["hairBack", "hair", "beard"].contains(layer) // a theme with a ground draws lines
         func tone(_ c: RGB) -> RGB {
@@ -75,7 +75,8 @@ import SwiftUI
             return with(["a": gap(c, skin) >= 60 ? c : eye])
         case "stand", "figure": // the duck and the robot, in colours of their own
             guard let own = art?.figures[d.who] else { return m }
-            let main = role(rgb(own[0])), second = tone(rgb(own[1]))
+            let start = d.who == "robot" ? Theme.load(theme)?.file.css["--accent"].map(rgb) : nil // the robot's details have the colour of the Start agent button, unless that is the colour of its lines
+            let main = ground == nil ? role(rgb(own[0])) : ["a": rgb(own[0]), "b": ink], second = start == ink ? tone(rgb(own[1])) : start ?? tone(rgb(own[1]))
             return with(main).merging(["k": ground ?? ink, "d": second == main["a"] ? main["b"]! : second]) { $1 }
         case "top", "bottom":
             func apart(_ c: [Character: RGB], _ other: RGB?) -> [Character: RGB] { t.palette != nil && c["a"] == other ? role(c["b"]!) : c } // few colours: two of the user's may come out as one
@@ -99,7 +100,7 @@ import SwiftUI
         let w = s.size[0], h = s.size[1]
         var pixels = [UInt8](repeating: 0, count: w * h * 4)
         for (layer, part, down) in layers(art, s, d, theme, shift) {
-            let colours = colours(t, d, layer)
+            let colours = colours(t, d, layer, theme)
             for (y, row) in part.enumerated() where y + down < h {
                 for (x, ch) in row.enumerated() {
                     guard ch != ".", let c = colours[ch] else { continue }
@@ -115,7 +116,7 @@ import SwiftUI
     // Line Art: the parts are drawings with letters in place of colours.
     private static func trace(_ art: Art, _ t: Art.Style, _ s: Art.Drawings, _ d: Developer, _ theme: String, _ shift: Int, _ scale: CGFloat) -> CGImage? {
         let w = s.size[0], h = s.size[1], body = layers(art, s, d, theme, shift).map { layer, part, down in
-            "<g transform=\"translate(.5 \(Double(down) + 0.5))\">\(colours(t, d, layer).reduce(part[0]) { $0.replacingOccurrences(of: "{\($1.key)}", with: hex($1.value)) })</g>"
+            "<g transform=\"translate(.5 \(Double(down) + 0.5))\">\(colours(t, d, layer, theme).reduce(part[0]) { $0.replacingOccurrences(of: "{\($1.key)}", with: hex($1.value)) })</g>"
         }.joined()
         let svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"\(w)\" height=\"\(h)\" viewBox=\"0 0 \(w) \(h)\" fill=\"none\" stroke=\"\(t.ink)\" stroke-width=\"1.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\">\(body)</svg>"
         return NSImage(data: Data(svg.utf8)).flatMap { Theme.trace($0, CGRect(x: 0, y: 0, width: w, height: h), scale) }

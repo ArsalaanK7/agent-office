@@ -5,6 +5,7 @@ import random
 from original import on_wall
 from sky import *
 from extras import SMALL, BREAK, brewer, earth, extras
+from scenes import hang
 INK,W,PAPER,SAND='#2c3148','#ffffff','#fff6dc','#f4dfae'; WOOD,LIGHT,DEEP='#e0a060','#f6cc8c','#b06a3c'; RED,YEL,GRN,LEAF,BLU,PINK='#e0503c','#fcd048','#48b068','#8cd880','#6cb0ec','#f49cb8'
 WALL=36; FLOOR=40
 FAMILY={'anthropic':('#e04a34',['#f59a4a','#fbbf7c','#c9713a','#f2c04e']),'openai':('#ffffff',['#4cc498','#8be0b8','#2f9a86','#5cc4c8']),'google':('#dcf2ff',['#4a8ce8','#86baf4','#3468c0','#58c0e0']),
@@ -117,7 +118,7 @@ def props():
     g=d['game']=Img(26,26); g.box(1,17,24,9,INK,WOOD); g.box(3,1,20,14,INK,'#d4d8e4'); g.box(5,3,13,10,INK,'#4470b0'); g.rect(7,10,9,1,LEAF); g.rect(9,8,3,2,RED); g.rect(13,5,2,1,W); g.px(20,5,RED); g.px(20,8,INK); g.rect(8,15,2,2,INK); g.rect(16,15,2,2,INK); g.box(4,19,9,4,INK,W); g.rect(15,20,7,3,INK); g.px(17,21,RED); g.px(20,21,W)
     g=d['table']=Img(68,12); g.box(2,6,64,6,INK,WOOD); g.box(0,4,68,4,INK,LIGHT); [g.rect(x,4,5,1,W) for x in(10,23,40,53)]; g.box(32,0,5,5,INK,W); g.px(37,2,INK)
     g=d['front']=Img(40,14); g.box(0,2,40,4,INK,W); g.box(1,5,38,9,INK,WOOD); g.box(14,7,12,5,INK,'#38b4c4'); g.rect(17,9,6,1,W); g.rect(4,8,7,3,DEEP); g.rect(29,8,7,3,DEEP); g.box(31,0,6,3,INK,SAND)
-    d.update(extras(SMALL,o=INK,wood=WOOD,top=W,dark=DEEP,case='#d4d8e4',shade='#a8b0c8',glass='#34507c',water='#8cc8f4',paper=W,bean=PINK,beanLight='#fcc8dc',beanDark='#d86c94',glow=LEAF,goods=[RED,SAND,BLU,W])); return d
+    d.update(extras(SMALL,o=INK,wood=WOOD,top=W,dark=DEEP,case='#d4d8e4',shade='#a8b0c8',glass='#34507c',water='#8cc8f4',paper=W,bean=PINK,beanLight='#fcc8dc',beanDark='#d86c94',glow=LEAF,goods=[RED,SAND,BLU,W])); hang(d,FLOOR,lambda p: (mix(FLOORS[p][1],INK,.22),FLOORS[p][1],FLOORS[p][0])); return d
 THEME=dict(id='retro',name='8-Bit',scale=6,tileColours=4,
     css={'--bg':'#cdeafa','--panel':'#fffdf4','--panel2':'#f1efe0','--ink':INK,'--muted':'#565e78','--line':INK,'--accent':'#3f30d6','--accentInk':W,'--alert':YEL,'--alertInk':INK,'--good':'#1a7442','--bad':'#b82c2c','--awake':'#d0342c'},
     fonts=dict(head="'Press Start 2P', monospace",body="VT323, monospace",bodySize=22),provider={p:dict(main=MAIN[p],dark=STRIP[p]) for p in MAIN},fps=3,
