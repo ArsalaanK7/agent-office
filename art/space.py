@@ -147,11 +147,14 @@ def shelf(g):
 def counter(g,x,y,w,h,c):
     g.box(x+1,y+3,w-2,h-3,O,SHADE); g.box(x,y,w,6,O,HULL,1); g.rect(x+1,y+4,w-2,1,DEEP); g.rect(x+3,y+h-3,w-6,1,c)
 def level(tint,trim):
-    g=Img(64,FLOOR,tint); hi,lo=mix(tint,'#ffffff',.09),mix(tint,O,.35)
-    for x in(0,32): g.rect(x,0,1,FLOOR-3,lo); g.rect(x+1,0,1,FLOOR-3,hi)
-    g.rect(0,27,64,1,lo); g.rect(0,28,64,1,trim); g.rect(0,29,64,FLOOR-32,lo)
-    g.disc(48,12,7,lo); g.disc(48,12,6,hi); g.disc(48,12,4,'#0d1533'); g.px(46,11,'#ffffff'); g.px(50,14,SHADE)
-    g.rect(0,FLOOR-3,64,1,SHADE); g.rect(0,FLOOR-2,64,1,DEEP); g.rect(0,FLOOR-1,64,1,O); return g
+    g=Img(128,FLOOR,tint); hi,lo=mix(tint,'#ffffff',.09),mix(tint,O,.35)
+    for x in(0,32,64,96): g.rect(x,0,1,FLOOR-3,lo); g.rect(x+1,0,1,FLOOR-3,hi)
+    g.rect(0,27,128,1,lo); g.rect(0,28,128,1,trim); g.rect(0,29,128,FLOOR-32,lo)
+    for x in(48,112): g.disc(x,12,7,lo); g.disc(x,12,6,hi); g.disc(x,12,4,'#0d1533'); g.px(x-2,11,'#ffffff'); g.px(x+2,14,SHADE)
+    for x in(8,72): g.box(x,5,18,15,O,HULL); g.rect(x+2,7,14,11,'#0b0f22'); g.px(x+3,8,'#ffffff'); g.px(x+13,15,'#ffffff') # two photos
+    g.disc(17,12,3,'#e8c49a'); g.rect(11,13,13,1,HULL); g.rect(15,11,5,1,'#d8a478') # a ringed planet
+    g.disc(82,11,3,'#5a8cf0'); g.rect(80,10,2,2,'#46c49a'); g.rect(74,15,14,3,DIM) # the Earth over the moon
+    g.rect(0,FLOOR-3,128,1,SHADE); g.rect(0,FLOOR-2,128,1,DEEP); g.rect(0,FLOOR-1,128,1,O); return g
 def props():
     d=badges('#e8f1ff'); P=Space.P
     g=d['wallTile']=Img(32,WALL,'#2a3557'); g.rect(0,0,32,3,'#1a2140'); g.rect(0,3,32,1,'#46568a'); g.rect(0,4,1,27,'#1f2847'); g.rect(1,4,1,27,'#34416a'); g.rect(0,31,32,7,'#1a2140'); g.rect(0,31,32,1,DIM); g.rect(0,37,32,1,O)

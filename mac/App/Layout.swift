@@ -575,7 +575,7 @@ enum Geometry {
         let pitch = tall + o.head + o.tag, under = o.all ? 0 : 1, low = under * (tallest(musts("dev", o)) + o.head), street = under > 0 ? 1 : o.size["ground"]!.h, dirt = under * DIRT, roof = EDGE + o.size["roof"]!.h // low: the least height of the basement; street: what shows below it
         func least(_ id: String) -> Int { sum(musts(id, o)) { $0.w + AIR } + AIR }
         func rests(_ floors: [[Cell]]) -> Int { floors.filter { $0[0].id == "break" }.count }
-        let breakNames = o.breakProps + ["window"] + ["saturn", "earthrise", "porthole", "rocket"].filter { o.size[$0] != nil }, upstairs = breakNames.filter { $0 != "snackbar" }, plant = musts("meeting", o)[0]
+        let breakNames = o.breakProps + ["window"], upstairs = breakNames.filter { $0 != "snackbar" }, plant = musts("meeting", o)[0]
 
         func teamPart(_ t: Team, _ inner: Int) -> Part { // one piece, so that a manager and its helpers are never on two floors
             let blocks = (t.boss ? seats([t.id], .boss, o.boss) : []) + seats(t.helpers, .helper, o.helper)
