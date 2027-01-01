@@ -13,11 +13,19 @@ const signedOut = (process.env.FAKE_SIGNED_OUT || '').split(',').includes(name);
 if (args[0] === '--version') console.log(`${name} 1.2.3`);
 else if (name === 'claude') {
   if (args[0] === 'auth') { console.log(JSON.stringify({ loggedIn: !signedOut })); process.exitCode = signedOut ? 1 : 0; }
-  else lines(m => {
+  else { let held = null; lines(m => {
     if (m.request?.subtype === 'set_permission_mode') note(`mode ${m.request.mode}`);
     if (m.request?.subtype === 'side_question') { note('model'); return out({ type: 'control_response', response: { subtype: 'success', request_id: m.request_id, response: { response: `Aside: ${m.request.question}` } } }); }
     if (m.type === 'control_request') return out({ type: 'control_response', response: { subtype: 'success', request_id: m.request_id, response: { models: [{ value: 'default', displayName: 'Default' }, { value: 'haiku', displayName: 'Haiku 5.5' }, { value: 'opus', displayName: 'Opus 5.6' }] } } });
-    if (m.type === 'user') { note('model'); out({ type: 'assistant', message: { model: 'claude-haiku', content: [{ type: 'text', text: 'Hello from claude' }] } }); out({ type: 'result', subtype: 'success', result: 'ok' }); } });
+    if (m.type !== 'user') return;
+    if (held) return held.push(m); // sent while it was busy: read, and said back, only when the step is over
+    const read = x => { note('model'); out({ ...x, isReplay: true }); out({ type: 'assistant', message: { model: 'claude-haiku', content: [{ type: 'text', text: 'Hello from claude' }] } }); };
+    const end = () => out({ type: 'result', subtype: 'success', result: 'ok' });
+    read(m);
+    if (!/SLOW STEP/.test(m.message.content)) return end();
+    held = [];
+    setTimeout(() => { held.forEach(read); held = null; end(); }, 1500);
+  }); }
 } else if (name === 'codex') {
   if (args[0] === 'login') process.exitCode = signedOut ? 1 : 0;
   else lines(m => {
@@ -41,7 +49,8 @@ function acp() {
   const waiting = new Map();
   let next = 100, sessions = 0, cancelled = null, model = models[0], reviews = 0;
   const ask = (method, params) => new Promise(ok => { waiting.set(next, ok); out({ jsonrpc: '2.0', id: next++, method, params }); });
-  const picker = () => ({ configOptions: [{ id: 'model', category: 'model', type: 'select', currentValue: model, options: models.map(m => ({ value: m, name: m })) }] });
+  const picker = () => ({ configOptions: [{ id: 'model', category: 'model', type: 'select', currentValue: model, options: models.map(m => ({ value: m, name: m })) },
+    ...({ agy: [{ id: 'mode', currentValue: 'default' }], copilot: [{ id: 'allow_all', currentValue: 'off' }] }[name] || [])] });
   lines(async m => {
     if (!m.method) return waiting.get(m.id)?.(m.result);
     const answer = result => out({ jsonrpc: '2.0', id: m.id, result }), sessionId = m.params?.sessionId;
@@ -52,6 +61,7 @@ function acp() {
     if (m.method === 'session/prompt' || m.method === '_session/steering') note('model');
     if (m.method === 'session/new') return signedOut ? out({ jsonrpc: '2.0', id: m.id, error: { code: -32000, message: 'Authentication required' } }) : answer({ sessionId: `${name}-${process.pid}-${++sessions}`, ...picker() });
     if (m.method === 'session/load') { say('an old message'); return answer(picker()); }
+    if (m.method === 'session/set_config_option' && m.params.configId !== 'model') { note(`${m.params.configId} ${m.params.value}`); return answer(picker()); }
     if (m.method === 'session/set_config_option') { model = m.params.value; return answer(picker()); }
     if (m.method === 'session/cancel') return cancelled?.();
     if (m.method !== 'session/prompt') return answer({});

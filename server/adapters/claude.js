@@ -121,7 +121,7 @@ export default ctx => {
     rec.error = '';
     const tools = ctx.tools(rec), mcp = tools?.mcp, servers = { ...tools?.more, ...(mcp && { office: { ...mcp, alwaysLoad: true } }) };
     rec.compactWindow ??= ctx.compactWindow();
-    const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose',
+    const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--replay-user-messages',
       '--permission-prompt-tool', 'stdio', '--permission-mode', mode(rec), ...(rec.model ? ['--model', rec.model] : []), ...(rec.effort ? ['--effort', rec.effort] : []),
       ...(rec.readOnly ? ['--disallowedTools=Edit,Write,NotebookEdit'] : []),
       ...(tools?.note ? [`--append-system-prompt=${tools.note}`] : []),
@@ -130,6 +130,7 @@ export default ctx => {
     // Claude gives up on a slow tool after a while; a helper may take long.
     const p = spawn(which('claude'), args, { cwd: rec.folder, env: childEnv({ AGENT_OFFICE_AGENT: '1', ...windowFor(rec.compactWindow), ...(mcp && { MCP_TOOL_TIMEOUT: String(35 * MINUTE) }) }), stdio: ['pipe', 'pipe', 'pipe'] });
     rec.waits = new Map();
+    rec.unread = [];
     rec.procAt = Date.now();
     let errors = '';
     rec.proc = p;
@@ -137,7 +138,7 @@ export default ctx => {
     p.stderr.on('data', d => { errors = (errors + d).slice(-1000); });
     const gone = () => {
       if (rec.proc !== p) return;
-      Object.assign(rec, { proc: null, pending: [] });
+      Object.assign(rec, { proc: null, pending: [], unread: [] });
       if (rec.busy) ctx.finish(rec, rec.stopping ? '' : clip(errors) || 'It stopped unexpectedly. Send a message to start it again.');
       rec.stopping = false;
       for (const done of rec.waits.values()) done({ subtype: 'error', error: 'Claude Code stopped.' });
@@ -151,8 +152,9 @@ export default ctx => {
   const write = (rec, m) => rec.proc.stdin.write(JSON.stringify(m) + '\n');
   function say(rec, text, priority) {
     if (!rec.proc) launch(rec, ['--resume', rec.id]);
-    if (!rec.busy) ctx.begin(rec);
-    write(rec, { type: 'user', message: { role: 'user', content: text }, parent_tool_use_id: null, ...(priority && { priority }) });
+    const uuid = randomUUID();
+    if (rec.busy) rec.unread.push({ uuid, text }); else ctx.begin(rec);
+    write(rec, { type: 'user', uuid, message: { role: 'user', content: text }, parent_tool_use_id: null, ...(priority && { priority }) });
   }
 
   function event(rec, m) {
@@ -179,6 +181,7 @@ export default ctx => {
         if (b.type === 'text' && b.text.trim()) { rec.line = plain(b.text); rec.answer = b.text; rec.answerAt = Date.now(); }
       }
     } else if (m.type === 'user' && !m.parent_tool_use_id) {
+      if (m.isReplay) rec.unread = rec.unread.filter(x => x.uuid !== m.uuid); // said back to us at the moment Claude reads it
       rec.phase = 'thinking';
     } else if (m.type === 'result') {
       const bad = m.is_error || m.subtype !== 'success';
@@ -271,7 +274,7 @@ export default ctx => {
     const name = (s.nameSource === 'user' && s.name) || t.title || (file && ctx.index.get(file, about)?.name) || given || 'New chat';
     return {
       id: `claude:${s.sessionId}`, harness: 'claude', name, folder: s.cwd, model: t.model || '',
-      status: waiting || x?.pending.length ? (ask ? statusOf(ask) : 'alert') : busy ? t.phase || 'working' : waking ? 'thinking' : ctx.rested(since), line: t.line || '', said: t.said || '', ask,
+      status: waiting || x?.pending.length ? (ask ? statusOf(ask) : 'alert') : busy ? t.phase || 'working' : waking ? 'thinking' : ctx.rested(since), line: t.line || '', said: t.said || '', ask, waiting: x ? [...x.now, ...x.later] : [],
       can: { steer: !!x && busy, queue: (!!x && busy) || waking || (connected && waiting), send: !!x?.wake && !busy && !waking, answer: !!x?.pending.length, stop: false, open: true, copy: !!file && !atWork && !waking },
       why: blocked || (!connected ? 'Connect Claude to send messages here.'
         : waiting && !x?.pending.length ? 'It asked before Agent Office was listening. Open the chat to answer.'

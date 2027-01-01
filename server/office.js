@@ -44,7 +44,9 @@ const CLI = { claude: { bin: 'claude', label: 'Claude Code CLI' }, codex: { bin:
 const AUTO = {
   claude: { available: true, note: 'Claude checks risky actions itself. Those checks use a little of your plan. It needs a recent model.' },
   codex: { available: true, note: 'Codex has its own reviewer check each step that leaves the folder. It uses a little of your plan.' },
-  antigravity: { available: true, note: RULES }, grok: { available: true, note: RULES }, opencode: { available: true, note: RULES }, copilot: { available: true, note: RULES },
+  antigravity: { available: true, note: 'Antigravity lets edits in the folder and safe commands through itself, and asks before what cannot be undone. Its checks may use a little of your plan.' },
+  copilot: { available: true, note: 'Copilot has a model check each step and asks when it is not sure. It may use a little of your plan.' },
+  grok: { available: true, note: RULES }, opencode: { available: true, note: RULES },
 };
 
 export function createOffice({ dir = officeDir(), makers = [claude, codex, antigravity, grok, opencode, copilot, other], onChange = () => {}, mac = realMac } = {}) {
@@ -116,7 +118,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
       id: `${rec.harness}:${rec.id}`, harness: rec.harness, account: rec.account, model: rec.model, name: rec.name, folder: rec.folder, owned: true,
       status: rec.pending.length ? statusOf(rec.pending[0].ask) : rec.error ? 'error' : rec.busy ? rec.phase : ctx.rested(rec.finishedAt),
       permission: rec.permission || 'ask', effort: rec.effort || '', ...(rec.parent && { parentId: rec.parent }), ...(rec.role && { role: rec.role }), ...((rec.mcp || rec.parent) && { mcp: rec.mcp || 'Agent Office' }),
-      line: rec.line, said: lastWords(rec.answer), ask: rec.pending[0]?.ask || null, startedAt: rec.startedAt, updatedAt: rec.updatedAt,
+      line: rec.line, said: lastWords(rec.answer), ask: rec.pending[0]?.ask || null, waiting: [...(rec.unread || []).map(m => m.text), ...rec.queue], startedAt: rec.startedAt, updatedAt: rec.updatedAt,
       can: { steer: rec.busy && steer, queue: rec.busy, send: !rec.busy, answer: rec.pending.length > 0, stop: rec.busy || close, open: !rec.busy, permission: !rec.readOnly && !rec.locked },
     }),
   };
@@ -135,7 +137,7 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
   function dress(a) {
     const provider = providerOf(a.model, a.harness, infos[a.harness]?.models?.find(m => m.id === a.model)?.label);
     return {
-      account: '', parentId: null, model: '', line: '', mcp: '', ask: null, why: '', owned: false, permission: null, ...a, steps: a.steps || [], plan: a.plan || [],
+      account: '', parentId: null, model: '', line: '', mcp: '', ask: null, why: '', owned: false, permission: null, ...a, steps: a.steps || [], plan: a.plan || [], waiting: (a.waiting || []).map(t => clip(t, 300)),
       said: a.items ? a.said : replyOf(a), ...(a.status === 'error' && { said: a.line, limit: limitOf(a.line) }), // what stopped it is the last word
       role: a.role || 'Manager', name: a.name || 'New chat', where: a.folder || '',
       can: { steer: false, queue: false, send: false, answer: false, stop: false, open: false, permission: false, copy: false, rename: true, ...a.can, readOnly: LOCKS.includes(a.harness) && !!(a.owned || a.closed) },

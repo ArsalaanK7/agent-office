@@ -41,6 +41,7 @@ struct Agent: Decodable, Equatable, Identifiable {
     @L var status: String; @L var place: String; var table: String?
     @L var line: String; @L var said: String; @L var mcp: String; var limit: String?
     @L var step: String; @L var steps: [String]; @L var plan: [PlanItem] // what it is at right now, its latest steps, its own plan
+    @L var waiting: [String] // sent to it, not read yet
     var ask: Ask?; var can: Can?; @L var why: String; var permission: String?; var effort: String?; @L var owned: Bool
     @L var model: String; @L var modelLabel: String; @L var level: String; @L var startedAt: Double; @L var updatedAt: Double
     var git: GitInfo?; @L var merged: Double; @L var pr: String; var review: String?; var used: Used?; var images: Images?

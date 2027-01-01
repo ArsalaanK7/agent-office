@@ -46,6 +46,7 @@ Agent {
   status        working | thinking | question | input | alert | done | idle | error      CHANGED: "needs" is split. question = it asked something with choices; input = it waits for the user to type something; alert = it wants permission
   place, table  section 4
   line          the last thing it said, plain text, up to 1200 characters
+  waiting       messages sent to it that it has not read yet, up to 300 characters each
   ask           null | { id, kind: question|permission|input, text, detail, options:[{id,label,description}], allowText }
   can           { steer, queue, send, answer, stop, open, rename, permission } ; why = one plain sentence when limited
   permission    "ask" | "auto" | null (unknown, started elsewhere)            NEW
@@ -88,7 +89,7 @@ Form, in this order: a large task box (6 lines or more, grows, focused), model p
 
 **Local models. NEW.** They come from opencode, which finds a running Ollama by itself, and from LM Studio the same way if opencode lists it. When nothing is found, Settings says in one line how to get it (install Ollama, download a model). `local: true` on a model means it runs on this Mac and costs nothing.
 
-**Auto permissions. NEW.** `auto` uses the tool's own reviewed mode where it has one: Claude `--permission-mode auto`, Codex automatic review with the workspace sandbox. For harnesses without one, the app answers by fixed rules: reading, editing inside the agent's own folder and a short list of harmless commands go through, everything else still asks. Never a mode that skips every check. `auto.note` says in one line how it works for that tool, including when the tool's own reviewer uses some of the plan. New agents start in `auto`; the default per tool can be changed in Settings, and is chosen per agent in the form, switched on a running agent in its pop-up and chat.
+**Auto permissions. NEW.** `auto` uses the tool's own reviewed mode where it has one: Claude `--permission-mode auto`, Codex automatic review with the workspace sandbox, Antigravity its `auto` mode, Copilot its assisted approvals (`allow_all` set to `auto`). For harnesses without one, the app answers by fixed rules: reading, editing inside the agent's own folder and a short list of harmless commands go through, everything else still asks. Never a mode that skips every check. `auto.note` says in one line how it works for that tool, including when the tool's own reviewer uses some of the plan. New agents start in `auto`; the default per tool can be changed in Settings, and is chosen per agent in the form, switched on a running agent in its pop-up and chat.
 
 **Delegation. NEW.** Only for agents started here, and only by adding text and one tool when they start; no extra model calls by the app.
 - Three switches in Settings: "Use cheaper helpers" (`cheaper`, on), "Use models on this Mac" (`local`, off until a local model exists; explain what is missing) and "Use my other providers too" (`elsewhere`, off).
