@@ -91,17 +91,6 @@ let SHARED = ["desk": "Front desk", "break": "Break room", "meeting": "Meeting r
                 fill(colour(r).dark, box(r.x, r.floor - tag, r.w, r.y + r.h - r.floor + tag))
                 tile("level." + tileOf(r), r.x, r.y + r.h - m.o.floor, r.w, m.o.floor)
             }
-            // The theme's wall decor, each next to a different one, only where nothing stands or sits: nothing ever covers a porthole or a picture.
-            var decos: [String] = []
-            while t.propSize("deco.\(decos.count)") != nil { decos.append("deco.\(decos.count)") }
-            let taken = m.props.map { box($0.x, $0.y, $0.w, $0.h) } + m.tables.map { box($0.x, $0.y, $0.w, $0.h) } + m.workers.map { box($0.x, $0.y, $0.w, $0.h) }
-            var hung = 0
-            if !decos.isEmpty { for r in m.boxes where r.id != "dev" {
-                for x in stride(from: r.x + 5, to: r.x + r.w - 22, by: 30) {
-                    let name = decos[hung % decos.count], s = size(name), y = r.y + r.h - m.o.floor + 5
-                    if !taken.contains(where: { $0.intersects(box(x - 2, y - 2, s.w + 4, s.h + 4)) }) { put(name, x, y); hung += 1 }
-                }
-            } }
             things()
             light(box(b.x, b.y, b.w, b.h))
             for r in m.boxes {

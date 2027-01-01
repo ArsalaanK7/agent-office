@@ -3,6 +3,7 @@ The people are vector drawings, one small file per person, because sheets this f
 from px import *
 from crew import FIRST, PHASES, PEOPLE, badges, kin
 from extras import BREAK
+from scenes import ROOMS
 from sky import BODY
 import math, random
 from types import SimpleNamespace
@@ -192,7 +193,6 @@ class LineArt:
         return g
     def sleeve(s,g,L,x,y,tap): g.path([(x-6,y+34),(x+2,y+31),(x+9,y+44),(x+24,y+47-tap),(x+24,y+54-tap),(x+4,y+53)],L.shirt if L.top!='mcp' else BG); g.disc(x+27,y+50-tap,4.5)
 # ---- rooms
-ROOM=dict(anthropic="...#....",openai=".#...#..",google="..#..#..",xai="#.......",open=".##.....",other="#...#...",meeting="..##....",dev=".#.#....",**{'break':"......#."})
 SKY=dict(dawn='#2b2433',morning='#1d3139',afternoon='#1b2c42',dusk='#38221f',evening='#241d3a',night='#131832',latenight='#0a0c16')
 def dots(g,row,y): [Img.rect(g,i*F,(y+dy)*F,2,2,DIM) for dy in(0,4) for i,ch in enumerate(row if not dy else row[4:]+row[:4]) if ch=='#']
 def orb(g,p,x,y,r):
@@ -222,17 +222,74 @@ def shelf(g):
         while x<80:
             n=r.choice((7,8,10)); t=r.choice((17,20,23)); r.random()<.85 and g.box(x,y-t,n,t+1,INK,INK if r.random()<.2 else BG); x+=n+(8 if r.random()<.25 else 0)
         g.go(0,y,95,y)
+class Sheet(Pen):
+    """A wide sheet for a room's scene, which wraps from left to right so that its tile joins. d l m: faint to clear, all darker than any line in front."""
+    def __init__(s,h,G,t): super().__init__(288,h,t['a']); s.G=G; s.__dict__.update(t); s.bg=t['a']
+    def px(s,x,y,c): super().px(x%s.w,y,c)
+    def bx(s,x,y,w,h,c=None,cut=0): s.box(x,y,w,h,c or s.l,s.bg,cut)
+    def g_(s,*q,c=None): s.go(*q,c=c or s.l)
+    def circ(s,x,y,r,c=None,f=None):
+        n=max(12,int(r)); s.path([(x+r*math.cos(i*2*math.pi/n),y+r*math.sin(i*2*math.pi/n)) for i in range(n)],f,c or s.l)
+def drafts(s):
+    s.path([(24,54),(70,20),(116,54)],s.bg,s.m); s.bx(32,54,76,54,s.m); s.bx(60,76,20,32); s.bx(40,64,14,14); s.bx(88,64,14,14); s.g_(47,64,47,78); s.g_(95,64,95,78)
+    s.g_(32,118,108,118); s.g_(32,114,32,122); s.g_(108,114,108,122); s.g_(124,20,124,108); s.g_(120,20,128,20); s.g_(120,108,128,108)
+    s.bx(152,24,108,78,s.m); s.g_(200,24,200,66,152,66); s.g_(200,80,200,102); s.g_(260,66,226,66); s.go(226,66,226,80,c=s.l); s.path([(200,80),(210,76),(214,66)],None,s.l,False,True); s.bx(162,34,26,14); s.bx(216,34,30,18); s.circ(234,86,8)
+    s.g_(152,112,260,112); s.g_(152,108,152,116); s.g_(260,108,260,116)
+def glass(s):
+    for x in(0,144):
+        s.path([(x+8,48),(x+72,10),(x+136,48)],None,s.m,False); s.g_(x+8,48,x+8,s.G,c=s.m); s.g_(x+136,48,x+136,s.G,c=s.m); s.g_(x+8,48,x+136,48); [s.g_(x+q,round(48-38*(1-abs(q-72)/64)),x+q,s.G) for q in(40,72,104)]; s.g_(x+8,92,x+136,92)
+    for x,b,n in((56,132,62),(198,132,54),(122,132,38),(250,132,44)):
+        y=b-n; s.g_(x,b,x,y,c=s.m); [s.path([(x,y+q),(x+d*12,y+q-14),(x+d*26,y+q-8),(x+d*13,y+q-2)],s.bg,s.m,soft=True) for q in(4,20) for d in(-1,1)]; s.bx(x-9,b-10,18,16,s.m)
+def starchart(s):
+    for r in(18,36,54): s.circ(76,66,r)
+    s.g_(14,66,138,66); s.g_(76,6,76,126); [s.circ(76+r*math.cos(a),66-r*math.sin(a),4,s.m,s.m if r==36 else s.bg) for r,a in((18,.7),(36,2.3),(54,5.6))]
+    def con(*p): s.g_(*[v for q in p for v in q]); [s.circ(x,y,3,s.m,s.m) for x,y in p]
+    con((160,34),(178,24),(196,36),(214,30),(226,52),(250,56),(252,36),(226,32)); con((164,100),(184,84),(204,96),(224,82),(246,98))
+    [(s.g_(x-3,y,x+3,y),s.g_(x,y-3,x,y+3)) for x,y in((150,62),(188,60),(270,22),(272,78),(146,14),(208,112))]
+def rocketplan(s):
+    [s.go(x,0,x,s.G,c=s.d) for x in range(0,288,24)]; [s.go(0,y,288,y,c=s.d) for y in range(14,s.G,24)]
+    s.path([(30,62),(50,40),(150,40),(190,62),(150,84),(50,84)],s.bg,s.m); s.g_(150,40,150,84); s.g_(86,40,86,84); s.circ(118,62,10,s.m,s.bg); s.path([(50,40),(28,20),(64,20),(84,40)],s.bg,s.m); s.path([(50,84),(28,104),(64,104),(84,84)],s.bg,s.m); s.path([(34,54),(16,50),(16,74),(34,70)],s.bg,s.m)
+    s.g_(30,114,190,114); s.g_(30,110,30,118); s.g_(190,110,190,118); s.circ(238,58,24,s.m,s.bg); s.circ(238,58,14); s.circ(238,58,4,s.m); s.g_(206,58,270,58); s.g_(238,26,238,90)
+def circuit(s):
+    for a in((0,22,40,22,52,34,110,34),(170,34,200,34,212,22,288,22),(0,62,70,62),(174,50,230,50,242,62,288,62),(0,104,36,104,54,86,100,86,110,76),(170,76,196,76,222,104,288,104),(138,0,138,26),(138,84,138,118,84,118)): s.g_(*a)
+    s.bx(110,26,60,58,s.m); [(s.bx(x,20,6,6),s.bx(x,84,6,6)) for x in(118,137,156)]; s.circ(122,38,3); s.g_(128,62,152,62); s.g_(128,70,146,70)
+    s.bx(22,54,30,16,s.m); [s.g_(x,54,x,70) for x in(30,37,44)]; s.g_(252,92,252,116,c=s.m); s.g_(258,92,258,116,c=s.m); s.path([(252,104),(258,104)],None,s.bg)
+    [s.circ(x,y,4,s.m,s.bg) for x,y in((84,118),(54,86),(230,50),(212,22),(52,34),(70,62))]
+def skyline(s):
+    for x,y,w,k in((0,70,34,0),(34,40,30,1),(64,84,28,0),(92,26,34,2),(126,62,30,0),(156,48,26,1),(182,78,36,0),(218,34,30,3),(248,58,40,0)):
+        s.bx(x,y,w+1,s.G-y+2,s.m); [s.bx(x+6+i*10,y+10+j*16,5,7) for i in range((w-6)//10) for j in range((s.G-y-20)//16) if (x+i*3+j*5)%4]
+        if k==1: s.path([(x,y),(x+w//2,y-18),(x+w,y)],s.bg,s.m)
+        if k==2: s.bx(x+8,y-8,18,9,s.m); s.g_(x+17,y-8,x+17,y-22)
+        if k==3: s.g_(x+15,y,x+15,y-16); s.g_(x+10,y-8,x+20,y-8)
+    s.circ(200,22,10)
+def awning(s):
+    s.g_(0,6,288,6,c=s.m); s.g_(0,30,288,30)
+    for x in range(0,288,24): s.g_(x,6,x,30); s.path([(x,30),(x+4,44),(x+20,44),(x+24,30)],None,s.m,False,True); x%48 or [s.g_(x+q,6,x+q,36) for q in(6,12,18)]
+    s.bx(24,58,92,50,s.m); s.g_(70,58,70,108); s.bx(40,88,16,12); s.path([(56,90),(62,90),(62,97),(56,97)],None,s.l); [s.path([(q,84),(q-3,79),(q+3,75),(q,70)],None,s.l,False,True) for q in(45,51)]; s.path([(80,100),(104,100),(99,88),(85,88)],None,s.l)
+    s.bx(144,56,40,s.G-56,s.m); s.bx(150,64,28,30); s.circ(177,106,2)
+    s.bx(208,60,56,40,s.m); [s.g_(216,y,216+n,y) for y,n in((70,24),(78,32),(86,18))]; s.circ(252,74,5); s.g_(222,60,236,48,250,60)
+def pinups(s):
+    s.bx(8,10,272,98,s.m,4)
+    def pin(x,y,w,h): s.bx(x,y,w,h,s.m); s.circ(x+w/2,y+4,2,s.m,s.m)
+    pin(22,20,54,40); s.g_(30,50,42,38,52,44,68,30); pin(90,26,36,48); [s.g_(96,y,96+n,y) for y,n in((38,22),(46,16),(54,24),(62,12))]
+    pin(146,18,56,44); [s.bx(154+i*12,54-n,8,n) for i,n in enumerate((10,18,14,26))]; pin(218,28,46,46); s.circ(241,54,14); s.g_(241,54,241,40); s.g_(241,54,253,61)
+    pin(30,70,40,28); s.g_(38,84,60,84); s.g_(38,90,54,90); pin(150,72,48,28); s.g_(158,90,170,80,180,88,190,78)
+SCENES=dict(zip(ROOMS,(drafts,glass,starchart,rocketplan,circuit,skyline,awning,pinups)))
 def props():
     d={}; P=lambda k,w,h,c=None: d.setdefault(k,Pen(w*F,h*F,c))
     for k,m in badges(INK).items():
         g=d[k]=Img(9*F,9*F); [g.rect(i*F,j*F,F,F,c) for j,r in enumerate(m.b) for i,c in enumerate(r) if c[3]]
-    for p,row in ROOM.items():
-        dots(P('room.'+p,8,8,BG),row,1); g=P('level.'+p,8,FLOOR//F,BG); [dots(g,row,y) for y in(5,13,21,29)]; g.rect(0,FLOOR-10,24,1,DIM); g.rect(0,FLOOR-1,24,1,INK)
+    for p,scene in SCENES.items():
+        a=ACCENT.get(p,'#9fb0a4'); t=dict(a=hx(BG),d=mix(BG,a,.12),l=mix(BG,a,.24),m=mix(BG,a,.38))
+        g=d['room.'+p]=Sheet(46*F,46*F-4,t); scene(g); g.rect(0,46*F-4,288,1,t['d'])
+        g=d['level.'+p]=Sheet(FLOOR,FLOOR-10,t); scene(g); Img.rect(g,0,FLOOR-10,288,10,BG); g.rect(0,FLOOR-10,288,1,DIM); g.rect(0,FLOOR-1,288,1,INK)
+    dots(P('room.dev',8,8,BG),'.#.#....',1)
     g=P('wallTile',8,WALL//F,BG); g.rect(0,WALL-8,24,1,DIM); g.rect(0,WALL-1,24,1,INK); dots(P('floorTile',8,8,BG),'.#......',1)
     for p in PHASES: d['skyTile.'+p]=sky(p); window(P('window.'+p,25,WALL//F),p)
-    g=d['level.dev']=Pen(24*F,FLOOR,BG) # the basement: bricks and a pipe
-    for j,y in enumerate(range(30,FLOOR-10,18)): g.rect(0,y,72,1,DIM); [g.rect(x,y,1,min(18,FLOOR-10-y),DIM) for x in range(18*(j%2),72,36)]
-    g.rect(0,6,72,1,INK); g.rect(0,15,72,1,INK); g.box(30,3,8,16); g.rect(0,FLOOR-10,72,1,INK); g.rect(0,FLOOR-1,72,1,INK)
+    g=d['level.dev']=Pen(24*F,FLOOR,BG) # the basement: a wiring drawing
+    for y,x in((18,18),(39,48),(60,30)): g.rect(0,y,x,1,DIM); g.rect(x,y,1,21,DIM); g.rect(x,y+21,72-x,1,DIM); g.disc(x,y,3,BG,DIM)
+    g.box(6,93,24,30,DIM); g.box(45,99,18,24,DIM); g.rect(30,108,15,1,DIM)
+    g.rect(0,6,72,1,INK); g.rect(0,FLOOR-10,72,1,INK); g.rect(0,FLOOR-1,72,1,INK)
     dots(P('earth',8,8,BG),'#...#...',3)
     g=P('ground',16,8,BG); g.rect(0,0,48,1,INK); g.go(6,10,22,10,c=DIM); g.go(30,16,40,16,c=DIM)
     g=P('lift',LIFT//F,FLOOR//F,BG); g.box(3,30,54,120); g.box(7,35,46,115); g.go(30,35,30,149); g.path([(22,20),(38,20),(30,10)],INK); g.go(24,88,24,98); g.go(36,88,36,98)
@@ -258,7 +315,7 @@ def props():
     g=P('front',50,14); g.box(4,14,142,28); g.box(0,7,150,8,INK,BG,1); g.box(55,21,40,12,INK,ACCENT['desk']); g.path([(118,7),(118,3),(132,3),(132,7)],BG); return d
 READ="ui-monospace, Menlo, monospace"
 THEME=dict(id='lineart',name='Line Art',scale=4,
-    css={'--bg':BG,'--panel':'#161c19','--panel2':'#232c27','--ink':INK,'--muted':'#bccaba','--line':'#56645a','--accent':'#9b7dff','--accentInk':BG,'--alert':'#ffd75e','--alertInk':BG,'--good':'#9cf0a6','--bad':'#ffa398'},
+    css={'--bg':BG,'--panel':'#161c19','--panel2':'#232c27','--ink':INK,'--muted':'#bccaba','--line':'#56645a','--accent':'#9b7dff','--accentInk':BG,'--alert':'#ffd75e','--alertInk':BG,'--good':'#9cf0a6','--bad':'#ffa398','--awake':'#ff6b5e'},
     fonts=dict(head=READ,body=READ,bodySize=15),provider={p:dict(main=a,dark='#161c19') for p,a in ACCENT.items()},fps=2,
     office=dict(wall=WALL,wallProps=['window','art','board','door','art','clock','shelf']),tower=dict(floor=FLOOR,lift=LIFT),breakProps=BREAK,
     crew=LineArt(),props=props,phases={p:dict(light=[0,0,0,0]) for p in PHASES})

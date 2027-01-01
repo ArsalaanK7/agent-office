@@ -64,7 +64,7 @@ struct Places: View {
 
 // ---- buttons
 struct Pixel: ButtonStyle {
-    enum Look { case plain, go, bad, quiet, bare, on, alert } // on: a switch that is on, or the page one is on. alert: something needs the user
+    enum Look { case plain, go, bad, quiet, bare, on, alert, awake } // on: a switch that is on, or the page one is on. alert: something needs the user. awake: this Mac is kept awake
     @Environment(Store.self) private var store
     @Environment(\.isEnabled) private var enabled
     var look = Look.plain, small = false, wide = false
@@ -74,8 +74,8 @@ struct Pixel: ButtonStyle {
         @ViewBuilder let label: Label
         @State private var over = false
         var body: some View {
-            let back: NSColor? = switch look { case .go: theme.accent; case .bad: theme.bad; case .alert: theme.alert; case .plain, .on: theme.key; default: nil }
-            let ink: NSColor = switch look { case .go: theme.accentInk; case .bad: theme.panel; case .alert: theme.alertInk; case .quiet: over ? theme.ink : theme.muted; default: theme.ink }
+            let back: NSColor? = switch look { case .go: theme.accent; case .bad: theme.bad; case .alert: theme.alert; case .awake: theme.awake; case .plain, .on: theme.key; default: nil }
+            let ink: NSColor = switch look { case .go: theme.accentInk; case .bad: theme.panel; case .alert: theme.alertInk; case .awake: theme.inkOn(theme.awake); case .quiet: over ? theme.ink : theme.muted; default: theme.ink }
             label.font(theme.body(small ? min(theme.rem, 21) : nil)).underline(look == .quiet, color: Color(ink)).multilineTextAlignment(.center).foregroundStyle(Color(ink))
                 .padding(.horizontal, look == .quiet ? 2 : look == .bare ? small ? 12 : 6 : small ? 12 : 18).padding(.vertical, 4)
                 .frame(maxWidth: wide ? .infinity : nil, minHeight: small ? 36 : 42)

@@ -2,7 +2,7 @@
 from pocket import *
 from crew import PHASES, badges
 from sky import *
-from extras import SMALL, BREAK, cellar, earth, extras
+from extras import SMALL, BREAK, earth, extras
 import random
 A,B,C,E='#08200f','#1f4f2a','#9cc653','#dcf0a4'; WALL=32; FLOOR=36
 THINGS=dict(vest=E,vestBand=A,tools=B,alert=A,alertInk=E,ink=A,white=E,case=C,glass=A,line=C,dim=B,yellow=E,alarm=E,lit=E,tick=A,cross=A,zed=A,smoke=A,smoke2=B,wood=B,woodLight=C,sofa=E,sofaBack=C)
@@ -86,13 +86,20 @@ def window(g,p):
     if p=='afternoon': g.box(4,12,8,4,A,E,1)
     for i,k in enumerate((3,6,4,7,3,5)): g.rect(3+i*4,25-k,min(4,22-i*4),k,wall); p in('dusk','evening','night') and k>3 and g.px(4+i*4,25-k+1+i%2,lit)
     g.rect(13,8,2,18,A); g.rect(0,28,28,3,A); g.rect(1,29,26,1,E)
+def pipes():
+    """The basement: a maze of pipes, as in the handheld's own games."""
+    g=Img(32,FLOOR,C); h=FLOOR
+    def run(x,y,w,t): g.rect(x,y,w,t,B)
+    run(0,5,32,3); run(6,5,3,19); run(6,21,17,3); run(20,12,3,12); run(20,12,12,3); run(0,12,3,3)
+    for x,y in((5,4),(19,11),(5,20),(19,20)): g.box(x,y,5,5,A,B); g.px(x+2,y+2,E)
+    g.rect(0,h-4,32,1,A); g.rect(0,h-3,32,2,B); g.rect(0,h-1,32,1,A); return g
 def props():
     d={**badges(A),**furniture(GC,A)}
     for p,rows in ROOM.items():
         d['room.'+p]=pattern([r.replace('.','o') for r in rows],{'#':E,'o':C})
         n=len(rows); g=d['level.'+p]=Img(n,FLOOR,C); g.tile(d['room.'+p],0,0,n,FLOOR-4); g.rect(0,FLOOR-4,n,1,A); g.rect(0,FLOOR-3,n,2,B); g.rect(0,FLOOR-1,n,1,A)
         for i in range(3,n,8): g.rect(i,FLOOR-3,1,2,A)
-    d['level.dev']=cellar(FLOOR,C,E,B,B,B,A); d['earth']=earth(A,B)
+    d['level.dev']=pipes(); d['earth']=earth(A,B)
     g=d['wallTile']=Img(8,WALL,C)
     for j in range(0,WALL-4,8): g.rect(0,j+7,8,1,B); g.rect(7 if j%16 else 3,j,1,7,B)
     g.rect(0,WALL-5,8,5,B); g.rect(0,WALL-5,8,1,A); g.rect(0,WALL-1,8,1,A)
@@ -104,7 +111,7 @@ def props():
     d.update(extras(SMALL,o=A,wood=B,top=E,dark=A,case=E,shade=C,glass=A,water=C,paper=E,bean=B,beanLight=C,beanDark=A,glow=E,goods=[C,E,C,E])); return d
 CREW=Pocket(A,[E,E,C,C,C,C],GREEN,THINGS,{'#b8602c':C,'#d9b25c':E,'#a3a2ad':C,'#7a4a2c':B,'#3a2a2a':B},True); CREW.turned=True
 THEME=dict(id='handheld',name='Handheld',scale=5,maxColours=4,
-    css={'--bg':C,'--panel':E,'--panel2':C,'--ink':A,'--muted':B,'--line':A,'--accent':A,'--accentInk':E,'--alert':A,'--alertInk':E,'--good':B,'--bad':A},
+    css={'--bg':C,'--panel':E,'--panel2':C,'--ink':A,'--muted':B,'--line':A,'--accent':A,'--accentInk':E,'--alert':A,'--alertInk':E,'--good':B,'--bad':A,'--awake':'#8a2b1c'},
     fonts=dict(head="'Press Start 2P', monospace",body="VT323, monospace",bodySize=22),provider={p:dict(main=A,dark=E) for p in GREEN},fps=3,
     office=dict(wall=WALL,wallProps=['window','art','board','door','art','clock','shelf']),tower=dict(floor=FLOOR,lift=18),breakProps=BREAK,
     # the hour shows in the patterns: a light on top would make a fifth green

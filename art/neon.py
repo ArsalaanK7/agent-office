@@ -2,7 +2,8 @@
 from crew import *
 from original import on_wall, tones
 from sky import *
-from extras import BIG, BREAK, brewer, cellar, earth, extras
+from extras import BIG, BREAK, brewer, earth, extras
+from scenes import ramp, rooms
 O='#07050e'; CASE,EDGE,LOW='#2a1f4a','#43326f','#1a1230'; PINK,CYAN,GOLD,LIME='#ff4fb0','#28f0e4','#ffd23f','#7dff8a'; NIGHT='#0c0818'; WALL=40; FLOOR=46
 class Neon(Crew):
     O=O; PANTS,BOOTS=['#3a2f66','#4a2f4e','#24446a','#4a4a66'],'#efe9ff'; SOFA=('#2a1f4a',PINK,'#140d26','#3a2a66'); SMOKE=('#8f86b5','#574c80'); Z=CYAN
@@ -128,12 +129,15 @@ def shelf(g):
     g.rect(0,39,44,1,O)
 def cabinet(c,w=22,h=38):
     g=Img(w,h); g.box(0,0,w,h,O,CASE,1); g.rect(2,2,w-4,5,c); g.rect(4,4,3,1,'#ffffff'); g.rect(9,4,w-13,1,'#ffffff'); g.box(2,9,w-4,13,O,O); g.box(1,24,w-2,4,O,EDGE); g.rect(4,25,2,1,'#f4e4c4'); g.rect(9,25,2,1,CYAN); g.rect(13,25,2,1,PINK); g.rect(1,29,1,h-31,c); g.rect(w-2,29,1,h-31,c); g.box(7,31,8,4,O,LOW); return g
-def level(tint,trim):
-    g=Img(64,FLOOR,tint); lo,glow=mix(tint,O,.35),mix(trim,tint,.72)
-    for x in range(0,64,16): g.rect(x,0,1,FLOOR-3,lo)
-    g.rect(0,5,64,1,glow); g.rect(0,6,64,1,trim); g.rect(0,7,64,1,glow); g.rect(0,31,64,10,lo)
-    for x in range(4,64,16): g.px(x,35,glow); g.px(x+8,38,glow)
-    g.rect(0,FLOOR-3,64,1,trim); g.rect(0,FLOOR-2,64,1,glow); g.rect(0,FLOOR-1,64,1,O); return g
+def back_room():
+    """The basement: the arcade's back room, loose cables over dead cabinets' circuit boards."""
+    g=Img(64,FLOOR,'#140f22'); h=FLOOR; cyan,pink=mix(CYAN,O,.5),mix(PINK,O,.5)
+    for x in range(0,64,8): g.rect(x,0,1,h-4,'#1f1836')
+    for y in range(7,h-4,8): g.rect(0,y,64,1,'#1f1836')
+    for x in range(64): y=3+abs(x%32-16)//4; g.px(x,7-y+3,pink); g.px(x,10-y+4,cyan)
+    for x,c in((5,cyan),(37,pink)):
+        g.box(x,17,22,17,c,'#0c0818'); g.rect(x+4,21,6,5,CASE); g.rect(x+13,28,5,3,CASE); g.rect(x+10,23,8,1,c); g.rect(x+17,23,1,5,c); g.rect(x+4,30,9,1,c); g.px(x+19,19,LIME)
+    g.rect(0,h-4,64,1,mix(LIME,O,.3)); g.rect(0,h-3,64,2,'#251a3c'); g.rect(0,h-1,64,1,O); return g
 def props():
     d=badges('#f4ecff'); P=Neon.P
     g=d['wallTile']=Img(32,WALL,'#1c1335')
@@ -146,8 +150,12 @@ def props():
         """Arcade carpet: small shapes on near black."""
         g=Img(32,32,mix(P[p][1],'#0d0919',.76) if p!='break' else '#17102c'); a,b=c
         g.spr(4,4,["x....",".x.x.","..x.x"],{'x':a}); g.spr(21,8,["xxx",".x."],{'x':b}); g.spr(10,18,[".x.","x.x",".x."],{'x':b}); g.spr(25,24,["x..","x..","xx."],{'x':a}); g.px(17,2,a); g.px(2,27,b); g.px(18,28,a); g.px(29,16,a); return g
-    for p in PROVIDERS: c,k=P[p][:2]; d['room.'+p]=carpet(p,(mix(c,'#0d0919',.62),mix(k,'#0d0919',.35))); d['level.'+p]=level(mix(k,'#120b24',.68),hx(c))
-    d['room.break']=carpet('break',(mix(CYAN,'#17102c',.62),mix(PINK,'#17102c',.62))); d['level.break']=level(hx('#231745'),hx(CYAN)); d['room.meeting']=carpet('break',(mix(GOLD,'#17102c',.62),mix(LIME,'#17102c',.68))); d['level.meeting']=level(hx('#2c1c3e'),hx(GOLD)); d['room.dev']=carpet('break',(mix(LIME,'#17102c',.68),mix(CYAN,'#17102c',.68))); d['level.dev']=cellar(FLOOR,'#33252f','#1f151f',mix(LIME,O,.4),LIME,'#55485a',O); d['earth']=earth('#0c0818','#251a3c')
+    def strip(g,p): c=P[p][0] if p in P else {'break':CYAN,'meeting':GOLD}[p]; g.rect(0,FLOOR-3,g.w,1,c); g.rect(0,FLOOR-2,g.w,1,mix(c,g.a,.72)); g.rect(0,FLOOR-1,g.w,1,O); return 3
+    def tones(p,tower):
+        if p in P: return ramp(mix(P[p][1],*(('#120b24',.68) if tower else ('#0d0919',.76))),O,P[p][0],CYAN if p=='xai' else PINK)
+        return ramp({'break':('#17102c','#231745'),'meeting':('#17102c','#2c1c3e')}[p][tower],O,PINK if p=='break' else '#c04a9a',CYAN if p=='break' else GOLD)
+    rooms(d,'neon',tones,FLOOR,strip)
+    d['room.dev']=carpet('break',(mix(LIME,'#17102c',.68),mix(CYAN,'#17102c',.68))); d['level.dev']=back_room(); d['earth']=earth('#0c0818','#251a3c')
     for p in PHASES: d['skyTile.'+p]=sky(p); d['window.'+p]=on_wall(30,lambda g: window(g,p),WALL)
     g=d['ground']=Img(64,10,'#120c22'); g.rect(0,0,64,1,'#4a3a7a'); g.rect(0,1,64,1,'#241a40')
     for x,y,w,c in((4,3,9,PINK),(20,5,7,CYAN),(34,3,11,CYAN),(50,6,9,PINK),(10,8,6,GOLD),(41,8,5,PINK)): g.rect(x,y,w,1,mix(c,'#120c22',.6))
@@ -174,6 +182,6 @@ def props():
     for k,c in(('snackbar',PINK),('vending',CYAN),('rack',LIME),('bench',PINK)): g=d[k]; g.rect(2,g.h-2,g.w-4,1,c)
     return d
 THEME=dict(id='neon',name='Night Arcade',scale=4,
-    css={'--bg':NIGHT,'--panel':'#191130','--panel2':'#261a45','--ink':'#f4ecff','--muted':'#c0b2e2','--line':'#4a3a7a','--accent':'#ce94f9','--accentInk':'#14061f','--alert':GOLD,'--alertInk':'#1b1626','--good':'#7dffb0','--bad':'#ff8fa6'},
+    css={'--bg':NIGHT,'--panel':'#191130','--panel2':'#261a45','--ink':'#f4ecff','--muted':'#c0b2e2','--line':'#4a3a7a','--accent':'#ce94f9','--accentInk':'#14061f','--alert':GOLD,'--alertInk':'#1b1626','--good':'#7dffb0','--bad':'#ff8fa6','--awake':'#d6124e'},
     fonts=dict(head="'Press Start 2P', monospace",body="VT323, monospace",bodySize=22),provider=tones(Neon()),fps=4,
     office=dict(wall=WALL,wallProps=['window','art','board','door','art','clock','shelf']),tower=dict(floor=FLOOR,lift=22),breakProps=BREAK,crew=Neon(),props=props,phases=lights(.7))

@@ -2,7 +2,8 @@
 from crew import *
 from original import on_wall, tones
 from sky import *
-from extras import BIG, BREAK, brewer, cellar, earth, extras
+from extras import BIG, BREAK, brewer, earth, extras
+from scenes import ramp, rooms
 O='#10131f'; HULL,SHADE,DEEP='#dfe6f2','#a9b4ca','#5a6684'; GLOW,DIM='#5fe3ff','#2b7f9c'; VOID='#070a18'; WALL=38; FLOOR=46
 class Space(Crew):
     O=O; PANTS,BOOTS=['#c3ccdf','#aab8d0','#d8d4cc','#b4b0cc'],'#5a6684'; SOFA=('#5a5fb0','#7f86da','#3b3f80',HULL); SMOKE=('#9aa5bd','#5a6684')
@@ -146,33 +147,15 @@ def shelf(g):
     g.rect(0,37,42,1,O)
 def counter(g,x,y,w,h,c):
     g.box(x+1,y+3,w-2,h-3,O,SHADE); g.box(x,y,w,6,O,HULL,1); g.rect(x+1,y+4,w-2,1,DEEP); g.rect(x+3,y+h-3,w-6,1,c)
-def level(tint,trim):
-    g=Img(64,FLOOR,tint); hi,lo=mix(tint,'#ffffff',.09),mix(tint,O,.35)
-    for x in(0,32): g.rect(x,0,1,FLOOR-3,lo); g.rect(x+1,0,1,FLOOR-3,hi)
-    g.rect(0,27,64,1,lo); g.rect(0,28,64,1,trim); g.rect(0,29,64,FLOOR-32,lo)
-    g.rect(0,FLOOR-3,64,1,SHADE); g.rect(0,FLOOR-2,64,1,DEEP); g.rect(0,FLOOR-1,64,1,O); return g
-def decos():
-    """What hangs on a tower floor's wall, where nothing stands in front: a porthole and photos, each different."""
-    def photo(draw,frame=HULL):
-        g=Img(18,15); g.box(0,0,18,15,O,frame); g.rect(2,2,14,11,'#0b0f22'); draw(g); return g
-    def stars(g,*at):
-        for x,y in at: g.px(x,y,'#ffffff')
-    def porthole(g):
-        g=Img(15,15); g.disc(7,7,7,O); g.disc(7,7,6,HULL); g.disc(7,7,4,'#0d1533'); stars(g,(5,6),(9,9)); return g
-    def saturn(g): g.disc(9,7,3,'#e8c49a'); g.rect(3,8,13,1,HULL); g.rect(7,6,5,1,'#d8a478'); stars(g,(3,3),(14,11))
-    def earth(g): g.disc(10,6,3,'#5a8cf0'); g.rect(8,5,2,2,'#46c49a'); g.rect(11,7,2,1,'#46c49a'); g.rect(2,10,14,3,DIM); g.rect(5,11,3,1,SHADE); stars(g,(4,4))
-    def rocket(g): g.rect(7,4,4,6,HULL); g.rect(8,2,2,2,'#ff5a4d'); g.rect(8,5,2,2,GLOW); g.rect(5,8,2,3,'#ff5a4d'); g.rect(11,8,2,3,'#ff5a4d'); g.rect(8,10,2,3,'#ff8a2a'); stars(g,(3,3),(14,5))
-    def nebula(g): g.disc(7,7,4,'#8d63d6'); g.disc(11,8,3,'#5a8cf0'); g.disc(8,8,2,'#e07a8f'); stars(g,(3,3),(8,6),(12,9),(14,3),(4,11))
-    def astronaut(g): g.disc(9,5,3,HULL); g.rect(8,4,3,2,'#1a2350'); g.rect(7,8,5,4,HULL); g.rect(5,8,2,2,HULL); g.rect(12,7,2,2,HULL); g.rect(8,9,3,1,'#ff5a4d'); stars(g,(3,3),(14,11))
-    def comet(g):
-        for i,c in enumerate((SHADE,DIM,'#b6b0ff',GLOW)): g.rect(3+i*2,10-i*2,3,2,c)
-        g.disc(12,4,2,'#ffffff'); stars(g,(4,4),(13,10))
-    def galaxy(g):
-        g.rect(5,5,7,1,'#b6b0ff'); g.rect(3,6,3,2,'#8d63d6'); g.rect(7,7,4,2,'#ffffff'); g.rect(12,7,3,2,'#8d63d6'); g.rect(6,9,7,1,'#b6b0ff'); stars(g,(3,3),(14,4),(4,11))
-    def mars(g): g.disc(9,7,4,'#e07a3f'); g.rect(7,5,2,2,'#ff8a2a'); g.rect(10,8,2,1,'#d8a478'); g.rect(8,9,1,1,'#d8a478'); stars(g,(3,11),(14,3))
-    def saucer(g): g.disc(9,6,3,GLOW); g.rect(4,7,11,2,HULL); g.rect(6,9,7,1,SHADE); [g.px(x,8,'#ff5a4d') for x in(6,9,12)]; g.rect(7,11,5,1,'#54e08a')
-    shots=(saturn,earth,rocket,nebula,astronaut,comet,galaxy,mars,saucer)
-    return [porthole(None)]+[photo(f,SHADE if i%3==1 else HULL) for i,f in enumerate(shots)]
+def engine_bay():
+    """The basement: the engine bay, coolant tanks and vents over a grated deck."""
+    g=Img(64,FLOOR,'#262c40'); h=FLOOR
+    for x in(0,32): g.rect(x,0,1,h-6,'#171b2b'); g.rect(x+1,0,1,h-6,'#3a425c')
+    g.rect(0,2,64,4,SHADE); g.rect(0,2,64,1,HULL); g.rect(0,5,64,1,DEEP); [g.rect(x,1,2,6,O) for x in(12,44)]
+    g.box(6,11,14,27,O,DEEP,3); g.rect(9,16,8,17,'#0b2340'); g.rect(10,22,6,10,DIM); g.rect(10,22,6,1,GLOW); g.rect(12,6,2,5,SHADE)
+    for y in range(14,30,4): g.rect(38,y,18,2,'#11152a'); g.rect(38,y+2,18,1,'#3a425c')
+    for x,c in((39,DIM),(44,'#b08a4e'),(49,DIM)): g.rect(x,33,3,2,c)
+    g.rect(0,h-6,64,1,SHADE); g.rect(0,h-5,64,4,DEEP); [g.rect(x,h-4,2,3,O) for x in range(1,64,4)]; g.rect(0,h-1,64,1,O); return g
 def props():
     d=badges('#e8f1ff'); P=Space.P
     g=d['wallTile']=Img(32,WALL,'#2a3557'); g.rect(0,0,32,3,'#1a2140'); g.rect(0,3,32,1,'#46568a'); g.rect(0,4,1,27,'#1f2847'); g.rect(1,4,1,27,'#34416a'); g.rect(0,31,32,7,'#1a2140'); g.rect(0,31,32,1,DIM); g.rect(0,37,32,1,O)
@@ -182,8 +165,12 @@ def props():
         for x,y in((3,3),(13,3),(3,13),(13,13)): g.px(x,y,lo)
         return g
     d['floorTile']=plate(hx('#4a567c'))
-    for p in PROVIDERS: c=P[p][1]; d['room.'+p]=plate(mix(c,'#141a30',.6)); d['level.'+p]=level(mix(c,'#1b2340',.62),mix(c,'#ffffff',.2))
-    d['room.break']=plate(hx('#5b6a8f')); d['level.break']=level(hx('#33406a'),hx(DIM)); d['room.meeting']=plate(hx('#8792b2')); d['level.meeting']=level(hx('#46557e'),hx(GLOW)); d['room.dev']=plate(hx('#4a5f6e')); d['level.dev']=cellar(FLOOR,'#4b4a50','#38373e','#b08a4e','#dcb878',SHADE,O); d['earth']=earth('#4d5573','#646d90')
+    def strip(g,p): g.rect(0,FLOOR-3,g.w,1,SHADE); g.rect(0,FLOOR-2,g.w,1,DEEP); g.rect(0,FLOOR-1,g.w,1,O); return 3
+    def tones(p,tower):
+        if p in P: return ramp(mix(P[p][1],*(('#1b2340',.62) if tower else ('#141a30',.6))),O,P[p][0],'#ffd49a' if p=='anthropic' else GLOW)
+        return ramp({'break':('#5b6a8f','#33406a'),'meeting':('#8792b2','#46557e')}[p][tower],O,'#e8a24a' if p=='break' else '#5a8cf0',GLOW)
+    rooms(d,'space',tones,FLOOR,strip)
+    d['room.dev']=plate(hx('#4a5f6e')); d['level.dev']=engine_bay(); d['earth']=earth('#4d5573','#646d90')
     for p in PHASES: d['skyTile.'+p]=sky(p); d['window.'+p]=on_wall(29,lambda g: window(g,p))
     g=d['ground']=Img(64,10,'#6a7394'); g.rect(0,0,64,1,'#a9b4ca'); g.rect(8,3,10,3,'#525a78'); g.rect(9,5,8,1,'#8790b0'); g.rect(38,5,14,3,'#525a78'); g.rect(39,7,12,1,'#8790b0'); g.rect(28,2,3,1,'#525a78'); g.rect(58,4,2,1,'#525a78')
     d['lift']=elevator(22,FLOOR,O,'#1f2847',HULL,DIM,GLOW,SHADE,GLOW)
@@ -197,11 +184,10 @@ def props():
     g=d['table']=Img(88,18); g.box(4,12,80,6,O,SHADE); [g.rect(x-1,14,1,3,DEEP) for x in(24,44,64)] # the meeting table, its light on
     g.box(0,8,88,6,O,HULL,1); g.rect(1,12,86,1,GLOW); g.rect(41,9,6,1,DIM); g.rect(40,0,8,7,'#0b2340'); g.rect(41,1,5,1,GLOW); g.rect(41,3,3,1,GLOW); g.rect(39,0,1,7,DIM); g.rect(48,0,1,7,DIM)
     g=d['front']=Img(56,17); counter(g,0,3,56,14,GLOW); g.box(17,9,22,6,O,Space.P['desk'][0]); g.rect(20,11,16,1,'#ffffff'); g.rect(45,0,4,3,'#ff5a4d'); g.box(4,0,8,5,O,'#0b2340'); g.rect(6,2,4,1,GLOW)
-    for i,g in enumerate(decos()): d[f'deco.{i}']=g
     d.update(extras(BIG,o=O,wood=SHADE,top=HULL,dark=DEEP,case=HULL,shade=SHADE,glass='#0b2340',water=DIM,paper='#ffffff',bean='#5a5fb0',beanLight='#7f86da',beanDark='#3b3f80',glow=GLOW,goods=['#ff5a4d','#e8c49a',GLOW,'#8d63d6']))
     for k in('snackbar','vending','rack'): g=d[k]; g.rect(2,g.h-1,g.w-4,1,GLOW) # they hover, like the desks
     return d
 THEME=dict(id='space',name='Space Station',scale=4,
-    css={'--bg':VOID,'--panel':'#141b33','--panel2':'#1f2a49','--ink':'#e8f1ff','--muted':'#a9b8d8','--line':'#3b4a78','--accent':'#b6b0ff','--accentInk':'#0b0f22','--alert':'#ffd23f','--alertInk':'#1b1626','--good':'#7df0a8','--bad':'#ff9b93'},
+    css={'--bg':VOID,'--panel':'#141b33','--panel2':'#1f2a49','--ink':'#e8f1ff','--muted':'#a9b8d8','--line':'#3b4a78','--accent':'#b6b0ff','--accentInk':'#0b0f22','--alert':'#ffd23f','--alertInk':'#1b1626','--good':'#7df0a8','--bad':'#ff9b93','--awake':'#c8324a'},
     fonts=dict(head="'Press Start 2P', monospace",body="VT323, monospace",bodySize=22),provider=tones(Space()),fps=4,
     office=dict(wall=WALL,wallProps=['window','art','board','door','saturn','clock','shelf']),tower=dict(floor=FLOOR,lift=22),breakProps=BREAK,crew=Space(),props=props,phases=lights(.7))

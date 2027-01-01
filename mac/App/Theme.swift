@@ -63,7 +63,7 @@ struct Who: Equatable { var provider: String; var kind = "boss"; var look = 0; v
     var id: String { file.id }
     let fine: CGFloat
     // accent: what to press, and a bar at what is picked. alert: only what needs the user, the colour of the workers' bubbles.
-    let bg, panel, panel2, ink, muted, line, accent, accentInk, alert, alertInk, good, bad: NSColor
+    let bg, panel, panel2, ink, muted, line, accent, accentInk, alert, alertInk, good, bad, awake: NSColor
     // A button's face and its lower edge, which stands out from the panel at 3:1.
     let key, rim: NSColor
     // The plates on the scene: the title's fill, the one under it, and an edge that shows on every floor and wall.
@@ -78,6 +78,7 @@ struct Who: Equatable { var provider: String; var kind = "boss"; var look = 0; v
         func c(_ k: String) -> NSColor { NSColor(hex: file.css["--" + k] ?? "#888888") }
         (bg, panel, panel2, ink, muted) = (c("bg"), c("panel"), c("panel2"), c("ink"), c("muted"))
         (line, accent, accentInk, good, bad) = (c("line"), c("accent"), c("accentInk"), c("good"), c("bad"))
+        awake = c("awake")
         (alert, alertInk) = (file.css["--alert"].map { NSColor(hex: $0) } ?? accent, file.css["--alertInk"].map { NSColor(hex: $0) } ?? accentInk)
         (key, rim) = (Self.toInk(panel, ink, 1.45), Self.toInk(panel, ink, 3))
         (fill, fill2, edge) = bg.light > 0.4 ? (panel, panel2, line) : (bg, panel, panel.blended(withFraction: 0.7, of: ink)!)

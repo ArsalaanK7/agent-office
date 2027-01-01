@@ -4,7 +4,7 @@ from crew import PHASES, badges
 import random
 from original import on_wall
 from sky import *
-from extras import SMALL, BREAK, brewer, cellar, earth, extras
+from extras import SMALL, BREAK, brewer, earth, extras
 INK,W,PAPER,SAND='#2c3148','#ffffff','#fff6dc','#f4dfae'; WOOD,LIGHT,DEEP='#e0a060','#f6cc8c','#b06a3c'; RED,YEL,GRN,LEAF,BLU,PINK='#e0503c','#fcd048','#48b068','#8cd880','#6cb0ec','#f49cb8'
 WALL=36; FLOOR=40
 FAMILY={'anthropic':('#e04a34',['#f59a4a','#fbbf7c','#c9713a','#f2c04e']),'openai':('#ffffff',['#4cc498','#8be0b8','#2f9a86','#5cc4c8']),'google':('#dcf2ff',['#4a8ce8','#86baf4','#3468c0','#58c0e0']),
@@ -84,13 +84,22 @@ def shelf(g):
             if r.random()<.86: g.rect(x-1,y+7-bh,bw+1,bh+1,INK); g.rect(x,y+8-bh,bw-1,bh,r.choice((RED,BLU,'#f09060',W,GRN,PINK)))
             x+=bw
         g.rect(x if x<32 else 31,y,0,0,INK); g.rect(1,y+8,32,1,INK)
+def workshop():
+    """The basement: a workshop, tools hung on a pegboard."""
+    g=Img(48,FLOOR,'#e2d8cc'); h=FLOOR
+    for y in range(3,h-6,4):
+        for x in range(2,48,4): g.px(x,y,'#b4b8c4')
+    g.box(5,6,11,5,INK,'#b4b8c4'); g.box(9,10,3,16,INK,WOOD)
+    g.disc(26,11,5,INK); g.disc(26,11,4,'#b4b8c4'); g.rect(25,5,3,5,'#e2d8cc'); g.box(24,15,5,13,INK,'#b4b8c4')
+    g.box(35,6,8,8,INK,WOOD); g.box(37,13,4,14,INK,'#b4b8c4')
+    g.rect(0,h-4,48,1,INK); g.rect(0,h-3,48,2,'#b4b8c4'); g.rect(0,h-1,48,1,INK); return g
 def props():
     d=badges(INK)
     for p,rows in ROOM.items():
         a,b=FLOORS[p]; d['room.'+p]=r=tiled(rows,a,b); g=d['level.'+p]=Img(len(rows[0]),FLOOR,a); n=g.w; g.tile(r,0,0,n,FLOOR-12)
         g.rect(0,FLOOR-12,n,8,b); g.rect(0,FLOOR-12,n,1,mix(MAIN.get(p,DEEP),W,.35)); g.rect(0,FLOOR-4,n,1,INK); g.rect(0,FLOOR-3,n,2,LIGHT); g.rect(0,FLOOR-1,n,1,INK)
         for i in range(4,n,8): g.rect(i,FLOOR-11,1,7,a)
-    d['level.dev']=cellar(FLOOR,'#e2d8cc','#cbbdac',WOOD,WOOD,'#b4b8c4',INK); d['earth']=earth('#b98a62','#9f7450')
+    d['level.dev']=workshop(); d['earth']=earth('#b98a62','#9f7450')
     g=d['wallTile']=Img(8,WALL,PAPER); g.rect(3,0,2,WALL,SAND); g.rect(0,0,8,3,'#8cc8e4'); g.rect(0,3,8,1,INK); g.rect(0,WALL-5,8,1,INK); g.rect(0,WALL-4,8,3,LIGHT); g.rect(0,WALL-1,8,1,INK)
     g=d['floorTile']=Img(16,16,'#f8dca4')
     for i,y in enumerate((0,8)): g.rect(0,y+7,16,1,'#e2ba78'); g.rect(4+8*i,y,1,7,'#e2ba78')
@@ -110,7 +119,7 @@ def props():
     g=d['front']=Img(40,14); g.box(0,2,40,4,INK,W); g.box(1,5,38,9,INK,WOOD); g.box(14,7,12,5,INK,'#38b4c4'); g.rect(17,9,6,1,W); g.rect(4,8,7,3,DEEP); g.rect(29,8,7,3,DEEP); g.box(31,0,6,3,INK,SAND)
     d.update(extras(SMALL,o=INK,wood=WOOD,top=W,dark=DEEP,case='#d4d8e4',shade='#a8b0c8',glass='#34507c',water='#8cc8f4',paper=W,bean=PINK,beanLight='#fcc8dc',beanDark='#d86c94',glow=LEAF,goods=[RED,SAND,BLU,W])); return d
 THEME=dict(id='retro',name='8-Bit',scale=6,tileColours=4,
-    css={'--bg':'#cdeafa','--panel':'#fffdf4','--panel2':'#f1efe0','--ink':INK,'--muted':'#565e78','--line':INK,'--accent':'#3f30d6','--accentInk':W,'--alert':YEL,'--alertInk':INK,'--good':'#1a7442','--bad':'#b82c2c'},
+    css={'--bg':'#cdeafa','--panel':'#fffdf4','--panel2':'#f1efe0','--ink':INK,'--muted':'#565e78','--line':INK,'--accent':'#3f30d6','--accentInk':W,'--alert':YEL,'--alertInk':INK,'--good':'#1a7442','--bad':'#b82c2c','--awake':'#d0342c'},
     fonts=dict(head="'Press Start 2P', monospace",body="VT323, monospace",bodySize=22),provider={p:dict(main=MAIN[p],dark=STRIP[p]) for p in MAIN},fps=3,
     office=dict(wall=WALL,wallProps=['window','art','board','door','art','clock','shelf']),tower=dict(floor=FLOOR,lift=20),breakProps=BREAK,
     crew=Pocket(INK,['#ffe2c4','#fccca0','#eab080','#d09464','#b47848','#9a6040'],FAMILY,THINGS,{'#b8602c':'#c06a34','#d9b25c':'#f0c050','#a3a2ad':'#b8b8c4','#7a4a2c':'#90583a'}),props=props,phases=lights(.8))

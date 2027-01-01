@@ -13,7 +13,7 @@ THEMES=[m.THEME for m in(original,retro,handheld,space,library,neon,lineart)]; N
 def rows_of(crew): return [f'{p}.{k}.{i}' for p in PROVIDERS for k in KINDS for i in [*range(crew.looks),'mcp']]+['desk.boss']
 def office_of(crew): return [r for r in rows_of(crew) if r.split('.')[1] in('boss','helper')] # who sits on a sofa or at a table looks the same in both worlds, and is only in the tower's sheet
 NEED=['legend.'+s for s in('thinking','question','input','alert','done','idle','error')]+['wallTile','floorTile','ground','earth','lift','roof','door','clock','board','shelf','plant','coffee','game','snackbar','cooler','vending','beanbag','sofa','fountain','rack','bench','aquarium','lamp','cactus','pingpong','table','art','front']+[f'{a}.{p}' for a in('room','level') for p in PROVIDERS+['break','meeting','dev']]+[f'{a}.{p}' for a in('skyTile','window') for p in PHASES]+['badge.'+h for h in BADGE]+['mark.'+p for p in PROVIDERS]+['say.question','say.input','say.done','say.idle','flag.usage','flag.context']
-CSS=['--bg','--panel','--panel2','--ink','--muted','--line','--accent','--accentInk','--alert','--alertInk','--good','--bad']
+CSS=['--bg','--panel','--panel2','--ink','--muted','--line','--accent','--accentInk','--alert','--alertInk','--good','--bad','--awake']
 
 def parts(row): p=row.split('.'); return p[0],p[1],p[2] if p[2:]==['mcp'] else int(p[2]) if len(p)>2 else 0
 def sheet(crew,view):
@@ -143,6 +143,7 @@ def check(t,office,tower,props):
     c=j['css']; ok(list(c)==CSS,'css names differ from the spec')
     for a,bs in(('--ink',('--panel','--panel2','--bg')),('--muted',('--panel','--panel2')),('--accentInk',('--accent',)),('--good',('--panel',)),('--bad',('--panel',))):
         for b in bs: ok(contrast(c[a],c[b])>=4.5,f'{a} on {b} is only {contrast(c[a],c[b]):.2f}')
+    ok(max(contrast(c['--awake'],c[k]) for k in('--ink','--bg','--panel','--accentInk'))>=4.5,'nothing reads on --awake')
     if t['id']!='handheld':
         al=lab(c['--alert'])
         for name in P:
@@ -153,7 +154,7 @@ def check(t,office,tower,props):
     for h,x in j['provider'].items():
         ok(contrast(x['main'],c['--bg'])>=3,f"{h} main on --bg is only {contrast(x['main'],c['--bg']):.2f}"); ok(contrast(c['--ink'],x['dark'])>=4.5,f"--ink on {h} dark is only {contrast(c['--ink'],x['dark']):.2f}")
     ok(j['fonts']['bodySize']>=(20 if 'VT323' in j['fonts']['body'] else 15),'body text is too small')
-    used=len(office.colours()|tower.colours()|props.colours()|{hx(v) for v in c.values()}|{hx(v) for x in j['provider'].values() for v in x.values()})
+    used=len(office.colours()|tower.colours()|props.colours()|{hx(v) for k,v in c.items() if k!='--awake'}|{hx(v) for x in j['provider'].values() for v in x.values()})
     if 'maxColours' in t: ok(used<=t['maxColours'],f"{used} colours, allowed {t['maxColours']}")
     if 'tileColours' in t: # line art: few colours in every 8x8 tile and on every person
         for name in ['wallTile','floorTile','ground']+[k for k in P if k.startswith(('room.','level.'))]:

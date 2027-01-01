@@ -5,7 +5,8 @@ from crew import SKIN as SKINS
 from original import on_wall
 from sky import BODY, body, lights, cloud
 import functools, random
-from extras import BIG, BREAK, brewer, cellar, earth, extras
+from extras import BIG, BREAK, brewer, earth, extras
+from scenes import rooms
 INK,WALNUT,BARK,OAK,PINE,PAPER,VELLUM,SKIN,BRASS,NIGHT,HAZE='#241c1a','#3f2c24','#6b4530','#935f3c','#c4935c','#f4e9d0','#d3bf96','#efc49c','#e3b24e','#1c2333','#bcd6e6'
 TINT=dict(anthropic=('#dc8452','#6f3d30'),openai=('#74b08c','#2e5446'),google=('#74a2d4','#304b76'),xai=('#ab8dc8','#53416a'),open=('#8799b0','#323d4d'),other=('#a9a193','#4d4842'),desk=(BRASS,OAK)); HOODIE='#4a5a70'
 GREEN,LEAF=TINT['openai'][1],TINT['openai'][0]; SLATE,STONE=TINT['open'][0],TINT['other'][0]
@@ -220,17 +221,30 @@ def shelf(g):
     g.rect(1,5,52,1,VELLUM)
     for x in(32,41): g.rect(x-1,5,4,37,INK); g.rect(x,5,2,37,VELLUM)
     for y in range(9,41,5): g.rect(34,y,7,2,VELLUM); g.rect(34,y+2,7,1,INK)
-WEAVE=dict(anthropic=WALNUT,openai=TINT['open'][1],google=TINT['xai'][1],xai=HOODIE,open=NIGHT,other=WALNUT,meeting=VELLUM,dev=SLATE,**{'break':STONE})
-def level(wall):
-    """Books run along the top of every floor, out of the way of the bubbles. The wall below stays empty."""
-    g=Img(48,FLOOR,wall); g.rect(0,0,48,9,WALNUT); row(g,0,8,7,'bboogbo oobgbb',49); g.rect(0,8,48,1,OAK); g.rect(0,9,48,1,INK)
-    g.rect(0,45,48,1,INK); g.rect(0,46,48,2,BARK); g.rect(0,48,48,1,INK); g.rect(0,49,48,2,OAK); g.rect(0,51,48,1,INK); g.rect(23,49,1,2,BARK); return g
+# The scenes' colours, all from the theme's own few. k d l m: lines, shade, light, trim; e f: the room's own and a second one; p bread, g glass.
+_t=lambda a,k,d,l,m,e,f,**more: {n:hx(c) for n,c in dict(a=a,k=k,d=d,l=l,m=m,e=e,f=f,**more).items()}
+SCENE=dict(anthropic=_t(TINT['anthropic'][1],WALNUT,WALNUT,BARK,OAK,TINT['anthropic'][0],BRASS,p=PINE),openai=_t(GREEN,WALNUT,TINT['open'][1],HOODIE,BARK,LEAF,OAK),
+    google=_t(TINT['google'][1],NIGHT,TINT['open'][1],HOODIE,TINT['open'][1],TINT['google'][0],BRASS,g=TINT['xai'][1]),xai=_t(TINT['xai'][1],NIGHT,TINT['open'][1],HOODIE,HOODIE,TINT['xai'][0],BRASS),
+    open=_t(TINT['open'][1],NIGHT,NIGHT,HOODIE,HOODIE,SLATE,OAK),other=_t(TINT['other'][1],WALNUT,WALNUT,TINT['other'][1],BARK,STONE,BRASS),
+    meeting=_t(STONE,TINT['other'][1],SLATE,VELLUM,VELLUM,SLATE,VELLUM,g=SLATE),**{'break':_t(VELLUM,STONE,STONE,PAPER,PINE,PAPER,PINE)})
+def strip(g,p):
+    """The foot of a tower floor: a skirting board and planks."""
+    w=g.w; g.rect(0,45,w,1,INK); g.rect(0,46,w,2,BARK); g.rect(0,48,w,1,INK); g.rect(0,49,w,2,OAK); g.rect(0,51,w,1,INK); [g.rect(x,49,1,2,BARK) for x in(23,71)]; return 7
+def archive():
+    """The basement: the archive, boxed papers on iron racks over flagstones."""
+    g=Img(48,FLOOR,WALNUT); h=FLOOR
+    for j,y in enumerate((14,28,42)):
+        for i,x in enumerate(range(3,45,11)):
+            t=(i+j)%3; g.box(x,y-10+t,10,10-t,INK,(BARK,OAK,PINE)[(i*2+j)%3]); g.rect(x+3,y-6+t//2,4,2,VELLUM)
+        g.rect(0,y,48,2,PINE); g.rect(0,y+2,48,1,INK)
+    for x in(0,47): g.rect(x,0,1,h-4,INK)
+    g.rect(0,h-4,48,1,INK); g.rect(0,h-3,48,2,STONE); g.rect(23,h-3,1,2,INK); g.rect(0,h-1,48,1,INK); return g
 def props():
     d=badges(PAPER)
     g=d['wallTile']=Img(24,WALL,VELLUM); g.rect(0,0,24,2,BARK); g.rect(0,2,24,1,INK); g.rect(0,31,24,1,INK); g.rect(0,32,24,1,PINE); g.rect(0,33,24,8,OAK); g.rect(0,33,1,8,BARK); g.rect(0,40,24,1,BARK); g.rect(0,41,24,1,INK)
     g=d['floorTile']=Img(32,16,BARK); g.rect(0,7,32,1,WALNUT); g.rect(0,15,32,1,WALNUT); g.rect(8,0,1,7,WALNUT); g.rect(24,8,1,7,WALNUT)
-    for p,k in WEAVE.items(): c={'meeting':STONE,'break':VELLUM,'dev':HOODIE}.get(p) or TINT[p][1]; g=d['room.'+p]=Img(16,8,c); g.rect(3,2,3,1,k); g.rect(11,6,3,1,k); d['level.'+p]=level(c) # carpets, seen from above
-    d['level.dev']=cellar(FLOOR,TINT['other'][1],WALNUT,OAK,PINE,STONE,INK); d['earth']=earth(WALNUT,BARK)
+    rooms(d,'library',lambda p,tower: SCENE[p],FLOOR,strip); g=d['room.dev']=Img(16,8,HOODIE); g.rect(3,2,3,1,SLATE); g.rect(11,6,3,1,SLATE)
+    d['level.dev']=archive(); d['earth']=earth(WALNUT,BARK)
     for p in PHASES: d['skyTile.'+p]=sky(p); d['window.'+p]=on_wall(26,lambda g: window(g,p),WALL)
     g=d['ground']=Img(48,10,STONE); g.rect(0,0,48,1,INK); g.rect(0,4,48,1,TINT['other'][1]); g.rect(0,5,48,5,TINT['other'][1]); g.rect(12,1,1,3,TINT['other'][1]); g.rect(36,1,1,3,TINT['other'][1])
     d['lift']=elevator(22,FLOOR,INK,WALNUT,OAK,VELLUM,PAPER,BARK,PAPER) # panelled wood
@@ -253,6 +267,6 @@ def props():
     g.box(44,2,7,4,INK,VELLUM,1); g.box(3,0,12,5,INK,TINT['anthropic'][0]); g.rect(4,2,10,1,PAPER); g.rect(4,3,10,1,TINT['google'][0])
     d.update(extras(BIG,o=INK,wood=OAK,top=VELLUM,dark=BARK,case=VELLUM,shade=OAK,glass=WALNUT,water=HAZE,paper=PAPER,bean=GREEN,beanLight=LEAF,beanDark=NIGHT,glow=PAPER,goods=[TINT['anthropic'][0],VELLUM,TINT['google'][0],PAPER])); return d
 THEME=dict(id='library',name='The Library',scale=4,maxColours=25,
-    css={'--bg':INK,'--panel':WALNUT,'--panel2':BARK,'--ink':PAPER,'--muted':VELLUM,'--line':INK,'--accent':'#b48cf8','--accentInk':INK,'--alert':BRASS,'--alertInk':INK,'--good':LEAF,'--bad':TINT['anthropic'][0]},
+    css={'--bg':INK,'--panel':WALNUT,'--panel2':BARK,'--ink':PAPER,'--muted':VELLUM,'--line':INK,'--accent':'#b48cf8','--accentInk':INK,'--alert':BRASS,'--alertInk':INK,'--good':LEAF,'--bad':TINT['anthropic'][0],'--awake':'#a03028'},
     fonts=dict(head="'Pixelify Sans', monospace",body="VT323, monospace",bodySize=22),provider={p:dict(main=a,dark=b if p!='desk' else BARK) for p,(a,b) in TINT.items()},fps=4,
     office=dict(wall=WALL,wallProps=['window','art','board','door','art','clock','shelf']),tower=dict(floor=FLOOR,lift=22),breakProps=BREAK,crew=Library(),props=props,phases=lights())

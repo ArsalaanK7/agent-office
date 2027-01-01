@@ -177,7 +177,7 @@ private struct TopBar: View {
         let bad = note?.bad == true ? note?.text ?? "" : a.why
         let says = !bad.isEmpty ? bad : on ? "On: this Mac stays awake, \(store.settings.awakeScreen == true ? "and so does its screen" : "its screen may turn off"). Click to let it sleep." : "Keep this Mac awake, \(a.amphetamine ? "with Amphetamine" : "with macOS")"
         return Button { store.save("awake", ["awake": on ? "off" : a.amphetamine ? "amphetamine" : "mac"]) } label: { HStack(spacing: 6) { if bad.isEmpty { PixelCup().frame(width: 18, height: 16) } else { Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 16, weight: .semibold)) }; if on { Text("Awake ON").fixedSize() } } }
-            .buttonStyle(.pixel(on ? .on : .plain)).help(says).accessibilityLabel("Keep this Mac awake").accessibilityValue(on ? "On" : "Off").accessibilityHint(says).accessibilityAddTraits(on ? .isSelected : [])
+            .buttonStyle(.pixel(on ? .awake : .plain)).help(says).accessibilityLabel("Keep this Mac awake").accessibilityValue(on ? "On" : "Off").accessibilityHint(says).accessibilityAddTraits(on ? .isSelected : [])
     }
     private func button(_ label: String, _ symbol: String, _ words: Bool, _ look: Pixel, key: String = "", _ act: @escaping () -> Void) -> some View {
         Button(action: act) { if words { Text(label) } else { Image(systemName: symbol).font(.system(size: 16, weight: .semibold)) } }.buttonStyle(look).help(key.isEmpty ? label : "\(label) (\(key))").accessibilityLabel(label)

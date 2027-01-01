@@ -2,6 +2,7 @@
 from crew import *
 from sky import *
 from extras import BIG, BREAK, brewer, cellar, earth, extras
+from scenes import ramp, rooms
 class Original(Crew):
     def front(s,p,kind,look,st,f):
         g=Img(48,48); big=kind=='boss'; L=s.look(p,look); O,WOOD,WD,WL=s.O,s.WOOD,s.WD,s.WL; c,d=s.lamp(p),s.P[p][1]
@@ -129,13 +130,11 @@ def props():
     d=badges('#f6f2e4')
     w=d['wallTile']=Img(8,WALL,'#2f4a5e'); w.rect(0,0,8,2,'#20333f'); w.rect(0,30,8,7,'#20333f'); w.rect(0,30,8,1,'#476a82'); w.rect(0,37,8,1,O)
     t=d['floorTile']=Img(16,16,'#73909a'); t.rect(8,0,8,8,'#6b8791'); t.rect(0,8,8,8,'#6b8791')
-    for p in PROVIDERS:
-        c=Crew.P[p][1]; b=mix(c,O,.45); l=mix(c,'#ffffff',.18); r=d['room.'+p]=Img(8,8,b)
-        for x,y in((2,2),(6,6)): r.px(x,y,mix(b,l,.3)); r.px((x+1)%8,y,mix(b,l,.3)) # soft, so ten rooms in a row stay calm
-        d['level.'+p]=level(mix(c,O,.55),mix(c,'#ffffff',.15))
-    r=d['room.break']=Img(12,12,'#cba873'); r.rect(6,0,6,6,'#d9b98a'); r.rect(0,6,6,6,'#d9b98a')
-    d['level.break']=level(hx('#5c3d30'),hx('#b98f72'))
-    r=d['room.meeting']=Img(12,12,'#a3b1b4'); r.rect(6,0,6,6,'#adbabd'); r.rect(0,6,6,6,'#adbabd'); d['level.meeting']=level(hx('#4c5f68'),hx('#9fb4ba'))
+    def strip(g,p): y=FLOOR-3; g.rect(0,y,g.w,1,'#b98f72'); g.rect(0,y+1,g.w,1,'#8a6a55'); g.rect(0,y+2,g.w,1,O); return 3
+    def tones(p,tower):
+        if p in Crew.P: return ramp(mix(Crew.P[p][1],O,.55 if tower else .45),O,Crew.P[p][0],'#ffcf7a')
+        return ramp({'break':('#cba873','#5c3d30'),'meeting':('#a3b1b4','#4c5f68')}[p][tower],O if tower else '#5c3d30','#c9643c','#ffcf7a')
+    rooms(d,'original',tones,FLOOR,strip)
     r=d['room.dev']=Img(12,12,'#5d6a80'); r.rect(6,0,6,6,'#66748b'); r.rect(0,6,6,6,'#66748b'); d['level.dev']=cellar(FLOOR,'#5a4f48','#463c37','#a8683f','#d08a58','#8f98a6',O); d['earth']=earth('#2a1d1a','#402d27')
     for p in PHASES: d['skyTile.'+p]=sky(p); d['window.'+p]=on_wall(30,lambda g: window(g,p))
     g=d['ground']=Img(16,8,'#0f1022'); g.rect(0,0,16,1,'#3a3f70'); g.rect(0,1,16,2,'#1b1d38'); g.rect(15,1,1,2,'#0f1022')
@@ -152,15 +151,9 @@ def props():
     g.rect(44,2,6,1,O); g.rect(45,0,4,2,'#d8a273'); g.box(4,0,8,5,O,CREAM,0); g.rect(6,2,4,1,'#a59e8c')
     d.update(extras(BIG,o=O,wood='#a8683f',top='#e9e3d0',dark='#7a4529',case='#cfc8b4',shade='#8f98a6',glass='#12263a',water='#8fd0f0',paper=CREAM,bean='#5a8cf0',beanLight='#86acf8',beanDark='#365fc0',glow='#54e08a',goods=['#ff5a4d','#e8c5a0','#6fb7d6','#ff8f8f']))
     return d
-def level(wall,trim):
-    """Back wall of a tower floor, with the floorboards along the bottom."""
-    g=Img(42,FLOOR,wall); y=FLOOR-3
-    for i in range(0,42,6): g.rect(i,0,1,y,mix(wall,'#ffffff',.05))
-    g.rect(0,y-8,42,8,mix(wall,O,.35)); g.rect(0,y-8,42,1,trim); g.rect(24,0,1,2,O)
-    g.rect(0,y,42,1,'#b98f72'); g.rect(0,y+1,42,1,'#8a6a55'); g.rect(0,y+2,42,1,O); return g
 def tones(crew,deep=.72): return {p:dict(main=hexs(crew.lamp(p)),dark=hexs(mix(c[1],crew.O,deep))) for p,c in crew.P.items()}
 THEME=dict(id='original',name='Original',scale=4,
-    css={'--bg':'#14162e','--panel':'#262b42','--panel2':'#2f3550','--ink':'#f6f2e4','--muted':'#b9bdd6','--line':'#1b1626','--accent':'#b9a2ff','--accentInk':'#1b1626','--alert':'#ffd23f','--alertInk':'#1b1626','--good':'#6fe0a0','--bad':'#ff9a8f'},
+    css={'--bg':'#14162e','--panel':'#262b42','--panel2':'#2f3550','--ink':'#f6f2e4','--muted':'#b9bdd6','--line':'#1b1626','--accent':'#b9a2ff','--accentInk':'#1b1626','--alert':'#ffd23f','--alertInk':'#1b1626','--good':'#6fe0a0','--bad':'#ff9a8f','--awake':'#c03a34'},
     fonts=dict(head="'Press Start 2P', monospace",body="VT323, monospace",bodySize=22),provider=tones(Original()),fps=4,
     office=dict(wall=WALL,wallProps=['window','art','board','door','art','clock','shelf']),tower=dict(floor=FLOOR,lift=22),breakProps=BREAK,
     crew=Original(),props=props,phases=lights())
