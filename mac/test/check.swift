@@ -15,16 +15,16 @@ func flat(_ m: Geometry.Picture) -> [String: Any] {
     d["props"] = m.props.map { [$0.name, $0.x, $0.y, $0.w, $0.h] as [Any] }
     d["lifts"] = m.lifts.map { [$0.x, $0.y, $0.w, $0.h] }
     d["signs"] = m.signs.map { g -> [Any] in
-        let words: [Any] = [g.id, g.kind.rawValue, g.room ?? "", g.provider ?? "", g.name ?? "", g.inner ?? "", g.text], rest: [Any] = [g.more, g.bare, g.button, g.center, g.n, g.x, g.y, g.w, g.h]
+        let words: [Any] = [g.id, g.kind.rawValue, g.room ?? "", g.provider ?? "", g.name ?? "", g.inner ?? "", g.text], rest: [Any] = [g.bare, g.button, g.center, g.x, g.y, g.w, g.h]
         return words + rest
     }
     return d
 }
 func plain(_ s: Seats) -> [String: Any] {
-    func team(_ t: Team) -> [String: Any] { ["id": t.id, "boss": t.boss, "helpers": t.helpers, "hot": t.hot, "load": t.load, "look": t.look] }
+    func team(_ t: Team) -> [String: Any] { ["id": t.id, "boss": t.boss, "helpers": t.helpers, "look": t.look] }
     func folder(_ f: FolderSeats) -> [String: Any] { ["id": f.id, "provider": f.provider ?? NSNull(), "name": f.name, "teams": f.teams.map(team)] }
     func room(_ r: RoomSeats) -> [String: Any] { ["id": r.id, "provider": r.provider ?? NSNull(), "name": r.name ?? "", "folders": r.folders.map(folder)] }
-    return ["rooms": s.rooms.map(room), "meetings": s.meetings.map { ["id": $0.id, "people": $0.people, "hot": $0.hot] as [String: Any] }, "rest": s.rest.map { ["id": $0.id, "name": $0.name, "people": $0.people] as [String: Any] }]
+    return ["rooms": s.rooms.map(room), "meetings": s.meetings.map { ["id": $0.id, "people": $0.people] as [String: Any] }, "rest": s.rest.map { ["id": $0.id, "name": $0.name, "people": $0.people] as [String: Any] }]
 }
 // The first place where they differ, or nil.
 func differs(_ a: Any, _ b: Any, _ at: String) -> String? {
@@ -56,6 +56,17 @@ func news() throws -> Int {
     print("a wide team is not on one floor"); return 1
 }
 
+// Everybody is in the picture, however many they are, and a window too narrow for anybody still ends in one.
+@MainActor func everyone(_ t: ThemeFile) -> Int {
+    let teams = (0..<60).map { n in Team(id: "m\(n)", boss: true, helpers: (0..<(n % 4)).map { "h\(n) \($0)" }) }, crew = Seats(rooms: ["a", "b"].map { r in RoomSeats(id: r, provider: r, folders: [FolderSeats(id: r, provider: r, teams: teams.map { var t = $0; t.id = r + t.id; t.helpers = t.helpers.map { r + $0 }; return t })]) }, rest: [SofaSeats(id: "s", people: (0..<30).map { "s\($0)" })])
+    var wrong = 0
+    for (tower, w, h) in [(false, 940.0, 820.0), (true, 940, 820), (false, 340, 460), (true, 340, 460), (false, 211, 460), (true, 211, 460), (false, 60, 460), (true, 60, 460)] {
+        let out = Geometry.fit(tower ? Geometry.tower : Geometry.office, crew, Double(t.scale), Geometry.setup(t, tower: tower, w, h)), here = Set(out.workers.map(\.id)), missing = roll(crew).filter { !here.contains($0) }
+        if w > 300 && (!out.ok || !missing.isEmpty) { print("\(tower ? "tower" : "office") at \(w): \(missing.count) are missing"); wrong += 1 }
+    }
+    return wrong
+}
+
 // What has to hold for every picture, whatever was recorded.
 func broken(_ m: Geometry.Picture, _ crew: Seats, tower: Bool) -> String? {
     typealias Spot = (name: String, r: CGRect)
@@ -73,8 +84,7 @@ func broken(_ m: Geometry.Picture, _ crew: Seats, tower: Bool) -> String? {
     if let lost = (people + tables).first(where: { p in !boxes.contains { $0.r.contains(p.r) } }) { return "\(lost.name) is outside every room" }
     let here = Set(m.workers.map(\.id))
     if here.count != m.workers.count { return "someone is there twice" }
-    if let hidden = (crew.rooms.flatMap(\.folders).flatMap(\.teams).flatMap(\.hot) + crew.meetings.flatMap(\.hot)).first(where: { !here.contains($0) }) { return "\(hidden) needs the user and is hidden" }
-    if roll(crew).contains(where: { !here.contains($0) }), !m.signs.contains(where: { $0.more > 0 || $0.kind.rawValue == "plus" }) { return "people are missing without a word" }
+    if let missing = roll(crew).first(where: { !here.contains($0) }) { return "\(missing) is not in the picture" }
     return nil
 }
 
@@ -86,7 +96,7 @@ func broken(_ m: Geometry.Picture, _ crew: Seats, tower: Bool) -> String? {
         var themes: [String: ThemeFile] = [:], wrong = try news(), layouts = 0, spent = 0.0, slowest = (0.0, "")
         for (n, c) in input.cases.enumerated() {
             if themes[c.theme] == nil { themes[c.theme] = try JSONDecoder().decode(ThemeFile.self, from: Data(contentsOf: web.appendingPathComponent("themes/\(c.theme)/theme.json"))) }
-            if n == 0 { wrong += crowd(themes[c.theme]!) }
+            if n == 0 { wrong += crowd(themes[c.theme]!) + everyone(themes[c.theme]!) }
             let t = themes[c.theme]!, isTower = c.world == "tower", seating = Seating(), right = all[n]["out"] as! [[String: Any]]
             var last: Geometry.Picture?, was = "", stays: [String: Int]?, made: [[String: Any]] = []
             for (i, step) in c.steps.enumerated() {

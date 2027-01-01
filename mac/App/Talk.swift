@@ -149,11 +149,11 @@ struct TalkBox: View {
 
     private func row<C: View>(@ViewBuilder _ c: () -> C) -> some View { HStack(spacing: 10, content: c).frame(maxWidth: .infinity, alignment: chat ? .trailing : .leading) }
     private func box(_ label: String, _ placeholder: String, big: Bool, _ send: @escaping () -> Void) -> some View {
-        WriteBox(label: label, placeholder: placeholder, text: Binding(get: { store.draft(agent.id) }, set: { store.setDraft(agent.id, $0) }), lines: big && !chat ? 5...12 : 1...8, sendsOnReturn: chat || !big, folder: agent.folder, btw: agent.harness == "claude" && agent.parentId == nil, focused: $focus, send: send)
+        WriteBox(label: label, placeholder: placeholder, text: Binding(get: { store.draft(agent.id) }, set: { store.setDraft(agent.id, $0) }), lines: big && !chat ? 3...8 : 1...8, sendsOnReturn: chat || !big, folder: agent.folder, btw: agent.harness == "claude" && agent.parentId == nil, focused: $focus, send: send)
     }
     private func asking(_ ask: Ask, _ act: Acts) -> some View {
         let can = act.kind == .answer, typed = can && (ask.allowText || ask.options.isEmpty)
-        return Framed(label: ["permission": "Asks for permission", "input": "Waits for your input"][ask.kind] ?? "Has a question") {
+        return Framed(label: ["permission": "Permission", "input": "Your input"][ask.kind] ?? "Question") {
             Text(linked(ask.text)).font(reading(17)).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
             if !ask.detail.isEmpty {
                 ScrollView { Text(linked(ask.detail)).font(monoFont(14)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(12).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tall = $0 } }
@@ -173,13 +173,14 @@ struct TalkBox: View {
         }
     }
     private func option(_ ask: Ask, _ o: Ask.Option) -> some View {
-        Button { answer(ask, o) } label: {
+        let first = ask.kind == "permission" && o.id == ask.options.first?.id // as on an alert card
+        return Button { answer(ask, o) } label: {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
-                Image(systemName: "arrowtriangle.right.fill").font(.system(size: 11)).foregroundStyle(Color(store.theme.accent)).accessibilityHidden(true)
+                Image(systemName: "arrowtriangle.right.fill").font(.system(size: 11)).foregroundStyle(Color(first ? store.theme.accentInk : store.theme.accent)).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) { Text(o.label).font(store.theme.body()); Hint(o.description) }.multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
             }
-        }.buttonStyle(.pixel(.plain, wide: true))
+        }.buttonStyle(.pixel(first ? .go : .plain, wide: true))
     }
     @ViewBuilder private var connect: some View {
         if let h = store.harness(agent.harness), h.needsConnect && !h.connected {
@@ -283,31 +284,25 @@ struct EffortSwitch: View {
 struct Opener: View {
     @Environment(Store.self) var store
     let agent: Agent
-    var menu = false // the chat header's one button that lists the ways, instead of a row of them
     var body: some View {
         let boss = store.agent(agent.parentId), chat = agent.may.open ? agent : boss?.may.open == true ? boss : nil // an employee is reached through its manager
         let chosen = store.harness(store.settings.openWith[agent.provider]), foreign = chosen?.installed == true && chosen?.id != agent.harness, h = foreign ? chosen : store.harness(agent.harness)
         // One of ours at work holds its own chat. The buttons stay in sight, and work again when it is done.
         let held = chat == nil && !foreign && agent.owned && agent.parentId == nil && (agent.isBusy || agent.asks)
         if !agent.gone, let here = chat ?? (agent.folder != nil ? agent : nil) {
-            let buttons = Group {
+            Menu {
+                if held { Text("Once it is done") }
                 if chat != nil || foreign || held {
                     Group {
                         if let cli = h?.cli, !cli.isEmpty { go(here, "cli", cli, "Opening \(cli).") }
                         if let app = h?.app, app.installed { go(here, "app", app.label, "Opening the \(app.label).") }
-                    }.disabled(held).help(held ? "It is at work here. Wait until it is done, or stop it." : "")
+                    }.disabled(held)
                 }
                 go(here, "shell", "Terminal", "Opening a terminal.")
-            }
-            if menu { Menu { buttons } label: { Text("Open in").fixedSize() }.menuStyle(.button).buttonStyle(.pixel(.plain, small: true, wide: true)).menuIndicator(.hidden) } else {
-                VStack(alignment: .leading, spacing: 8) {
-                    Hint(held ? "Open in, once it is done" : "Open in")
-                    ViewThatFits(in: .horizontal) { HStack(spacing: 10) { buttons.fixedSize() }; VStack(alignment: .leading, spacing: 8) { buttons } }
-                }.accessibilityElement(children: .contain).accessibilityLabel("Open in")
-            }
+            } label: { Text("Open in").fixedSize() }.menuStyle(.button).buttonStyle(.pixel(.plain, small: true, wide: true)).menuIndicator(.hidden)
         }
     }
     private func go(_ here: Agent, _ where_: String, _ label: String, _ done: String) -> some View {
-        Button(label) { Task { await store.run(agent.id, "", "open", ["in": where_], to: here.id, done: done) } }.buttonStyle(.pixel(.plain, small: true))
+        Button(label) { Task { await store.run(agent.id, "", "open", ["in": where_], to: here.id, done: done) } }
     }
 }

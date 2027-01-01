@@ -59,9 +59,9 @@ def on_wall(w,draw,h=WALL):
 DAY={'dawn':(['#7d86c8','#b79ad0','#f0a8a8','#ffd0a0'],'#6a6296',None,('#ffe08a','#8a80b0'),.12),
 'morning':(['#7cc0ea','#9ad2f0','#c4e6f2','#f8ecc8'],'#7fa3c0',None,('#a9c6da','#94b4cc'),.5),
 'afternoon':(['#4f9fe0','#66b0ea','#86c4f0','#b8e0f4'],'#6f94b4',None,('#a4c8e0','#86a9c6'),.55),
-'dusk':(['#5a4a8c','#a85a8a','#ee7a5a','#ffb84e'],'#43315c',None,('#ffd070','#c8763c'),.3),
-'evening':(['#262a5e','#3a3a7a','#5c4a8c','#86609a'],'#20204a',None,('#ffd87a','#e0a850'),.62),
-'night':(['#14162e','#191c3a','#1e2145','#222650'],'#1b1e40',None,('#8f8548','#e8cc6a'),.4),
+'dusk':(['#5a4a8c','#a85a8a','#ee7a5a','#ff9c5a'],'#43315c',None,('#f5e2b0','#c8763c'),.3),
+'evening':(['#262a5e','#3a3a7a','#5c4a8c','#86609a'],'#20204a',None,('#f5e2b0','#e0a850'),.62),
+'night':(['#14162e','#191c3a','#1e2145','#222650'],'#1b1e40',None,('#8f8548','#e6d4a8'),.4),
 'latenight':(['#080a1a','#0a0e22','#0d142c','#122036'],'#0c1024',None,('#5d5a3c','#3a3a34'),.05)}
 SUN={'dawn':('#fff0b8','#ffc890'),'morning':('#fff6c8','#d8ecd8'),'afternoon':('#fffbe0','#a0d8f4'),'dusk':('#fff0a0','#ff9a4a'),'evening':('#f4e9c1','#d9caa0'),'night':('#f4e9c1','#d9caa0'),'latenight':('#c8c4b0','#a8a490')}
 def sky(p,w=480,h=236):
@@ -99,10 +99,10 @@ def window(g,p):
     g.rect(14,5,2,20,'#e9e3d0'); g.rect(0,25,30,2,'#e9e3d0'); g.rect(0,27,30,1,O)
 def board(g):
     g.box(0,5,44,21,O,'#f4f1e6'); g.rect(1,24,42,1,'#a9a8ba')
-    for a,b,w,c in((4,8,14,'#e07a3f'),(4,11,10,'#a9a8ba'),(4,14,12,'#a9a8ba'),(22,8,7,'#46c49a'),(31,8,8,'#ffd23f'),(22,17,7,'#5a8cf0'),(31,17,8,'#ff8f8f')): g.rect(a,b,w,1 if w>9 else 6,c)
+    for a,b,w,c in((4,8,14,'#e07a3f'),(4,11,10,'#a9a8ba'),(4,14,12,'#a9a8ba'),(22,8,7,'#46c49a'),(31,8,8,'#d8a273'),(22,17,7,'#5a8cf0'),(31,17,8,'#ff8f8f')): g.rect(a,b,w,1 if w>9 else 6,c)
     g.rect(4,18,12,1,'#a9a8ba')
 def door(g):
-    g.box(0,4,30,34,O,'#8f98a6'); g.rect(2,7,13,30,'#c3cad4'); g.rect(15,7,13,30,'#b3bbc7'); g.rect(14,7,1,30,O); g.rect(3,8,1,28,'#e6ebf0'); g.rect(10,5,10,1,'#ffd23f'); g.box(33,17,4,7,O,'#e9e3d0'); g.px(34,19,'#ff5a4d')
+    g.box(0,4,30,34,O,'#8f98a6'); g.rect(2,7,13,30,'#c3cad4'); g.rect(15,7,13,30,'#b3bbc7'); g.rect(14,7,1,30,O); g.rect(3,8,1,28,'#e6ebf0'); g.rect(10,5,10,1,'#d8a273'); g.box(33,17,4,7,O,'#e9e3d0'); g.px(34,19,'#ff5a4d')
 def clock(g): g.box(0,5,13,13,O,'#f4f1e6',2); g.rect(6,8,1,4,O); g.rect(6,11,4,1,O)
 def art(g):
     g.box(0,5,26,20,O,'#c98a55'); g.box(2,7,22,16,O,'#f7b267'); g.rect(3,8,20,4,'#6fb7d6'); g.disc(16,12,3,'#fbf7ea')
@@ -121,7 +121,7 @@ def shelf(g):
         g.rect(2,sy,42,8,'#4a2817'); x=2; r=random.Random(sy)
         while x<41:
             w=r.choice((2,3,3,4)); h=r.choice((5,6,7))
-            if r.random()<.85: g.rect(x,sy+8-h,w,h,r.choice(('#e07a3f','#46c49a','#5a8cf0','#f4f1e6','#8d63d6','#ffd23f','#b2486a')))
+            if r.random()<.85: g.rect(x,sy+8-h,w,h,r.choice(('#e07a3f','#46c49a','#5a8cf0','#f4f1e6','#8d63d6','#c98a55','#b2486a')))
             x+=w+(r.random()<.2)
         g.rect(2,sy+8,42,1,'#a8683f')
     g.rect(0,37,46,1,O)
@@ -139,7 +139,7 @@ def props():
     r=d['room.dev']=Img(12,12,'#5d6a80'); r.rect(6,0,6,6,'#66748b'); r.rect(0,6,6,6,'#66748b'); d['level.dev']=cellar(FLOOR,'#5a4f48','#463c37','#a8683f','#d08a58','#8f98a6',O); d['earth']=earth('#2a1d1a','#402d27')
     for p in PHASES: d['skyTile.'+p]=sky(p); d['window.'+p]=on_wall(30,lambda g: window(g,p))
     g=d['ground']=Img(16,8,'#0f1022'); g.rect(0,0,16,1,'#3a3f70'); g.rect(0,1,16,2,'#1b1d38'); g.rect(15,1,1,2,'#0f1022')
-    d['lift']=elevator(22,FLOOR,O,'#2a2d45','#6d7390','#8f98a6','#c3cad4','#5d6472','#ffd23f')
+    d['lift']=elevator(22,FLOOR,O,'#2a2d45','#6d7390','#8f98a6','#c3cad4','#5d6472',CREAM)
     g=d['roof']=Img(128,26); g.rect(0,22,128,4,O); g.rect(0,23,128,2,'#6d7390')
     g.box(14,8,22,14,O,'#a8683f'); g.rect(15,12,20,1,'#7a4529'); g.rect(15,17,20,1,'#7a4529'); g.rect(13,6,24,2,O)
     g.box(56,15,18,8,O,'#8f98a6'); g.rect(58,17,14,1,'#5d6472'); g.rect(58,19,14,1,'#5d6472')
@@ -147,10 +147,10 @@ def props():
     d['door']=on_wall(37,door); d['clock']=on_wall(13,clock); d['board']=on_wall(44,board); d['shelf']=on_wall(46,shelf); d['art']=on_wall(26,art); d['plant']=plant(); d['table']=table()
     g=d['coffee']=Img(36,30); g.box(0,10,36,20,O,'#a8683f'); g.rect(1,11,34,3,'#e9e3d0'); g.rect(1,14,34,1,O); g.rect(17,15,1,14,'#7a4529')
     g.box(4,0,12,12,O,'#c33d3d'); g.rect(6,2,8,3,'#2a2233'); g.rect(8,7,4,4,CREAM); g.px(13,6,'#54e08a'); g.box(21,6,5,5,O,CREAM); g.box(28,6,5,5,O,CREAM)
-    g=d['game']=Img(20,36); g.box(0,0,20,36,O,'#5f3fa3'); g.rect(2,2,16,4,'#ffd23f'); g.box(2,8,16,12,O,'#12263a'); g.rect(5,11,2,2,'#46c49a'); g.rect(10,11,2,2,'#46c49a'); g.rect(8,16,3,2,'#ffd23f'); g.rect(1,22,18,3,'#8d63d6'); g.px(5,23,'#ff5a4d'); g.px(13,23,'#54e08a'); g.rect(4,29,12,5,'#3c2768')
+    g=d['game']=Img(20,36); g.box(0,0,20,36,O,'#5f3fa3'); g.rect(2,2,16,4,'#e9e3d0'); g.box(2,8,16,12,O,'#12263a'); g.rect(5,11,2,2,'#46c49a'); g.rect(10,11,2,2,'#46c49a'); g.rect(8,16,3,2,'#e07a3f'); g.rect(1,22,18,3,'#8d63d6'); g.px(5,23,'#ff5a4d'); g.px(13,23,'#54e08a'); g.rect(4,29,12,5,'#3c2768')
     g=d['front']=Img(56,17); g.box(1,5,54,12,O,'#a8683f'); g.rect(0,3,56,4,O); g.rect(1,4,54,2,'#e9e3d0'); g.rect(4,9,8,5,'#7a4529'); g.rect(44,9,8,5,'#7a4529'); g.box(17,8,22,7,O,'#3fb9cc'); g.rect(20,11,16,1,CREAM)
-    g.rect(44,2,6,1,O); g.rect(45,0,4,2,'#ffd23f'); g.box(4,0,8,5,O,CREAM,0); g.rect(6,2,4,1,'#a59e8c')
-    d.update(extras(BIG,o=O,wood='#a8683f',top='#e9e3d0',dark='#7a4529',case='#cfc8b4',shade='#8f98a6',glass='#12263a',water='#8fd0f0',paper=CREAM,bean='#5a8cf0',beanLight='#86acf8',beanDark='#365fc0',glow='#54e08a',goods=['#ff5a4d','#ffd23f','#6fb7d6','#ff8f8f']))
+    g.rect(44,2,6,1,O); g.rect(45,0,4,2,'#d8a273'); g.box(4,0,8,5,O,CREAM,0); g.rect(6,2,4,1,'#a59e8c')
+    d.update(extras(BIG,o=O,wood='#a8683f',top='#e9e3d0',dark='#7a4529',case='#cfc8b4',shade='#8f98a6',glass='#12263a',water='#8fd0f0',paper=CREAM,bean='#5a8cf0',beanLight='#86acf8',beanDark='#365fc0',glow='#54e08a',goods=['#ff5a4d','#e8c5a0','#6fb7d6','#ff8f8f']))
     return d
 def level(wall,trim):
     """Back wall of a tower floor, with the floorboards along the bottom."""
@@ -160,7 +160,7 @@ def level(wall,trim):
     g.rect(0,y,42,1,'#b98f72'); g.rect(0,y+1,42,1,'#8a6a55'); g.rect(0,y+2,42,1,O); return g
 def tones(crew,deep=.72): return {p:dict(main=hexs(crew.lamp(p)),dark=hexs(mix(c[1],crew.O,deep))) for p,c in crew.P.items()}
 THEME=dict(id='original',name='Original',scale=4,
-    css={'--bg':'#14162e','--panel':'#262b42','--panel2':'#2f3550','--ink':'#f6f2e4','--muted':'#b9bdd6','--line':'#1b1626','--accent':'#ffd23f','--accentInk':'#1b1626','--good':'#6fe0a0','--bad':'#ff9a8f'},
+    css={'--bg':'#14162e','--panel':'#262b42','--panel2':'#2f3550','--ink':'#f6f2e4','--muted':'#b9bdd6','--line':'#1b1626','--accent':'#62d0e3','--accentInk':'#1b1626','--alert':'#ffd23f','--alertInk':'#1b1626','--good':'#6fe0a0','--bad':'#ff9a8f'},
     fonts=dict(head="'Press Start 2P', monospace",body="VT323, monospace",bodySize=22),provider=tones(Original()),fps=4,
     office=dict(wall=WALL,wallProps=['window','art','board','door','art','clock','shelf']),tower=dict(floor=FLOOR,lift=22),breakProps=BREAK,
     crew=Original(),props=props,phases=lights())

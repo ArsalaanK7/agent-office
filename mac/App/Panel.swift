@@ -2,7 +2,7 @@
 import SwiftUI
 
 struct Panel: View {
-    static let tabs = [(id: "desk", label: "Front desk"), ("agents", "Agents"), ("history", "History"), ("usage", "Usage")]
+    static let tabs: [(id: String, label: String)] = [("desk", "Front desk"), ("agents", "Agents"), ("history", "History"), ("usage", "Usage")]
     @Environment(Store.self) var store
     var body: some View {
         VStack(spacing: 0) {
@@ -21,13 +21,16 @@ struct Tabs: View {
     let tabs: [(id: String, label: String)], value: String
     let pick: (String) -> Void
     var body: some View {
+        ViewThatFits(in: .horizontal) { row(tight: false); row(tight: true) }.background(Color(store.theme.bg)).accessibilityElement(children: .contain).accessibilityAddTraits(.isTabBar)
+    }
+    private func row(tight: Bool) -> some View {
         let t = store.theme!
-        HStack(spacing: 0) {
+        return HStack(spacing: 0) {
             ForEach(tabs, id: \.id) { x in
-                Button { pick(x.id) } label: { Text(x.label).font(t.head(13)).lineLimit(1).fixedSize().padding(.horizontal, 6).frame(maxWidth: .infinity, minHeight: 46).background(Color(x.id == value ? t.panel : t.bg)).overlay(alignment: .bottom) { if x.id == value { Color(t.accent).frame(height: 4) } }.contentShape(Rectangle()) }
+                Button { pick(x.id) } label: { Text(x.label).font(t.head(tight ? 9 : 13)).lineLimit(1).fixedSize().padding(.horizontal, tight ? 2 : 6).frame(maxWidth: .infinity, minHeight: 46).background(Color(x.id == value ? t.panel : t.bg)).overlay(alignment: .bottom) { if x.id == value { Color(t.accent).frame(height: 4) } }.contentShape(Rectangle()) }
                     .buttonStyle(.plain).accessibilityAddTraits(x.id == value ? .isSelected : [])
             }
-        }.background(Color(t.bg)).accessibilityElement(children: .contain).accessibilityAddTraits(.isTabBar)
+        }
     }
 }
 
@@ -67,10 +70,9 @@ private struct FrontDesk: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    LineField(label: "Name", placeholder: "Else it is named after its task", text: $form.name).field("Name", hint: "If you like")
                     Scheduled(edit: edit)
                     if form.editing != nil { HStack(spacing: 12) { Heading("Edit the scheduled task"); Spacer(); Button("Cancel", action: done).buttonStyle(.quiet) } } else { Heading("What should a new agent do?") }
-                    WriteBox(label: "Task", placeholder: "Describe the task. The more it knows, the better it works.", text: $task, lines: 8...18, folder: folderPath, focused: $focus, send: send)
+                    WriteBox(label: "Task", placeholder: "Describe the task. The more it knows, the better it works.", text: $task, lines: 6...18, folder: folderPath, focused: $focus, send: send)
                     ModelPicker(route: form.route) { form.route = $0.route }.field("Model")
                     if !note.isEmpty { VStack(alignment: .leading, spacing: 8) { Outcome(note, bad: true); Button("Open Settings") { store.sheet = .settings("providers") }.buttonStyle(.pixel) } }
                     HStack(alignment: .bottom, spacing: 24) {
@@ -79,7 +81,8 @@ private struct FrontDesk: View {
                     }
                     FolderPicker(value: form.folder) { form.folder = $0; status = ("", false) }.field("Folder")
                     startField.field("Start")
-                    Fold("More", open: $more) {
+                    LineField(label: "Name", placeholder: "Named after its task if left empty", text: $form.name).field("Name")
+                    Fold("Permissions: \(now == "auto" ? "Auto" : "Ask me")\(windows.isEmpty ? "" : ", and auto-compact")", open: $more) {
                         VStack(alignment: .leading, spacing: 16) {
                             if !windows.isEmpty {
                                 let usual = store.settings.compactWindow
@@ -92,7 +95,7 @@ private struct FrontDesk: View {
             }
             VStack(alignment: .leading, spacing: 8) {
                 if let due { due > Date().timeIntervalSince1970 * 1000 ? Outcome("Starts \(comes(due))\(repeats.isEmpty ? "" : ", then every \(["weekdays": "weekday"][repeats] ?? repeats)").") : Outcome("That time has passed. Pick a later one.", bad: true) }
-                HStack(spacing: 14) { Button(form.editing != nil ? "Save changes" : due == nil ? "Start agent" : "Schedule", action: send).buttonStyle(.go).disabled(sending); Hint("Command+Return") }
+                HStack(spacing: 14) { Button(form.editing != nil ? "Save changes" : due == nil ? "Start agent" : "Schedule", action: send).buttonStyle(.go).fixedSize().disabled(sending); Hint("Command+Return").lineLimit(1) }
                 Outcome(status.text, bad: status.bad)
             }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 18).padding(.vertical, 14).overlay(alignment: .top) { Color(store.theme.panel2).frame(height: 2) }
         }
@@ -279,8 +282,8 @@ private struct AgentsPage: View {
                 LazyVStack(alignment: .leading, spacing: 26) {
                     if !picking {
                         let need = all.filter { $0.waits && matches($0) }
-                        if !need.isEmpty { section("Needs you", t.accent) { ForEach(need) { Row(agent: $0, pinned: true) } } }
-                        if find.isEmpty && !store.openReviews.isEmpty { section("Reviews", t.accent) { ForEach(store.openReviews) { review($0) } } }
+                        if !need.isEmpty { section("Needs you", t.alert) { ForEach(need) { Row(agent: $0, pinned: true) } } }
+                        if find.isEmpty && !store.openReviews.isEmpty { section("Reviews", t.muted) { ForEach(store.openReviews) { review($0) } } }
                     }
                     ForEach(groups) { g in
                         section(g.label, t.provider(g.id)?.main ?? t.accent) {
@@ -334,7 +337,7 @@ private struct AgentsPage: View {
     }
     private func review(_ r: Review) -> some View {
         Button { store.sheet = .rounds(r.id) } label: {
-            VStack(alignment: .leading, spacing: 2) { Text(store.reviewTitle(r)).lineLimit(1); HStack(spacing: 8) { Text(store.reviewRounds(r)).font(reading(14, .semibold)).foregroundStyle(Color(r.status == "paused" ? store.theme.accent : store.theme.ink)); Hint(store.reviewSay(r)).lineLimit(1) } }.frame(maxWidth: .infinity, alignment: .leading).padding(8).contentShape(Rectangle())
+            VStack(alignment: .leading, spacing: 2) { Text(store.reviewTitle(r)).lineLimit(1); HStack(spacing: 8) { Text(store.reviewRounds(r)).font(reading(14, .semibold)).foregroundStyle(Color(r.status == "paused" ? store.theme.alert : store.theme.ink)); Hint(store.reviewSay(r)).lineLimit(1) } }.frame(maxWidth: .infinity, alignment: .leading).padding(8).contentShape(Rectangle())
         }.buttonStyle(.plain)
     }
 }
@@ -350,13 +353,13 @@ private struct Row: View {
         let says = [pinned ? a.project : "", boss.map { $0.provider != a.provider ? a.label : "" } ?? "", a.ask?.text ?? clean(a.line)].filter { !$0.isEmpty }.joined(separator: ", ")
         Button { act.map { $0() } ?? store.go(a.id) } label: {
             HStack(spacing: 10) {
-                if let picked { Image(systemName: picked ? "checkmark.square.fill" : "square").font(.system(size: 20)).foregroundStyle(Color(picked ? t.accent : t.ink)) }
+                if let picked { Image(systemName: picked ? "checkmark.square.fill" : "square").font(.system(size: 20)).foregroundStyle(Color(t.ink)) }
                 SpriteView(who: store.who(a, kind: resting ? "rest" : nil, status: resting ? "idle" : nil), height: 44).frame(width: 48)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 8) { if store.isUnread(a) { Image(systemName: "envelope.fill").font(.system(size: 13)).foregroundStyle(Color(t.accent)).accessibilityLabel("New reply") }; Text(a.title).lineLimit(1); if !a.pinned.isEmpty || !a.pr.isEmpty { Image(systemName: "pin.fill").font(.system(size: 13)).foregroundStyle(Color(t.muted)).accessibilityLabel("Pinned") } }
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(a.statusText).font(reading(14)).padding(.horizontal, a.waits ? 6 : 0).foregroundStyle(Color(a.waits ? t.accentInk : t.ink)).background(Color(a.waits ? t.accent : .clear)).fixedSize()
-                        if a.pr == "changes" { Text("Changes requested").font(reading(14)).padding(.horizontal, 6).foregroundStyle(Color(t.accentInk)).background(Color(t.accent)).fixedSize() }
+                        Text(a.statusText).font(reading(14)).padding(.horizontal, a.waits ? 6 : 0).foregroundStyle(Color(a.waits ? t.alertInk : t.ink)).background(Color(a.waits ? t.alert : .clear)).fixedSize()
+                        if a.pr == "changes" { Text("Changes requested").font(reading(14)).padding(.horizontal, 6).foregroundStyle(Color(t.alertInk)).background(Color(t.alert)).fixedSize() }
                         if !pinned { Text(says).font(reading(14)).foregroundStyle(Color(t.muted)).lineLimit(1) }
                     }
                     if pinned && !says.isEmpty { Text(says).font(reading(14)).foregroundStyle(Color(t.muted)).lineLimit(2).multilineTextAlignment(.leading) }

@@ -4,7 +4,7 @@
 // o = { w, h      visible area; w is never exceeded
 //       head      height of a room's sign, tag of a one-line name, tag2 of a name with its folder under it, name of a manager's with what it does under it (office)
 //       minRoom   narrowest space that still fits a readable name
-//       box       { boss, helper, rest, meet, desk, plus } sizes { w, h }
+//       box       { boss, helper, rest, meet, desk } sizes { w, h }
 //       size      { <prop>: [w, h] }
 //       seats     the theme's places at a table: [[x from the table's left edge, faces left]]
 //       all       true for a maximised room: no front desk or break room around it
@@ -16,14 +16,14 @@ import Foundation
 
 enum Geometry {
     struct Size: Equatable { var w = 0, h = 0 }
-    enum Kind: String { case boss, helper, rest, meet, desk, plus, prop }
+    enum Kind: String { case boss, helper, rest, meet, desk, prop }
     enum BoxKind: String { case room, folder, shared }
-    enum SignKind: String { case room, folder, name, seat, table, plus }
+    enum SignKind: String { case room, folder, name, seat, table }
     struct Options {
         var w = 0, h = 0, head = 0, tag = 0, tag2 = 0, name = 0, minRoom = 0, most = 0 // most: tower, how high it may get by scrolling
         var size: [String: Size] = [:]
         var seats: [(x: Int, flip: Bool)] = []
-        var boss = Size(), helper = Size(), rest = Size(), meet = Size(), desk = Size(), plus = Size()
+        var boss = Size(), helper = Size(), rest = Size(), meet = Size(), desk = Size()
         var wall = 0, wallProps: [String] = [], breakProps: [String] = [] // office
         var floor = 0, lift = 0                                         // tower
         var all = false            // a maximised room: no front desk or break room around it
@@ -31,13 +31,13 @@ enum Geometry {
         var was: [String: Int]?    // tower: who was on which floor
     }
     // A worker or a piece of furniture on its way to its place. A prop is known by its name.
-    struct Block { var id = ""; var kind = Kind.prop; var name = ""; var n = 0; var w: Int; var h: Int; var x = 0; var y = 0 }
+    struct Block { var id = ""; var kind = Kind.prop; var name = ""; var w: Int; var h: Int; var x = 0; var y = 0 }
     struct Box: Equatable { var id: String; var kind: BoxKind; var room: String?; var provider: String?; var alone = false; var x: Int; var y: Int; var w: Int; var h: Int; var floor = 0; var first = false }
     struct Person: Equatable { var id: String; var kind: Kind; var flip = false; var x: Int; var y: Int; var w: Int; var h: Int }
     struct Thing: Equatable { var name: String, x: Int, y: Int, w: Int, h: Int }
     struct Sign: Equatable {
-        var id: String, kind: SignKind, room: String? = nil, provider: String? = nil, name: String? = nil, inner: String? = nil, text = "", more = 0
-        var bare = false, button = true, center = false, n = 0, x: Int, y: Int, w: Int, h: Int
+        var id: String, kind: SignKind, room: String? = nil, provider: String? = nil, name: String? = nil, inner: String? = nil, text = ""
+        var bare = false, button = true, center = false, x: Int, y: Int, w: Int, h: Int
     }
     // A tree of cuts: a box with its id, or cut after `at` of its n lines with p before the cut and q after it.
     final class Cut {
@@ -59,13 +59,12 @@ enum Geometry {
         var cuts: [String: Cuts] = [:], floors: [String: Int]?, building = Thing(name: "", x: 0, y: 0, w: 0, h: 0)
         var stays: [String: Int] = [:] // tower: who is on which floor
         // From here on what `fit` adds.
-        var s = 0.0, o = Options(), crew = Seats(), gone = Gone()
+        var s = 0.0, o = Options(), crew = Seats()
         init(w: Int, h: Int) { (self.w, self.h) = (w, h) }
     }
-    struct Gone { var crews: [String] = [], teams: [String] = [], tables: [String] = [], sofas: [String] = [] }
 
     static let EDGE = 3, GAP = 3, PAD = 3, AIR = 4, LINES = 14
-    static let STEP = (24.0, 14.0), HUGE = 1e7
+    static let STEP = (24.0, 14.0), HUGE = 1e12
     static let FLOOR = ["plant", "shelf", "beanbag", "lamp", "cactus"], WALL = ["window", "art", "board", "clock"], ONE: Set = ["sofa", "coffee", "game", "clock", "door", "snackbar", "cooler", "vending", "bench", "fountain", "aquarium", "pingpong"]
 
     // ---- arithmetic as JavaScript does it
@@ -132,7 +131,7 @@ enum Geometry {
             func up(_ px: Double) -> Int { Int((px / s).rounded(.up)) }
             var o = o
             (o.w, o.h) = (Int((px / s).rounded(.down)), Int((py / s).rounded(.down)))
-            (o.head, o.tag, o.tag2, o.name, o.minRoom, o.plus) = (up(38), up(30), up(52), up(47), up(188), Size(w: up(48), h: up(38)))
+            (o.head, o.tag, o.tag2, o.name, o.minRoom) = (up(38), up(30), up(52), up(47), up(188))
             return o
         }
     }
@@ -144,7 +143,6 @@ enum Geometry {
     // The person in the developer room stands four fifths as tall as a worker with its desk, which holds every set of web/developer.json.
     static func withDeveloper(_ o: Options) -> Options { var o = o; o.size["developer"] = Size(w: (o.boss.h * 3 + 4) / 5, h: (o.boss.h * 4 + 4) / 5); return o }
     static func seats(_ ids: [String], _ kind: Kind, _ box: Size) -> [Block] { ids.map { Block(id: $0, kind: kind, w: box.w, h: box.h) } }
-    static func plus(_ t: Team, _ o: Options) -> [Block] { t.more > 0 ? [Block(id: t.id, kind: .plus, n: t.more, w: o.plus.w, h: o.plus.h)] : [] }
 
     struct Line { var blocks: [Block], h: Int, most = 99, top = 0 }
     // Stands lines of workers and furniture in a room, spread over its height. A tall room gets extra lines of furniture.
@@ -178,7 +176,6 @@ enum Geometry {
     static func add(_ out: Picture, _ b: Block, _ o: Options) {
         switch b.kind {
         case .prop: out.props.append(Thing(name: b.name, x: b.x, y: b.y, w: b.w, h: b.h))
-        case .plus: out.signs.append(Sign(id: b.id, kind: .plus, n: b.n, x: b.x, y: b.y, w: b.w, h: b.h))
         case .rest:
             out.signs.append(Sign(id: b.id, kind: .seat, x: b.x, y: b.y, w: b.w, h: o.tag2))
             out.workers.append(Person(id: b.id, kind: .rest, x: b.x + over(b.w - o.rest.w, 2), y: b.y + b.h - o.rest.h, w: o.rest.w, h: o.rest.h))
@@ -300,7 +297,7 @@ enum Geometry {
     // One manager with its employees: beside it as far as they go, or all of them in lines below.
     static func team(_ t: Team, _ o: Options, _ full: Int, _ beside: Bool) -> Desks {
         let people = seats(t.helpers, .helper, o.helper), each = o.helper.w + AIR
-        let first = (t.boss ? seats([t.id], .boss, o.boss) : []) + plus(t, o)
+        let first = t.boss ? seats([t.id], .boss, o.boss) : []
         func fits(_ w: Int) -> Int { max(0, over(w - AIR, each)) }
         let near = min(people.count, beside || first.isEmpty ? fits(full - sum(first) { $0.w + AIR }) : 0)
         let cols = max(1, min(fits(full), beside ? 99 : max(2, up(people.count, 2))))
@@ -340,7 +337,7 @@ enum Geometry {
         func rows(_ w: Int) -> [Way] { if let r = wide[w] { return r }; let r = rowsOf(f, o, w); wide[w] = r; return r }
         func inner(_ w: Int, _ h: Int) -> (Int, Int) { (w - 2 * PAD, h - head - PAD - (alone ? 0 : 1)) }
         return FolderBox(id: f.id, need: 1.15 * Double(used) + Double(2 * PAD * o.minRoom) + Double(head * o.minRoom), cost: { w, h in
-            let key = w * 4096 + h, (a, b) = inner(w, h)
+            let key = w * 1_000_000 + h, (a, b) = inner(w, h)
             if let c = known[key] { return c }
             let c = shape(w, h, used + head * w, a < o.minRoom ? 50 + o.minRoom - a : b < o.helper.h ? 50 - b : desks(rows(a), b).over)
             known[key] = c
@@ -375,7 +372,7 @@ enum Geometry {
         let items = boxes.map { Item(id: $0.id, need: $0.need, cost: $0.cost, put: { _, _ in true }) }
         var memo: [Int: Tiled] = [:]
         func fill(_ w: Int, _ h: Int) -> Tiled {
-            let key = w * 4096 + h
+            let key = w * 1_000_000 + h
             if let t = memo[key] { return t }
             let t = w - 2 * side < o.minRoom || h < o.head + o.boss.h ? Tiled(cost: HUGE * Double(100 + max(0, o.minRoom - w) + max(0, o.boss.h - h))) : tile(items, w - 2 * side, h - o.head - side, last)
             memo[key] = t
@@ -387,7 +384,7 @@ enum Geometry {
         }, put: { out, b in
             let t = fill(b.w, b.h)
             out.boxes.append(Box(id: r.id, kind: .room, provider: r.provider, x: b.x, y: b.y, w: b.w, h: b.h))
-            out.signs.append(Sign(id: r.id, kind: .room, room: r.id, provider: r.provider, name: r.name, inner: alone ? r.folders[0].provider : nil, text: alone ? r.folders[0].name : "", more: r.more, x: b.x, y: b.y, w: b.w, h: o.head))
+            out.signs.append(Sign(id: r.id, kind: .room, room: r.id, provider: r.provider, name: r.name, inner: alone ? r.folders[0].provider : nil, text: alone ? r.folders[0].name : "", x: b.x, y: b.y, w: b.w, h: o.head))
             guard let rects = t.rects else { return false }
             out.cuts[r.id] = Cuts(tree: t.tree)
             return boxes.map { f in let c = rects[f.id]!; return f.put(out, Rect(x: c.x + b.x + side, y: c.y + b.y + o.head, w: c.w, h: c.h), r.id) }.allSatisfy { $0 }
@@ -419,7 +416,7 @@ enum Geometry {
         let own = width(groups.map(\.w), AIR)
         return Table(id: m.id, w: max(o.minRoom, own), h: max(o.meet.h, size.h) + o.tag2, own: own, groups: groups)
     }
-    static func meetingBox(_ meetings: [TableSeats], _ more: Int, _ o: Options) -> Item {
+    static func meetingBox(_ meetings: [TableSeats], _ o: Options) -> Item {
         let plant = musts("meeting", o)[0], tables = meetings.map { meeting($0, o) } + [Table(plant: plant, w: plant.w, h: plant.h)], used = sum(tables) { $0.w * $0.h } + o.head * o.minRoom, widths = tables.map(\.w)
         func layout(_ w: Int, _ h: Int) -> (rows: [Range<Int>]?, high: Int, over: Int) {
             for n in 1...tables.count {
@@ -432,7 +429,7 @@ enum Geometry {
         return Item(id: "meeting", need: 1.2 * Double(used), cost: { shape($0, $1, used, layout($0, $1).over, 0.7) }, put: { out, b in
             let l = layout(b.w, b.h)
             out.boxes.append(Box(id: "meeting", kind: .shared, x: b.x, y: b.y, w: b.w, h: b.h))
-            out.signs.append(Sign(id: "meeting", kind: .room, more: more, x: b.x, y: b.y, w: b.w, h: o.head))
+            out.signs.append(Sign(id: "meeting", kind: .room, x: b.x, y: b.y, w: b.w, h: o.head))
             guard let rows = l.rows, l.over <= 0 else { return false }
             var y = b.y + o.head, spare = b.h - o.head - PAD - l.high
             let before = out.props.count
@@ -450,7 +447,7 @@ enum Geometry {
         })
     }
     // Shared space. What it must have and the sofas stand in as many lines as they need, other furniture in what is left.
-    static func sharedBox(_ id: String, _ blocks: [Block], _ names: [String], _ more: Int, _ o: Options, _ weight: Double) -> Item {
+    static func sharedBox(_ id: String, _ blocks: [Block], _ names: [String], _ o: Options, _ weight: Double) -> Item {
         let front = id == "desk", must = musts(id, o), all = front ? blocks : must.dropLast() + blocks + [must.last!], widths = all.map(\.w)
         var known: [Int: [Range<Int>]?] = [:]
         func room(_ w: Int, _ h: Int) -> (Int, Int) { (w - 2 * PAD, h - o.head - PAD) }
@@ -466,7 +463,7 @@ enum Geometry {
         let used = max((max(o.minRoom, width(must.map(\.w), AIR) + 2 * AIR) + 2 * PAD) * (o.head + PAD + tall), sum(all) { ($0.w + AIR) * $0.h } + o.minRoom * o.head)
         return Item(id: id, corner: front, need: Double(used) * 1.1, cost: { shape($0, $1, used, max(over($0, $1), front ? 0 : o.minRoom - $0 + 2 * PAD), weight) }, put: { out, b in
             out.boxes.append(Box(id: id, kind: .shared, x: b.x, y: b.y, w: b.w, h: b.h))
-            out.signs.append(Sign(id: id, kind: .room, more: more, x: b.x, y: b.y, w: b.w, h: o.head))
+            out.signs.append(Sign(id: id, kind: .room, x: b.x, y: b.y, w: b.w, h: o.head))
             if over(b.w, b.h) > 0 { return false }
             let (w, h) = room(b.w, b.h), x = b.x + PAD, y = b.y + o.head
             if front { // the desk stays in the corner; furniture stands above it and, from top to bottom, beside it
@@ -491,7 +488,6 @@ enum Geometry {
         return line.map { var b = $0; if b.kind == .rest { b.w = own }; return b }
     }
     static func sofas(_ rest: [SofaSeats], _ o: Options) -> [Block] { seats(rest.flatMap(\.people), .rest, Size(w: max(o.rest.w, min(o.minRoom, o.rest.w + 14)), h: o.tag2 + o.rest.h)) }
-    static func moreOf(_ rest: [SofaSeats]) -> Int { sum(rest) { $0.more } }
 
     // A room that emptied stays as bare floor, so that the others do not move. It goes when a new room takes its place, when there
     // is no space for it any more, or when the picture is cut anew.
@@ -500,7 +496,7 @@ enum Geometry {
         return items + (o.all ? [] : o.last?["top"]?.rooms ?? []).filter { !here.contains($0.id) }.map { emptyBox($0, o) }
     }
     static func emptyBox(_ r: Held, _ o: Options) -> Item {
-        var box = sharedBox(r.id, [], ["plant", "shelf"], 0, o, 0.35)
+        var box = sharedBox(r.id, [], ["plant", "shelf"], o, 0.35)
         let put = box.put
         (box.provider, box.name, box.empty) = (r.provider, r.name, true)
         box.put = { out, b in
@@ -526,10 +522,10 @@ enum Geometry {
     private static func arrange(_ crew: Seats, _ given: Options) -> Picture {
         let o = withDeveloper(given)
         var own = crew.rooms.map { providerBox($0, o) }, extra: [String] = []
-        if !crew.meetings.isEmpty { own.append(meetingBox(crew.meetings, crew.tables, o)) }
-        if !o.all { own += [sharedBox("dev", [], DEV, 0, o, 0.6), sharedBox("desk", seats(["desk"], .desk, o.desk), LOBBY, 0, o, 0.8)] }
+        if !crew.meetings.isEmpty { own.append(meetingBox(crew.meetings, o)) }
+        if !o.all { own += [sharedBox("dev", [], DEV, o, 0.6), sharedBox("desk", seats(["desk"], .desk, o.desk), LOBBY, o, 0.8)] }
         for name in o.breakProps + ["shelf"] where !extra.contains(name) { extra.append(name) }
-        if !o.all || !crew.rest.isEmpty { own.append(sharedBox("break", sofas(crew.rest, o), extra, moreOf(crew.rest), o, 0.35)) }
+        if !o.all || !crew.rest.isEmpty { own.append(sharedBox("break", sofas(crew.rest, o), extra, o, 0.35)) }
         let items = held(own, o), w = o.w - 2 * EDGE, h = o.h - o.wall - 2 * EDGE, need = own.reduce(0) { $0 + $1.need }
         let out = Picture(w: o.w, h: o.h)
         out.need = need / Double(w * h); out.empties = items.count > own.count
@@ -582,11 +578,11 @@ enum Geometry {
         let breakNames = o.breakProps + ["window"], upstairs = breakNames.filter { $0 != "snackbar" }, plant = musts("meeting", o)[0]
 
         func teamPart(_ t: Team, _ inner: Int) -> Part { // one piece, so that a manager and its helpers are never on two floors
-            let blocks = (t.boss ? seats([t.id], .boss, o.boss) : []) + plus(t, o) + seats(t.helpers, .helper, o.helper)
+            let blocks = (t.boss ? seats([t.id], .boss, o.boss) : []) + seats(t.helpers, .helper, o.helper)
             return Part(id: t.id, blocks: blocks, w: min(inner, max(o.minRoom, sum(blocks) { $0.w + AIR } + AIR)), look: t.look)
         }
         func folderCell(_ r: RoomSeats, _ f: FolderSeats, look: Int) -> Cell { Cell(id: f.id, kind: .folder, room: r.id, name: r.name, provider: f.provider, text: f.name, w: 0, teams: [], look: look) }
-        func keyOf(_ room: String, _ b: Block) -> String { "\(room) \(b.kind == .plus ? "+" : "")\(b.id)" }
+        func keyOf(_ room: String, _ b: Block) -> String { "\(room) \(b.id)" }
         // Where there was a tower already, everybody stays on their floor. Newcomers, and whoever no longer fits theirs, take free space or a new floor.
         func restack(_ inner: Int, _ was: [String: Int]) -> (cells: [[Cell]], moved: Int) {
             struct One { var r: Int, f: Int, t: Int, part: Part, was: Int?, provider: Bool }
@@ -692,8 +688,7 @@ enum Geometry {
                 if named[room] == nil { named[room] = n }
                 let first = last && named[room] == n
                 out.boxes.append(Box(id: c.id, kind: c.kind, room: c.room, provider: c.provider, x: x, y: top, w: c.w, h: base - top, floor: y, first: i == 0))
-                let more = !first ? 0 : crew.rooms.first { $0.id == room }?.more ?? (c.id == "break" ? moreOf(crew.rest) : c.id == "meeting" ? crew.tables : 0)
-                out.signs.append(Sign(id: folder && (start || first) ? room : c.id, kind: folder && !start && !first ? .folder : .room, room: c.room, provider: c.provider, name: c.name, inner: c.provider, text: c.text, more: more, bare: folder && !start, button: first, x: x, y: top, w: c.w, h: o.head))
+                out.signs.append(Sign(id: folder && (start || first) ? room : c.id, kind: folder && !start && !first ? .folder : .room, room: c.room, provider: c.provider, name: c.name, inner: c.provider, text: c.text, bare: folder && !start, button: first, x: x, y: top, w: c.w, h: o.head))
                 if let table = c.meeting {
                     let green = c.plant ? plant.w + 2 * AIR : 0
                     table.put(out, o, x, base - table.h, c.w - green)
@@ -722,62 +717,14 @@ enum Geometry {
         return out
     }
 
-    // ---- Too full
-
     static func teamsIn(_ r: RoomSeats) -> [Team] { r.folders.flatMap(\.teams) }
-    // The crew without some of its people. gone = rooms that show managers only, and which teams, tables and sofas are left out.
-    // `more` says how many are missing in each room, on a manager's desk or on the room's sign.
-    static func without(_ crew: Seats, _ gone: Gone) -> Seats {
-        let rooms: [RoomSeats] = crew.rooms.compactMap { r in
-            var r = r, more = 0
-            r.folders = r.folders.compactMap { f in
-                var f = f
-                f.teams = f.teams.compactMap { t in
-                    if gone.teams.contains(t.id) { more += 1; return nil }
-                    var t = t
-                    let all = t.helpers.count
-                    if gone.crews.contains(r.id) { t.helpers = t.helpers.filter { t.hot.contains($0) } }
-                    let less = all - t.helpers.count
-                    if t.boss || !t.helpers.isEmpty { t.more = t.boss ? less : 0; return t }
-                    more += less // employees whose manager sits in another room have no desk to put a "+1" on
-                    return nil
-                }
-                return f.teams.isEmpty ? nil : f
-            }
-            r.more = more
-            return r.folders.isEmpty ? nil : r
-        }
-        let rest: [SofaSeats] = crew.rest.map { f in var f = f; let all = f.people.count; f.people = f.people.filter { !gone.sofas.contains($0) }; f.more = all - f.people.count; return f }
-        return Seats(rooms: rooms, meetings: crew.meetings.filter { !gone.tables.contains($0.id) }, rest: rest, tables: gone.tables.count)
-    }
-    // Leaves a few more out, by fixed rules: the room that wants the most space shows managers only, and if it did already, a few
-    // managers fewer. Who needs the user always stays, then who has the most people at work. Nil when nobody else can go.
-    static func squeeze(_ crew: Seats, _ gone: Gone, _ o: Options, _ floors: [String: Int]?) -> Gone? {
-        let now = without(crew, gone)
-        func size(_ id: String, _ need: Double) -> Double { floors.map { Double($0[id] ?? 0) } ?? need }
-        func gives(_ id: String) -> Bool { floors.map { $0[id] ?? 0 > 1 } ?? true }
-        func some(_ list: [String], _ part: Double) -> [String] { Array(list.prefix(max(1, Int((Double(list.count) * part).rounded(.up))))) }
-        let sofas = now.rest.flatMap(\.people)
-        var ways: [(need: Double, gone: Gone)] = []
-        for r in now.rooms where gives(r.id) {
-            let teams = teamsIn(r), need = size(r.id, Double(sum(r.folders) { deskArea($0, o) }))
-            if teams.contains(where: { t in t.helpers.contains { !t.hot.contains($0) } }) && teams.contains(where: { $0.boss || !$0.hot.isEmpty }) { ways.append((need, Gone(crews: [r.id]))); continue }
-            let idle = teams.enumerated().filter { $0.element.hot.isEmpty }.sorted { $0.element.load != $1.element.load ? $0.element.load < $1.element.load : $0.offset > $1.offset }.map(\.element.id)
-            if teams.count > 1 && !idle.isEmpty { ways.append((need, Gone(teams: some(idle, 0.15)))) }
-        }
-        if sofas.count > 1 && gives("break") { ways.append((size("break", 2.5 * Double(sofas.count) * Double(o.rest.w + AIR) * Double(o.rest.h + o.tag2)), Gone(sofas: some(sofas, 0.2)))) } // 2.5: who works matters more than who rests
-        let spare = now.meetings.filter { $0.hot.isEmpty }.reversed().map(\.id)
-        if now.meetings.count > 1 && !spare.isEmpty && gives("meeting") { ways.append((size("meeting", Double(sum(now.meetings) { let t = meeting($0, o); return t.w * t.h })), Gone(tables: some(spare, 0.2)))) }
-        guard let most = ways.ranked({ -$0.need }).first?.gone else { return nil }
-        return Gone(crews: gone.crews + most.crews, teams: gone.teams + most.teams, tables: gone.tables + most.tables, sofas: gone.sofas + most.sofas)
-    }
 
     // Lays a world out as large as everyone fits, or a step smaller when that gives clearly better shaped rooms. If even the
     // smallest scale is too large, the scene scrolls a little: a tower up to three windows high, an office floor up to one and a
-    // half. Then first the wall goes, then people are left out by the rules above, and only then the scene grows further.
-    // The tower stays at three quarters of the usual scale or more, unless that would leave somebody out. A maximised room shrinks further and scrolls only at the end.
+    // half. Then the wall goes, and the scene grows as far as it must: everybody is always in it.
+    // The tower stays at three quarters of the usual scale or more, unless it gets too high. A maximised room shrinks further and scrolls only at the end.
     // setup(scale) gives the options. The scale and height in use are kept until a larger scale or a lower floor fits with room to spare.
-    static func fit(_ world: (Seats, Options) -> Picture, _ crew: Seats, _ base: Double, step: Double = 1, all: Bool = false, last: Picture? = nil, was: [String: Int]? = nil, _ setup: (Double) -> Options) -> Picture {
+    static func fit(_ world: (Seats, Options) -> Picture, _ crew: Seats, _ base: Double, step: Double = 1, all: Bool = false, last: Picture? = nil, was: [String: Int]? = nil, _ setup: @escaping (Double) -> Options) -> Picture {
         let usual = setup(base), desk = Double(usual.boss.w), high = min(Double(round(base * 1.5)), (240 / desk).rounded(.down)), least = min(base, ((usual.lift > 0 ? 80 : 90) / desk / step).rounded(.up) * step) // a manager's desk is 90 to 240 pixels wide, or 80 in the tower, where floors on floors need the height
         func lay(_ s: Double, _ who: Seats, _ more: (inout Options) -> Void = { _ in }) -> Picture {
             var o = setup(s)
@@ -787,13 +734,15 @@ enum Geometry {
             p.s = s; p.o = o; p.o.last = nil; p.crew = who
             return p
         }
-        func wide(_ o: Options) -> Bool { o.w >= 4 * (EDGE + PAD) + o.lift + max(o.minRoom, crew.meetings.isEmpty ? 0 : o.size["table"]?.w ?? 0, o.lift > 0 && !all ? sum(musts("dev", withDeveloper(o))) { $0.w + AIR } : 0, o.boss.w, o.helper.w, o.rest.w, o.meet.w, o.desk.w, o.plus.w) } // the basement is one room
+        func wide(_ o: Options) -> Bool { o.w >= 4 * (EDGE + PAD) + o.lift + max(o.minRoom, crew.meetings.isEmpty ? 0 : o.size["table"]?.w ?? 0, o.lift > 0 && !all ? sum(musts("dev", withDeveloper(o))) { $0.w + AIR } : 0, o.boss.w, o.helper.w, o.rest.w, o.meet.w, o.desk.w) } // the basement is one room
         let tower = usual.lift > 0 && !all
         var low = tower ? max(least, min(high, (base * 0.75 / step).rounded(.up) * step)) : least
         while low > least && !wide(setup(low)) { low -= step }
+        // A window too narrow for readable names gets shorter ones, at the smallest scale.
+        let narrow = !wide(setup(low)), setup = { (s: Double) in var o = setup(s); if narrow { o.minRoom = min(o.minRoom, max(o.boss.w, o.w - 4 * (EDGE + PAD) - o.lift)) }; return o }
         let scrolled = !all && last.map { $0.h > setup($0.s).h } ?? false
         func spare(_ s: Double, _ h: Int) -> Bool { lay(s, crew, { $0.h = Int((Double(h) * 0.9).rounded(.down)) }).ok }
-        var best: Picture?, top = 0.0, score = Double.infinity, s = high
+        var best: Picture?, top = 0.0, score = Double.infinity, s = narrow ? low : high
         while s >= low && (best == nil || s >= top * 0.6) {
             defer { s -= step }
             let o = setup(s)
@@ -806,9 +755,8 @@ enum Geometry {
             if now.cost == nil { break } // a tower looks the same at every scale, unless a smaller one gets the break room onto one floor
         }
         if let best, all || tower || (best.cost ?? 0) <= 0.4 { return best }
-        // Before anybody is left out, or sits in a badly shaped room, the scene gets higher than the window, and the tower also smaller again, down to `least`.
+        // Before anybody sits in a badly shaped room, the scene gets higher than the window, and the tower also smaller again, down to `least`.
         let end = tower ? least : low, h = setup(end).h, half = Int((Double(h) * 1.5).rounded(.down))
-        func room(_ o: inout Options) { if tower { o.most = 3 * h } else if !all { o.h = half } }
         var ways: [(s: Double, more: Int)] = []
         if tower { ways = stride(from: low, through: least, by: -step).map { ($0, 3 * setup($0).h) } }
         else if !all { ways = [(low, Int((Double(h) * 1.25).rounded(.down))), (low, half)] }
@@ -822,29 +770,12 @@ enum Geometry {
             if score <= 0.35 { break } // else a little higher may give much better shaped rooms
         }
         if let best { return best }
-        if tower, was?.isEmpty == false { return fit(world, crew, base, step: step, all: all, last: last, setup) } // better that people change floors than that anybody is left out
-        func bare(_ gone: Gone) -> Picture { let p = lay(end, without(crew, gone)) { room(&$0); $0.wall = 0 }; p.gone = gone; return p }
-        var out = bare(Gone())
-        if !all {
-            func less(_ from: Picture) -> Picture? { squeeze(crew, from.gone, from.o, from.floors).map(bare) }
-            while !out.ok, let now = less(out) { out = now }
-            // A few people fewer when that turns a row of narrow rooms into better ones.
-            var now: Picture? = out, n = 0
-            while n < 4, let was = now, was.ok, was.cost ?? 0 > 0.5 { now = less(was); if let c = now?.cost, c < (out.cost ?? 0) - 0.2 { out = now! }; n += 1 }
-            // Whoever fits in what is left comes back, the busiest first.
-            let load = Dictionary(crew.rooms.flatMap(teamsIn).map { ($0.id, $0.load) }, uniquingKeysWith: { $1 }), g = out.gone
-            let back: [(WritableKeyPath<Gone, [String]>, String)] = g.teams.reversed().ranked { -(load[$0] ?? 0) }.map { (\.teams, $0) } + g.tables.reversed().map { (\.tables, $0) } + g.crews.map { (\.crews, $0) } + g.sofas.reversed().map { (\.sofas, $0) }
-            var misses = 0
-            for (kind, id) in back {
-                if !out.ok || misses >= 5 { break }
-                var gone = out.gone
-                gone[keyPath: kind].removeAll { $0 == id }
-                let now = bare(gone)
-                if now.ok && now.cost ?? 0 <= max(0.35, out.cost ?? 0) { out = now } else { misses += 1 }
-            }
-        }
-        var grown = tower ? out.o.most : out.o.h
-        while !out.ok { out = lay(end, out.crew) { if tower { $0.most = grown } else { $0.h = grown } }; grown = Int((Double(grown) * 1.12).rounded(.up)) }
+        if tower, was?.isEmpty == false { return fit(world, crew, base, step: step, all: all, last: last, setup) } // better that people change floors than that the tower gets even higher
+        // Nobody is ever left out: the wall goes, and then the scene grows until everyone has a place.
+        var grown = tower ? 3 * h : half
+        func bare() -> Picture { lay(end, crew) { if tower { $0.most = grown } else { $0.h = grown }; $0.wall = 0 } }
+        var out = bare()
+        while !out.ok && grown < 200 * h { grown = Int((Double(grown) * 1.12).rounded(.up)); out = bare() } // the limit is only there so that a window too narrow for anybody cannot go on for ever
         return out
     }
 }

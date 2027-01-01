@@ -96,15 +96,6 @@ final class Spot: NSAccessibilityElement {
             return x
         }
 
-        if g.kind == .plus {
-            guard let a else { return ([], []) }
-            add(Piece(box, back: t.fill, border: t.edge))
-            let l = letters("+\(g.n)", t.bodyFont(), t.ink)
-            add(text(l, box.midX - l.wide / 2, box.midY, box.width, t.ink))
-            let who = "\(plural(g.n, "more employee")) with \(a.title)", room = roomOf(a)
-            return (pieces, [spot("plus \(g.id)", .plus, box, "\(who). Show everyone", help: who) { [weak scene] in scene?.maximise(room) }])
-        }
-
         // In a project's room the boxes inside are providers.
         let inside = !g.text.isEmpty ? g.text : g.kind == .folder ? roomName(g.provider ?? "") : g.name != nil && g.inner != nil ? roomName(g.inner!) : ""
         let review = g.kind == .table ? store.review(g.id) : nil, who = review.flatMap { store.agent($0.developerId) } ?? a
@@ -112,7 +103,7 @@ final class Spot: NSAccessibilityElement {
         if g.kind == .room || g.kind == .folder {
             let room = g.kind == .room, own = SceneArt.colour(t, g.provider, g.id), ink = t.inkOn(store.world == "tower" ? own.main : own.dark), id = g.room ?? g.id, middle = box.midY
             let maker = !g.text.isEmpty ? nil : g.kind == .folder ? g.provider : g.name != nil ? g.inner : nil
-            let head = room && !g.bare ? (g.name ?? roomName(g.id)).uppercased() : "", words = room && (g.more > 0 || (g.name != nil && g.inner != nil)) && box.width < 300 && !g.bare ? "" : inside
+            let head = room && !g.bare ? (g.name ?? roomName(g.id)).uppercased() : "", words = room && g.name != nil && g.inner != nil && box.width < 300 && !g.bare ? "" : inside
             var spots: [Spot] = [], right = room ? box.maxX : box.maxX - 8
             if room {
                 let crowd = id != "desk" && id != "dev" && g.button && (big != nil || !seats.rooms.isEmpty || id != "break" || !seats.rest.isEmpty)
@@ -125,12 +116,10 @@ final class Spot: NSAccessibilityElement {
                 }
                 if crowd && (id != "break" || !seats.rest.isEmpty) {
                     add(corners(right - 29, (middle - 9).rounded(), ink, back: big != nil))
-                    spots.append(spot("grow \(id)", .button, CGRect(x: right - 40, y: box.minY, width: 40, height: box.height), big != nil ? "Back to everyone" : "Show only \(g.name ?? roomName(id)), with everyone in it", act))
+                    spots.append(spot("grow \(id)", .button, CGRect(x: right - 40, y: box.minY, width: 40, height: box.height), big != nil ? "Back to everyone" : "Show only \(g.name ?? roomName(id))", act))
                     right -= 52
                 }
-                if g.more > 0 || (big != nil && crowd) {
-                    button(big != nil ? "Show everyone" : box.width < 400 ? "+\(g.more)" : "and \(g.more) more", big != nil ? "Show everyone" : "\(g.more) more are not shown. Show this room alone", "and \(id)", under: true, act)
-                }
+                if big != nil && crowd { button("Show everyone", "Show everyone", "and \(id)", under: true, act) }
                 if id == "break" && g.button { button(box.width >= 340 ? "+ Bring back" : "+", "Bring back an agent that left", "back", under: false) { store.show("history") } }
                 if id == "meeting" && g.button && box.width >= 340 && store.anyoneToReview { button("+ Review", "Start a review", "begin", under: false) { store.sheet = .review(nil) } }
             }
@@ -154,9 +143,7 @@ final class Spot: NSAccessibilityElement {
         case .seat: a?.project ?? ""
         default: team?.boss == false && box.width > 340 ? ["meeting": "in the meeting room", "break": "in the break room"][a?.place ?? ""] ?? "" : ""
         }
-        // Who ran out has it on the name plate, or the manager has it for an employee who is not on screen.
-        let hidden = (team?.helpers ?? []).filter { id in !m.workers.contains { $0.id == id } }.compactMap(store.agent)
-        let out = g.kind == .table ? nil : ([a?.place != "meeting" ? a : nil].compactMap { $0 } + hidden).compactMap(\.limit).first
+        let out = g.kind == .table || a?.place == "meeting" ? nil : a?.limit // who ran out has it on the name plate
         // Someone in a meeting has the envelope on the sign of the table.
         let mail = out == nil && who.map { store.isUnread($0) && (g.kind == .table) == ($0.place == "meeting") } == true
         // A room of one provider already says whose model it is.

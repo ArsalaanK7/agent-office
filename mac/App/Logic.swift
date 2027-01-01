@@ -46,10 +46,10 @@ extension Agent {
     var title: String { [parentId != nil ? role : name, name, label].first { !$0.isEmpty } ?? "" }
     var statusText: String { ["usage": "Out of usage", "context": "Context is full"][limit ?? ""] ?? STATUS[status] ?? status }
     var described: String { [title, label, project, (step.isEmpty ? statusText.lowercased() : step) + (mcp.isEmpty ? "" : ", using \(mcp) (MCP)"), pr == "changes" ? "changes requested on its pull request" : ""].filter { !$0.isEmpty }.joined(separator: ", ") }
-    // "Gemini 3 Pro, from Gemini via Copilot CLI"
+    // "Reviewer, Gemini 3 Pro via Copilot CLI", with the maker's name only where the model is not known
     var runs: String {
-        let tail = "\(from.isEmpty ? "" : "\(modelLabel.isEmpty ? "From" : "from") \(from) ")via \(via)"
-        return [modelLabel, role != "Manager" && parentId == nil ? role : "", tail].filter { !$0.isEmpty }.joined(separator: ", ")
+        let who = modelLabel.isEmpty ? from : modelLabel
+        return [role != "Manager" && parentId == nil ? role : "", who.isEmpty ? "Via \(via)" : "\(who) via \(via)"].filter { !$0.isEmpty }.joined(separator: ", ")
     }
     var contextUsed: Int? { guard let c = used?.context, let w = used?.window, c > 0, w > 0 else { return nil }; return min(100, Int((c / w * 100).rounded())) }
 }
@@ -92,7 +92,7 @@ func actions(_ a: Agent, _ parent: Agent?) -> Acts {
     let can = a.may
     var own: [TalkButton] = []
     if a.isBusy || a.asks {
-        if can.steer { own.append(TalkButton(text: "Steer now", when: "now", to: a.id)) }
+        if can.steer { own.append(TalkButton(text: "Send now", when: "now", to: a.id)) }
         if can.queue { own.append(TalkButton(text: "Send when done", when: "done", to: a.id)) }
     }
     if own.isEmpty && can.send { own.append(TalkButton(text: "Send", when: "now", to: a.id)) }

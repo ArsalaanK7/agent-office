@@ -13,7 +13,7 @@ THEMES=[m.THEME for m in(original,retro,handheld,space,library,neon,lineart)]; N
 def rows_of(crew): return [f'{p}.{k}.{i}' for p in PROVIDERS for k in KINDS for i in [*range(crew.looks),'mcp']]+['desk.boss']
 def office_of(crew): return [r for r in rows_of(crew) if r.split('.')[1] in('boss','helper')] # who sits on a sofa or at a table looks the same in both worlds, and is only in the tower's sheet
 NEED=['legend.'+s for s in('thinking','question','input','alert','done','idle','error')]+['wallTile','floorTile','ground','earth','lift','roof','door','clock','board','shelf','plant','coffee','game','snackbar','cooler','vending','beanbag','sofa','fountain','rack','bench','aquarium','lamp','cactus','pingpong','table','art','front']+[f'{a}.{p}' for a in('room','level') for p in PROVIDERS+['break','meeting','dev']]+[f'{a}.{p}' for a in('skyTile','window') for p in PHASES]+['badge.'+h for h in BADGE]+['mark.'+p for p in PROVIDERS]+['say.question','say.input','say.done','say.idle','flag.usage','flag.context']
-CSS=['--bg','--panel','--panel2','--ink','--muted','--line','--accent','--accentInk','--good','--bad']
+CSS=['--bg','--panel','--panel2','--ink','--muted','--line','--accent','--accentInk','--alert','--alertInk','--good','--bad']
 
 def parts(row): p=row.split('.'); return p[0],p[1],p[2] if p[2:]==['mcp'] else int(p[2]) if len(p)>2 else 0
 def sheet(crew,view):
@@ -86,6 +86,9 @@ def build(t):
     (d/'theme.json').write_text(json.dumps(j,separators=(',',':'))+'\n'); return office,tower,props
 
 def lum(c): return sum(k*((v/255/12.92) if v/255<=.03928 else ((v/255+.055)/1.055)**2.4) for k,v in zip((.2126,.7152,.0722),hx(c)))
+def lab(c):
+    r,g,b=(v/255/12.92 if v/255<=.04045 else ((v/255+.055)/1.055)**2.4 for v in hx(c)[:3]); f=lambda t: t**(1/3) if t>(6/29)**3 else t/(3*(6/29)**2)+4/29
+    x,y,z=f((.4124564*r+.3575761*g+.1804375*b)/.95047),f(.2126729*r+.7151522*g+.0721750*b),f((.0193339*r+.1191920*g+.9503041*b)/1.08883); return 116*y-16,500*(x-y),200*(y-z)
 def contrast(a,b): a,b=sorted((lum(a),lum(b))); return (b+.05)/(a+.05)
 def differ(a,b): return sum(p!=q for r,s in zip(a.b,b.b) if r!=s for p,q in zip(r,s))
 def check(t,office,tower,props):
@@ -140,6 +143,12 @@ def check(t,office,tower,props):
     c=j['css']; ok(list(c)==CSS,'css names differ from the spec')
     for a,bs in(('--ink',('--panel','--panel2','--bg')),('--muted',('--panel','--panel2')),('--accentInk',('--accent',)),('--good',('--panel',)),('--bad',('--panel',))):
         for b in bs: ok(contrast(c[a],c[b])>=4.5,f'{a} on {b} is only {contrast(c[a],c[b]):.2f}')
+    if t['id']!='handheld':
+        al=lab(c['--alert'])
+        for name in P:
+            if name not in('wallTile','floorTile','ground','earth','roof') and not name.startswith(('legend.','flag.','mark.','badge.','say.','room.','level.','skyTile.')):
+                near=[hexs(q) for q in get(name).colours() if q[3]==255 and sum((a-b)**2 for a,b in zip(lab(q),al))**.5<25]
+                ok(not near,f'{name} is too close to --alert: {near}')
     ok(list(j['provider'])==PROVIDERS+['desk'],'provider names differ from the spec')
     for h,x in j['provider'].items():
         ok(contrast(x['main'],c['--bg'])>=3,f"{h} main on --bg is only {contrast(x['main'],c['--bg']):.2f}"); ok(contrast(c['--ink'],x['dark'])>=4.5,f"--ink on {h} dark is only {contrast(c['--ink'],x['dark']):.2f}")

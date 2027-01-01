@@ -153,11 +153,11 @@ struct ChangesView: View {
         GeometryReader { g in
             if g.size.width > 760 {
                 HStack(spacing: 0) {
-                    ScrollView { files(s).padding(EdgeInsets(top: 16, leading: 20, bottom: 20, trailing: 20)) }
+                    ScrollView { files(s).padding(EdgeInsets(top: 12, leading: 20, bottom: 20, trailing: 20)) }
                     Color(t.panel2).frame(width: 2)
-                    ScrollView { steps(s).padding(EdgeInsets(top: 16, leading: 20, bottom: 20, trailing: 20)) }.frame(width: 360)
+                    ScrollView { steps(s).padding(EdgeInsets(top: 12, leading: 20, bottom: 20, trailing: 20)) }.frame(width: 360)
                 }
-            } else { ScrollView { VStack(alignment: .leading, spacing: 20) { files(s); Color(t.panel2).frame(height: 2); steps(s) }.padding(EdgeInsets(top: 16, leading: 20, bottom: 20, trailing: 20)) } }
+            } else { ScrollView { VStack(alignment: .leading, spacing: 20) { files(s); Color(t.panel2).frame(height: 2); steps(s) }.padding(EdgeInsets(top: 12, leading: 20, bottom: 20, trailing: 20)) } }
         }
         // Read again when the agent has done something, at most every few seconds.
         .task(id: agent?.updatedAt) {
@@ -176,15 +176,20 @@ struct ChangesView: View {
     private func files(_ s: Changes) -> some View {
         let t = store.theme!, d = s.data
         return LazyVStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline, spacing: 18) {
-                if let d { Text(d.files.isEmpty ? "Nothing has changed on \(d.branch) since the last commit." : "\(plural(d.files.count, "file")) changed on \(d.branch) since the last commit").font(reading(16)).fixedSize(horizontal: false, vertical: true) } else if s.error.isEmpty { Text("Looking at the changes").font(reading(16)) }
-                Spacer(minLength: 0)
-                if d?.files.isEmpty == false { Button(s.allOpen ? "Close all" : "Open all") { s.open = !s.allOpen; s.opened = [:] }.buttonStyle(.quiet).fixedSize() }
+            let said = Group { if let d { Text(d.files.isEmpty ? "Nothing has changed on \(d.branch) since the last commit." : "\(plural(d.files.count, "file")) changed on \(d.branch)").font(reading(16)).fixedSize(horizontal: false, vertical: true) } else if s.error.isEmpty { Text("Looking at the changes").font(reading(16)) } }
+            let controls = HStack(spacing: 12) {
+                if d?.files.isEmpty == false {
+                    Choices(label: "How to show changes", options: [Choice(id: "one", label: "One column"), Choice(id: "sides", label: "Side by side")], value: sides ? "sides" : "one") { chosen = $0 == "sides"; store.prefs["sides", false] = $0 == "sides" }.fixedSize()
+                    Button(s.allOpen ? "Close all" : "Open all") { s.open = !s.allOpen; s.opened = [:] }.buttonStyle(.quiet).fixedSize()
+                }
                 LookAgain { await s.load(store.api) }
+            }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 18) { said; Spacer(minLength: 0); controls }
+                VStack(alignment: .leading, spacing: 8) { said; controls }.frame(maxWidth: .infinity, alignment: .leading)
             }
             if let d, d.behind > 0 { Hint("\(plural(d.behind, "commit")) on the remote \(d.behind == 1 ? "is" : "are") not here yet. Pull in a terminal.") }
             Outcome(s.error, bad: true)
-            if d?.files.isEmpty == false { Choices(label: "How to show changes", options: [Choice(id: "one", label: "One column"), Choice(id: "sides", label: "Side by side")], value: sides ? "sides" : "one") { chosen = $0 == "sides"; store.prefs["sides", false] = $0 == "sides" } }
             ForEach(d?.files ?? []) { f in file(f, s, t) }
             if !commits.isEmpty {
                 Heading("Last commits").padding(.top, 18)

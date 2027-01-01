@@ -1,18 +1,18 @@
 // Who sits together: by provider or by project.
 // Turns the list of agents into who sits together, by the places the server gave them. Every person, folder and table keeps
 // its position in the order for as long as it is there, whatever order the data arrives in; newcomers go to the end.
-// rooms = [{ id, provider, name, folders: [{ id, provider, name, teams: [{ id, boss: is the manager at its desk, helpers, hot, load, look }] }] }]
+// rooms = [{ id, provider, name, folders: [{ id, provider, name, teams: [{ id, boss: is the manager at its desk, helpers, look }] }] }]
 // A room is a provider with a box per folder or, with groupBy 'folder', a project (provider null) with a box per provider (name '')
 // or, with split false, one box for all of them (provider null when they differ).
-// meetings = [{ id, people, hot }], rest = [{ id, name, people }]; hot = who in the team needs the user, load = how many are busy
+// meetings = [{ id, people }], rest = [{ id, name, people }]
 import Foundation
 
-struct Team: Equatable { var id: String; var boss = false; var helpers: [String] = []; var hot: [String] = []; var load = 0; var look = 0; var more = 0 } // more: helpers left out because the room is too full
+struct Team: Equatable { var id: String; var boss = false; var helpers: [String] = []; var look = 0 }
 struct FolderSeats: Equatable { var id: String; var name = ""; var provider: String?; var teams: [Team] = [] }
-struct RoomSeats: Equatable { var id: String; var name: String?; var provider: String?; var folders: [FolderSeats] = []; var more = 0 } // name: only a project's room has one
-struct TableSeats: Equatable { var id: String; var people: [String] = []; var hot: [String] = [] }
-struct SofaSeats: Equatable { var id: String; var name = ""; var people: [String] = []; var more = 0 }
-struct Seats: Equatable { var rooms: [RoomSeats] = []; var meetings: [TableSeats] = []; var rest: [SofaSeats] = []; var tables = 0 } // tables: how many meetings were left out
+struct RoomSeats: Equatable { var id: String; var name: String?; var provider: String?; var folders: [FolderSeats] = [] } // name: only a project's room has one
+struct TableSeats: Equatable { var id: String; var people: [String] = [] }
+struct SofaSeats: Equatable { var id: String; var name = ""; var people: [String] = [] }
+struct Seats: Equatable { var rooms: [RoomSeats] = []; var meetings: [TableSeats] = []; var rest: [SofaSeats] = [] }
 
 extension Sequence {
     // JavaScript's sort keeps equals in their order, and Swift does not promise to.
@@ -57,7 +57,6 @@ extension Sequence {
             if a.place == "meeting" {
                 let id = a.table ?? "", i = tables.at(id) { (seat("table \(id)"), P(it: TableSeats(id: id))) }
                 tables.list[i].it.people.append((seat("at table \(a.id)") - (mine ? 1_000_000_000 : 0), a.id)) // managers sit first
-                if a.waits { tables.list[i].it.it.hot.append(a.id) }
             } else if mine && a.place == "break" {
                 let i = sofas.at(place) { (seat("sofas \(place)"), P(it: SofaSeats(id: place, name: a.project))) }
                 sofas.list[i].it.people.append((seat("rest \(a.id)"), a.id))
@@ -71,8 +70,6 @@ extension Sequence {
                 let n = mine ? 0 : seat("helper \(a.id)")
                 func change(_ x: inout T) {
                     if mine { x.team.boss = true } else { x.helpers.append((n, a.id)) }
-                    if a.waits { x.team.hot.append(a.id) }
-                    if a.isBusy { x.team.load += 1 }
                 }
                 change(&rooms.list[r].it.folders.list[f].it.teams.list[t].it)
             }

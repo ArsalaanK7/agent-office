@@ -75,7 +75,7 @@ struct ChatView: View {
                 VStack(spacing: 0) {
                     head(a)
                     Color(t.panel2).frame(height: 2)
-                    Log(log: log, name: a.title, busy: a.isBusy ? a.statusText : "").overlay(alignment: .bottom) {
+                    Log(log: log, name: a.label, busy: a.isBusy ? a.statusText : "").overlay(alignment: .bottom) {
                         if !log.place.end { Button(log.place.news ? "New messages below" : "Jump to latest") { log.place.news = false; log.place.end = true }.buttonStyle(.pixel(log.place.news ? .go : .plain, small: true)).padding(.bottom, 12) }
                     }
                     Color(t.panel2).frame(height: 2)
@@ -90,22 +90,32 @@ struct ChatView: View {
             .accessibilityElement(children: .contain).accessibilityLabel("Chat")
         }
     }
+    // In one row while that leaves the name some room, else the buttons stand over it.
     private func head(_ a: Agent) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 14) { BackButton { store.chat = nil }; about(a).frame(minWidth: 300); tools(a) }
+            VStack(alignment: .leading, spacing: 8) { HStack(spacing: 14) { BackButton { store.chat = nil }; Spacer(minLength: 0); tools(a) }; about(a) }
+        }.padding(.horizontal, 20).padding(.vertical, 8)
+    }
+    private func tools(_ a: Agent) -> some View {
         HStack(spacing: 14) {
-            BackButton { store.chat = nil }
+            StatusChip(agent: a).fixedSize()
+            IconButton(symbol: "textformat.size", label: "Text size and chat width") { store.sheet = .settings("look") }
+            Opener(agent: a).fixedSize()
+        }
+    }
+    private func about(_ a: Agent) -> some View {
+        HStack(spacing: 14) {
             SpriteView(who: store.who(a), height: 44)
             VStack(alignment: .leading, spacing: 4) {
                 NamePlate(agent: a, lines: 1)
                 HStack(spacing: 8) {
                     let place = Hint([a.project, a.git.map { "on \($0.branch)" } ?? "", usedText(a.used)].filter { !$0.isEmpty }.joined(separator: ", ")).help(a.folder ?? "")
                     MarkView(provider: a.provider, harness: a.harness)
-                    ViewThatFits(in: .horizontal) { HStack(spacing: 10) { Hint(a.runs); place }; VStack(alignment: .leading, spacing: 2) { Hint(a.runs); place } }
+                    ViewThatFits(in: .horizontal) { HStack(spacing: 10) { Hint(a.runs); place }; VStack(alignment: .leading, spacing: 2) { Hint(a.runs); place } }.lineLimit(1)
                 }
             }.frame(maxWidth: .infinity, alignment: .leading)
-            StatusChip(agent: a)
-            IconButton(symbol: "textformat.size", label: "Text size and chat width") { store.sheet = .settings("look") }
-            Opener(agent: a, menu: true).fixedSize()
-        }.padding(.horizontal, 20).padding(.vertical, 8)
+        }
     }
 }
 struct BackButton: View {

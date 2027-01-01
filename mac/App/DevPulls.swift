@@ -82,7 +82,7 @@ struct PullsTab: View {
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     Text("#\(p.number) \(p.title)").font(reading(16, .semibold)).fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
-                    if p.asked { Text("Asks for your review").font(reading(13, .semibold)).padding(.horizontal, 8).padding(.vertical, 2).foregroundStyle(Color(t.accentInk)).background(Color(t.accent)).fixedSize() }
+                    if p.asked { Text("Asks for your review").font(reading(13, .semibold)).padding(.horizontal, 8).padding(.vertical, 2).foregroundStyle(Color(t.alertInk)).background(Color(t.alert)).fixedSize() }
                 }
                 Text([p.mine ? "Yours" : p.author, "\(p.branch) into \(p.base)", when(p.updatedAt), p.draft ? "Draft" : "", DECISION[p.decision] ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")).font(reading(14)).foregroundStyle(Color(t.muted))
                 HStack(spacing: 10) {

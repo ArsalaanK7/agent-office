@@ -62,7 +62,10 @@ struct Who: Equatable { var provider: String; var kind = "boss"; var look = 0; v
     let file: ThemeFile
     var id: String { file.id }
     let fine: CGFloat
-    let bg, panel, panel2, ink, muted, line, accent, accentInk, good, bad: NSColor
+    // accent: what to press, and a bar at what is picked. alert: only what needs the user, the colour of the workers' bubbles.
+    let bg, panel, panel2, ink, muted, line, accent, accentInk, alert, alertInk, good, bad: NSColor
+    // A button's face and its lower edge, which stands out from the panel at 3:1.
+    let key, rim: NSColor
     // The plates on the scene: the title's fill, the one under it, and an edge that shows on every floor and wall.
     let fill, fill2, edge: NSColor
     private var pictures: [String: CGImage] = [:]
@@ -75,12 +78,16 @@ struct Who: Equatable { var provider: String; var kind = "boss"; var look = 0; v
         func c(_ k: String) -> NSColor { NSColor(hex: file.css["--" + k] ?? "#888888") }
         (bg, panel, panel2, ink, muted) = (c("bg"), c("panel"), c("panel2"), c("ink"), c("muted"))
         (line, accent, accentInk, good, bad) = (c("line"), c("accent"), c("accentInk"), c("good"), c("bad"))
+        (alert, alertInk) = (file.css["--alert"].map { NSColor(hex: $0) } ?? accent, file.css["--alertInk"].map { NSColor(hex: $0) } ?? accentInk)
+        (key, rim) = (Self.toInk(panel, ink, 1.45), Self.toInk(panel, ink, 3))
         (fill, fill2, edge) = bg.light > 0.4 ? (panel, panel2, line) : (bg, panel, panel.blended(withFraction: 0.7, of: ink)!)
     }
     var isLight: Bool { bg.light > 0.4 }
-    private func contrast(_ a: NSColor, _ b: NSColor) -> CGFloat { let (x, y) = (max(a.light, b.light), min(a.light, b.light)); return (x + 0.05) / (y + 0.05) }
+    // `back` with just enough ink in it to stand out by `least`.
+    private static func toInk(_ back: NSColor, _ ink: NSColor, _ least: CGFloat) -> NSColor { stride(from: 0.05, to: 1, by: 0.05).lazy.map { back.blended(withFraction: $0, of: ink)! }.first { contrast($0, back) >= least } ?? ink }
+    private static func contrast(_ a: NSColor, _ b: NSColor) -> CGFloat { let (x, y) = (max(a.light, b.light), min(a.light, b.light)); return (x + 0.05) / (y + 0.05) }
     // The theme colour that reads best on `back`: signs sit on provider colours, which differ per theme.
-    func inkOn(_ back: NSColor) -> NSColor { [ink, bg, panel, accentInk].max { contrast($0, back) < contrast($1, back) }! }
+    func inkOn(_ back: NSColor) -> NSColor { [ink, bg, panel, accentInk].max { Self.contrast($0, back) < Self.contrast($1, back) }! }
     func provider(_ id: String) -> (main: NSColor, dark: NSColor)? { file.provider[id].map { (NSColor(hex: $0.main), NSColor(hex: $0.dark)) } }
 
     // ---- fonts. Three faces: head for headings and signs, body for names and buttons, and the system's own for sentences.

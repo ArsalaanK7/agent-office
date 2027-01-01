@@ -3,6 +3,7 @@ import SwiftUI
 
 struct RootView: View {
     @Environment(Store.self) var store
+    @State private var wide: CGFloat = 1360
     var body: some View {
         @Bindable var store = store
         let t = store.theme!
@@ -13,14 +14,31 @@ struct RootView: View {
                     Notice()
                     World()
                 }
-                if store.panelShows { Color(t.line).frame(width: 3); Panel().frame(width: 420 * max(1, Comfort.shared.text)).frame(maxHeight: .infinity).background(Color(t.panel)) }
+                Rail()
+                if store.panelShows { Panel().frame(width: min(420 * max(1, Comfort.shared.text), max(380, wide - 374))).frame(maxHeight: .infinity).background(Color(t.panel)) } // the scene keeps enough room for readable names
             }
         }
         .foregroundStyle(Color(t.ink)).font(t.body()).background(Color(t.bg)).tint(Color(t.accent))
         .sheet(isPresented: Binding(get: { store.sheet != nil }, set: { if !$0 { store.sheet = nil } })) { SheetView().environment(store) }
         .onChange(of: store.waiting.count, initial: true) { _, n in NSApp.dockTile.badgeLabel = n > 0 ? String(n) : nil }
         .onExitCommand { store.back() }
-        .onGeometryChange(for: Bool.self) { $0.size.width < 900 } action: { store.narrow = $0 }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { wide = $0; store.narrow = $0 < 900 }
+    }
+}
+
+// The edge between the scene and the panel, always there: a click anywhere on it shows or hides the panel.
+private struct Rail: View {
+    @Environment(Store.self) var store
+    @State private var over = false
+    var body: some View {
+        let t = store.theme!, on = store.panelShows, name = Panel.tabs.first(where: { $0.id == store.tab })?.label ?? "Panel"
+        Button { store.togglePanel() } label: {
+            VStack(spacing: 14) {
+                Image(systemName: on ? "chevron.right.2" : "chevron.left.2").font(.system(size: 13, weight: .black)).frame(width: 30, height: 46).background(Color(over ? t.rim : t.key))
+                if !on { Text(name).font(t.body()).fixedSize().rotationEffect(.degrees(90)).frame(width: 30).padding(.top, 50) }
+                Spacer(minLength: 0)
+            }.frame(width: 30).background(Color(over ? t.panel2 : t.bg)).overlay(alignment: .leading) { Color(t.line).frame(width: 3) }.contentShape(Rectangle())
+        }.buttonStyle(.plain).onHover { over = $0 }.help("\(on ? "Hide" : "Show") the panel (Command+0)").accessibilityLabel(on ? "Hide panel" : "Show panel")
     }
 }
 
@@ -53,6 +71,7 @@ struct SheetHead: View {
 private struct World: View {
     @Environment(Store.self) var store
     @State private var height: CGFloat = 0
+    @State private var foot: CGFloat = 0
     var body: some View {
         GeometryReader { g in
             ZStack(alignment: .topLeading) {
@@ -66,10 +85,16 @@ private struct World: View {
     // Beside its worker where it fits, else over it.
     private func popup(_ id: String, _ size: CGSize) -> some View {
         _ = store.sceneMoved
-        let width = min(540, size.width - 28), most = size.height - 28, h = min(height, most)
+        let width = min(580, size.width - 28), most = size.height - 28, low = most < 560 ? 0 : min(foot, most * 0.6), h = min(height + low + 2, most) // in a low window all of it scrolls together
         let at = place(store.frameOf(id) ?? CGRect(x: 0, y: 14, width: 0, height: 0), CGSize(width: width, height: h), CGRect(x: 14, y: 14, width: size.width - 28, height: most))
-        return ScrollView { Popup(id: id).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }.keepsScroll(id) }
-            .id(id).scrollBounceBehavior(.basedOnSize).frame(width: width, height: max(h, 60)).background(Color(store.theme.panel)).border(Color(store.theme.ink), width: 3).overlay(Rectangle().stroke(Color(store.theme.line), lineWidth: 4).padding(-2))
+        return VStack(spacing: 0) {
+            ScrollView { VStack(spacing: 0) { Popup(id: id); if most < 560 { Popup(id: id, foot: true) } }.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }.keepsScroll(id) }.scrollBounceBehavior(.basedOnSize)
+            if most >= 560 {
+                Color(store.theme.rim).frame(height: 2)
+                ScrollView { Popup(id: id, foot: true).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { foot = $0 } }.scrollBounceBehavior(.basedOnSize).frame(height: low)
+            }
+        }
+            .id(id).frame(width: width, height: max(h, 60)).background(Color(store.theme.panel)).border(Color(store.theme.ink), width: 3).overlay(Rectangle().stroke(Color(store.theme.line), lineWidth: 4).padding(-2))
             .background(ClickAway { [store] in let n = store.opens; return { if store.selected == id && store.opens == n { store.selected = nil } } })
             .offset(x: at.x, y: at.y).accessibilityElement(children: .contain).accessibilityAddTraits(.isModal)
     }
@@ -135,14 +160,13 @@ private struct TopBar: View {
     private func bar(_ t: Theme, _ n: Int, words: Bool, rings: Int) -> some View {
         let plans = store.state?.plans ?? [], shown = rings >= plans.count ? plans : Array(plans.sorted { ($0.limits.map(\.used).max() ?? 0) > ($1.limits.map(\.used).max() ?? 0) }.prefix(rings))
         return HStack(spacing: 10) {
-            Choices(label: "World", options: [Choice(id: "office", label: "Office"), Choice(id: "tower", label: "Tower")], value: store.world) { store.setWorld($0) }.fixedSize()
-            Button(n > 0 ? "\(n) \(n == 1 ? "needs" : "need") you" : "All good") { store.nextWaiting() }.buttonStyle(.bare).foregroundStyle(Color(n > 0 ? t.accent : t.muted)).overlay { if n > 0 { Rectangle().stroke(Color(t.accent), lineWidth: 2) } }.disabled(n == 0).help(n > 0 ? "Go to the next one (Command+J)" : "")
+            Choices(label: "World", options: [Choice(id: "office", label: "Office"), Choice(id: "tower", label: "Tower")], value: store.chat == nil && store.dev == nil ? store.world : "") { (store.chat, store.dev) = (nil, nil); store.setWorld($0) }.fixedSize()
+            Button(n > 0 ? "\(n) \(n == 1 ? "needs" : "need") you" : "All good") { store.nextWaiting() }.buttonStyle(.pixel(n > 0 ? .alert : .bare)).disabled(n == 0).help(n > 0 ? "Go to the next one (Command+J)" : "")
             HStack(spacing: 28) { ForEach(shown) { PlanRing(plan: $0) } }.padding(.horizontal, 6).accessibilityElement(children: .contain).accessibilityLabel("Plan usage")
             Spacer(minLength: 4)
             cup
-            button("Developer room", "hammer.fill", words, .pixel, key: "Command+Shift+D") { store.dev == nil ? store.openDev() : (store.dev = nil) }.accessibilityAddTraits(store.dev != nil ? .isSelected : [])
-            button("New agent", "plus", words, .go, key: "Command+N") { store.newAgent() }
-            button(store.panelShows ? "Hide panel" : "Show panel", "sidebar.right", words, .pixel, key: "Command+0") { store.togglePanel() }
+            button("Developer room", "hammer.fill", words, store.dev != nil ? .pixel(.on) : .pixel, key: "Command+Shift+D") { store.dev == nil ? store.openDev() : (store.dev = nil) }.accessibilityAddTraits(store.dev != nil ? .isSelected : [])
+            button("New agent", "plus", words, store.panelShows && store.tab == "desk" && store.state?.agents.isEmpty == false ? .pixel : .go, key: "Command+N") { store.newAgent() }
             IconButton(symbol: "magnifyingglass", label: "Search") { store.sheet = .search }.help("Search everything (Command+F)")
             IconButton(symbol: "gearshape.fill", label: "Settings") { store.sheet = .settings("defaults") }.help("Settings (Command+comma)")
         }
@@ -153,7 +177,7 @@ private struct TopBar: View {
         let bad = note?.bad == true ? note?.text ?? "" : a.why
         let says = !bad.isEmpty ? bad : on ? "On: this Mac stays awake, \(store.settings.awakeScreen == true ? "and so does its screen" : "its screen may turn off"). Click to let it sleep." : "Keep this Mac awake, \(a.amphetamine ? "with Amphetamine" : "with macOS")"
         return Button { store.save("awake", ["awake": on ? "off" : a.amphetamine ? "amphetamine" : "mac"]) } label: { HStack(spacing: 6) { if bad.isEmpty { PixelCup().frame(width: 18, height: 16) } else { Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 16, weight: .semibold)) }; if on { Text("Awake ON").fixedSize() } } }
-            .buttonStyle(on ? .go : .pixel).help(says).accessibilityLabel("Keep this Mac awake").accessibilityValue(on ? "On" : "Off").accessibilityHint(says).accessibilityAddTraits(on ? .isSelected : [])
+            .buttonStyle(.pixel(on ? .on : .plain)).help(says).accessibilityLabel("Keep this Mac awake").accessibilityValue(on ? "On" : "Off").accessibilityHint(says).accessibilityAddTraits(on ? .isSelected : [])
     }
     private func button(_ label: String, _ symbol: String, _ words: Bool, _ look: Pixel, key: String = "", _ act: @escaping () -> Void) -> some View {
         Button(action: act) { if words { Text(label) } else { Image(systemName: symbol).font(.system(size: 16, weight: .semibold)) } }.buttonStyle(look).help(key.isEmpty ? label : "\(label) (\(key))").accessibilityLabel(label)

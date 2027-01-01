@@ -174,7 +174,7 @@ private struct AlertBack: ViewModifier {
     let mac: Bool, loud: Bool
     func body(content: Content) -> some View {
         if mac { content.background(Frost()).clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous)).overlay { RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.primary.opacity(0.15), lineWidth: 1) } }
-        else { content.background(Color(store.theme.panel)).border(Color(loud ? store.theme.accent : store.theme.muted), width: 2) }
+        else { content.background(Color(store.theme.panel)).border(Color(loud ? store.theme.alert : store.theme.muted), width: 2) }
     }
     private struct Frost: NSViewRepresentable {
         func makeNSView(context: Context) -> NSVisualEffectView { let v = NSVisualEffectView(); (v.material, v.blendingMode, v.state) = (.popover, .behindWindow, .active); return v }

@@ -87,10 +87,10 @@ def sky(p,w=480,h=200):
 def window(g,p):
     colours,wall,_=DAY[p]; g.rect(1,6,28,22,O)
     for i,c in enumerate(colours): g.rect(2,7+i*5,26,20-i*5,c)
-    kind,up=BODY[p]; k=SUN[p][0]; y=26-up//9
+    kind,up=BODY[p]; k='#f4e4c4' if p=='dusk' else SUN[p][0]; y=26-up//9
     if kind=='crescent': g.spr(18,y-2,[".xx.","xx..","xx..",".xx."],{'x':k})
     else: g.disc(20,y,4 if p in('dusk','dawn') else 3,k)
-    lit={'dusk':(CYAN,PINK,GOLD),'evening':(CYAN,PINK,GOLD),'night':(CYAN,PINK,GOLD)}.get(p)
+    lit={'dusk':(CYAN,PINK,'#f4e4c4'),'evening':(CYAN,PINK,'#f4e4c4'),'night':(CYAN,PINK,'#f4e4c4')}.get(p)
     for i,h in enumerate((9,13,6,11,8,5,10,5)):
         x=3+i*3; g.rect(x,27-h,3,h,wall)
         if lit and (p!='night' or i%2): g.px(x+1,29-h,lit[i%3]); h>8 and g.px(x+1,33-h,lit[(i+1)%3])
@@ -104,12 +104,12 @@ def art(g):
     g.spr(6,11,H,{'x':PINK}); g.rect(3,8,3,1,CYAN); g.rect(19,25,3,1,CYAN); g.px(12,3,EDGE); g.rect(12,0,1,5,EDGE)
 def board(g):
     """High scores: a medal colour, a name bar and a score bar per row."""
-    g.box(0,5,44,26,O,LOW); tube(g,1,6,42,24,PINK); g.rect(14,9,16,2,GOLD)
-    for i,(c,a,b) in enumerate(((GOLD,12,14),(CYAN,9,12),(LIME,13,9),('#b065ff',8,7))): y=14+i*4; g.rect(5,y,2,2,c); g.rect(9,y,a,2,'#cfc6ea'); g.rect(38-b,y,b,2,c)
+    g.box(0,5,44,26,O,LOW); tube(g,1,6,42,24,PINK); g.rect(14,9,16,2,'#f4e4c4')
+    for i,(c,a,b) in enumerate((('#f4e4c4',12,14),(CYAN,9,12),(LIME,13,9),('#b065ff',8,7))): y=14+i*4; g.rect(5,y,2,2,c); g.rect(9,y,a,2,'#cfc6ea'); g.rect(38-b,y,b,2,c)
 def door(g):
     g.box(1,4,30,36,O,LOW); g.box(4,8,24,32,O,CASE); g.rect(15,9,2,31,O)
     for x in(7,19): g.box(x,12,6,14,O,'#1d1240'); g.rect(x+1,13,1,10,EDGE)
-    g.rect(13,26,1,6,GOLD); g.rect(18,26,1,6,GOLD); g.rect(1,3,30,1,CYAN); g.rect(1,4,1,36,CYAN); g.rect(30,4,1,36,CYAN); g.rect(2,5,28,1,mix(CYAN,O,.6)); g.rect(2,5,1,35,mix(CYAN,O,.6)); g.rect(29,5,1,35,mix(CYAN,O,.6))
+    g.rect(13,26,1,6,'#e8d0a8'); g.rect(18,26,1,6,'#e8d0a8'); g.rect(1,3,30,1,CYAN); g.rect(1,4,1,36,CYAN); g.rect(30,4,1,36,CYAN); g.rect(2,5,28,1,mix(CYAN,O,.6)); g.rect(2,5,1,35,mix(CYAN,O,.6)); g.rect(29,5,1,35,mix(CYAN,O,.6))
 def clock(g):
     g.disc(8,15,8,mix(LIME,O,.7)); g.disc(8,15,7,LIME); g.disc(8,15,6,O); g.rect(8,11,1,5,'#ffffff'); g.rect(8,15,4,1,'#ffffff')
     for x,y in((8,10),(13,15),(8,20),(3,15)): g.px(x,y,PINK)
@@ -127,7 +127,7 @@ def shelf(g):
         g.rect(2,y+9,40,1,(CYAN,PINK,CYAN)[y//11])
     g.rect(0,39,44,1,O)
 def cabinet(c,w=22,h=38):
-    g=Img(w,h); g.box(0,0,w,h,O,CASE,1); g.rect(2,2,w-4,5,c); g.rect(4,4,3,1,'#ffffff'); g.rect(9,4,w-13,1,'#ffffff'); g.box(2,9,w-4,13,O,O); g.box(1,24,w-2,4,O,EDGE); g.rect(4,25,2,1,GOLD); g.rect(9,25,2,1,CYAN); g.rect(13,25,2,1,PINK); g.rect(1,29,1,h-31,c); g.rect(w-2,29,1,h-31,c); g.box(7,31,8,4,O,LOW); return g
+    g=Img(w,h); g.box(0,0,w,h,O,CASE,1); g.rect(2,2,w-4,5,c); g.rect(4,4,3,1,'#ffffff'); g.rect(9,4,w-13,1,'#ffffff'); g.box(2,9,w-4,13,O,O); g.box(1,24,w-2,4,O,EDGE); g.rect(4,25,2,1,'#f4e4c4'); g.rect(9,25,2,1,CYAN); g.rect(13,25,2,1,PINK); g.rect(1,29,1,h-31,c); g.rect(w-2,29,1,h-31,c); g.box(7,31,8,4,O,LOW); return g
 def level(tint,trim):
     g=Img(64,FLOOR,tint); lo,glow=mix(tint,O,.35),mix(trim,tint,.72)
     for x in range(0,64,16): g.rect(x,0,1,FLOOR-3,lo)
@@ -159,24 +159,24 @@ def props():
     for k,w,f in(('art',25,art),('board',44,board),('door',32,door),('clock',17,clock),('shelf',44,shelf)): d[k]=on_wall(w,f,WALL)
     g=d['plant']=Img(15,22); C=["....xx....","....xx....","xx..xx..xx","xx..xx..xx","xx..xx..xx","xxxxxxxxxx",".xxxxxxxx.","....xx....","....xx....","....xx....","....xx...."]
     for dx,dy in((1,0),(-1,0),(0,1),(0,-1)): g.spr(2+dx,2+dy,C,{'x':'#1a6a3a'})
-    g.spr(2,2,C,{'x':LIME}); g.spr(3,3,["....x",".....",".....","....."],{'x':'#e8ffe0'}); g.box(2,13,10,9,O,'#ff7d33',0); g.rect(3,14,8,1,GOLD)
+    g.spr(2,2,C,{'x':LIME}); g.spr(3,3,["....x",".....",".....","....."],{'x':'#e8ffe0'}); g.box(2,13,10,9,O,'#ff7d33',0); g.rect(3,14,8,1,'#f4e4c4')
     g=d['coffee']=Img(24,38); g.box(0,0,24,38,O,'#a3215e',1); g.rect(2,2,20,4,PINK); g.rect(5,3,10,2,'#ffffff'); g.box(2,8,14,22,O,'#1d1240')
     for j in range(3):
-        for i in range(3): c=(CYAN,LIME,GOLD,'#ff7d33','#ffffff',CYAN,GOLD,PINK,LIME)[j*3+i]; g.rect(4+i*4,10+j*7,2,4,c); g.px(4+i*4,10+j*7,'#ffffff')
+        for i in range(3): c=(CYAN,LIME,'#e8d0a8','#ff7d33','#ffffff',CYAN,'#e8d0a8',PINK,LIME)[j*3+i]; g.rect(4+i*4,10+j*7,2,4,c); g.px(4+i*4,10+j*7,'#ffffff')
         g.rect(3,14+j*7,12,1,EDGE)
-    g.rect(18,10,3,5,O); g.rect(18,11,3,1,LIME); g.rect(18,18,3,1,GOLD); g.box(3,32,12,4,O,O); g.rect(1,30,22,1,CYAN)
+    g.rect(18,10,3,5,O); g.rect(18,11,3,1,LIME); g.rect(18,18,3,1,'#e8d0a8'); g.box(3,32,12,4,O,O); g.rect(1,30,22,1,CYAN)
     g=d['game']=cabinet(CYAN); g.spr(8,16,["...x...","..xxx..",".xxxxx.","xx.x.xx"],{'x':LIME}); g.rect(11,13,1,2,'#ffffff') # a little ship and falling rocks
-    for x,y,c in((5,11,PINK),(14,12,GOLD),(9,10,EDGE),(17,17,PINK)): g.rect(x,y,2,2,c)
-    g=d['table']=Img(88,18); g.box(4,12,80,6,O,CASE); g.rect(6,15,76,1,GOLD) # the meeting table: an old cabinet laid flat
-    g.box(0,8,88,6,O,EDGE,1); g.rect(1,12,86,1,GOLD); g.box(41,1,6,8,O,'#ff4a5e'); g.rect(42,2,4,1,'#ffffff'); g.rect(45,0,1,2,CYAN)
+    for x,y,c in((5,11,PINK),(14,12,'#f4e4c4'),(9,10,EDGE),(17,17,PINK)): g.rect(x,y,2,2,c)
+    g=d['table']=Img(88,18); g.box(4,12,80,6,O,CASE); g.rect(6,15,76,1,'#b065ff') # the meeting table: an old cabinet laid flat
+    g.box(0,8,88,6,O,EDGE,1); g.rect(1,12,86,1,'#b065ff'); g.box(41,1,6,8,O,'#ff4a5e'); g.rect(42,2,4,1,'#ffffff'); g.rect(45,0,1,2,CYAN)
     for x in(12,30,51,69): g.rect(x,10,7,1,'#cfc6ea')
     g=d['front']=Img(56,18); g.box(1,7,54,11,O,CASE); g.box(0,4,56,6,O,EDGE,1); g.rect(1,8,54,1,CYAN); g.box(16,11,24,7,O,O)
-    for i,c in enumerate((PINK,GOLD,LIME,CYAN)): g.disc(20+i*5,14,1,c)
-    g.rect(4,12,8,1,PINK); g.rect(44,12,8,1,PINK); g.rect(4,14,8,1,PINK); g.rect(44,14,8,1,PINK); g.rect(44,3,8,1,O); g.rect(45,0,6,3,GOLD); g.box(4,0,9,5,O,O); g.rect(6,2,5,1,LIME)
-    d.update(extras(BIG,o=O,wood=CASE,top=PINK,dark=EDGE,case=EDGE,shade=CASE,glass='#12263a',water=CYAN,paper='#ffffff',bean='#8a3fe0',beanLight='#b065ff',beanDark='#4a2a8a',glow=CYAN,goods=[PINK,GOLD,LIME,'#ff7d33']))
-    for k,c in(('snackbar',GOLD),('vending',CYAN),('rack',LIME),('bench',PINK)): g=d[k]; g.rect(2,g.h-2,g.w-4,1,c)
+    for i,c in enumerate((PINK,'#b065ff',LIME,CYAN)): g.disc(20+i*5,14,1,c)
+    g.rect(4,12,8,1,PINK); g.rect(44,12,8,1,PINK); g.rect(4,14,8,1,PINK); g.rect(44,14,8,1,PINK); g.rect(44,3,8,1,O); g.rect(45,0,6,3,'#e8d0a8'); g.box(4,0,9,5,O,O); g.rect(6,2,5,1,LIME)
+    d.update(extras(BIG,o=O,wood=CASE,top=PINK,dark=EDGE,case=EDGE,shade=CASE,glass='#12263a',water=CYAN,paper='#ffffff',bean='#8a3fe0',beanLight='#b065ff',beanDark='#4a2a8a',glow=CYAN,goods=[PINK,'#e8d0a8',LIME,'#ff7d33']))
+    for k,c in(('snackbar',PINK),('vending',CYAN),('rack',LIME),('bench',PINK)): g=d[k]; g.rect(2,g.h-2,g.w-4,1,c)
     return d
 THEME=dict(id='neon',name='Night Arcade',scale=4,
-    css={'--bg':NIGHT,'--panel':'#191130','--panel2':'#261a45','--ink':'#f4ecff','--muted':'#c0b2e2','--line':'#4a3a7a','--accent':CYAN,'--accentInk':'#04201f','--good':'#7dffb0','--bad':'#ff8fa6'},
+    css={'--bg':NIGHT,'--panel':'#191130','--panel2':'#261a45','--ink':'#f4ecff','--muted':'#c0b2e2','--line':'#4a3a7a','--accent':CYAN,'--accentInk':'#04201f','--alert':GOLD,'--alertInk':'#1b1626','--good':'#7dffb0','--bad':'#ff8fa6'},
     fonts=dict(head="'Press Start 2P', monospace",body="VT323, monospace",bodySize=22),provider=tones(Neon()),fps=4,
     office=dict(wall=WALL,wallProps=['window','art','board','door','art','clock','shelf']),tower=dict(floor=FLOOR,lift=22),breakProps=BREAK,crew=Neon(),props=props,phases=lights(.7))

@@ -48,7 +48,7 @@ extension View {
 
 // ---- buttons
 struct Pixel: ButtonStyle {
-    enum Look { case plain, go, bad, quiet, bare }
+    enum Look { case plain, go, bad, quiet, bare, on, alert } // on: a switch that is on, or the page one is on. alert: something needs the user
     @Environment(Store.self) private var store
     @Environment(\.isEnabled) private var enabled
     var look = Look.plain, small = false, wide = false
@@ -58,12 +58,13 @@ struct Pixel: ButtonStyle {
         @ViewBuilder let label: Label
         @State private var over = false
         var body: some View {
-            let back: NSColor? = switch look { case .go: theme.accent; case .bad: theme.bad; case .plain: theme.panel2; default: nil }
-            let ink: NSColor = switch look { case .go: theme.accentInk; case .bad: theme.panel; case .quiet: over ? theme.ink : theme.muted; default: theme.ink }
+            let back: NSColor? = switch look { case .go: theme.accent; case .bad: theme.bad; case .alert: theme.alert; case .plain, .on: theme.key; default: nil }
+            let ink: NSColor = switch look { case .go: theme.accentInk; case .bad: theme.panel; case .alert: theme.alertInk; case .quiet: over ? theme.ink : theme.muted; default: theme.ink }
             label.font(theme.body(small ? min(theme.rem, 21) : nil)).underline(look == .quiet, color: Color(ink)).multilineTextAlignment(.center).foregroundStyle(Color(ink))
-                .padding(.horizontal, look == .quiet ? 2 : look == .bare ? 6 : small ? 12 : 18).padding(.vertical, 4)
+                .padding(.horizontal, look == .quiet ? 2 : look == .bare ? small ? 12 : 6 : small ? 12 : 18).padding(.vertical, 4)
                 .frame(maxWidth: wide ? .infinity : nil, minHeight: small ? 36 : 42)
                 .background { if let back { Color(over && enabled ? back.blended(withFraction: 0.14, of: theme.ink) ?? back : back) } else if look == .bare && over { Color(theme.panel2) } }
+                .overlay(alignment: .bottom) { if look == .plain || look == .on { Color(look == .on ? theme.accent : theme.rim).frame(height: look == .on ? 4 : 2) } }
                 .contentShape(Rectangle()).opacity(enabled ? 1 : 0.5).offset(y: pressed ? 2 : 0).onHover { over = $0 }
         }
     }
@@ -99,9 +100,9 @@ struct Choices: View {
     var body: some View {
         HStack(spacing: 0) {
             ForEach(options) { o in
-                Button(o.label) { pick(o.id) }.buttonStyle(.pixel(o.id == value ? .go : .plain, small: true)).disabled(!o.off.isEmpty).help(o.off).accessibilityAddTraits(o.id == value ? .isSelected : [])
+                Button(o.label) { pick(o.id) }.buttonStyle(.pixel(o.id == value ? .on : .bare, small: true)).disabled(!o.off.isEmpty).help(o.off).accessibilityAddTraits(o.id == value ? .isSelected : [])
             }
-        }.accessibilityElement(children: .contain).accessibilityLabel(label)
+        }.background(Color(store.theme.bg)).overlay(Rectangle().strokeBorder(Color(store.theme.rim), lineWidth: 1)).accessibilityElement(children: .contain).accessibilityLabel(label)
     }
 }
 struct Check: View {
@@ -116,7 +117,7 @@ struct Check: View {
         func makeBody(configuration c: Configuration) -> some View {
             Button { c.isOn.toggle() } label: {
                 HStack(alignment: .center, spacing: 12) {
-                    ZStack { Rectangle().fill(Color(c.isOn ? theme.accent : theme.bg)).border(Color(c.isOn ? theme.accent : theme.ink), width: 2); if c.isOn { Image(systemName: "checkmark").font(.system(size: 14, weight: .black)).foregroundStyle(Color(theme.accentInk)) } }.frame(width: 24, height: 24)
+                    ZStack { Rectangle().fill(Color(theme.bg)).border(Color(theme.ink), width: 2); if c.isOn { Image(systemName: "checkmark").font(.system(size: 14, weight: .black)).foregroundStyle(Color(theme.ink)) } }.frame(width: 24, height: 24)
                     c.label
                 }.frame(minHeight: 40).contentShape(Rectangle())
             }.buttonStyle(.plain).accessibilityValue(c.isOn ? "On" : "Off").accessibilityAddTraits(.isToggle)
@@ -143,7 +144,7 @@ extension View { func faded(_ text: String, _ on: Bool) -> some View { modifier(
 struct Boxed: ViewModifier {
     @Environment(Store.self) var store
     var focused: Bool
-    func body(content: Content) -> some View { content.background(Color(store.theme.bg)).overlay(Rectangle().stroke(Color(focused ? store.theme.accent : store.theme.muted), lineWidth: focused ? 3 : 2)) }
+    func body(content: Content) -> some View { content.background(Color(store.theme.bg)).overlay(Rectangle().stroke(Color(focused ? store.theme.ink : store.theme.muted), lineWidth: focused ? 3 : 2)) }
 }
 struct LineField: View {
     @Environment(Store.self) var store

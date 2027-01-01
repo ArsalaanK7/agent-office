@@ -36,9 +36,9 @@ def spread(g,x,y,p,h,c,lines=0,mark=None,blot=False):
     if blot: b.rect(f+2,1,p-3,2,INK); b.px(f+1,2,INK)
     g.blit(b.outlined(INK),x,y)
 def shut(g,x,y,w,c): g.box(x,y,w,5,INK,c); g.rect(x+1,y+3,w-2,1,PAPER)
-def bench(g,x,y,w,deep,drawers):
+def bench(g,x,y,w,deep,drawers,top=PINE):
     """Any piece of furniture from the front: the top as a strip, its edge, then the front board down to the floor. drawers: [(x, width)]."""
-    g.box(x+1,y+deep+2,w-2,g.h-y-deep-2,INK,OAK); g.box(x,y,w,deep+3,INK,PINE); g.rect(x+1,y+deep+1,w-2,1,OAK)
+    g.box(x+1,y+deep+2,w-2,g.h-y-deep-2,INK,OAK); g.box(x,y,w,deep+3,INK,top); g.rect(x+1,y+deep+1,w-2,1,OAK)
     for a,b in drawers: g.rect(x+a,y+deep+4,b,g.h-y-deep-6,BARK)
 class Library(Crew):
     O=INK; PANTS,BOOTS=[HOODIE,BARK,'#4d4842',WALNUT],INK; SOFA=(OAK,PINE,BARK,OAK); BUBBLE=dict(fill=PAPER,asks=BRASS,r=TINT['anthropic'][1],g=GREEN); Z=PAPER; WOOD,WD,WL=OAK,BARK,PINE
@@ -150,24 +150,24 @@ class Library(Crew):
         s.Z=INK; g=super().rest(p,look,f); s.Z=PAPER; spread(g,17,33,5,3,TINT[p][0],9%4); return g
 def row(g,x,y,h,books,end):
     """Books on one shelf, shoulder to shoulder, bottoms on y. books: letters for colour and height, a space for a gap."""
-    m=dict(b=(BARK,8),o=(OAK,7),g=(GREEN,8),r=(TINT['anthropic'][1],7),n=(TINT['google'][1],8),p=(TINT['xai'][1],7),v=(VELLUM,6),s=(HOODIE,7),a=(TINT['anthropic'][0],7),l=(LEAF,8),w=(PAPER,6),y=(BRASS,6))
+    m=dict(b=(BARK,8),o=(OAK,7),g=(GREEN,8),r=(TINT['anthropic'][1],7),n=(TINT['google'][1],8),p=(TINT['xai'][1],7),v=(VELLUM,6),s=(HOODIE,7),a=(TINT['anthropic'][0],7),l=(LEAF,8),w=(PAPER,6),y=(SKIN,6))
     for k in books:
         if x+3>end: break
         if k!=' ': c,t=m[k]; t+=h-8; g.rect(x,y-t,3,t,c)
         x+=4 if k!=' ' else 2
 def window(g,p):
-    colours,far,close,lit=DAY[p]; g.box(0,3,26,29,INK,PINE); g.rect(2,5,22,24,INK)
+    colours,far,close,lit=DAY[p]; g.box(0,3,26,29,INK,VELLUM); g.rect(2,5,22,24,INK)
     for i,c in enumerate(colours): g.rect(3,6+i*22//len(colours),20,22-i*22//len(colours),c)
     kind,up=BODY[p]; y=max(9,26-up//7)
     if kind=='crescent': g.spr(17,y-2,[".xx","xx.","xx.",".xx"],{'x':PAPER})
-    else: g.box(16,y-2,5,5,*[BRASS if p in('dusk','dawn') else PAPER]*2,1)
+    else: g.box(16,y-2,5,5,PAPER,PAPER,1)
     if p in('evening','night','latenight'): [g.px(x,yy,PAPER) for x,yy in((5,8),(9,11),(14,7),(6,15),(21,14))[:5 if p!='evening' else 2]]
     for x,w,h,c in((9,8,6,far),(3,7,5,close),(15,8,4,close)): # three roofs
         g.rect(x,28-h,w,h,c); [g.rect(x+i,27-h-i,w-2*i,1,c) for i in(1,2,3) if w>2*i]
         lit and c==close and g.rect(x+4 if x<9 else x+3,30-h,2,2,lit)
-    g.rect(12,5,2,24,INK); g.rect(2,13,22,1,INK); g.rect(2,21,22,1,INK); g.box(0,30,26,3,INK,PINE)
-DAY={'dawn':([TINT['xai'][0],SKIN,PAPER],SLATE,TINT['xai'][1],BRASS),'morning':([HAZE,HAZE,PAPER],SLATE,HOODIE,None),'afternoon':([TINT['google'][0],TINT['google'][0],HAZE],SLATE,HOODIE,None),'dusk':([TINT['xai'][1],TINT['anthropic'][0],BRASS],TINT['anthropic'][1],WALNUT,BRASS),
-'evening':([TINT['xai'][1],TINT['xai'][1],TINT['xai'][0]],TINT['google'][1],NIGHT,BRASS),'night':([TINT['google'][1],TINT['google'][1],HOODIE],TINT['open'][1],NIGHT,BRASS),'latenight':([NIGHT,NIGHT,TINT['open'][1]],WALNUT,INK,None)}
+    g.rect(12,5,2,24,INK); g.rect(2,13,22,1,INK); g.rect(2,21,22,1,INK); g.box(0,30,26,3,INK,VELLUM)
+DAY={'dawn':([TINT['xai'][0],SKIN,PAPER],SLATE,TINT['xai'][1],PAPER),'morning':([HAZE,HAZE,PAPER],SLATE,HOODIE,None),'afternoon':([TINT['google'][0],TINT['google'][0],HAZE],SLATE,HOODIE,None),'dusk':([TINT['xai'][1],TINT['anthropic'][0],SKIN],TINT['anthropic'][1],WALNUT,PAPER),
+'evening':([TINT['xai'][1],TINT['xai'][1],TINT['xai'][0]],TINT['google'][1],NIGHT,PAPER),'night':([TINT['google'][1],TINT['google'][1],HOODIE],TINT['open'][1],NIGHT,PAPER),'latenight':([NIGHT,NIGHT,TINT['open'][1]],WALNUT,INK,None)}
 def house(g,x,base,w,h,c,lit,every):
     """A gabled house in one flat colour."""
     g.rect(x,base-h,w,h,c); r=w//2
@@ -197,29 +197,29 @@ def art(g):
     g.box(0,6,20,22,INK,OAK); g.rect(2,8,16,18,INK); g.rect(3,9,14,16,PAPER)
     g.rect(9,11,1,12,GREEN)
     for y,w in((12,2),(14,3),(16,4),(18,4),(20,3)): g.rect(9-w,y,w,1,LEAF); g.rect(10,y-1,w,1,LEAF)
-def lampshade(g,x,y):
+def lampshade(g,x,y,foot=BRASS):
     """A reading lamp: green shade, brass foot. x, y is its foot's left end."""
-    g.box(x-1,y-10,11,5,INK,LEAF); g.rect(x,y-7,9,1,GREEN); g.rect(x+4,y-5,1,4,BRASS); g.rect(x+3,y-5,1,4,INK); g.rect(x+5,y-5,1,4,INK); g.box(x+1,y-2,7,3,INK,BRASS)
+    g.box(x-1,y-10,11,5,INK,LEAF); g.rect(x,y-7,9,1,GREEN); g.rect(x+4,y-5,1,4,foot); g.rect(x+3,y-5,1,4,INK); g.rect(x+5,y-5,1,4,INK); g.box(x+1,y-2,7,3,INK,foot)
 def drawers(g):
     """The card catalogue."""
-    g.box(1,20,34,20,INK,BARK); g.box(0,16,36,6,INK,PINE); g.rect(1,20,34,1,OAK); g.rect(3,39,2,3,INK); g.rect(31,39,2,3,INK); lampshade(g,4,18)
+    g.box(1,20,34,20,INK,BARK); g.box(0,16,36,6,INK,VELLUM); g.rect(1,20,34,1,OAK); g.rect(3,39,2,3,INK); g.rect(31,39,2,3,INK); lampshade(g,4,18,VELLUM)
     for y in(24,29,34):
-        for x in(3,11,19,27): g.rect(x,y,6,4,OAK); g.rect(x+1,y+1,4,1,PAPER); g.rect(x+2,y+3,2,1,BRASS)
+        for x in(3,11,19,27): g.rect(x,y,6,4,OAK); g.rect(x+1,y+1,4,1,PAPER); g.rect(x+2,y+3,2,1,VELLUM)
 def door(g):
-    g.box(0,4,26,38,INK,PINE); g.rect(3,7,20,35,INK); g.rect(4,8,18,34,BARK)
+    g.box(0,4,26,38,INK,VELLUM); g.rect(3,7,20,35,INK); g.rect(4,8,18,34,BARK)
     for y,h in((10,11),(24,14)):
         for x in(6,14): g.rect(x,y,6,h,OAK); g.rect(x,y,6,1,WALNUT); g.rect(x,y,1,h,WALNUT)
-    g.rect(19,22,2,2,BRASS)
+    g.rect(19,22,2,2,VELLUM)
 def clock(g):
-    g.box(0,4,14,3,INK,PINE); g.box(1,6,12,12,INK,OAK); g.disc(7,12,4,INK,1); g.disc(7,12,3,PAPER,1); g.rect(7,10,1,3,INK); g.rect(7,12,2,1,INK)
-    g.box(2,17,10,18,INK,OAK); g.rect(4,19,6,14,INK); g.rect(6,19,1,9,BRASS); g.rect(5,28,3,3,BRASS); g.box(0,34,14,8,INK,OAK)
+    g.box(0,4,14,3,INK,VELLUM); g.box(1,6,12,12,INK,OAK); g.disc(7,12,4,INK,1); g.disc(7,12,3,PAPER,1); g.rect(7,10,1,3,INK); g.rect(7,12,2,1,INK)
+    g.box(2,17,10,18,INK,OAK); g.rect(4,19,6,14,INK); g.rect(6,19,1,9,VELLUM); g.rect(5,28,3,3,VELLUM); g.box(0,34,14,8,INK,OAK)
 def shelf(g):
     """A bookcase with its ladder on a rail."""
-    g.box(0,2,54,3,INK,PINE); g.box(1,4,52,38,INK,OAK); g.rect(3,6,48,34,INK)
+    g.box(0,2,54,3,INK,VELLUM); g.box(1,4,52,38,INK,OAK); g.rect(3,6,48,34,INK)
     for y,b in((14,'bbgggrr vnnob'),(26,'ooppssvv bbrr'),(38,'ggnnabb orrpp')): row(g,4,y,8,b,50); g.rect(3,y,48,2,OAK); g.rect(3,y+1,48,1,BARK)
-    g.rect(1,5,52,1,BRASS)
-    for x in(32,41): g.rect(x-1,5,4,37,INK); g.rect(x,5,2,37,PINE)
-    for y in range(9,41,5): g.rect(34,y,7,2,PINE); g.rect(34,y+2,7,1,INK)
+    g.rect(1,5,52,1,VELLUM)
+    for x in(32,41): g.rect(x-1,5,4,37,INK); g.rect(x,5,2,37,VELLUM)
+    for y in range(9,41,5): g.rect(34,y,7,2,VELLUM); g.rect(34,y+2,7,1,INK)
 WEAVE=dict(anthropic=WALNUT,openai=TINT['open'][1],google=TINT['xai'][1],xai=HOODIE,open=NIGHT,other=WALNUT,meeting=VELLUM,dev=SLATE,**{'break':STONE})
 def level(wall):
     """Books run along the top of every floor, out of the way of the bubbles. The wall below stays empty."""
@@ -233,7 +233,7 @@ def props():
     d['level.dev']=cellar(FLOOR,TINT['other'][1],WALNUT,OAK,PINE,STONE,INK); d['earth']=earth(WALNUT,BARK)
     for p in PHASES: d['skyTile.'+p]=sky(p); d['window.'+p]=on_wall(26,lambda g: window(g,p),WALL)
     g=d['ground']=Img(48,10,STONE); g.rect(0,0,48,1,INK); g.rect(0,4,48,1,TINT['other'][1]); g.rect(0,5,48,5,TINT['other'][1]); g.rect(12,1,1,3,TINT['other'][1]); g.rect(36,1,1,3,TINT['other'][1])
-    d['lift']=elevator(22,FLOOR,INK,WALNUT,OAK,PINE,PAPER,BARK,PAPER) # panelled wood
+    d['lift']=elevator(22,FLOOR,INK,WALNUT,OAK,VELLUM,PAPER,BARK,PAPER) # panelled wood
     g=d['roof']=Img(128,32); g.rect(0,24,128,8,INK); g.rect(0,25,128,2,PAPER); g.rect(0,28,128,3,VELLUM) # a stone ledge, a skylight over the reading room, a chimney
     g.box(20,18,44,7,INK,VELLUM)
     for j in range(9): g.rect(24+j,17-j,36-2*j,1,INK); g.rect(25+j,17-j,34-2*j,1,HAZE)
@@ -242,17 +242,17 @@ def props():
     for k,w,f in(('art',20,art),('board',36,drawers),('door',26,door),('clock',14,clock),('shelf',54,shelf)): d[k]=on_wall(w,f,WALL)
     g=d['plant']=Img(14,22); g.box(2,13,10,9,INK,TINT['anthropic'][0]); g.rect(3,19,8,2,TINT['anthropic'][1]); g.box(1,11,12,4,INK,TINT['anthropic'][0]); g.rect(2,12,10,1,BARK)
     g.spr(0,0,LEAVES,{'o':INK,'l':LEAF,'g':GREEN})
-    g=d['coffee']=Img(36,28); bench(g,0,11,36,3,[(4,11),(21,11)]); g.rect(17,17,1,10,INK); g.px(15,21,BRASS); g.px(19,21,BRASS)
+    g=d['coffee']=Img(36,28); bench(g,0,11,36,3,[(4,11),(21,11)],VELLUM); g.rect(17,17,1,10,INK); g.px(15,21,VELLUM); g.px(19,21,VELLUM)
     g.box(4,4,11,9,INK,PAPER,1); g.rect(5,10,9,2,VELLUM); g.rect(8,2,3,2,INK); g.rect(14,5,4,2,INK); g.rect(14,6,2,2,PAPER); g.rect(1,6,3,5,INK); g.px(2,7,VELLUM); g.box(21,8,5,5,INK,PAPER); g.box(28,8,5,5,INK,PAPER)
-    g=d['game']=Img(26,26); g.box(11,15,4,9,INK,OAK); g.box(5,23,16,3,INK,OAK); g.box(0,10,26,6,INK,PINE); g.rect(1,14,24,1,OAK) # a chess table
+    g=d['game']=Img(26,26); g.box(11,15,4,9,INK,OAK); g.box(5,23,16,3,INK,OAK); g.box(0,10,26,6,INK,VELLUM); g.rect(1,14,24,1,OAK) # a chess table
     for x in range(5,21,2): g.rect(x,11+x//2%2,2,1,BARK); g.rect(x,13-x//2%2,2,1,BARK)
     for x,h,c in((3,4,PAPER),(8,7,PAPER),(15,4,INK),(20,7,INK)): g.box(x-1,11-h,4,h+1,INK,c)
-    g=d['table']=Img(88,21); bench(g,0,11,88,3,[(6,22),(33,22),(60,22)]); lampshade(g,39,13) # the reading table
+    g=d['table']=Img(88,21); bench(g,0,11,88,3,[(6,22),(33,22),(60,22)],VELLUM); lampshade(g,39,13,VELLUM) # the reading table
     for x in(11,27,52,68): g.rect(x+1,12,8,1,PAPER); g.rect(x,13,9,1,PAPER)
-    g=d['front']=Img(56,19); bench(g,0,4,56,3,[(4,14),(21,14),(38,14)])
-    g.box(44,2,7,4,INK,BRASS,1); g.box(3,0,12,5,INK,TINT['anthropic'][0]); g.rect(4,2,10,1,PAPER); g.rect(4,3,10,1,TINT['google'][0])
-    d.update(extras(BIG,o=INK,wood=OAK,top=PINE,dark=BARK,case=PINE,shade=OAK,glass=WALNUT,water=HAZE,paper=PAPER,bean=GREEN,beanLight=LEAF,beanDark=NIGHT,glow=BRASS,goods=[TINT['anthropic'][0],BRASS,TINT['google'][0],PAPER])); return d
-THEME=dict(id='library',name='The Library',scale=4,maxColours=24,
-    css={'--bg':INK,'--panel':WALNUT,'--panel2':BARK,'--ink':PAPER,'--muted':VELLUM,'--line':INK,'--accent':BRASS,'--accentInk':INK,'--good':LEAF,'--bad':TINT['anthropic'][0]},
+    g=d['front']=Img(56,19); bench(g,0,4,56,3,[(4,14),(21,14),(38,14)],VELLUM)
+    g.box(44,2,7,4,INK,VELLUM,1); g.box(3,0,12,5,INK,TINT['anthropic'][0]); g.rect(4,2,10,1,PAPER); g.rect(4,3,10,1,TINT['google'][0])
+    d.update(extras(BIG,o=INK,wood=OAK,top=VELLUM,dark=BARK,case=VELLUM,shade=OAK,glass=WALNUT,water=HAZE,paper=PAPER,bean=GREEN,beanLight=LEAF,beanDark=NIGHT,glow=PAPER,goods=[TINT['anthropic'][0],VELLUM,TINT['google'][0],PAPER])); return d
+THEME=dict(id='library',name='The Library',scale=4,maxColours=25,
+    css={'--bg':INK,'--panel':WALNUT,'--panel2':BARK,'--ink':PAPER,'--muted':VELLUM,'--line':INK,'--accent':'#8fc7c1','--accentInk':INK,'--alert':BRASS,'--alertInk':INK,'--good':LEAF,'--bad':TINT['anthropic'][0]},
     fonts=dict(head="'Pixelify Sans', monospace",body="VT323, monospace",bodySize=22),provider={p:dict(main=a,dark=b if p!='desk' else BARK) for p,(a,b) in TINT.items()},fps=4,
     office=dict(wall=WALL,wallProps=['window','art','board','door','art','clock','shelf']),tower=dict(floor=FLOOR,lift=22),breakProps=BREAK,crew=Library(),props=props,phases=lights())

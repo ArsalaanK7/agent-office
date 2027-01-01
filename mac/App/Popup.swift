@@ -1,9 +1,11 @@
 // What hangs next to a worker when it is clicked.
 import SwiftUI
 
+// `foot`: what the user can do stays in sight at its lower edge, and what the agent said scrolls above it.
 struct Popup: View {
     @Environment(Store.self) var store
     let id: String
+    var foot = false
     @State private var last: Agent?      // someone who leaves while the user looks stays readable
     @State private var stopping = false
     @State private var context = false
@@ -11,7 +13,7 @@ struct Popup: View {
     @State private var quotes = false
     @State private var asked = (id: "", text: "")   // what the user last wrote to it
 
-    var body: some View { Group { if let a = store.agent(id) ?? last.map(store.current) { content(a) } }.onChange(of: store.agent(id), initial: true) { _, now in if let now { last = now } }.onChange(of: id) { _, _ in stopping = false; context = false; plan = false } }
+    var body: some View { Group { if let a = store.agent(id) ?? last.map(store.current) { if foot { actions(a) } else { content(a) } } }.onChange(of: store.agent(id), initial: true) { _, now in if let now { last = now } }.onChange(of: id) { _, _ in stopping = false; context = false; plan = false } }
 
     @ViewBuilder private func content(_ a: Agent) -> some View {
         let t = store.theme!, said = clean(a.status == "error" || (a.said.isEmpty && !a.isBusy && !a.asks) ? a.line : a.said) // at work without an earlier reply: nothing yet
@@ -20,7 +22,7 @@ struct Popup: View {
                 NamePlate(agent: a).id(a.id)
                 HStack(spacing: 10) { StatusChip(agent: a); if let l = a.limit { PropView(name: "flag.\(l)") } }
                 if a.pr == "changes" { ChangesChip() }
-                HStack(spacing: 8) { MarkView(provider: a.provider, harness: a.harness); Hint(a.runs).lineLimit(1).help(a.runs) }
+                HStack(spacing: 8) { MarkView(provider: a.provider, harness: a.harness); Hint(a.runs).lineLimit(2).help(a.runs) }
                 let where_ = [a.project, a.git.map { "on \($0.branch)" } ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")
                 if !where_.isEmpty { Text(where_).font(reading(15, .semibold)).foregroundStyle(Color(t.ink)).lineLimit(1).textSelection(.enabled).help(a.folder ?? "") }
                 if hasUsage(a) { ContextButton(agent: a, open: $context) }
@@ -36,35 +38,39 @@ struct Popup: View {
             }
             if context && hasUsage(a) { ContextFacts(agent: a) }
             if !a.gone, let n = a.images?.count, n > 0 {
-                Text("\(plural(n, "image")) in the chat. Press Open chat below to see \(n == 1 ? "it" : "them").").font(reading(15, .semibold)).foregroundStyle(Color(t.accentInk)).frame(maxWidth: .infinity, alignment: .leading).padding(10).background(Color(t.accent))
+                Text("\(plural(n, "image")) in the chat. Press Open chat below to see \(n == 1 ? "it" : "them").").font(reading(15, .semibold)).frame(maxWidth: .infinity, alignment: .leading).padding(10).background(Color(t.panel2)).overlay(alignment: .leading) { Color(t.accent).frame(width: 4) }
             }
             if a.asks { TalkBox(agent: a) }
             if !a.plan.isEmpty || !a.step.isEmpty { Progress(agent: a, open: $plan) }
             // While the agent shows what it is doing, the last message and response wait behind one line.
             if !a.step.isEmpty { Fold("Last message and response", open: $quotes) { quoteViews(a, said) } } else { quoteViews(a, said) }
             ReviewCard(agent: a)
-            if !a.asks { TalkBox(agent: a) }
-            Color(t.panel2).frame(height: 2)
-            if stopping && a.may.stop {
-                HStack(spacing: 10) {
-                    Button("Yes, stop it") { stopping = false; Task { await store.run(a.id, "stop", [:], done: "Stopped.") } }.buttonStyle(.pixel(.bad, wide: true))
-                    Button("Keep it going") { stopping = false }.buttonStyle(.pixel(.plain, wide: true))
-                }.accessibilityElement(children: .contain).accessibilityLabel("Stop this agent?")
-            } else if !a.gone {
-                HStack(spacing: 10) {
-                    Button { store.openChat(a.id) } label: { Text("Open chat").fixedSize() }.buttonStyle(.pixel(.plain, small: true, wide: true))
-                    if let g = a.git, g.changed > 0 { Button { store.openDev(agent: a.id, tab: "git") } label: { Text(plural(g.changed, "change")).fixedSize() }.buttonStyle(.pixel(.plain, small: true, wide: true)) }
-                    if a.may.stop { Button { stopping = true } label: { Text("Stop").fixedSize() }.buttonStyle(.pixel(.plain, small: true, wide: true)) }
-                }
-                Opener(agent: a)
-                if store.canReview(a) { Button("Code review") { store.sheet = .review(a.id) }.buttonStyle(.pixel(.plain, small: true, wide: true)) }
-            }
         }.padding(20)
         .task(id: "\(a.id) \(a.updatedAt)") {
             // A helper is written to by its manager, not by the user.
             struct Asked: Decodable { var text: String }
             if a.parentId == nil, let got = try? await store.api?.get(Asked.self, "/agents/\(API.part(a.id))/asked") { asked = (a.id, got.text) }
         }
+    }
+    private func actions(_ a: Agent) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            if !a.asks { TalkBox(agent: a) }
+            if stopping && a.may.stop {
+                HStack(spacing: 10) {
+                    Button("Yes, stop it") { stopping = false; Task { await store.run(a.id, "stop", [:], done: "Stopped.") } }.buttonStyle(.pixel(.bad, wide: true))
+                    Button("Keep it going") { stopping = false }.buttonStyle(.pixel(.plain, wide: true))
+                }.accessibilityElement(children: .contain).accessibilityLabel("Stop this agent?")
+            } else if !a.gone {
+                let ways = Group {
+                    Button { store.openChat(a.id) } label: { Text("Open chat").fixedSize() }.buttonStyle(.pixel(.plain, small: true, wide: true))
+                    if let g = a.git, g.changed > 0 { Button { store.openDev(agent: a.id, tab: "git") } label: { Text(plural(g.changed, "change")).fixedSize() }.buttonStyle(.pixel(.plain, small: true, wide: true)) }
+                    if store.canReview(a) { Button { store.sheet = .review(a.id) } label: { Text("Code review").fixedSize() }.buttonStyle(.pixel(.plain, small: true, wide: true)) }
+                    if a.may.stop { Button { stopping = true } label: { Text("Stop").fixedSize() }.buttonStyle(.pixel(.plain, small: true, wide: true)) }
+                    Opener(agent: a)
+                }
+                ViewThatFits(in: .horizontal) { HStack(spacing: 10) { ways }; LazyVGrid(columns: Array(repeating: GridItem(spacing: 10), count: 3), spacing: 10) { ways } }
+            }
+        }.padding(.horizontal, 20).padding(.vertical, 14)
     }
     @ViewBuilder private func quoteViews(_ a: Agent, _ said: String) -> some View {
         if asked.id == a.id && !asked.text.isEmpty { Quoted(label: "Last message", text: asked.text, place: store.place(of: a), key: "asked \(a.id) \(asked.text)").id("asked \(a.id) \(asked.text)") }
@@ -110,11 +116,17 @@ struct Popup: View {
 struct StatusChip: View {
     @Environment(Store.self) var store
     let agent: Agent
-    var body: some View { let t = store.theme!; Text(agent.gone ? "Gone" : agent.statusText).font(t.body()).padding(.horizontal, 10).padding(.vertical, 5).foregroundStyle(Color(agent.waits ? t.accentInk : t.ink)).background(Color(agent.waits ? t.accent : t.panel2)) }
+    // Only a state that needs the user is filled. The others are plain words behind a dot, so that none looks like a button.
+    var body: some View {
+        let t = store.theme!, words = Text(agent.gone ? "Gone" : agent.statusText).font(t.body())
+        if agent.waits && !agent.gone { words.padding(.horizontal, 10).padding(.vertical, 5).foregroundStyle(Color(t.alertInk)).background(Color(t.alert)) } else {
+            HStack(spacing: 8) { Color(agent.isBusy || agent.status == "done" ? t.good : t.muted).frame(width: 9, height: 9).accessibilityHidden(true); words }.padding(.vertical, 5)
+        }
+    }
 }
 struct ChangesChip: View {
     @Environment(Store.self) var store
-    var body: some View { let t = store.theme!; Text("Changes requested").font(t.body()).padding(.horizontal, 10).padding(.vertical, 5).foregroundStyle(Color(t.accentInk)).background(Color(t.accent)) }
+    var body: some View { let t = store.theme!; Text("Changes requested").font(t.body()).padding(.horizontal, 10).padding(.vertical, 5).foregroundStyle(Color(t.alertInk)).background(Color(t.alert)) }
 }
 // A line that opens.
 struct Fold<Content: View>: View {

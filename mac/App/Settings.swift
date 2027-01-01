@@ -26,14 +26,15 @@ private struct UsualModel: View {
 }
 
 struct SettingsSheet: View {
-    static let tabs = [(id: "defaults", label: "New agents"), ("staff", "Alerts and breaks"), ("usage", "Usage limits"), ("helpers", "Helpers"), ("texts", "Instructions"), ("providers", "Providers"), ("tools", "Tools"), ("mcp", "MCP servers"), ("look", "Look"), ("developer", "Developer")]
+    static let groups: [(label: String, tabs: [(id: String, label: String)])] = [("Agents", [("defaults", "New agents"), ("helpers", "Helpers"), ("texts", "Instructions"), ("staff", "Alerts and breaks")]), ("Models and tools", [("providers", "Providers"), ("tools", "Tools"), ("mcp", "MCP servers"), ("usage", "Usage limits")]), ("Appearance", [("look", "Look"), ("developer", "Developer")])]
+    static let tabs = groups.flatMap(\.tabs)
     @Environment(Store.self) var store
     @State var page: String
     var body: some View {
         VStack(spacing: 0) {
             SheetHead(title: "Settings")
             HStack(spacing: 0) {
-                SideTabs(tabs: Self.tabs, value: page) { page = $0 }
+                SideTabs(groups: Self.groups, value: page) { page = $0 }
                 ScrollView {
                     VStack(alignment: .leading, spacing: 30) {
                         switch page {
@@ -58,14 +59,18 @@ struct SettingsSheet: View {
 // The pages down the side: room for whole words, and for more of them.
 private struct SideTabs: View {
     @Environment(Store.self) var store
-    let tabs: [(id: String, label: String)], value: String
+    let groups: [(label: String, tabs: [(id: String, label: String)])], value: String
     let pick: (String) -> Void
     var body: some View {
         let t = store.theme!
         VStack(spacing: 0) {
-            ForEach(tabs, id: \.id) { x in
-                Button { pick(x.id) } label: { Text(x.label).font(t.body(min(t.rem, 21))).lineLimit(1).padding(.horizontal, 18).frame(maxWidth: .infinity, minHeight: 42, alignment: .leading).background(Color(x.id == value ? t.panel : t.bg)).overlay(alignment: .leading) { if x.id == value { Color(t.accent).frame(width: 4) } }.contentShape(Rectangle()) }
-                    .buttonStyle(.plain).accessibilityAddTraits(x.id == value ? .isSelected : [])
+            ForEach(groups.indices, id: \.self) { i in
+                let group = groups[i]
+                Text(group.label).font(reading(13, .semibold)).foregroundStyle(Color(t.muted)).padding(.leading, 18).padding(.top, i == 0 ? 4 : 16).padding(.bottom, 4).frame(maxWidth: .infinity, alignment: .leading).accessibilityAddTraits(.isHeader)
+                ForEach(group.tabs, id: \.id) { x in
+                    Button { pick(x.id) } label: { Text(x.label).font(t.body(min(t.rem, 21))).lineLimit(1).padding(.horizontal, 18).frame(maxWidth: .infinity, minHeight: 38, alignment: .leading).background(Color(x.id == value ? t.panel : t.bg)).overlay(alignment: .leading) { if x.id == value { Color(t.accent).frame(width: 4) } }.contentShape(Rectangle()) }
+                        .buttonStyle(.plain).accessibilityAddTraits(x.id == value ? .isSelected : [])
+                }
             }
             Spacer(minLength: 0)
         }.padding(.top, 10).frame(width: 200 * max(1, Comfort.shared.text)).background(Color(t.bg)).accessibilityElement(children: .contain).accessibilityAddTraits(.isTabBar).accessibilityLabel("Settings pages")
@@ -259,7 +264,7 @@ private struct HelpersPage: View {
     var body: some View {
         let d = store.settings.delegate ?? Delegate(), offer = store.state?.delegation?.offer ?? []
         let local = (store.state?.providers ?? []).contains { $0.options.contains { $0.ready && $0.models.contains(where: \.local) } }
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 18) {
             Check(label: "Use cheaper helpers", hint: "Smaller models of the same company, in the agent's own tool.", on: d.cheaper) { help("cheaper", $0) }
             Check(label: "Use models on this Mac", hint: local ? "They cost nothing, and nothing leaves this Mac." : "No model found on this Mac. Install Ollama from ollama.com and download a model with it. It shows up here by itself.", on: d.local && local, disabled: !local) { help("local", $0) }
             Check(label: "Use my other providers too", hint: "They choose by themselves\(offer.isEmpty ? "" : " among: \(offer.map { "\($0.label) (\($0.models.count))" }.joined(separator: ", "))"). Whoever they pick sees the task and your code. Untick single models under Providers.", on: d.elsewhere) { help("elsewhere", $0) }
@@ -346,13 +351,15 @@ private struct LookPage: View {
     }
 }
 
-private let limitsHint = "Empty is off. A warning tells you. At a stop, Agent Office starts no agent and sends no message on that plan; what is already running goes on. Plans are read every 5 minutes. Today counts from midnight, while Agent Office runs."
+private let limitsIntro = "Get a warning, or stop, when this much of a plan is used. Leave a box empty for no limit. After a stop, Agent Office starts no agents and sends no messages on that plan. Agents already at work go on."
+private let limitsTimingHint = "Plans are read every 5 minutes. ‘Today’ counts from midnight while Agent Office runs."
 
 private struct LimitsPage: View {
     @Environment(Store.self) var store
     var body: some View {
         let plans = store.state?.plans ?? []
-        Hint(plans.isEmpty ? "No plan limits to show. Tools share them once you are signed in." : limitsHint)
+        Hint(plans.isEmpty ? "No plan limits to show. Tools share them once you are signed in." : limitsIntro)
+        Hint(plans.isEmpty ? "" : limitsTimingHint)
         ForEach(plans) { p in
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) { MarkView(provider: p.provider, harness: p.id); Heading(p.label) }
@@ -374,10 +381,10 @@ struct PlanLimits: View {
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 8) {
                 GridRow { Color.clear.gridCellUnsizedAxes([.horizontal, .vertical]); Text("Warn at"); Text("Stop at") }
                 row("Each day", "day", tokens)
-                if !tokens { row("Each cycle", "cycle", false) }
+                if !tokens { row("Each limit period", "cycle", false) }
             }.font(reading(15))
             Outcome(store, "usage \(plan.id)")
-            if hint { Hint(limitsHint) }
+            if hint { Hint(limitsIntro); Hint(limitsTimingHint) }
         }
     }
     private func row(_ name: String, _ key: String, _ tokens: Bool) -> some View {

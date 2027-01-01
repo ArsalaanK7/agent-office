@@ -65,7 +65,7 @@ def planet(g,p,x,y,r):
     for k,(a,w) in enumerate(((-.45,.7),(-.05,1.3),(.35,.9))): p!='latenight' and g.rect(round(x-w*r*.6),round(y+a*r),round(w*r),max(1,r//11),mix(lit,dark,.45))
     if p=='latenight':
         q=random.Random(2)
-        for _ in range(r): a,b=q.randrange(-r,r),q.randrange(-r,r); a*a+b*b<r*r*.8 and g.px(x+a,y+b,q.choice(('#ffd27a','#c89040','#7a6a50')))
+        for _ in range(r): a,b=q.randrange(-r,r),q.randrange(-r,r); a*a+b*b<r*r*.8 and g.px(x+a,y+b,q.choice(('#f6e8be','#c89040','#7a6a50')))
     for i in range(-round(r*1.7),round(r*1.7)+1): # its ring
         j=round(max(0,(r*1.7)**2-i*i)**.5/6); g.px(x+i,y+j,'#f0d8a0' if p!='latenight' else '#2a3048'); abs(i)>r and g.px(x+i,y-j,'#b89a68' if p!='latenight' else '#1c2238')
 def sky(p,w=480,h=200):
@@ -99,19 +99,19 @@ def window(g,p):
     for x,y in((14,6),(26,18),(14,30),(2,18)): g.px(x,y,DEEP)
 def art(g):
     g.box(0,5,22,26,O,DEEP); g.box(2,7,18,22,O,'#1a2350'); g.disc(5,25,4,'#e8a24a')
-    g.rect(9,11,4,11,HULL); g.rect(10,9,2,2,'#ff5a4d'); g.rect(10,13,2,3,GLOW); g.rect(7,18,2,5,'#ff5a4d'); g.rect(13,18,2,5,'#ff5a4d'); g.rect(10,22,2,4,'#ffd23f')
+    g.rect(9,11,4,11,HULL); g.rect(10,9,2,2,'#ff5a4d'); g.rect(10,13,2,3,GLOW); g.rect(7,18,2,5,'#ff5a4d'); g.rect(13,18,2,5,'#ff5a4d'); g.rect(10,22,2,4,'#ff8a2a')
     for x,y in((5,10),(16,12),(17,24)): g.px(x,y,'#ffffff')
 def board(g):
     g.box(0,4,44,24,O,SHADE); g.box(2,6,40,20,O,'#0b2340')
     for r in(5,8): 
         for i in range(-r*2,r*2+1):
             j=round((r*r-(i/2)**2)**.5*.9); g.px(21+i,16+j,DIM); g.px(21+i,16-j,DIM)
-    g.disc(21,16,2,'#ffd23f'); g.rect(30,12,3,3,'#e07a3f'); g.rect(12,18,2,2,GLOW); g.rect(5,8,6,1,HULL); g.rect(5,10,4,1,SHADE); g.rect(34,22,5,1,SHADE)
+    g.disc(21,16,2,'#f6e8be'); g.rect(30,12,3,3,'#e07a3f'); g.rect(12,18,2,2,GLOW); g.rect(5,8,6,1,HULL); g.rect(5,10,4,1,SHADE); g.rect(34,22,5,1,SHADE)
 def door(g):
     g.box(0,3,32,35,O,DEEP); g.box(3,6,26,32,O,HULL); g.rect(15,7,2,31,O); g.rect(4,7,11,1,'#ffffff'); g.rect(17,7,11,1,'#ffffff')
     for x in(6,20): g.box(x,11,6,8,O,DIM); g.rect(x+1,12,2,2,GLOW)
     for i in range(4,28,4):
-        if i!=16: g.rect(i,30,2,4,'#ffd23f'); g.rect(i+2 if i!=12 else 14,30,1 if i==12 else 2,4,O)
+        if i!=16: g.rect(i,30,2,4,'#d8a478'); g.rect(i+2 if i!=12 else 14,30,1 if i==12 else 2,4,O)
     g.rect(13,4,6,1,'#54e08a')
 def clock(g):
     ring(g,7,14,7,HULL,'#0b2340'); g.disc(7,14,4,'#0b2340'); g.rect(7,11,1,4,GLOW); g.rect(7,14,3,1,GLOW)
@@ -120,7 +120,7 @@ def shelf(g):
     for y in(7,17,27):
         g.rect(2,y,38,9,'#1a2140'); x=4
         while x<37:
-            k=r.choice(('#e07a3f','#46c49a','#5a8cf0','#8d63d6','#ffd23f',HULL))
+            k=r.choice(('#e07a3f','#46c49a','#5a8cf0','#8d63d6','#d8a478',HULL))
             if r.random()<.6: g.rect(x,y+3,4,6,k); g.rect(x,y+2,4,1,HULL); g.rect(x+1,y+5,1,3,'#ffffff')
             else: g.box(x,y+3,6,6,DEEP,SHADE); g.rect(x+2,y+5,2,2,k); x+=2
             x+=6
@@ -153,15 +153,15 @@ def props():
     g.rect(66,21,2,5,SHADE); g.rect(104,14,2,12,SHADE); g.disc(102,10,6,O); g.disc(102,10,5,HULL); g.disc(104,8,4,SHADE); g.rect(105,4,3,3,'#ff5a4d')
     for k,w,f in(('art',22,art),('board',44,board),('door',32,door),('clock',15,clock),('shelf',42,shelf)): d[k]=on_wall(w,f)
     g=d['plant']=Img(14,22); g.disc(6,7,6,'#2b5f7c'); g.rect(0,7,13,7,'#2b5f7c'); g.rect(5,4,2,10,'#3f9b5a'); g.rect(3,6,2,3,'#6fcf7f'); g.rect(7,5,3,2,'#6fcf7f'); g.rect(8,9,2,3,'#3f9b5a'); g.rect(2,4,1,4,GLOW); g.box(0,14,13,8,O,HULL); g.rect(2,17,9,1,GLOW)
-    g=d['coffee']=Img(36,32); counter(g,0,13,36,19,GLOW); g.box(3,0,15,14,O,HULL); g.box(5,2,11,6,O,'#0b2340'); g.rect(7,4,5,1,GLOW); g.rect(7,6,3,1,'#ffd23f'); g.rect(9,8,3,2,DEEP); g.rect(9,11,3,2,'#e07a3f'); g.box(21,8,5,6,O,'#ffffff'); g.box(28,8,5,6,O,'#ffffff')
-    g=d['game']=Img(22,36); g.box(0,0,22,36,O,HULL,1); g.rect(2,2,18,4,'#8d63d6'); g.box(2,8,18,13,O,'#120c30'); g.disc(11,14,3,'#ffd23f'); g.rect(5,11,2,2,GLOW); g.rect(15,17,2,1,'#ff5a4d'); g.box(1,23,20,4,O,SHADE); g.rect(4,24,2,2,'#ff5a4d'); g.rect(15,24,2,2,GLOW); g.rect(4,30,14,1,'#8d63d6')
+    g=d['coffee']=Img(36,32); counter(g,0,13,36,19,GLOW); g.box(3,0,15,14,O,HULL); g.box(5,2,11,6,O,'#0b2340'); g.rect(7,4,5,1,GLOW); g.rect(7,6,3,1,'#d8a478'); g.rect(9,8,3,2,DEEP); g.rect(9,11,3,2,'#e07a3f'); g.box(21,8,5,6,O,'#ffffff'); g.box(28,8,5,6,O,'#ffffff')
+    g=d['game']=Img(22,36); g.box(0,0,22,36,O,HULL,1); g.rect(2,2,18,4,'#8d63d6'); g.box(2,8,18,13,O,'#120c30'); g.disc(11,14,3,'#f6e8be'); g.rect(5,11,2,2,GLOW); g.rect(15,17,2,1,'#ff5a4d'); g.box(1,23,20,4,O,SHADE); g.rect(4,24,2,2,'#ff5a4d'); g.rect(15,24,2,2,GLOW); g.rect(4,30,14,1,'#8d63d6')
     g=d['table']=Img(88,18); g.box(4,12,80,6,O,SHADE); [g.rect(x-1,14,1,3,DEEP) for x in(24,44,64)] # the meeting table, its light on
     g.box(0,8,88,6,O,HULL,1); g.rect(1,12,86,1,GLOW); g.rect(41,9,6,1,DIM); g.rect(40,0,8,7,'#0b2340'); g.rect(41,1,5,1,GLOW); g.rect(41,3,3,1,GLOW); g.rect(39,0,1,7,DIM); g.rect(48,0,1,7,DIM)
     g=d['front']=Img(56,17); counter(g,0,3,56,14,GLOW); g.box(17,9,22,6,O,Space.P['desk'][0]); g.rect(20,11,16,1,'#ffffff'); g.rect(45,0,4,3,'#ff5a4d'); g.box(4,0,8,5,O,'#0b2340'); g.rect(6,2,4,1,GLOW)
-    d.update(extras(BIG,o=O,wood=SHADE,top=HULL,dark=DEEP,case=HULL,shade=SHADE,glass='#0b2340',water=DIM,paper='#ffffff',bean='#5a5fb0',beanLight='#7f86da',beanDark='#3b3f80',glow=GLOW,goods=['#ff5a4d','#ffd23f',GLOW,'#8d63d6']))
+    d.update(extras(BIG,o=O,wood=SHADE,top=HULL,dark=DEEP,case=HULL,shade=SHADE,glass='#0b2340',water=DIM,paper='#ffffff',bean='#5a5fb0',beanLight='#7f86da',beanDark='#3b3f80',glow=GLOW,goods=['#ff5a4d','#e8c49a',GLOW,'#8d63d6']))
     for k in('snackbar','vending','rack'): g=d[k]; g.rect(2,g.h-1,g.w-4,1,GLOW) # they hover, like the desks
     return d
 THEME=dict(id='space',name='Space Station',scale=4,
-    css={'--bg':VOID,'--panel':'#141b33','--panel2':'#1f2a49','--ink':'#e8f1ff','--muted':'#a9b8d8','--line':'#3b4a78','--accent':GLOW,'--accentInk':'#06202b','--good':'#7df0a8','--bad':'#ff9b93'},
+    css={'--bg':VOID,'--panel':'#141b33','--panel2':'#1f2a49','--ink':'#e8f1ff','--muted':'#a9b8d8','--line':'#3b4a78','--accent':GLOW,'--accentInk':'#06202b','--alert':'#ffd23f','--alertInk':'#1b1626','--good':'#7df0a8','--bad':'#ff9b93'},
     fonts=dict(head="'Press Start 2P', monospace",body="VT323, monospace",bodySize=22),provider=tones(Space()),fps=4,
     office=dict(wall=WALL,wallProps=['window','art','board','door','art','clock','shelf']),tower=dict(floor=FLOOR,lift=22),breakProps=BREAK,crew=Space(),props=props,phases=lights(.7))

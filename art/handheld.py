@@ -104,7 +104,7 @@ def props():
     d.update(extras(SMALL,o=A,wood=B,top=E,dark=A,case=E,shade=C,glass=A,water=C,paper=E,bean=B,beanLight=C,beanDark=A,glow=E,goods=[C,E,C,E])); return d
 CREW=Pocket(A,[E,E,C,C,C,C],GREEN,THINGS,{'#b8602c':C,'#d9b25c':E,'#a3a2ad':C,'#7a4a2c':B,'#3a2a2a':B},True); CREW.turned=True
 THEME=dict(id='handheld',name='Handheld',scale=5,maxColours=4,
-    css={'--bg':C,'--panel':E,'--panel2':C,'--ink':A,'--muted':B,'--line':A,'--accent':A,'--accentInk':E,'--good':B,'--bad':A},
+    css={'--bg':C,'--panel':E,'--panel2':C,'--ink':A,'--muted':B,'--line':A,'--accent':A,'--accentInk':E,'--alert':A,'--alertInk':E,'--good':B,'--bad':A},
     fonts=dict(head="'Press Start 2P', monospace",body="VT323, monospace",bodySize=22),provider={p:dict(main=A,dark=E) for p in GREEN},fps=3,
     office=dict(wall=WALL,wallProps=['window','art','board','door','art','clock','shelf']),tower=dict(floor=FLOOR,lift=18),breakProps=BREAK,
     # the hour shows in the patterns: a light on top would make a fifth green

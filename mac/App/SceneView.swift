@@ -216,9 +216,7 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
         guard size.width > 40, size.height > 40 else { return }
         scroll.backgroundColor = theme.bg
         let crew = one ?? seats, tower = store.world == "tower"
-        var quiet = crew // who is busy changes all the time and moves nobody
-        for r in quiet.rooms.indices { for f in quiet.rooms[r].folders.indices { for t in quiet.rooms[r].folders[f].teams.indices { quiet.rooms[r].folders[f].teams[t].load = 0 } } }
-        let plan = Plan(theme: theme.id, tower: tower, size: size, step: window?.backingScaleFactor ?? 2 >= 2 ? 0.5 : 1, big: one == nil ? nil : store.big, crew: quiet)
+        let plan = Plan(theme: theme.id, tower: tower, size: size, step: window?.backingScaleFactor ?? 2 >= 2 ? 0.5 : 1, big: one == nil ? nil : store.big, crew: crew)
         if plan != planned {
             planned = plan
             let job = Job(), setup = Geometry.setup(theme.file, tower: tower, size.width, size.height), scale = Double(theme.file.scale), before = shown?.sameplace(plan) == true ? last : nil, was = one == nil ? stays : nil
@@ -681,7 +679,7 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
         let x = focused.flatMap { spots[$0] }
         ring.isHidden = x == nil || !byKey
         guard let x, !ring.isHidden else { return }
-        ring.borderColor = store.theme.accent.cgColor
+        ring.borderColor = store.theme.ink.cgColor
         ring.frame = x.rect.offsetBy(dx: -stage.frame.minX, dy: 0).insetBy(dx: x.look == .room || x.look == .button ? 0 : -3, dy: x.look == .room || x.look == .button ? 0 : -3)
     }
     override func keyDown(with event: NSEvent) {

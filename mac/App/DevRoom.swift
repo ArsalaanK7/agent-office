@@ -43,7 +43,7 @@ extension Place { var json: [String: String] { agent.map { ["agent": $0] } ?? ["
 struct DevRoom: View {
     private static let groups: [(label: String, pages: [(id: String, label: String)])] = [
         ("Code", [("git", "Git"), ("files", "Files"), ("worktrees", "Worktrees")]), ("Pull requests", [("prs", "Pull requests")]),
-        ("Run", [("checks", "Checks"), ("servers", "Servers"), ("cluster", "Cluster")]), ("Terminal", [("terminal", "Terminal")]), ("More", [("summary", "GH summary"), ("tools", "Tools")])]
+        ("Run", [("checks", "Checks"), ("servers", "Servers"), ("cluster", "Cluster")]), ("Terminal", [("terminal", "Terminal")]), ("More", [("summary", "GitHub summary"), ("tools", "Apps")])]
     static let tabs = groups.flatMap(\.pages)
     private static func group(_ page: String) -> Int { groups.firstIndex { $0.pages.contains { $0.id == page } } ?? 0 }
     @Environment(Store.self) var store
@@ -53,11 +53,16 @@ struct DevRoom: View {
         if let place = store.dev {
             let t = store.theme!, here = team(place.folder), a = store.agent(place.agent)
             VStack(spacing: 0) {
-                let title = HStack(spacing: 18) { BackButton { store.dev = nil }; Heading("Developer room", 17).fixedSize() }, picks = HStack(spacing: 18) {
+                let back = BackButton { store.dev = nil }.fixedSize(), picks = Group {
                     if place.tab != "summary" { pick("Folder", (place.folder.isEmpty ? [("", "None yet")] : []) + folders(place).map { ($0, name($0, place)) } + [(Self.choose, "Choose a folder…")], place.folder) { $0 == Self.choose ? choose() : show($0) }.help(place.folder) } // the summary is about all repositories
                     if !here.isEmpty && place.tab != "summary" { pick("Whose copy", here.map { ($0.id, $0.title + ($0.git.map { ", on \($0.branch)" } ?? "")) } + [("", "The folder itself")], place.agent ?? "") { store.dev?.agent = $0.isEmpty ? nil : $0 } }
                 }
-                ViewThatFits(in: .horizontal) { HStack(spacing: 18) { title; Spacer(minLength: 0); picks }; VStack(alignment: .leading, spacing: 10) { title; picks } }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.vertical, 12)
+                // One row when it fits; then the tabs go under it, and on the narrowest window the pickers go under each other too.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 18) { back; mainTabs(place).fixedSize(horizontal: true, vertical: false); Spacer(minLength: 0); HStack(spacing: 18) { picks } }
+                    VStack(alignment: .leading, spacing: 8) { HStack(spacing: 18) { back; picks }; mainTabs(place) }
+                    VStack(alignment: .leading, spacing: 8) { HStack(alignment: .top, spacing: 18) { back; VStack(alignment: .leading, spacing: 8) { picks } }; mainTabs(place) }
+                }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.vertical, 8)
                 tabs(place)
                 Group {
                     switch place.tab {
@@ -93,12 +98,15 @@ struct DevRoom: View {
         }
     }
     // A tab goes back to the page that was last open in it. Its pages stand under it when there are more than one.
+    private func mainTabs(_ place: Place) -> some View {
+        let on = Self.group(place.tab)
+        return Tabs(tabs: Self.groups.enumerated().map { ("\($0)", $1.label) }, value: "\(on)") { let i = Int($0)!; if i != on { store.dev?.tab = desk.pages[i] ?? Self.groups[i].pages[0].id } }
+    }
     @ViewBuilder private func tabs(_ place: Place) -> some View {
         let on = Self.group(place.tab), pages = Self.groups[on].pages
-        Tabs(tabs: Self.groups.enumerated().map { ("\($0)", $1.label) }, value: "\(on)") { let i = Int($0)!; if i != on { store.dev?.tab = desk.pages[i] ?? Self.groups[i].pages[0].id } }
         if pages.count > 1 {
             Choices(label: "\(Self.groups[on].label) pages", options: pages.map { Choice(id: $0.id, label: $0.label) }, value: place.tab) { store.dev?.tab = $0 }
-                .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.vertical, 10)
+                .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.vertical, 8)
         }
     }
     private func pick(_ label: String, _ options: [(id: String, label: String)], _ value: String, _ act: @escaping (String) -> Void) -> some View {
@@ -146,7 +154,7 @@ private struct FolderGit: View {
                 if bad.isEmpty { Hint(place.folder.isEmpty ? noFolder : desk.info != nil ? "This folder is not a git repository." : "Looking") } else { Outcome(bad, bad: true) }
                 Spacer(minLength: 0)
                 if !place.folder.isEmpty { LookAgain { await desk.look(store.api, place) } }
-            }.padding(20).frame(maxHeight: .infinity, alignment: .top)
+            }.padding(EdgeInsets(top: 12, leading: 20, bottom: 20, trailing: 20)).frame(maxHeight: .infinity, alignment: .top)
         }
     }
 }
@@ -195,7 +203,7 @@ private struct ToolsTab: View {
                     }
                 }
                 if !gone.isEmpty { Hint("Not on this Mac: \(gone.map(\.name).joined(separator: ", ")).") }
-            }.padding(20).frame(maxWidth: .infinity, alignment: .leading)
+            }.padding(EdgeInsets(top: 12, leading: 20, bottom: 20, trailing: 20)).frame(maxWidth: .infinity, alignment: .leading)
         }
     }
     private func section<C: View>(_ title: String, @ViewBuilder _ c: () -> C) -> some View { VStack(alignment: .leading, spacing: 12) { Heading(title); c() } }

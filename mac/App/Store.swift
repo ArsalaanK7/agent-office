@@ -34,7 +34,9 @@ struct TerminalOrder: Equatable { var id = UUID(); var folder: String?; var agen
     @ObservationIgnored private(set) var opens = 0 // how often a pop-up was asked for, also for who has it open already
     var narrow = false // too narrow for the panel beside a pop-up, a chat or the developer room
     private var covered: Bool { selected != nil || chat != nil || dev != nil }
-    var panelShows: Bool { panelOpen && !(narrow && covered) }
+    private var inside: Bool { chat != nil || dev != nil }
+    var beside = false // the panel next to a chat or the developer room, which want the space: shut until it is asked for
+    var panelShows: Bool { (inside ? beside : panelOpen) && !(narrow && covered) }
     var readNotice = ""
     var readWarnings: [String] = [] // usage warnings the user has put away
     @ObservationIgnored let prefs = Prefs()
@@ -207,8 +209,8 @@ struct TerminalOrder: Equatable { var id = UUID(); var folder: String?; var agen
         }
     }
     func openTerminal(_ order: TerminalOrder) { openDev(folder: order.folder, agent: order.agent, tab: "terminal"); terminalOrder = order }
-    func show(_ tab: String) { if narrow { (selected, chat, dev) = (nil, nil, nil) }; self.tab = tab; panelOpen = true; prefs["tab", ""] = tab; prefs["panel", true] = true }
-    func togglePanel() { if narrow && covered { return show(tab) }; panelOpen.toggle(); prefs["panel", true] = panelOpen }
+    func show(_ tab: String) { if narrow { (selected, chat, dev) = (nil, nil, nil) }; self.tab = tab; prefs["tab", ""] = tab; if inside { beside = true } else { panelOpen = true; prefs["panel", true] = true } }
+    func togglePanel() { if narrow && covered { return show(tab) }; if inside { beside.toggle(); return }; panelOpen.toggle(); prefs["panel", true] = panelOpen }
     func newAgent(task: String = "", folder: String? = nil, route: Route? = nil) { sheet = nil; formCalls += 1; if route != nil || !task.isEmpty { formGiven = (task, folder, route) }; show("desk") }
     func nextWaiting() { let ids = waiting; guard !ids.isEmpty else { return }; go(ids[((ids.firstIndex(of: selected ?? chat ?? "") ?? -1) + 1) % ids.count]) }
     // Escape takes one step back.
