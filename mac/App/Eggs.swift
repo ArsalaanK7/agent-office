@@ -228,8 +228,19 @@ import AppKit
             c.strokePath()
         }
     }
-    static func coffee(_ r: CGRect) -> Piece {
-        pixels(["..s..s..", "...s..s.", "..s..s..", "wwwwww..", "wbbbbwww", "wwwwww.w", "wwwwwwww", ".wwww..."], r, key: "coffee \(r.width)", ["w": .white, "b": .systemBrown, "s": .systemGray])
+    // What keeps everyone awake, in the theme's own style: an energy drink in the arcade, a green mug in the library, a mug elsewhere.
+    // `foot`: its lower left corner. `unit`: one art unit in points.
+    static func drink(_ theme: String, foot: CGPoint, unit: CGFloat) -> Piece {
+        let mug = ["..s..s..", "...s..s.", "..s..s..", "oooooo..", "obbbbooo", "owwwwo.o", "owwwwooo", ".oooo..."]
+        let (rows, dot, colours): ([String], CGFloat, [Character: String]) = switch theme {
+        case "neon": (["..oooo..", ".osssso.", "ollllkho", "olllkkho", "ollkklho", "olkkkkho", "olllkkho", "ollkklho", "olkkllho", "olllllho", ".osssso.", "..oooo.."], 0.5, ["o": "#07050e", "s": "#d8d4ec", "l": "#7dff8a", "h": "#3fb866", "k": "#2a1f4a"])
+        case "library": (mug, 0.75, ["o": "#241c1a", "s": "#d3bf96", "b": "#6b4530", "w": "#74b08c"]) // the green of its lamps
+        case "retro": (mug, 0.625, ["o": "#2c3148", "s": "#a8b0c8", "b": "#b06a3c", "w": "#ffffff"])
+        case "handheld": (mug, 0.625, ["o": "#08200f", "s": "#dcf0a4", "b": "#1f4f2a", "w": "#dcf0a4"])
+        default: (["..s..s..", "...s..s.", "..s..s..", "wwwwww..", "wbbbbwww", "wwwwww.w", "wwwwwwww", ".wwww..."], 0.875, ["w": "#ffffff", "b": "#a2845e", "s": "#8e8e93"])
+        }
+        let w = CGFloat(rows[0].count) * dot * unit, h = CGFloat(rows.count) * dot * unit
+        return pixels(rows, CGRect(x: foot.x, y: foot.y - h, width: w, height: h), key: "drink \(theme) \(w)", colours.mapValues { NSColor(hex: $0) })
     }
     // Leap day: 29 February, by the local date. Everyone wears a frog hat, and a sign says why.
     static var leapDay: Bool { let d = Calendar.current.dateComponents([.month, .day], from: Date()); return d.month == 2 && d.day == 29 }
@@ -261,9 +272,9 @@ import AppKit
         func at(_ b: CGRect, _ bi: CGPoint, _ h: CGRect, _ hi: CGPoint) -> (boss: (screen: CGRect, item: CGPoint), helper: (screen: CGRect, item: CGPoint)) { ((b, bi), (h, hi)) }
         func r(_ x: Int, _ y: Int, _ w: Int, _ h: Int) -> CGRect { CGRect(x: x, y: y, width: w, height: h) }
         func p(_ x: Int, _ y: Int) -> CGPoint { CGPoint(x: x, y: y) }
-        let small = at(r(19, 16, 9, 6), p(11, 26), r(15, 21, 8, 4), p(9, 27))
+        let small = at(r(19, 16, 9, 6), p(13, 25), r(15, 21, 8, 4), p(10, 26))
         return ["original": at(r(27, 25, 13, 9), p(19, 38), r(25, 35, 10, 7), p(18, 43)), "retro": small, "handheld": small,
-                "library": at(r(30, 28, 15, 7), p(19, 38), r(25, 35, 11, 7), p(18, 43)), "neon": at(r(27, 24, 15, 10), p(19, 36), r(25, 34, 11, 7), p(18, 44)),
+                "library": at(r(30, 28, 15, 7), p(20, 39), r(25, 35, 11, 7), p(19, 43)), "neon": at(r(27, 24, 15, 10), p(20, 37), r(25, 34, 11, 7), p(20, 43)),
                 "space": at(r(27, 24, 14, 10), p(19, 38), r(25, 33, 11, 7), p(18, 44)), "lineart": at(r(28, 18, 16, 11), p(21, 33), r(23, 27, 11, 8), p(15, 36))]
     }()
     // On an agent's screen: a paper plane while it opens a pull request, a smile once one is merged.

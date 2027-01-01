@@ -2,7 +2,7 @@
 from crew import *
 from sky import *
 from extras import BIG, BREAK, brewer, cellar, earth, extras
-from scenes import ramp, rooms
+from scenes import backed, ground, ramp, rooms
 class Original(Crew):
     def front(s,p,kind,look,st,f):
         g=Img(48,48); big=kind=='boss'; L=s.look(p,look); O,WOOD,WD,WL=s.O,s.WOOD,s.WD,s.WL; c,d=s.lamp(p),s.P[p][1]
@@ -134,8 +134,8 @@ def props():
     def tones(p,tower):
         if p in Crew.P: return ramp(mix(Crew.P[p][1],O,.55 if tower else .45),O,Crew.P[p][0],'#ffcf7a')
         return ramp({'break':('#cba873','#5c3d30'),'meeting':('#a3b1b4','#4c5f68')}[p][tower],O if tower else '#5c3d30','#c9643c','#ffcf7a')
-    rooms(d,'original',tones,FLOOR,strip)
-    r=d['room.dev']=Img(12,12,'#5d6a80'); r.rect(6,0,6,6,'#66748b'); r.rect(0,6,6,6,'#66748b'); d['level.dev']=cellar(FLOOR,'#5a4f48','#463c37','#a8683f','#d08a58','#8f98a6',O); d['earth']=earth('#2a1d1a','#402d27')
+    rooms(d,'original',tones,FLOOR,strip,lambda p,t: {'break':('#b5875a','#a67a4f'),'meeting':('#84939c','#7a8992')}.get(p) or (mix(t['a'],'#d9a066',.3),mix(t['a'],'#d9a066',.16)))
+    d['level.dev']=cellar(FLOOR,'#5a4f48','#463c37','#a8683f','#d08a58','#8f98a6',O); d['room.dev']=backed(d['level.dev'],4,'#463c37'); d['floor.dev']=ground('slab','#77808c','#656d79'); d['earth']=earth('#2a1d1a','#402d27')
     for p in PHASES: d['skyTile.'+p]=sky(p); d['window.'+p]=on_wall(30,lambda g: window(g,p))
     g=d['ground']=Img(16,8,'#0f1022'); g.rect(0,0,16,1,'#3a3f70'); g.rect(0,1,16,2,'#1b1d38'); g.rect(15,1,1,2,'#0f1022')
     d['lift']=elevator(22,FLOOR,O,'#2a2d45','#6d7390','#8f98a6','#c3cad4','#5d6472',CREAM)

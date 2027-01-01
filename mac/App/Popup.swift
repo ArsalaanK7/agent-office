@@ -90,7 +90,7 @@ struct Popup: View {
                         }
                     }
                 }
-                if a.effort != nil && !a.may.readOnly && !efforts.isEmpty {
+                if a.effort != nil && a.may.permission && !efforts.isEmpty {
                     Section("Effort") {
                         ForEach(efforts, id: \.self) { level in
                             Button { store.setEffort(a, level) } label: { if level == a.effort { Label(level, systemImage: "checkmark") } else { Text(level) } }

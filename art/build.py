@@ -12,7 +12,7 @@ ROW=lambda f,row: f.replace('#',row).replace('*',row.split('.')[0]) # a sheet ho
 THEMES=[m.THEME for m in(original,retro,handheld,space,library,neon,lineart)]; N=len(STATES)
 def rows_of(crew): return [f'{p}.{k}.{i}' for p in PROVIDERS for k in KINDS for i in [*range(crew.looks),'mcp']]+['desk.boss']
 def office_of(crew): return [r for r in rows_of(crew) if r.split('.')[1] in('boss','helper')] # who sits on a sofa or at a table looks the same in both worlds, and is only in the tower's sheet
-NEED=['legend.'+s for s in('thinking','question','input','alert','done','idle','error')]+['wallTile','floorTile','ground','earth','lift','roof','door','clock','board','shelf','plant','coffee','game','snackbar','cooler','vending','beanbag','sofa','fountain','rack','bench','aquarium','lamp','cactus','pingpong','table','art','front']+[f'{a}.{p}' for a in('room','level') for p in PROVIDERS+['break','meeting','dev']]+[f'{a}.{p}' for a in('skyTile','window') for p in PHASES]+['badge.'+h for h in BADGE]+['mark.'+p for p in PROVIDERS]+['say.question','say.input','say.done','say.idle','flag.usage','flag.context']
+NEED=['legend.'+s for s in('thinking','question','input','alert','done','idle','error')]+['wallTile','floorTile','ground','earth','lift','roof','door','clock','board','shelf','plant','coffee','game','snackbar','cooler','vending','beanbag','sofa','fountain','rack','bench','aquarium','lamp','cactus','pingpong','table','art','front']+[f'{a}.{p}' for a in('room','floor','level') for p in PROVIDERS+['break','meeting','dev']]+[f'{a}.{p}' for a in('skyTile','window') for p in PHASES]+['badge.'+h for h in BADGE]+['mark.'+p for p in PROVIDERS]+['say.question','say.input','say.done','say.idle','flag.usage','flag.context']
 CSS=['--bg','--panel','--panel2','--ink','--muted','--line','--accent','--accentInk','--alert','--alertInk','--good','--bad','--awake']
 
 def parts(row): p=row.split('.'); return p[0],p[1],p[2] if p[2:]==['mcp'] else int(p[2]) if len(p)>2 else 0
@@ -125,7 +125,7 @@ def check(t,office,tower,props):
     ok(floor>=w['boss']['h']+3,f"a floor of {floor} is too low for a manager of {w['boss']['h']}"); ok(P['wallTile'][3]==wall,'wallTile is not as tall as the wall'); ok(P['lift'][2:]==[lift,floor],'lift has the wrong size')
     for name in P:
         if name.startswith('level.'): ok(P[name][3]==floor,f'{name} is not one floor high')
-        if name.startswith(('level.','room.','skyTile.')) or name in('wallTile','floorTile'): ok(all(c[3]==255 for r in get(name).b for c in r),f'{name} has holes')
+        if name.startswith(('level.','room.','floor.','skyTile.')) or name in('wallTile','floorTile'): ok(all(c[3]==255 for r in get(name).b for c in r),f'{name} has holes')
     # the seven times of day
     for k in('skyTile','window'): ok(len({tuple(P[f'{k}.{p}'][2:]) for p in PHASES})==1,f'{k} changes size during the day')
     ok(list(j['phases'])==PHASES,'phases differ from the spec'); skies={p:get('skyTile.'+p) for p in PHASES}
@@ -147,7 +147,7 @@ def check(t,office,tower,props):
     if t['id']!='handheld':
         al=lab(c['--alert'])
         for name in P:
-            if name not in('wallTile','floorTile','ground','earth','roof') and not name.startswith(('legend.','flag.','mark.','badge.','say.','room.','level.','skyTile.')):
+            if name not in('wallTile','floorTile','ground','earth','roof') and not name.startswith(('legend.','flag.','mark.','badge.','say.','room.','floor.','level.','skyTile.')):
                 near=[hexs(q) for q in get(name).colours() if q[3]==255 and sum((a-b)**2 for a,b in zip(lab(q),al))**.5<25]
                 ok(not near,f'{name} is too close to --alert: {near}')
     ok(list(j['provider'])==PROVIDERS+['desk'],'provider names differ from the spec')
@@ -157,7 +157,7 @@ def check(t,office,tower,props):
     used=len(office.colours()|tower.colours()|props.colours()|{hx(v) for k,v in c.items() if k!='--awake'}|{hx(v) for x in j['provider'].values() for v in x.values()})
     if 'maxColours' in t: ok(used<=t['maxColours'],f"{used} colours, allowed {t['maxColours']}")
     if 'tileColours' in t: # line art: few colours in every 8x8 tile and on every person
-        for name in ['wallTile','floorTile','ground']+[k for k in P if k.startswith(('room.','level.'))]:
+        for name in ['wallTile','floorTile','ground']+[k for k in P if k.startswith(('room.','floor.','level.'))]:
             g=get(name)
             for y in range(0,g.h,8):
                 for x in range(0,g.w,8): m=len(g.crop(x,y,min(8,g.w-x),min(8,g.h-y)).colours()); ok(m<=t['tileColours'],f'{name} has {m} colours in one tile')
@@ -199,6 +199,9 @@ class Stage:
         if a:
             seen={}
             for row in g.b: row[:]=[seen.get(c) or seen.setdefault(c,(*(round(v*(1-a)+q*a) for v,q in zip(c[:3],(r,gr,b))),255)) for c in row]
+    def backdrop(s,g,room,x,y,w,h):
+        """The wall down to a little above the first feet, then the floor."""
+        wall=s.prop('room.'+room); n=min(wall.h,s.W['boss']['h']-s.f*13); g.tile(s.prop('floor.'+room),x,y+n,w,h-n); g.tile(wall.crop(0,wall.h-n,wall.w,n),x,y,w,n)
     def office(s,w,rows):
         """rows: [[(provider, share of the width, draw(g,x,w,floor), height)]]. First the furniture, then the light, then the people."""
         g=Img(w,s.wall+4+sum(max(r[3] for r in row)+14 for row in rows),s.css['--bg']); g.tile(s.prop('floorTile'),0,s.wall,w,g.h-s.wall); g.tile(s.prop('wallTile'),0,0,w,s.wall)
@@ -211,7 +214,7 @@ class Stage:
             h=max(r[3] for r in row)+11; x=3; total=sum(r[1] for r in row)
             for i,(p,share,draw,_) in enumerate(row):
                 rw=(w-3*(len(row)+1))*share//total if i<len(row)-1 else w-3-x; spots.append((s.colour(p),draw,x,y,rw,h)); c=s.colour(p)
-                g.rect(x,y,rw,h,c['main']); g.tile(s.prop('room.'+(p if p in PROVIDERS+['meeting'] else 'break')),x+1,y+9,rw-2,h-10); x+=rw+3
+                g.rect(x,y,rw,h,c['main']); s.backdrop(g,p if p in PROVIDERS+['meeting'] else 'break',x+1,y+9,rw-2,h-10); x+=rw+3
             y+=h+3
         for s.people in(False,True):
             for c,draw,x,y,rw,h in spots: s.people and g.rect(x+1,y+1,rw-2,8,c['dark']); draw(g,x,rw,y+h-3)

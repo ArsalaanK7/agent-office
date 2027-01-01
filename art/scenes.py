@@ -282,22 +282,40 @@ def roundtable(s):
     for x in(2,50): s.rect(x,2,8,s.G-2,s.l); s.rect(x-2,0,12,3,s.m); s.rect(x-2,s.G-4,12,4,s.m); s.rect(x+2,4,1,s.G-9,s.d); s.rect(x+5,4,1,s.G-9,s.d)
     s.rect(18,4,24,1,s.k); [s.rect(19,5+j,22 if j<14 else 22-2*(j-13),1,s.e) if j<14 else s.rect(19+j-13,5+j,22-2*(j-13),1,s.e) for j in range(23)]; s.spr(26,9,["x.x.x.x","xxxxxxx",".xxxxx.",".xxxxx."],{'x':s.f})
     s.disc(76,13,9,s.k); s.disc(76,13,8,s.g); s.rect(75,5,2,17,s.m); s.rect(68,12,17,2,s.m)
-def hang(d,floor,tones):
+def hang(d,floor,tones,line,boards):
     """For a theme whose walls are a plain pattern: its picture and its clock on every floor of the tower, as faint drawings.
-    tones(room): what their dark, middle and light parts become."""
+    tones(room): what their dark, middle and light parts become. The office has the same walls, over a floor.
+    line: where they meet. boards(room): the floor's two colours."""
     for room in ROOMS:
         wall=d['level.'+room]; g=Img(W,floor); assert W%wall.w==0,f'{room} would not join'; g.tile(wall,0,0,W,floor)
         for k,x in(('art',14),('clock',64)):
             for y,row in enumerate(d[k].b):
                 for i,c in enumerate(row): c[3] and g.px(x+i,y,tones(room)[sum(c[:3])//256])
         d['level.'+room]=g
+    for room in ROOMS+['dev']: d['room.'+room]=backed(d['level.'+room],4,line); d['floor.'+room]=ground('slab' if room=='dev' else 'check' if room=='break' else 'plank',*boards(room))
 SCENES=dict(original=[records,billiards,classroom,nightloft,garage,filing,kitchen,whiteboard],space=[hangar,hydro,observatory,airlock,cargo,bunks,galley,bridge],
     neon=[jukebox,laser,aquarium,drive,diy,prizes,snack,vip],library=[bakery,lamps,stained,clocktower,press,cards,parlour,roundtable])
+KIND={t:dict(zip(ROOMS,k.split())) for t,k in dict(original='plank carpet plank slab slab carpet check carpet',space='plate mesh plate plate slab plate check plate',neon='carpet mesh check mesh slab check check carpet',
+    library='plank carpet slab slab plank plank plank slab',lineart='plank mesh slab mesh slab plank check plank').items()}
+def ground(kind,a,b):
+    """An office floor seen from a little above: everything on it is wider than it is deep. a: the floor, b: its seams or second colour."""
+    g=Img(*dict(plank=(48,12),carpet=(16,8),slab=(32,16),check=(16,8),plate=(32,12),mesh=(12,6))[kind],a)
+    if kind=='plank': g.rect(0,5,48,1,b); g.rect(0,11,48,1,b); g.rect(12,0,1,5,b); g.rect(36,6,1,5,b)
+    elif kind=='slab': g.rect(0,7,32,1,b); g.rect(0,15,32,1,b); g.rect(4,0,1,7,b); g.rect(20,8,1,7,b)
+    elif kind=='check': g.rect(0,0,8,4,b); g.rect(8,4,8,4,b)
+    elif kind=='plate': g.rect(0,11,32,1,b); g.rect(31,0,1,12,b); [g.px(x,y,b) for x in(2,28) for y in(2,8)]
+    elif kind=='mesh': g.rect(0,5,12,1,b); g.rect(11,0,1,6,b)
+    else: g.rect(3,2,2,1,b); g.rect(11,6,2,1,b)
+    return g
+def backed(level,strip,line):
+    """An office wall from a tower floor: the same place without its boards."""
+    g=level.crop(0,0,level.w,level.h-strip+1); Img.rect(g,0,g.h-1,g.w,1,line); return g
 def ramp(wall,dark,accent,second,k=.42):
     """The quiet colours of one wall: nothing in a scene stands out as much as the people in front of it."""
     return dict(a=hx(wall),k=mix(wall,dark,.5),d=mix(wall,dark,.25),l=mix(wall,'#ffffff',.08),m=mix(wall,'#ffffff',.18),e=mix(wall,accent,k),f=mix(wall,second,k-.02))
-def rooms(d,theme,tones,floor,strip):
-    """Puts room.* and level.* in d. tones(room, tower): the wall's colours. strip(image, room): draws the floor on the lowest rows and says how many there are."""
+def rooms(d,theme,tones,floor,strip,boards):
+    """Puts room.*, floor.* and level.* in d: the office's wall and floor, and a whole floor of the tower. tones(room, tower): the wall's colours.
+    strip(image, room): draws the tower's floor on the lowest rows and says how many there are. boards(room, tones): the office floor's two colours."""
     for room,scene in zip(ROOMS,SCENES[theme]):
-        t=tones(room,False); g=d['room.'+room]=Scene(46,44,t); scene(g); g.rect(0,44,W,2,t['d'])
+        t=tones(room,False); g=d['room.'+room]=Scene(46,45,t); scene(g); g.rect(0,45,W,1,t['k']); d['floor.'+room]=ground(KIND[theme][room],*boards(room,t))
         t=tones(room,True); g=Scene(floor,floor-strip(Scene(floor,floor,t),room),t); scene(g); strip(g,room); d['level.'+room]=g

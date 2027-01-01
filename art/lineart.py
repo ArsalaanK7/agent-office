@@ -3,7 +3,7 @@ The people are vector drawings, one small file per person, because sheets this f
 from px import *
 from crew import FIRST, PHASES, PEOPLE, badges, kin
 from extras import BREAK
-from scenes import ROOMS
+from scenes import KIND, ROOMS, backed, ground
 from sky import BODY
 import math, random
 from types import SimpleNamespace
@@ -276,21 +276,28 @@ def pinups(s):
     pin(146,18,56,44); [s.bx(154+i*12,54-n,8,n) for i,n in enumerate((10,18,14,26))]; pin(218,28,46,46); s.circ(241,54,14); s.g_(241,54,241,40); s.g_(241,54,253,61)
     pin(30,70,40,28); s.g_(38,84,60,84); s.g_(38,90,54,90); pin(150,72,48,28); s.g_(158,90,170,80,180,88,190,78)
 SCENES=dict(zip(ROOMS,(drafts,glass,starchart,rocketplan,circuit,skyline,awning,pinups)))
+def lines(kind,c):
+    """An office floor in thin lines."""
+    m=ground('plank' if kind=='check' else kind,BG,c); g=Img(m.w*F,m.h*F,BG); c=hx(c)
+    for y,row in enumerate(m.b):
+        for x,q in enumerate(row):
+            if q==c: across=any(row[n%m.w]==c for n in(x-1,x+1)); down=any(m.b[n%m.h][x]==c for n in(y-1,y+1)); across and g.rect(x*F,y*F+1,F,1,c); down and g.rect(x*F+1,y*F,1,F,c)
+    return g
 def props():
     d={}; P=lambda k,w,h,c=None: d.setdefault(k,Pen(w*F,h*F,c))
     for k,m in badges(INK).items():
         g=d[k]=Img(9*F,9*F); [g.rect(i*F,j*F,F,F,c) for j,r in enumerate(m.b) for i,c in enumerate(r) if c[3]]
     for p,scene in SCENES.items():
         a=ACCENT.get(p,'#9fb0a4'); t=dict(a=hx(BG),d=mix(BG,a,.12),l=mix(BG,a,.24),m=mix(BG,a,.38))
-        g=d['room.'+p]=Sheet(46*F,46*F-4,t); scene(g); g.rect(0,46*F-4,288,1,t['d'])
+        g=d['room.'+p]=Sheet(46*F,46*F-1,t); scene(g); g.rect(0,46*F-1,288,1,t['m']); d['floor.'+p]=lines(KIND['lineart'][p],t['l'])
         g=d['level.'+p]=Sheet(FLOOR,FLOOR-10,t); scene(g); Img.rect(g,0,FLOOR-10,288,10,BG); g.rect(0,FLOOR-10,288,1,DIM); g.rect(0,FLOOR-1,288,1,INK)
-    dots(P('room.dev',8,8,BG),'.#.#....',1)
     g=P('wallTile',8,WALL//F,BG); g.rect(0,WALL-8,24,1,DIM); g.rect(0,WALL-1,24,1,INK); dots(P('floorTile',8,8,BG),'.#......',1)
     for p in PHASES: d['skyTile.'+p]=sky(p); window(P('window.'+p,25,WALL//F),p)
     g=d['level.dev']=Pen(24*F,FLOOR,BG) # the basement: a wiring drawing
     for y,x in((18,18),(39,48),(60,30)): g.rect(0,y,x,1,DIM); g.rect(x,y,1,21,DIM); g.rect(x,y+21,72-x,1,DIM); g.disc(x,y,3,BG,DIM)
     g.box(6,93,24,30,DIM); g.box(45,99,18,24,DIM); g.rect(30,108,15,1,DIM)
     g.rect(0,6,72,1,INK); g.rect(0,FLOOR-10,72,1,INK); g.rect(0,FLOOR-1,72,1,INK)
+    d['room.dev']=backed(g,10,DIM); d['floor.dev']=lines('slab',DIM)
     dots(P('earth',8,8,BG),'#...#...',3)
     g=P('ground',16,8,BG); g.rect(0,0,48,1,INK); g.go(6,10,22,10,c=DIM); g.go(30,16,40,16,c=DIM)
     g=P('lift',LIFT//F,FLOOR//F,BG); g.box(3,30,54,120); g.box(7,35,46,115); g.go(30,35,30,149); g.path([(22,20),(38,20),(30,10)],INK); g.go(24,88,24,98); g.go(36,88,36,98)

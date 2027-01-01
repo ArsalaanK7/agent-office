@@ -3,7 +3,7 @@ from crew import *
 from original import on_wall, tones
 from sky import *
 from extras import BIG, BREAK, brewer, earth, extras
-from scenes import ramp, rooms
+from scenes import backed, ground, ramp, rooms
 O='#07050e'; CASE,EDGE,LOW='#2a1f4a','#43326f','#1a1230'; PINK,CYAN,GOLD,LIME='#ff4fb0','#28f0e4','#ffd23f','#7dff8a'; NIGHT='#0c0818'; WALL=40; FLOOR=46
 class Neon(Crew):
     O=O; PANTS,BOOTS=['#3a2f66','#4a2f4e','#24446a','#4a4a66'],'#efe9ff'; SOFA=('#2a1f4a',PINK,'#140d26','#3a2a66'); SMOKE=('#8f86b5','#574c80'); Z=CYAN
@@ -154,8 +154,8 @@ def props():
     def tones(p,tower):
         if p in P: return ramp(mix(P[p][1],*(('#120b24',.68) if tower else ('#0d0919',.76))),O,P[p][0],CYAN if p=='xai' else PINK)
         return ramp({'break':('#17102c','#231745'),'meeting':('#17102c','#2c1c3e')}[p][tower],O,PINK if p=='break' else '#c04a9a',CYAN if p=='break' else GOLD)
-    rooms(d,'neon',tones,FLOOR,strip)
-    d['room.dev']=carpet('break',(mix(LIME,'#17102c',.68),mix(CYAN,'#17102c',.68))); d['level.dev']=back_room(); d['earth']=earth('#0c0818','#251a3c')
+    rooms(d,'neon',tones,FLOOR,strip,lambda p,t: (mix(t['a'],O,.45),mix(t['a'],t['e'],.3)))
+    d['level.dev']=back_room(); d['room.dev']=backed(d['level.dev'],4,O); d['floor.dev']=ground('slab','#0f0b1b',mix(LIME,'#0f0b1b',.75)); d['earth']=earth('#0c0818','#251a3c')
     for p in PHASES: d['skyTile.'+p]=sky(p); d['window.'+p]=on_wall(30,lambda g: window(g,p),WALL)
     g=d['ground']=Img(64,10,'#120c22'); g.rect(0,0,64,1,'#4a3a7a'); g.rect(0,1,64,1,'#241a40')
     for x,y,w,c in((4,3,9,PINK),(20,5,7,CYAN),(34,3,11,CYAN),(50,6,9,PINK),(10,8,6,GOLD),(41,8,5,PINK)): g.rect(x,y,w,1,mix(c,'#120c22',.6))

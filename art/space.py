@@ -3,7 +3,7 @@ from crew import *
 from original import on_wall, tones
 from sky import *
 from extras import BIG, BREAK, brewer, earth, extras
-from scenes import ramp, rooms
+from scenes import backed, ground, ramp, rooms
 O='#10131f'; HULL,SHADE,DEEP='#dfe6f2','#a9b4ca','#5a6684'; GLOW,DIM='#5fe3ff','#2b7f9c'; VOID='#070a18'; WALL=38; FLOOR=46
 class Space(Crew):
     O=O; PANTS,BOOTS=['#c3ccdf','#aab8d0','#d8d4cc','#b4b0cc'],'#5a6684'; SOFA=('#5a5fb0','#7f86da','#3b3f80',HULL); SMOKE=('#9aa5bd','#5a6684')
@@ -169,8 +169,8 @@ def props():
     def tones(p,tower):
         if p in P: return ramp(mix(P[p][1],*(('#1b2340',.62) if tower else ('#141a30',.6))),O,P[p][0],'#ffd49a' if p=='anthropic' else GLOW)
         return ramp({'break':('#5b6a8f','#33406a'),'meeting':('#8792b2','#46557e')}[p][tower],O,'#e8a24a' if p=='break' else '#5a8cf0',GLOW)
-    rooms(d,'space',tones,FLOOR,strip)
-    d['room.dev']=plate(hx('#4a5f6e')); d['level.dev']=engine_bay(); d['earth']=earth('#4d5573','#646d90')
+    rooms(d,'space',tones,FLOOR,strip,lambda p,t: (mix(t['a'],SHADE,.2),mix(t['a'],SHADE,.08)))
+    d['level.dev']=engine_bay(); d['room.dev']=backed(d['level.dev'],6,O); d['floor.dev']=ground('mesh','#4a5470','#3a425c'); d['earth']=earth('#4d5573','#646d90')
     for p in PHASES: d['skyTile.'+p]=sky(p); d['window.'+p]=on_wall(29,lambda g: window(g,p))
     g=d['ground']=Img(64,10,'#6a7394'); g.rect(0,0,64,1,'#a9b4ca'); g.rect(8,3,10,3,'#525a78'); g.rect(9,5,8,1,'#8790b0'); g.rect(38,5,14,3,'#525a78'); g.rect(39,7,12,1,'#8790b0'); g.rect(28,2,3,1,'#525a78'); g.rect(58,4,2,1,'#525a78')
     d['lift']=elevator(22,FLOOR,O,'#1f2847',HULL,DIM,GLOW,SHADE,GLOW)

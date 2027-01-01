@@ -110,6 +110,8 @@ struct TalkBox: View {
     var chat = false
     @FocusState private var focus: Bool
     @State private var askSince = Date.distantPast
+    @State private var efforts: [String] = [] // what its model takes, for the chat's settings
+    private struct Found: Decodable { let efforts: [String] }
     @State private var tall: CGFloat = 0 // how high all of what it wants to do is
     private var text: String { store.draft(agent.id).trimmingCharacters(in: .whitespacesAndNewlines) }
     private var ask: Ask? { agent.asks ? agent.ask.flatMap { store.answered.contains($0.id) ? nil : $0 } : nil }
@@ -128,7 +130,7 @@ struct TalkBox: View {
             case .task:
                 if !chat { Heading("Give it a task") }
                 box("Give it a task", "What should it do next?", big: true) { act.can ? giveTask() : newInstead() }
-                if act.can { HStack(spacing: 14) { Button("Start task") { giveTask() }.buttonStyle(.go); if !chat { Hint("Command+Return") } } } else {
+                if act.can { row { Button("Start task") { giveTask() }.buttonStyle(.pixel(.go, small: chat)); if !chat { Hint("Command+Return") } } } else {
                     Hint(act.why)
                     Button("Start a new agent with this task") { newInstead() }.buttonStyle(.pixel(.go, wide: true))
                     connect
@@ -139,7 +141,12 @@ struct TalkBox: View {
                 }
             case .none: if !act.why.isEmpty { Hint(act.why); connect }
             }
+            if chat && act.kind != .message && !(act.kind == .task && act.can) { settings } // else they stand beside Send
         }.disabled(busy)
+            .task(id: "\(agent.harness) \(agent.model) \(agent.effort != nil)") {
+                efforts = []
+                if chat, agent.effort != nil, let f = try? await store.api?.get(Found.self, "/windows" + API.query(["harness": agent.harness, "model": agent.model])), !Task.isCancelled { efforts = f.efforts }
+            }
             // A new question can appear just as the user clicks: clicks that were meant for the old one are ignored.
             .onChange(of: agent.ask?.id) { _, now in if now != nil { askSince = Date() } }
             .onAppear { if !(agent.asks && !(agent.ask?.options.isEmpty ?? true)) { soon { true } } } // a question never puts a button under the Return key
@@ -157,7 +164,17 @@ struct TalkBox: View {
     }
     private func soon(_ when: @escaping () -> Bool) { Task { try? await Task.sleep(for: .milliseconds(80)); if when() { focus = true } } }
 
-    private func row<C: View>(@ViewBuilder _ c: () -> C) -> some View { HStack(spacing: 10, content: c).frame(maxWidth: .infinity, alignment: chat ? .trailing : .leading) }
+    private var settings: some View { HStack(spacing: 20) { PermissionSwitch(agent: agent); EffortSwitch(agent: agent, efforts: efforts) }.fixedSize() }
+    // In a chat the settings stand at the left of the buttons, or over them where that gets too narrow.
+    @ViewBuilder private func row<C: View>(@ViewBuilder _ c: () -> C) -> some View {
+        let buttons = HStack(spacing: 10, content: c)
+        if chat {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 0) { settings; Spacer(minLength: 20); buttons }
+                VStack(alignment: .leading, spacing: 10) { settings; buttons.frame(maxWidth: .infinity, alignment: .trailing) }
+            }
+        } else { buttons.frame(maxWidth: .infinity, alignment: .leading) }
+    }
     private func box(_ label: String, _ placeholder: String, big: Bool, _ send: @escaping () -> Void) -> some View {
         WriteBox(label: label, placeholder: placeholder, text: Binding(get: { store.draft(agent.id) }, set: { store.setDraft(agent.id, $0) }), lines: big && !chat ? 3...8 : 1...8, sendsOnReturn: chat || !big, folder: agent.folder, btw: agent.harness == "claude" && agent.parentId == nil, focused: $focus, send: send)
     }
@@ -175,10 +192,10 @@ struct TalkBox: View {
                 let send = { typed ? answer(ask) : message(act.buttons[0]) }
                 if !chat { Text(!typed ? "Or say something else" : ask.options.isEmpty ? "Your answer" : ask.kind == "permission" ? "Or say what to do instead" : "Or type your own").font(store.theme.body()) }
                 box("Your answer", !chat ? "Type here" : !typed ? "Or say something else" : ask.options.isEmpty ? "Your answer" : ask.kind == "permission" ? "Or say what to do instead" : "Or type your own", big: false, send)
-                row {
+                HStack(spacing: 10) {
                     if typed { Button("Send answer") { answer(ask) }.buttonStyle(.pixel(ask.options.isEmpty ? .go : .plain, small: chat, wide: !chat)) }
                     if !typed { ForEach(Array(act.buttons.enumerated()), id: \.offset) { _, b in Button(b.text) { message(b) }.buttonStyle(.pixel(.plain, small: chat, wide: !chat)) } } // these would not answer the question
-                }
+                }.frame(maxWidth: .infinity, alignment: chat ? .trailing : .leading)
             }
         }
     }
@@ -262,7 +279,7 @@ struct PermissionSwitch: View {
     let agent: Agent
     var body: some View {
         if let now = agent.permission, !now.isEmpty {
-            HStack { Hint("Permissions"); Spacer(minLength: 8)
+            HStack(spacing: 8) { Hint("Permissions")
                 Choices(label: "Permissions", options: permissionOptions(store.harness(agent.harness), off: agent.may.permission ? "" : "This cannot be changed while it runs."), value: now) { mode in
                     store.setPermission(agent, mode)
                 }
@@ -275,18 +292,16 @@ struct PermissionSwitch: View {
 struct EffortSwitch: View {
     @Environment(Store.self) var store
     let agent: Agent
-    @State private var efforts: [String] = []
-    private struct Found: Decodable { let efforts: [String] }
+    let efforts: [String]
     var body: some View {
-        HStack {
-            if let now = agent.effort, !efforts.isEmpty {
-                let able = !agent.may.readOnly
+        if let now = agent.effort, !efforts.isEmpty {
+            let able = agent.may.permission // not for a reviewer, like its permissions
+            HStack(spacing: 8) {
                 Hint("Effort")
                 Drop(label: "Effort", options: (now.isEmpty ? [("", "Tool decides")] : []) + efforts.map { ($0, $0) }, value: now) { store.setEffort(agent, $0) }
-                    .disabled(!able).opacity(able ? 1 : 0.6).help(able ? "" : "This cannot be changed here.")
+                    .disabled(!able).opacity(able ? 1 : 0.6).help(able ? "" : "This cannot be changed while it reviews.")
             }
         }
-        .task(id: "\(agent.harness) \(agent.model)") { efforts = []; if agent.effort != nil, let f = try? await store.api?.get(Found.self, "/windows" + API.query(["harness": agent.harness, "model": agent.model])), !Task.isCancelled { efforts = f.efforts } }
     }
 }
 

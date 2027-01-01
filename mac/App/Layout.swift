@@ -135,7 +135,7 @@ enum Geometry {
             return o
         }
     }
-    static let DEV = ["rack", "board", "shelf", "plant"], LOBBY = ["plant", "shelf", "cooler", "coffee", "vending", "aquarium", "lamp", "cactus"]
+    static let DEV = ["rack", "shelf", "plant"], LOBBY = ["plant", "shelf", "cooler", "coffee", "vending", "aquarium", "lamp", "cactus"]
     // What a shared room always has, however small it is.
     static func musts(_ id: String, _ o: Options) -> [Block] {
         (["break": ["snackbar", "plant"], "dev": ["bench", "developer", "plant"]][id] ?? ["plant"]).map { Block(name: $0, w: o.size[$0]?.w ?? 0, h: o.size[$0]?.h ?? 0) }
@@ -166,7 +166,10 @@ enum Geometry {
             if used == 0 { break }
             high -= used
         }
-        var y = top
+        // The first line stands below the room's wall, as far as there is space for that.
+        let down = max(0, min(high, (o.size["room.break"]?.h ?? 0) + 12 - (rows.first?.h ?? 0)))
+        var y = top + down
+        high -= down
         for (i, r) in rows.enumerated() {
             let g = over(high, rows.count + 1 - i)
             high -= g; y += g + r.h
@@ -625,7 +628,7 @@ enum Geometry {
             func perSofa(_ w: Int) -> Int { max(0, over(w - AIR, (couch.first?.w ?? rest.w) + AIR)) }
             // The front desk at street level and the break room over it, each a full floor. Sofas that do not fit go on upstairs.
             let must = musts("break", o), here = min(couch.count, perSofa(inner - least("break") + AIR))
-            if under > 0 { floors = [[Cell(id: "dev", w: inner, blocks: musts("dev", o), names: DEV.filter { $0 != "board" })], [Cell(id: "desk", w: inner, blocks: seats(["desk"], .desk, desk))]] }
+            if under > 0 { floors = [[Cell(id: "dev", w: inner, blocks: musts("dev", o), names: DEV)], [Cell(id: "desk", w: inner, blocks: seats(["desk"], .desk, desk))]] }
             if !o.all || !couch.isEmpty { floors.append([Cell(id: "break", w: inner, blocks: [must[0]] + couch[..<here] + [must[1]], names: breakNames)]) }
             for some in chunks(Array(couch[here...]), max(1, perSofa(inner))) { floors.append([Cell(id: "break", w: inner, blocks: some, names: upstairs)]) }
             let shared = crew.meetings.map { m in let t = meeting(m, o); return Cell(id: "meeting", w: min(inner, max(t.w + 2 * AIR, o.minRoom)), meeting: t) }

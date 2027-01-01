@@ -100,9 +100,17 @@ let SHARED = ["desk": "Front desk", "break": "Break room", "meeting": "Meeting r
                 if !r.first { fill(t.line, box(r.x - 1, r.y, 1, r.h)) }
             }
         } else {
+            // A room's wall ends a little above the first feet in it, and from there on is floor: everybody stands on that, and nothing of the wall comes back lower down.
+            func room(_ b: Geometry.Box) {
+                let top = b.y + (b.kind != .folder ? head : b.alone ? 0 : tag + 1), name = tileOf(b), h = size("room." + name).h
+                let feet = (m.props + m.tables).map { ($0.x + $0.w / 2, $0.y + $0.h) } + m.workers.map { ($0.x + $0.w / 2, $0.y + $0.h) }
+                let first = feet.filter { b.x..<b.x + b.w ~= $0.0 && top..<b.y + b.h + 1 ~= $0.1 }.map(\.1).min() ?? b.y + b.h, line = max(top, min(top + h, first - 12))
+                tile("floor." + name, b.x, line, b.w, b.y + b.h - line)
+                c.saveGState(); c.clip(to: box(b.x, b.y, b.w, line - b.y)); tile("room." + name, b.x, line - h, b.w, h); c.restoreGState()
+            }
             tile("floorTile", 0, wall, m.w, high - wall)
             if wall > 0 { tile("wallTile", 0, 0, m.w, wall) }
-            for b in m.boxes { if b.kind == .room { fill(colour(b).dark, box(b.x, b.y, b.w, b.h)) } else { tile("room." + tileOf(b), b.x, b.y, b.w, b.h) } }
+            for b in m.boxes { if b.kind == .room { fill(colour(b).dark, box(b.x, b.y, b.w, b.h)) } else { room(b) } }
             things()
             light(box(0, 0, m.w, high))
             for b in m.boxes where b.kind != .folder || !b.alone {

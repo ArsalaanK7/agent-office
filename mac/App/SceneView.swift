@@ -374,13 +374,13 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
                 secrets.append(Eggs.bluescreen(screen))
             } else if Eggs.desktop { secrets.append(Eggs.wallpaper(screen)) }
         }
-        // Pumpkins and cobwebs on 31 October, coffee from eleven at night to five, beside the screen of everyone at a desk in the tower.
+        // Pumpkins and cobwebs on 31 October, something to drink from eleven at night to five, beside the screen of everyone at a desk in the tower.
         _ = store.hour // so that the hour's turn draws them, and takes them away
         if store.world == "tower", let desk = Eggs.desks[t.id], Eggs.halloween || Eggs.smallHours {
             for w in m.workers where w.kind == .boss || w.kind == .helper {
-                let body = t.pose(w.kind.rawValue), at = (w.kind == .boss ? desk.boss : desk.helper).item, side = (t.id == "retro" || t.id == "handheld" ? 5 : 7) * s
-                let x = (at.x - CGFloat(body.x)) * s, r = CGRect(x: CGFloat(w.x) * s + (w.flip ? CGFloat(w.w) * s - x - side : x), y: CGFloat(w.y) * s + (at.y - CGFloat(body.y)) * s - side, width: side, height: side)
-                secrets.append(Eggs.halloween ? Eggs.pumpkin(r) : Eggs.coffee(r))
+                let body = t.pose(w.kind.rawValue), at = (w.kind == .boss ? desk.boss : desk.helper).item, top = min(at.y - body.y, body.towerPlate?[1] ?? .infinity), side = (t.id == "retro" || t.id == "handheld" ? 5 : 7) * s
+                let x = (at.x - CGFloat(body.x)) * s, r = CGRect(x: CGFloat(w.x) * s + (w.flip ? CGFloat(w.w) * s - x - side : x), y: CGFloat(w.y) * s + top * s - side, width: side, height: side) // on the desk, or on the name plate where that stands higher
+                secrets.append(Eggs.halloween ? Eggs.pumpkin(r) : Eggs.drink(t.id, foot: CGPoint(x: r.minX, y: r.maxY), unit: s))
             }
         }
         if Eggs.halloween { // cobwebs in a few top corners, left and right in turn
