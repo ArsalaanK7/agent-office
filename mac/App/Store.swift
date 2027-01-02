@@ -63,6 +63,7 @@ struct TerminalOrder: Equatable { var id = UUID(); var folder: String?; var agen
     init() {
         looks = prefs["looks", [:]]; lookOrder = prefs["lookOrder", []]; replies = prefs["replies", [:]]; putAway = prefs["reviews", []]; drafts = prefs["drafts", [:]]; readWarnings = prefs["warnings", []]
         (Comfort.shared.size, Comfort.shared.width, Comfort.shared.steps) = (prefs["textSize", "normal"], prefs["chatWidth", "normal"], prefs["stepsOpen", false])
+        Voice.one.startsAfter = prefs["voiceStarts", true]; Voice.one.keys = { $0 == "off" ? nil : Keys($0) ?? .usual }(prefs["voiceKeys", ""])
         world = prefs["world", "office"]; time = prefs["time", "auto"]; tab = prefs["tab", "desk"]; panelOpen = prefs["panel", true]
         theme = Theme.load(prefs["theme", "original"]) ?? Theme.load("original")!
         dress()
@@ -212,9 +213,15 @@ struct TerminalOrder: Equatable { var id = UUID(); var folder: String?; var agen
     func show(_ tab: String) { if narrow { (selected, chat, dev) = (nil, nil, nil) }; self.tab = tab; prefs["tab", ""] = tab; if inside { beside = true } else { panelOpen = true; prefs["panel", true] = true } }
     func togglePanel() { if narrow && covered { return show(tab) }; if inside { beside.toggle(); return }; panelOpen.toggle(); prefs["panel", true] = panelOpen }
     func newAgent(task: String = "", folder: String? = nil, route: Route? = nil) { sheet = nil; formCalls += 1; if route != nil || !task.isEmpty { formGiven = (task, folder, route) }; show("desk") }
+    // The shortcut for speaking, from any app: the first press listens, the next one is the end of it.
+    func speak() {
+        guard NSApp.modalWindow == nil else { return }
+        if Voice.one.stage == .off { bringForward(); newAgent() }
+        Voice.one.asked = true
+    }
     func nextWaiting() { let ids = waiting; guard !ids.isEmpty else { return }; go(ids[((ids.firstIndex(of: selected ?? chat ?? "") ?? -1) + 1) % ids.count]) }
     // Escape takes one step back.
-    func back() { if sheet != nil { sheet = nil } else if dev != nil { dev = nil } else if chat != nil { chat = nil } else if selected != nil { selected = nil } else { big = nil } }
+    func back() { if Voice.one.stage != .off { Voice.one.drop() } else if sheet != nil { sheet = nil } else if dev != nil { dev = nil } else if chat != nil { chat = nil } else if selected != nil { selected = nil } else { big = nil } }
 
     var warning: Warning? { state?.plans.flatMap(\.warnings).first { !readWarnings.contains($0.id) } }
     func read(_ w: Warning) { readWarnings = Array((readWarnings + [w.id]).suffix(100)); prefs["warnings", []] = readWarnings }

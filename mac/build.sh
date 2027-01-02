@@ -28,6 +28,8 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <key>NSHighResolutionCapable</key><true/>
 <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
 <key>NSAppleEventsUsageDescription</key><string>Agent Office opens an agent's chat in iTerm or Terminal when you ask it to. If you choose so in Settings, Tools, it also has Amphetamine keep this Mac awake.</string>
+<key>NSMicrophoneUsageDescription</key><string>Agent Office listens only while you speak a task to the front desk.</string>
+<key>NSSpeechRecognitionUsageDescription</key><string>Agent Office turns what you say to the front desk into the task of a new agent.</string>
 <key>NSDesktopFolderUsageDescription</key><string>Agents you start in a folder on your Desktop need to work there.</string>
 <key>NSDocumentsFolderUsageDescription</key><string>Agents you start in a folder in Documents need to work there.</string>
 <key>NSDownloadsFolderUsageDescription</key><string>Agents you start in a folder in Downloads need to work there.</string>

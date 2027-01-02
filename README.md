@@ -4,6 +4,8 @@ One window for every AI agent on this Mac. Each agent is a worker at a desk; its
 
 The whole panel on the right is the **Front desk**, with **New agent**, **Agents**, **History** and **Usage** tabs. Its accent-colour edge arrow or **Command+0** hides or shows it. In **New agent**, you start with optional **Name**, then the task (the cursor starts there), model, effort and worktree, folder, start, and a line that opens with permissions and auto-compact. You can also change effort while an agent works, in its chat or the pop-up's three-dot menu, without interrupting a turn; Claude applies it at once, and the others next turn.
 
+**Speak it.** Click **Speak** under the task box, or press **Control+Option+V** in any app, say the task, and click **Done** or press the keys again: the agent starts. Escape throws away what you said. macOS turns the speech into text, so it works with every tool; your Mac does it alone where it can, and for other languages the sound goes to Apple. **Settings > New agents** changes the keys, turns them off, or leaves your words in the box to read first. macOS asks once for the microphone and speech recognition, and again after an update of the app.
+
 It runs only on your computer. It needs Node 24 and nothing else. The app itself never asks a model anything: a model runs only when you start or schedule an agent, send it something, answer it, ask for a review or a pull request text, or when an agent hands work to a helper.
 
 ## Install

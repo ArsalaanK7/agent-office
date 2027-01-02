@@ -88,12 +88,20 @@ func broken(_ m: Geometry.Picture, _ crew: Seats, tower: Bool) -> String? {
     return nil
 }
 
+// Words after a pause, and the shortcut as it is kept in a file the user can touch.
+func speech() -> Int {
+    let bad = [spoken("", "Hi."), spoken("Hi.", ""), spoken("Hi.", "You."), spoken("Hi.\n\n", "You.")] != ["Hi.", "Hi.", "Hi. You.", "Hi.\n\nYou."]
+        || Keys(Keys.usual.text) != .usual || Keys("49 768 Shift+Command+Page Up")?.label != "Shift+Command+Page Up" || ["", "off", "9 6144", "-1 2 X", "a b c"].contains { Keys($0) != nil }
+    if bad { print("speaking: words or keys are wrong") }
+    return bad ? 1 : 0
+}
+
 @main @MainActor enum Check {
     static func main() throws {
         let data = try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1])), web = URL(fileURLWithPath: CommandLine.arguments[2])
         let record = CommandLine.arguments.count > 3 ? CommandLine.arguments[3] : nil, input = try JSONDecoder().decode(Input.self, from: data)
         var all = (try JSONSerialization.jsonObject(with: data) as! [String: Any])["cases"] as! [[String: Any]]
-        var themes: [String: ThemeFile] = [:], wrong = try news(), layouts = 0, spent = 0.0, slowest = (0.0, "")
+        var themes: [String: ThemeFile] = [:], wrong = try news() + speech(), layouts = 0, spent = 0.0, slowest = (0.0, "")
         for (n, c) in input.cases.enumerated() {
             if themes[c.theme] == nil { themes[c.theme] = try JSONDecoder().decode(ThemeFile.self, from: Data(contentsOf: web.appendingPathComponent("themes/\(c.theme)/theme.json"))) }
             if n == 0 { wrong += crowd(themes[c.theme]!) + everyone(themes[c.theme]!) }

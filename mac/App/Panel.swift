@@ -65,6 +65,8 @@ private struct FrontDesk: View {
     @State private var sending = false
     @State private var more = false
     @FocusState private var focus: Bool
+    @State private var before = "" // what was in the box when the user began to speak
+    private let voice = Voice.one
 
     var body: some View {
         let h = store.harness(form.route?.harness), able = h?.auto?.available ?? true, now = able ? form.mode ?? store.settings.permission[form.route?.harness ?? ""] ?? "auto" : "ask", note = problem()
@@ -74,7 +76,8 @@ private struct FrontDesk: View {
                     LineField(label: "Name", placeholder: "Named after its task if left empty", text: $form.name).field("Name")
                     Scheduled(edit: edit)
                     if form.editing != nil { HStack(spacing: 12) { Heading("Edit the scheduled task"); Spacer(); Button("Cancel", action: done).buttonStyle(.quiet) } } else { Heading("What should a new agent do?") }
-                    WriteBox(label: "Task", placeholder: "Describe the task. The more it knows, the better it works.", text: $task, lines: 6...18, folder: folderPath, focused: $focus, send: send)
+                    WriteBox(label: "Task", placeholder: "Describe the task. The more it knows, the better it works.", text: $task, lines: 6...18, folder: folderPath, focused: $focus, send: send).disabled(voice.stage != .off)
+                    speaking
                     ModelPicker(route: form.route) { form.route = $0.route }.field("Model")
                     if !note.isEmpty { VStack(alignment: .leading, spacing: 8) { Outcome(note, bad: true); Button("Open Settings") { store.sheet = .settings("providers") }.buttonStyle(.pixel) } }
                     HStack(alignment: .bottom, spacing: 24) {
@@ -100,12 +103,48 @@ private struct FrontDesk: View {
                 Outcome(status.text, bad: status.bad)
             }.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 18).padding(.vertical, 14).overlay(alignment: .top) { Color(store.theme.panel2).frame(height: 2) }
         }
-        .onAppear { task = form.editing == nil ? store.prefs["task", ""] : form.text; defaults(); given(); soon() }.onChange(of: store.formCalls) { _, _ in soon() }
+        .onAppear { task = form.editing == nil ? store.prefs["task", ""] : form.text; defaults(); given(); asked(); soon() }.onDisappear { voice.cancel() }.onChange(of: store.formCalls) { _, _ in soon() }
         .onChange(of: task) { _, now in if form.editing == nil { store.prefs["task", ""] = now } else { form.text = now }; if !now.isEmpty { status = ("", false) } }
+        .onChange(of: voice.asked) { _, _ in asked() }.onChange(of: voice.heard) { _, now in if voice.stage != .off { task = spoken(before, now) } }
         .onChange(of: limits.map(\.id)) { _, now in if form.start != "at" && !now.contains(form.start) { form.start = "now" } } // it has reset, or another tool was picked
         .onChange(of: store.state?.settings) { _, _ in defaults() }.onChange(of: store.state?.providers) { _, _ in defaults() }
         .onChange(of: store.formGiven?.task) { _, _ in given() }.onChange(of: store.formGiven?.route) { _, _ in given() }
         .task(id: form.route) { windows = []; efforts = []; if form.sized != form.route { form.window = 0; form.effort = ""; form.sized = form.route }; if let r = form.route, let w = try? await store.api?.get(Windows.self, "/windows" + API.query(["harness": r.harness, "model": r.model])), !Task.isCancelled { windows = w.items; efforts = w.efforts } }
+    }
+    @ViewBuilder private var speaking: some View {
+        let keys = voice.keys.map { " or press \($0.label)" } ?? ""
+        VStack(alignment: .leading, spacing: 8) {
+            if voice.stage == .off {
+                Button { listen() } label: { Label("Speak", systemImage: "mic.fill") }.buttonStyle(.pixel(.plain, small: true)).disabled(sending).help("Say the task instead of typing it\(voice.keys.map { " (\($0.label))" } ?? "")")
+            } else {
+                HStack(spacing: 14) {
+                    Button { heardAll() } label: { Label("Done", systemImage: "stop.fill") }.buttonStyle(.pixel(.go, small: true)).disabled(voice.stage != .on)
+                    Button("Cancel") { voice.drop() }.buttonStyle(.quiet)
+                }
+                Outcome(voice.stage == .on ? "Listening. Click Done\(keys) to \(starts ? "start the agent" : "stop")." : voice.stage == .ending ? "Writing down the last words." : "Turning on the microphone.")
+            }
+            Outcome(voice.trouble, bad: true)
+        }
+    }
+    private var starts: Bool { voice.startsAfter && form.editing == nil } // a scheduled task is never saved by voice alone
+    private func asked() {
+        guard voice.asked else { return }
+        voice.asked = false
+        if voice.stage == .off { listen() } else { heardAll() }
+    }
+    private func listen() {
+        guard !sending else { return }
+        before = task; status = ("", false)
+        voice.dropped = { task = before; soon() }
+        Task { await voice.start() }
+    }
+    private func heardAll(send now: Bool = false) {
+        Task {
+            guard await voice.finish() else { return }
+            guard !voice.heard.isEmpty else { status = ("Nothing was heard. Try again.", true); return }
+            task = spoken(before, voice.heard)
+            if now || starts { send() } else { soon() }
+        }
     }
     // After the click or key that asked for it, which would take the cursor away again.
     private func soon() { Task { try? await Task.sleep(for: .milliseconds(80)); focus = true } }
@@ -141,6 +180,7 @@ private struct FrontDesk: View {
     private func given() {
         guard let g = store.formGiven else { return }
         store.formGiven = nil
+        voice.cancel()
         if form.editing != nil { done() }
         if !g.task.isEmpty { task = [task.trimmingCharacters(in: .whitespacesAndNewlines), g.task].reduce(into: [String]()) { if !$1.isEmpty && !$0.contains($1) { $0.append($1) } }.joined(separator: "\n\n") }
         form.folder = g.folder.map { .path($0) } ?? .none
@@ -155,7 +195,7 @@ private struct FrontDesk: View {
         Task {
             do {
                 let x = try await api.get(Planned.self, "/later/\(API.part(id))")
-                form.keep(); form.editing = id
+                voice.cancel(); form.keep(); form.editing = id
                 form.route = Route(provider: x.provider, harness: x.harness, account: x.account, model: x.model); form.sized = form.route
                 form.folder = x.folder.map { .path($0) } ?? .none
                 form.name = x.name; form.mode = x.permission; form.window = x.compactWindow ?? 0; form.effort = x.effort ?? ""; form.worktree = x.worktree
@@ -164,7 +204,7 @@ private struct FrontDesk: View {
             } catch { store.notes["later"] = (error.localizedDescription, true) }
         }
     }
-    private func done() { form.back(); task = store.prefs["task", ""]; status = ("", false); defaults() }
+    private func done() { voice.cancel(); form.back(); task = store.prefs["task", ""]; status = ("", false); defaults() }
     private func problem() -> String {
         guard let s = store.state else { return "" }
         if !s.providers.contains(where: \.isReady) { return "Nothing on this Mac can start agents yet. Open Settings to see what is missing." }
@@ -174,6 +214,7 @@ private struct FrontDesk: View {
     }
     private func send() {
         let text = task.trimmingCharacters(in: .whitespacesAndNewlines), called = form.name.trimmingCharacters(in: .whitespaces)
+        if voice.stage != .off { return heardAll(send: true) }
         guard !sending, let api = store.api else { return }
         guard !text.isEmpty else { status = ("Say what it should do first.", true); focus = true; return }
         guard let r = form.route else { status = ("Choose a model first.", true); return }

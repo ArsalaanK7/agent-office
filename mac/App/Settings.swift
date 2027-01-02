@@ -30,7 +30,7 @@ struct SettingsSheet: View {
     static let tabs = groups.flatMap(\.tabs)
     // What the search finds: the page, the title of the field on it ("" is the whole page), and other words for what is there.
     static let fields: [(page: String, title: String, words: String)] = [
-        ("defaults", "New agents use", "default model provider"), ("defaults", "Start folder", "project directory"), ("defaults", "Permissions", "ask auto allow"), ("defaults", "Auto-compact window", "tokens context"), ("defaults", "", "setup again welcome"),
+        ("defaults", "New agents use", "default model provider"), ("defaults", "Start folder", "project directory"), ("defaults", "Permissions", "ask auto allow"), ("defaults", "Auto-compact window", "tokens context"), ("defaults", "Speak to the front desk", "voice microphone dictation speech shortcut keyboard hotkey"), ("defaults", "", "setup again welcome"),
         ("helpers", "Helpers", "use cheaper models on this mac local ollama other providers delegate subagents"),
         ("texts", "What new agents are told", "instructions prompt how to answer you hand on work"), ("texts", "What reviewers are asked", "review prompt rounds"),
         ("staff", "Show an alert when an agent", "alerts mac notifications"), ("staff", "Grey out after", "sleep asleep minutes"), ("staff", "Go to the break room after", "minutes memory"), ("staff", "Rest in the break room for", "minutes history"),
@@ -149,6 +149,7 @@ private struct DefaultsPage: View {
             Drop(label: "Auto-compact window", options: [0, 200_000, 400_000, 600_000, 800_000, 1_000_000].map { (String($0), $0 == 0 ? "Let the tool decide" : "\(count(Double($0))) tokens") }, value: String(s.compactWindow)) { store.save("compact", ["compactWindow": Int($0) ?? 0], done: "Saved. New agents get it.") }.frame(maxWidth: 340)
             Outcome(store, "compact")
         }.field("Auto-compact window", hint: "How many tokens a chat may hold before it auto-compacts. For Claude Code and Codex, up to what the model allows. You can pick another one for each new agent.")
+        VoiceSettings()
         Button("Go through the setup again") { store.sheet = .setup }.buttonStyle(.quiet)
     }
 }

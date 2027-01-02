@@ -4,7 +4,7 @@ import AppKit
 
 @MainActor enum Dev {
     // AGENT_OFFICE_STATE: a state as JSON, shown without any engine. AGENT_OFFICE_DO: "chat:<id>", "open:<id>", "dev:git", "dev:files@/a/folder", "sheet:settings/look", "tab:usage", "theme:neon",
-    // "world:tower", "alert:<id>,<id>", "big:break", "click:300,200", "drag:300,200,300,260", "type:two_words", "press:cmd+s", "scroll:300,200,400", "wait:2", "quit", "shot:/a/picture.png", separated by spaces. AGENT_OFFICE_SHOT: where to save a picture of the window, after which the app quits. AGENT_OFFICE_SIZE: 1360x880.
+    // "world:tower", "alert:<id>,<id>", "big:break", "click:300,200", "drag:300,200,300,260", "type:two_words", "press:cmd+s", "speak", "scroll:300,200,400", "wait:2", "quit", "shot:/a/picture.png", separated by spaces. AGENT_OFFICE_SHOT: where to save a picture of the window, after which the app quits. AGENT_OFFICE_SIZE: 1360x880.
     static func start(_ app: App) -> Bool {
         let env = ProcessInfo.processInfo.environment, store = app.store
         if let size = env["AGENT_OFFICE_SIZE"]?.split(separator: "x").compactMap({ Double($0) }), size.count == 2 { app.window.setContentSize(NSSize(width: size[0], height: size[1])) }
@@ -17,6 +17,7 @@ import AppKit
                 case "open": store.open(v)
                 case "dev": let s = v.split(separator: "@", maxSplits: 1).map(String.init); store.openDev(folder: s.count > 1 ? s[1] : nil, tab: s.first ?? "git")
                 case "sheet": let s = v.split(separator: "/", maxSplits: 1).map(String.init); store.sheet = ["search": .search, "settings": .settings(s.last ?? "defaults"), "setup": .setup, "review": .review(s.count > 1 ? s[1] : nil), "rounds": .rounds(s.last ?? ""), "remove": .remove([s.last ?? ""]), "hand": .hand(Hand(title: "Send this from the terminal", text: "npm error code 1\nnpm error path /made/up", say: "Please look at this.", folder: ""))][s[0]]
+                case "speak": store.speak() // what the shortcut does; AGENT_OFFICE_VOICE is then what was said
                 case "tab": store.show(v)
                 case "theme": store.wear(v)
                 case "world": store.world = v

@@ -242,5 +242,6 @@ The Mac app is Swift (`mac/App/*.swift`, no packages, compiled by `swiftc`), so 
 - Narrow windows: the top bar turns its words into pictures, then shows only the fullest plan. Under 900 points the side panel steps aside while a pop-up, a chat or the developer room is open.
 - Escape and Command+W take one step back (sheet, developer room, chat, pop-up). Only with nothing open does Command+W close the window, which quits the app.
 - What was picked in the front desk's form stays until an agent has started with it, whatever tab is shown meanwhile.
+- `Voice` turns speech into the form's task with macOS's own recognition, on the Mac where its language allows. It listens only while the form is on screen, and its shortcut works from any app. A scheduled task that is being edited is never saved by voice alone.
 - The terminal is the one web view, made when a terminal is opened and dropped afterwards.
 - `mac/dev.sh <folder>` makes a quick build that can show made-up agents and save a picture of its window (`Dev.swift`).

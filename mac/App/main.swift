@@ -34,6 +34,10 @@ final class OfficeWindow: NSWindow {
         NSApp.activate(ignoringOtherApps: true)
         #endif
         store.bringForward = { [weak self] in self?.window.deminiaturize(nil); self?.window.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true) }
+        HotKey.one.press = { [store] in store.speak() }
+        #if !DEV
+        if !HotKey.one.hold(Voice.one.keys) { HotKey.one.hold(nil) } // taken by another app: Speak still works, and Settings says so when it is picked again
+        #endif
         #if DEV
         if Dev.start(self) { return }
         #endif

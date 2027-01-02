@@ -159,3 +159,19 @@ func matching(_ items: [Skill], _ typed: String) -> [Skill] {
     }
     return items.map { (rank($0), $0) }.filter { $0.0 < 9 }.sorted { ($0.0, $0.1.name) < ($1.0, $1.1.name) }.prefix(8).map(\.1)
 }
+
+// ---- speaking
+// What was said before a pause, or typed before it, and what came after.
+func spoken(_ before: String, _ now: String) -> String { before.isEmpty || now.isEmpty || before.last!.isWhitespace ? before + now : before + " " + now }
+// Keys that work in any app, kept as "9 6144 Control+Option+V": the key, Carbon's sum of the modifiers, and how it is shown.
+struct Keys: Equatable {
+    var code: Int, mods: Int, label: String
+    static let usual = Keys(code: 9, mods: 6144, label: "Control+Option+V")
+    var text: String { "\(code) \(mods) \(label)" }
+    init(code: Int, mods: Int, label: String) { (self.code, self.mods, self.label) = (code, mods, label) }
+    init?(_ text: String) {
+        let p = text.split(separator: " ", maxSplits: 2)
+        guard p.count == 3, let code = UInt32(p[0]), let mods = UInt32(p[1]) else { return nil }
+        self.init(code: Int(code), mods: Int(mods), label: String(p[2]))
+    }
+}
