@@ -472,7 +472,7 @@ test('pull requests of branches: open, changes asked for, merged, and remembered
 test('the search in Settings knows every field, and every field it names is there', () => {
   const read = f => fs.readFileSync(path.join(import.meta.dirname, '../../mac/App', f), 'utf8'), source = read('Settings.swift');
   const sheet = source.slice(source.indexOf('struct SettingsSheet'), source.indexOf('struct SetupSheet')), list = sheet.slice(sheet.indexOf('static let fields'), sheet.indexOf('    ]\n'));
-  const listed = new Set([...list.matchAll(/\("\w+", "([^"]+)", "/g)].map(m => m[1])), shown = new Set([...source.matchAll(/\.field\("([^"]+)"/g)].map(m => m[1]));
+  const listed = new Set([...list.matchAll(/\("\w+", "([^"]+)", "/g)].map(m => m[1])), shown = new Set([...(source + read('Voice.swift')).matchAll(/\.field\("([^"]+)"/g)].map(m => m[1]));
   shown.delete('Not set up yet'); // no setting
   assert.deepEqual([...listed].sort(), [...shown].sort());
 });
