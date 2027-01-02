@@ -153,8 +153,8 @@ private struct TopBar: View {
     @Environment(Store.self) var store
     var body: some View {
         let t = store.theme!, n = store.waiting.count
-        // Words where they fit, then pictures, then only the plan that is closest to running out.
-        ViewThatFits(in: .horizontal) { bar(t, n, words: true, rings: 99); bar(t, n, words: false, rings: 99); bar(t, n, words: false, rings: 1) }
+        // Words where they fit, then pictures, then only the plan that is closest to running out, then none.
+        ViewThatFits(in: .horizontal) { bar(t, n, words: true, rings: 99); bar(t, n, words: false, rings: 99); bar(t, n, words: false, rings: 1); bar(t, n, words: false, rings: 0) }
             .lineLimit(1).padding(.horizontal, 14).padding(.vertical, 9).frame(maxWidth: .infinity).background(Color(t.panel)).overlay(alignment: .bottom) { Color(t.line).frame(height: 3) }
     }
     private func bar(_ t: Theme, _ n: Int, words: Bool, rings: Int) -> some View {
@@ -166,6 +166,7 @@ private struct TopBar: View {
             Spacer(minLength: 4)
             cup
             button("Developer room", "hammer.fill", words, store.dev != nil ? .pixel(.on) : .pixel, key: "Command+Shift+D") { store.dev == nil ? store.openDev() : (store.dev = nil) }.accessibilityAddTraits(store.dev != nil ? .isSelected : [])
+            button("Open CLI", "terminal.fill", words, .pixel, key: "Command+Shift+T") { store.openCli() }
             button("New agent", "plus", words, store.panelShows && store.tab == "desk" && store.state?.agents.isEmpty == false ? .pixel : .go, key: "Command+N") { store.newAgent() }
             IconButton(symbol: "magnifyingglass", label: "Search") { store.sheet = .search }.help("Search everything (Command+F)")
             IconButton(symbol: "gearshape.fill", label: "Settings") { store.sheet = .settings("defaults") }.help("Settings (Command+comma)")

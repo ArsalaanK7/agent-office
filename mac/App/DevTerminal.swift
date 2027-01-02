@@ -23,6 +23,7 @@ import WebKit
         opening = true; note = ""; none = false
         defer { opening = false }
         do {
+            if order.reuse, let one = try await api.get(Rows.self, "/terminals").items.last(where: { !$0.ended && $0.folder == order.folder }) { return await front(one.id, store) }
             var body: [String: Any] = order.agent.map { ["agent": $0] } ?? order.folder.map { ["folder": $0] } ?? place.json
             body["args"] = order.args; body["title"] = order.title
             let made = try await api.post(Made.self, "/terminals", body)
@@ -54,7 +55,7 @@ import WebKit
         // The page gets its colours, says when its last terminal is closed, and hands over the links that a program wrote.
         setup.userContentController.addUserScript(WKUserScript(source: """
             \(paint(store.theme))
-            \(NSWorkspace.shared.isVoiceOverEnabled ? "localStorage.setItem('office.terminal-reader', 'on');" : "")
+            \(NSWorkspace.shared.isVoiceOverEnabled ? "window.officeReads = true;" : "")
             const tell = (m) => webkit.messageHandlers.office.postMessage(m);
             window.open = () => ({ location: { set href(to) { tell(String(to)); } } });
             addEventListener('DOMContentLoaded', () => { let had = false; new MutationObserver(() => { const n = document.getElementById('tabs').childElementCount; if (had && !n) tell('empty'); had = n > 0; }).observe(document.getElementById('tabs'), { childList: true }); });

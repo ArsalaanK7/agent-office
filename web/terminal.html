@@ -8,12 +8,15 @@
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
   body { margin: 0; height: 100vh; display: flex; flex-direction: column; background: var(--bg); color: var(--ink); font: 400 15px/1.3 -apple-system, system-ui, sans-serif; }
-  header { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 0 20px 6px 0; background: var(--panel); }
+  header { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 0; background: var(--panel); }
   [role=tablist] { flex: 1; display: flex; min-width: 0; overflow-x: auto; }
   button { min-height: 44px; padding: 4px 14px; border: 0; background: var(--panel2); color: inherit; font: inherit; cursor: pointer; }
-  [role=tab] { flex: none; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: none; border-bottom: 4px solid transparent; }
-  [aria-selected=true] { background: var(--bg); border-color: var(--accent); }
-  [aria-pressed=true] { background: var(--accent); color: var(--accentInk); }
+  .tab { flex: none; display: flex; border-bottom: 4px solid transparent; }
+  .tab button { background: none; }
+  .tab:has([aria-selected=true]) { background: var(--bg); border-color: var(--accent); }
+  [role=tab] { max-width: 220px; padding-right: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .close { min-width: 36px; padding: 4px 10px; color: var(--muted); font-size: 18px; }
+  .close:hover { color: var(--ink); background: var(--panel2); }
   :focus { outline: none; }
   :focus-visible { outline: 3px solid var(--accent); outline-offset: -4px; }
   p { flex: none; margin: 0; padding: 6px 12px; color: var(--muted); }
@@ -28,8 +31,6 @@
 <body>
 <header>
   <div id="tabs" role="tablist" aria-label="Open terminals"></div>
-  <button type="button" id="reader" title="Lets VoiceOver read what the terminal shows">Screen reader</button>
-  <button type="button" id="close">Close terminal</button>
 </header>
 <p id="note" role="status"></p>
 <main id="screens"></main>

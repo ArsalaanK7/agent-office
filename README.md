@@ -57,6 +57,10 @@ The pop-up and chat have one button to open the chat elsewhere: **Open in CLI** 
 
 ## Developer room
 
+Panels on the wall of the room show what goes on, and a click opens that tool. **Git** (changed files, commits ahead and behind) and **Checks** are about the folder the room was in last, whose name is on them. **Pull requests** counts what waits for your own review in any repository, without what is asked of your teams. **Servers** counts your programs that listen on a port. They are read again only while you can see the room.
+
+**Open CLI** at the top opens a terminal, and so does the **Terminal** panel. You pick the folder under **Settings**, **Tools**, **Open CLI starts in**. Each terminal is a tab, and its × closes it.
+
 The room in the office (the basement in the tower), or **Developer room** at the top. **Code** holds Git, Files and Worktrees, **Run** holds Checks, Servers and Cluster, and **More** holds GitHub summary and Apps. Git, Files, Worktrees, the list of pull requests and the builds are read again when you come back from another app:
 
 - **Git**: changes, commit, push and pull request for the folder, or for the copy (worktree) of the agent you pick. The next step is shown, the ones after it wait behind one line. In one column or side by side. **Choose a folder** under Folder opens one that no agent has used.

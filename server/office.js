@@ -868,6 +868,12 @@ export function createOffice({ dir = officeDir(), makers = [claude, codex, antig
     devGet: more.get, devAct: more.act,
     openTerminal: b => terminals.open({ folder: at(b), args: b.args, title: b.title }),
     lookAt: b => devtools.lookAt(at(b)),
+    openCli: async () => {
+      const folder = settings.values.cliFolder || home();
+      if (!isDir(folder)) throw new Problem('The folder for Open CLI is not there any more. Pick another one in Settings, Tools.');
+      await mac.openInTerminal(folder);
+      return { ok: true };
+    },
     openFile: b => devtools.openFile(settings.values.filesIn, at(b), b.path, b.line),
     openApp: b => (b.shortcut === undefined ? devtools.openApp(b.app, at(b)) : devtools.openOwn(settings.values.shortcuts.find(x => x.kind === 'app' && x.name === b.shortcut), at(b))),
   };

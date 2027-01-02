@@ -6,7 +6,7 @@ import SwiftUI
 enum Sheet: Equatable { case search, settings(String), setup, review(String?), rounds(String), remove([String]), hand(Hand) }
 struct Place: Equatable { var folder = ""; var agent: String?; var tab = "git" } // agent: whose copy, nil for the folder itself
 struct Sent: Equatable { enum Kind { case sending, sent, failed }; var text: String, note: String, kind: Kind }
-struct TerminalOrder: Equatable { var id = UUID(); var folder: String?; var agent: String?; var args: [String]?; var title: String?; var type: String?; var show: String? } // show: one that is open already
+struct TerminalOrder: Equatable { var id = UUID(); var folder: String?; var agent: String?; var args: [String]?; var title: String?; var type: String?; var show: String?; var reuse = false } // show: one that is open already. reuse: one that is open in `folder`, if there is one
 
 @MainActor @Observable final class Store {
     private(set) var state: OfficeState?
@@ -210,6 +210,12 @@ struct TerminalOrder: Equatable { var id = UUID(); var folder: String?; var agen
         }
     }
     func openTerminal(_ order: TerminalOrder) { openDev(folder: order.folder, agent: order.agent, tab: "terminal"); terminalOrder = order }
+    // A plain terminal in the folder picked in Settings: in the user's terminal app, or where they chose to have their terminals.
+    func openCli() {
+        if settings.terminal == "here" { return openCliHere() }
+        Task { do { try await api?.call("POST", "/dev/cli") } catch { sheet = nil; let box = NSAlert(); box.messageText = "The terminal did not open."; box.informativeText = error.localizedDescription; box.runModal() } }
+    }
+    func openCliHere() { selected = nil; chat = nil; openDev(tab: "terminal"); terminalOrder = TerminalOrder(folder: settings.cliFolder.isEmpty ? NSHomeDirectory() : settings.cliFolder, reuse: true) }
     func show(_ tab: String) { if narrow { (selected, chat, dev) = (nil, nil, nil) }; self.tab = tab; prefs["tab", ""] = tab; if inside { beside = true } else { panelOpen = true; prefs["panel", true] = true } }
     func togglePanel() { if narrow && covered { return show(tab) }; if inside { beside.toggle(); return }; panelOpen.toggle(); prefs["panel", true] = panelOpen }
     func newAgent(task: String = "", folder: String? = nil, route: Route? = nil) { sheet = nil; formCalls += 1; if route != nil || !task.isEmpty { formGiven = (task, folder, route) }; show("desk") }

@@ -109,7 +109,7 @@ struct Developer: Codable, Hashable {
 }
 struct OfficeSettings: Decodable, Equatable {
     @L var provider = ""; @L var folder = ""; @L var theme = ""; @L var world = ""; @L var time = ""; @L var setupDone = false
-    @L var openWith: [String: String] = [:]; @L var openIn: [String: String] = [:]; @L var terminal = ""; @L var filesIn = ""; @L var shortcuts: [Shortcut] = []
+    @L var openWith: [String: String] = [:]; @L var openIn: [String: String] = [:]; @L var terminal = ""; @L var cliFolder = ""; @L var filesIn = ""; @L var shortcuts: [Shortcut] = []
     @L var sleepMinutes = 1; @L var breakMinutes = 15; @L var restMinutes = 60; @L var permission: [String: String] = [:]; var delegate: Delegate?
     var review: ReviewChoice?; @L var modelsOff: [String] = []
     @L var groupBy = ""; var splitRooms: Bool?; var told: String?; var handoff: String?; var reviewer: String?; var reviewAgain: String?; @L var compactWindow = 0; @L var awake = ""; var awakeScreen: Bool?

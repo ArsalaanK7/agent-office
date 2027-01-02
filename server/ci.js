@@ -62,6 +62,13 @@ export async function ci(root, branch, job) {
   const [a, j] = await Promise.all([actions(root, branch), jenkins(job, branch)]);
   return { branch, actions: a, jenkins: j };
 }
+// One word for the wall: the newest build of each name, of the commit that was built last, and the tests run here.
+export function verdict({ actions, jenkins }, run) {
+  const newest = new Map();
+  for (const b of actions.items) if (b.commit === actions.items[0].commit && !newest.has(b.name)) newest.set(b.name, b.state);
+  const states = [...newest.values(), ...jenkins.items.slice(0, 1).map(b => b.state), ...(run ? [run.status] : [])], count = s => states.filter(x => x === s).length;
+  return { failed: count('failed'), running: count('running'), passed: count('passed') };
+}
 // The end of a log, where the reason is. Actions: only the steps that failed.
 export async function log(root, branch, job, { kind, id, step = '' }) {
   if (!/^\d{1,20}$/.test(id || '') || !/^\d{0,20}$/.test(step)) throw new Problem('Pick a build from the list.');

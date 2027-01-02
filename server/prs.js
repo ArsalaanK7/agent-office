@@ -1,8 +1,8 @@
 // Reviewing pull requests through the user's own `gh`: reading them, sending a review with comments on lines, and putting
 // a question to an agent. Reading changes nothing, and nothing is sent to GitHub before the user presses the button for it.
 import { rollup } from './ci.js';
-import { clip, Problem } from './lib.js';
-import { gh, reach } from './pr.js';
+import { clip, Problem, which } from './lib.js';
+import { gh, NO_GH, reach } from './pr.js';
 
 const MOST = 60_000, ONE_FILE = 30_000;
 
@@ -39,6 +39,13 @@ export async function prs(root) {
   ]);
   const items = rows.map(p => ({ ...about(p), mine: !!login && person(p.author) === login, asked: !!login && (p.reviewRequests || []).some(r => person(r) === login) }));
   return { me: login, items: items.sort((a, b) => b.asked - a.asked || b.updatedAt - a.updatedAt) };
+}
+
+// Every open pull request, in any repository, that asks for the user's own review and not only for that of a team.
+export async function waiting(folder) {
+  if (!which('gh')) throw new Problem(NO_GH, 409);
+  const r = JSON.parse(await ask(folder, ['api', '--method', 'GET', 'search/issues', '-f', 'q=is:open is:pr archived:false user-review-requested:@me', '-f', 'sort=updated', '-F', 'per_page=50']));
+  return { count: r.total_count, items: r.items.map(p => ({ number: p.number, title: p.title, author: person(p.user), repo: p.repository_url.split('/').slice(-2).join('/'), url: p.html_url, draft: !!p.draft, updatedAt: Date.parse(p.updated_at) || 0 })) };
 }
 
 // git writes unusual names as "caf\303\251.txt"

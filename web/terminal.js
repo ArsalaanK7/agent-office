@@ -32,10 +32,6 @@ function sync(box, items, key, make, update) {
   if (focus !== document.activeElement && focus.isConnected) focus.focus({ preventScroll: true });
 }
 
-const remember = (key, value) => {
-  try { return value === undefined ? localStorage.getItem('office.' + key) : localStorage.setItem('office.' + key, value); } catch { return null; }
-};
-
 async function call(method, path, body) {
   let r;
   try {
@@ -66,7 +62,7 @@ function links(text) {
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const all = new Map(); // id -> { id, title, ended, term, box, text: typed and not sent yet, size, sent, sending, replaying }
-let now = null, theme = {}, sure = '', reads = remember('terminal-reader') === 'on';
+let now = null, theme = {}, sure = '';
 
 const dressed = document.documentElement;
 function dress() {
@@ -94,7 +90,7 @@ async function pump(t) {
 }
 
 function make({ id }) {
-  const term = new Terminal({ theme, fontFamily: 'Menlo, monospace', fontSize: 14, scrollback: 5000, minimumContrastRatio: 4.5, cursorBlink: !calm, screenReaderMode: reads });
+  const term = new Terminal({ theme, fontFamily: 'Menlo, monospace', fontSize: 14, scrollback: 5000, minimumContrastRatio: 4.5, cursorBlink: !calm, screenReaderMode: !!window.officeReads });
   const t = { id, term, box: el('div', { hidden: true }), text: '', size: '', sent: '' };
   term.onData((text) => {
     if (t.ended) { if (text === '\r') close(t); return; }
@@ -148,13 +144,15 @@ function show(t, focus = true) {
 }
 function draw() {
   for (const t of all.values()) t.box.hidden = t !== now;
-  sync($('tabs'), [...all.values()], (t) => t.id, (t) => el('button', { type: 'button', role: 'tab', onclick: () => show(t), onkeydown: walk }), (n, t) => {
-    setText(n, t.ended ? `${t.title} (ended)` : t.title);
-    n.setAttribute('aria-selected', String(t === now));
-    n.tabIndex = t === now ? 0 : -1;
+  sync($('tabs'), [...all.values()], (t) => t.id, (t) => el('div', { class: 'tab', role: 'presentation' },
+    el('button', { type: 'button', role: 'tab', onclick: () => show(t), onkeydown: walk }), el('button', { type: 'button', class: 'close', title: 'Close', onclick: () => close(t) }, '×')), (n, t) => {
+    const [tab, x] = n.children;
+    setText(tab, t.ended ? `${t.title} (ended)` : t.title);
+    tab.setAttribute('aria-selected', String(t === now));
+    tab.tabIndex = t === now ? 0 : -1;
+    x.setAttribute('aria-label', `Close ${t.title}`);
   });
-  $('close').hidden = $('reader').hidden = $('leave').hidden = !now;
-  $('reader').setAttribute('aria-pressed', String(reads));
+  $('leave').hidden = !now;
 }
 function walk(e) {
   const list = [...all.values()], step = { ArrowRight: 1, ArrowLeft: list.length - 1 }[e.key];
@@ -165,17 +163,9 @@ function walk(e) {
 async function close(t) {
   try {
     const { busy } = await call('POST', `/terminals/${t.id}/close`, { sure: sure === t.id });
-    if (busy) { sure = t.id; say('Something is still running in it. Press "Close terminal" again to stop it.'); }
+    if (busy) { sure = t.id; say(`Something is still running in ${t.title}. Press its × again to stop it.`); }
   } catch (e) { say(e.message); }
 }
-$('close').onclick = () => close(now);
-$('reader').onclick = () => {
-  reads = !reads;
-  remember('terminal-reader', reads ? 'on' : 'off');
-  for (const t of all.values()) t.term.options.screenReaderMode = reads;
-  draw();
-};
-
 // What the server says is open, and which one the address asks for.
 function list(items) {
   const here = new Set(items.map((i) => i.id)), had = now;

@@ -105,7 +105,7 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
     private final class Job: @unchecked Sendable { var picture: Geometry.Picture?; let done = DispatchSemaphore(value: 0) }
 
     let store: Store
-    private let stage = CALayer(), ground = CALayer(), before = CALayer(), sparks = CALayer(), santa = CALayer(), ufo = CALayer(), ship = CALayer(), toy = CALayer(), signs = CALayer(), people = CALayer(), tables = CALayer(), plates = CALayer(), steps = CALayer(), glow = CALayer(), ring = CALayer()
+    private let stage = CALayer(), ground = CALayer(), before = CALayer(), sparks = CALayer(), santa = CALayer(), ufo = CALayer(), ship = CALayer(), toy = CALayer(), signs = CALayer(), panels = CALayer(), people = CALayer(), tables = CALayer(), plates = CALayer(), steps = CALayer(), glow = CALayer(), ring = CALayer()
     private let jobs = OperationQueue()
     private var planned: Plan?, shown: Plan?, last: Geometry.Picture?, art: Art?
     private var stays: [String: Int]? // who is on which floor of the tower, kept while other views are shown
@@ -117,6 +117,7 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
     private var selected: String?, wanted: String?, quacking = false, duckLeaves: Timer?, purring = false, blueLeaves: Timer?
     private var windows: [CGRect] = [], sky = CGRect.zero, saucerNight: Date?, sparkClock: Timer?, sparkFrame = 0, santaClock: Timer?, santaWalk: Timer?, ufoWalk: Timer?, shipWalk: Timer?, toyWalk: Timer?, typed: [UInt16] = [], keys: Any?, moonTaps = 0, faceUntil: Date?, catTaps: [Date] = []
     private var coffeeTaps: [Date] = [], spilling: Int?
+    private var wall: (pieces: [Piece], spots: [Spot]) = ([], []), glance: Timer?
     private var clock: Timer?, watching = false, paused = false
 
     init(_ store: Store) {
@@ -126,7 +127,7 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
         layerContentsRedrawPolicy = .never
         focusRingType = .none
         jobs.maxConcurrentOperationCount = 1; jobs.qualityOfService = .userInitiated
-        for l in [ground, before, sparks, ufo, santa, signs, people, tables, plates, steps, glow, ring, ship, toy] { stage.addSublayer(l) }
+        for l in [ground, before, sparks, ufo, santa, signs, panels, people, tables, plates, steps, glow, ring, ship, toy] { stage.addSublayer(l) }
         ground.contentsGravity = .resize; before.contentsGravity = .resize
         ring.borderWidth = 3
         setAccessibilityRole(.group); setAccessibilityLabel("Agents at work")
@@ -142,19 +143,27 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         NotificationCenter.default.removeObserver(self, name: NSWindow.didChangeOcclusionStateNotification, object: nil)
-        clock?.invalidate(); clock = nil
+        clock?.invalidate(); clock = nil; glance?.invalidate(); glance = nil
         if let keys { NSEvent.removeMonitor(keys); self.keys = nil }
         guard let window else { return }
         NotificationCenter.default.addObserver(self, selector: #selector(seen), name: NSWindow.didChangeOcclusionStateNotification, object: window)
         clock = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.tick() } }
         clock?.tolerance = 20
+        glance = Timer.scheduledTimer(withTimeInterval: 2.5, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.look() } }
+        glance?.tolerance = 1
         keys = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in self?.saw(e); return e }
         watch()
         seen()
     }
     override func viewDidChangeBackingProperties() { super.viewDidChangeBackingProperties(); if window != nil { render() } }
     func resized() { if window != nil, let size = enclosingScrollView?.contentView.bounds.size, size != planned?.size { render() } }
-    func moved() { hover(); DispatchQueue.main.async { self.store.sceneMoved += 1 } }
+    // The panels of the developer room are kept up to date only while somebody can see them.
+    private func look() {
+        guard !paused, let m = last, let b = m.boxes.first(where: { $0.id == "dev" }) else { return }
+        let s = CGFloat(m.s)
+        if visibleRect.intersects(CGRect(x: 0, y: CGFloat(b.y) * s, width: bounds.width, height: CGFloat(b.h) * s)) { Wall.one.look(store) }
+    }
+    func moved() { look(); hover(); DispatchQueue.main.async { self.store.sceneMoved += 1 } }
     private func tick() {
         let hour = Calendar.current.component(.hour, from: Date()); if hour != store.hour { store.hour = hour }
         // A saucer past one of the night's windows: once a night at most, at some minute of it. From noon to noon is one night.
@@ -203,6 +212,7 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
         if stop { let t = stage.convertTime(CACurrentMediaTime(), from: nil); stage.speed = 0; stage.timeOffset = t } else {
             let t = stage.timeOffset
             (stage.speed, stage.timeOffset, stage.beginTime) = (1, 0, 0)
+            DispatchQueue.main.async { self.look() }
             stage.beginTime = stage.convertTime(CACurrentMediaTime(), from: nil) - t
         }
     }
@@ -286,6 +296,9 @@ final class SceneCanvas: NSView, NSViewToolTipOwner {
             x.act = { [store] in store.openDev() }
             here.append(x)
         }
+        wall = maker.wall(self) // after the room, so that a panel is what is hit
+        panels.show(wall.pieces, backing, sharp: sharp)
+        for x in wall.spots { x.rect.origin.x += left; here.append(x) }
         kept = []
         var atTable: [Piece] = [] // their signs, which the table must not hide
         for w in m.workers {

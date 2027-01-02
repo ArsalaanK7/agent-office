@@ -6,13 +6,13 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { after, test } from 'node:test';
-import { ci, isJob, log, rollup } from '../ci.js';
+import { ci, isJob, log, rollup, verdict } from '../ci.js';
 import { choices, cluster, isCluster, logs, podOf } from '../cluster.js';
 import { cheapest } from '../delegation.js';
 import { files, read, sides, write } from '../files.js';
 import { sharing, withHats } from '../place.js';
 import { listening, nameOf, readDocker, readLsof, stopPort, systemOf } from '../ports.js';
-import { filesOf, pr, prs, question, reply, review } from '../prs.js';
+import { filesOf, pr, prs, question, reply, review, waiting } from '../prs.js';
 import { createSettings } from '../settings.js';
 import { askFor, commandIn, createTests, detect } from '../tests.js';
 import { tempDir, until } from '../pretend/helpers.js';
@@ -256,4 +256,17 @@ test('clusters: pods in words, and no secret of theirs passed on', async () => {
   });
   await withPath('/nowhere', () => assert.rejects(cluster(cae), /az, is not installed/));
   assert.deepEqual(await cluster(undefined), { set: null });
+});
+
+test('the wall: one word for all checks, and only reviews asked of the user', async () => {
+  const b = (name, state, commit) => ({ name, state, commit }), none = { items: [] };
+  assert.deepEqual(verdict({ actions: { items: [b('CI', 'passed', 'b'), b('CI', 'failed', 'b'), b('Lint', 'running', 'b'), b('Old', 'failed', 'a')] }, jenkins: none }, { status: 'failed' }), { failed: 1, running: 1, passed: 1 }, 'the newest build of each name, of the last commit');
+  assert.deepEqual(verdict({ actions: none, jenkins: none }, null), { failed: 0, running: 0, passed: 0 });
+  const bin = temp();
+  put(path.join(bin, 'gh'), `#!/bin/sh\necho "$*" > '${bin}/args'\necho '{"total_count":51,"items":[{"number":7,"title":"Add x","user":{"login":"ann"},"repository_url":"https://api.github.com/repos/o/r","html_url":"https://github.com/o/r/pull/7","updated_at":"2026-01-02T00:00:00Z"}]}'\n`, 0o755);
+  await withPath(bin, async () => {
+    const r = await waiting(bin);
+    assert.deepEqual([r.count, r.items[0].repo, r.items[0].author, r.items[0].number], [51, 'o/r', 'ann', 7]);
+  });
+  assert.match(fs.readFileSync(path.join(bin, 'args'), 'utf8'), /--method GET .*is:pr .*[^-]user-review-requested:@me/);
 });

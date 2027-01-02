@@ -14,6 +14,12 @@ struct FolderInfo: Decodable {
 }
 extension Store {
     func team(_ folder: String) -> [Agent] { agents.filter { $0.parentId == nil && $0.folder == folder } }
+    // Where the developer room was last, also before a restart; else where somebody works. The panels on its wall show this place.
+    var lastPlace: Place? {
+        if var p = Desk.one.last, !p.folder.isEmpty { if agent(p.agent) == nil { p.agent = nil }; return p }
+        let kept = prefs["devLast", ""], here = agents.lazy.filter { $0.parentId == nil }.compactMap(\.folder) + (state?.folders ?? [])
+        return (FileManager.default.fileExists(atPath: kept) ? kept : here.first { !$0.isEmpty && !$0.contains("/scratch-workspaces/") }).map { Place(folder: $0, agent: first($0)) }
+    }
     func first(_ folder: String) -> String? { let t = team(folder); return (t.first { $0.git != nil } ?? t.first)?.id }
 }
 extension Place { var json: [String: String] { agent.map { ["agent": $0] } ?? ["folder": folder] } }
@@ -25,7 +31,7 @@ extension Place { var json: [String: String] { agent.map { ["agent": $0] } ?? ["
     private(set) var error = ""
     fileprivate var say = ""
     fileprivate var sayBad = false
-    @ObservationIgnored fileprivate var last: Place?
+    fileprivate(set) var last: Place? // where the room was last, which the panels on its wall show
     @ObservationIgnored fileprivate var pages: [Int: String] = [:] // the page last open in each tab
     @ObservationIgnored private var asked = 0
     @ObservationIgnored private var seen: [String: String] = [:]
@@ -82,11 +88,11 @@ struct DevRoom: View {
             .foregroundStyle(Color(t.ink)).accessibilityElement(children: .contain).accessibilityLabel("Developer room")
             .onAppear {
                 terminals.stay()
-                if place.folder.isEmpty, var last = desk.last { if place.tab != "git" { last.tab = place.tab }; desk.last = last; store.dev = last } else { settle(place, new: true) } // back to where one was
+                if place.folder.isEmpty, var last = store.lastPlace { if place.tab != "git" { last.tab = place.tab }; keep(last); store.dev = last } else { settle(place, new: true) } // back to where one was
             }
             .onDisappear { Changes.rest(); desk.info = nil; terminals.leave(store) }
             .onChange(of: here.map(\.id)) { _, _ in settle(place) }
-            .onChange(of: place) { old, now in desk.pages[Self.group(old.tab)] = old.tab; settle(now, new: old.folder != now.folder && now != desk.last); desk.last = store.dev }
+            .onChange(of: place) { old, now in desk.pages[Self.group(old.tab)] = old.tab; settle(now, new: old.folder != now.folder && now != desk.last); keep(store.dev) }
             .onChange(of: Now(place: place, order: store.terminalOrder?.id), initial: true) { old, now in
                 // An order says which terminal to show, also when the room finds its place right after it.
                 if let order = store.terminalOrder {
@@ -133,6 +139,7 @@ struct DevRoom: View {
         return out
     }
     private func name(_ f: String, _ place: Place) -> String { folders(place).filter { lastPart($0) == lastPart(f) }.count > 1 ? "\(lastPart(f)) (\(f))" : lastPart(f) }
+    private func keep(_ p: Place?) { desk.last = p; if let f = p?.folder, !f.isEmpty { store.prefs["devLast", ""] = f } }
     // A folder that was just picked shows the copy of whoever works there; someone who left makes room for the next one.
     private func settle(_ place: Place, new: Bool = false) {
         var now = place

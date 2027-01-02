@@ -6,7 +6,7 @@ import * as builds from './ci.js';
 import * as clusters from './cluster.js';
 import * as editor from './files.js';
 import * as git from './git.js';
-import { clip, isDir, Problem, readJson, writePrivate } from './lib.js';
+import { clip, home, isDir, Problem, readJson, writePrivate } from './lib.js';
 import { listening, stopPort } from './ports.js';
 import { about, create } from './pr.js';
 import * as pulls from './prs.js';
@@ -36,7 +36,33 @@ export function createDevRoom({ at, project, start, message, turnOver, shells, c
     return start({ ...route, folder: p.root }, text, clip(name, 60));
   }
 
+  // GitHub and Jenkins are asked every two minutes at most. What they said last is there at once, and `busy` until there is something.
+  const slow = new Map(); // key -> { at, value, error, busy }
+  const lazily = (key, ask) => {
+    const s = slow.get(key) || { at: 0 };
+    if (!s.busy && Date.now() - s.at > 120_000) {
+      if (slow.size > 50) slow.clear();
+      slow.set(key, s);
+      s.busy = ask().then(value => { s.value = value; s.error = ''; }, e => { s.error = e instanceof Problem ? e.message : 'GitHub did not answer.'; }).finally(() => { s.at = Date.now(); s.busy = null; });
+    }
+    return { value: s.value, error: s.error || '', busy: !!s.busy && !s.value && !s.error };
+  };
+  // What the panels on the wall of the developer room show. Reading it runs no tests and starts no model.
+  async function wall(b) {
+    const p = (b.agent || b.folder) ? await place(b).catch(() => null) : null;
+    const [g, ports] = await Promise.all([p?.git ? git.summary(p.root) : null, listening({ shells: shells() })]);
+    const built = g ? lazily(`ci ${p.root} ${g.branch}`, () => get.ci(p)) : null, asked = lazily('reviews', () => pulls.waiting(home()));
+    return {
+      git: g && { changed: g.changed, ahead: g.ahead, behind: g.behind },
+      checks: p && { ...builds.verdict(built?.value || { actions: { items: [] }, jenkins: { items: [] } }, tests.last(p.root)), busy: !!built?.busy },
+      reviews: { count: asked.value?.count ?? 0, error: asked.error, busy: asked.busy },
+      ports: [...new Set(ports.filter(x => x.yours).map(x => x.port))],
+    };
+  }
+
   const get = {
+    wall: async (_, q) => wall(q),
+    reviews: async () => pulls.waiting(home()),
     // The git page of a folder. An agent's own goes through the agent, which can fill in a pull request.
     changes: async p => git.changes(p.root),
     pull: async p => { const { commits, ...info } = await about(p.root); return info; },
@@ -98,7 +124,7 @@ export function createDevRoom({ at, project, start, message, turnOver, shells, c
   // Without a place there is nothing to look at, except for the ports, which belong to the whole Mac, and the summary, which is about the user.
   const run = (table, what, b, second) => {
     if (!Object.hasOwn(table, what)) throw new Problem('There is nothing here.', 404);
-    return ['ports', 'stopport', 'summary'].includes(what) ? table[what](null, second) : place(b).then(p => table[what](p, second));
+    return ['ports', 'stopport', 'summary', 'wall', 'reviews'].includes(what) ? table[what](null, second) : place(b).then(p => table[what](p, second));
   };
   return {
     get: async (what, q) => run(get, what, q, q),

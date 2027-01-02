@@ -54,6 +54,7 @@ final class Spot: NSAccessibilityElement {
             if under { c.setFillColor(colour.cgColor); c.fill(CGRect(x: 0, y: size.height - base - 6, width: l.wide, height: 2)) }
         }
     }
+    func words(_ s: String, _ font: NSFont, _ colour: NSColor, _ x: CGFloat, _ middle: CGFloat, _ most: CGFloat) -> Piece? { text(letters(s, font, colour), x, middle, most, colour) }
     // A new reply: an envelope in the line of the name, 13 by 9 pixels at twice their size.
     static func mail(_ x: CGFloat, _ bottom: CGFloat, _ colour: NSColor) -> Piece {
         Piece(CGRect(x: x, y: bottom - 18, width: 26, height: 18), key: "mail \(colour.hash)") { c, _ in

@@ -35,7 +35,7 @@ struct SettingsSheet: View {
         ("texts", "What new agents are told", "instructions prompt how to answer you hand on work"), ("texts", "What reviewers are asked", "review prompt rounds"),
         ("staff", "Show an alert when an agent", "alerts mac notifications"), ("staff", "Grey out after", "sleep asleep minutes"), ("staff", "Go to the break room after", "minutes memory"), ("staff", "Rest in the break room for", "minutes history"),
         ("providers", "", "models model claude openai gemini options open its agents in"),
-        ("tools", "Terminals open in", "iterm cli"), ("tools", "Open files in", "editor"), ("tools", "Keep this Mac awake", "sleep amphetamine screen"), ("tools", "On this Mac", "installed connect disconnect re-check claude code codex copilot opencode grok antigravity"),
+        ("tools", "Terminals open in", "iterm cli"), ("tools", "Open CLI starts in", "terminal folder directory"), ("tools", "Open files in", "editor"), ("tools", "Keep this Mac awake", "sleep amphetamine screen"), ("tools", "On this Mac", "installed connect disconnect re-check claude code codex copilot opencode grok antigravity"),
         ("mcp", "MCP servers", "add remove"), ("usage", "", "warn stop plan percent tokens"),
         ("look", "Text size", "font bigger smaller"), ("look", "Chat", "width tool steps opened"), ("look", "Theme", "colours colors dark light"), ("look", "World", "office tower"), ("look", "Rooms", "by provider project split group"), ("look", "Time of day", "night light clock sky"), ("look", "Pet cat", "ginger calico grey"),
         ("developer", "Your character", "developer person hair skin glasses clothes show in the room duck robot"),
@@ -215,6 +215,7 @@ private struct ToolsPage: View {
     @State private var missing = false
     var body: some View {
         VStack(alignment: .leading, spacing: 8) { Choices(label: "Terminals open in", options: [Choice(id: "cli", label: "Your terminal app"), Choice(id: "here", label: "Agent Office")], value: store.settings.terminal) { store.save("term", ["terminal": $0]) }; Outcome(store, "term") }.field("Terminals open in")
+        VStack(alignment: .leading, spacing: 8) { CliFolder(); Outcome(store, "cli") }.field("Open CLI starts in", hint: "The folder that Open CLI, at the top of the window, and the Terminal panel in the developer room open.")
         VStack(alignment: .leading, spacing: 8) { Drop(label: "Open files in", options: [("", "The developer room")] + (store.state?.editors ?? []).map { ($0.id, $0.name) }, value: store.settings.filesIn) { store.save("files", ["filesIn": $0]) }; Outcome(store, "files") }.field("Open files in", hint: "Where a file that an agent names opens.")
         AwakeTool().field("Keep this Mac awake", hint: "Until you turn it off, so that agents can go on while you are away.")
         let all = store.state?.harnesses ?? [], rest = all.filter { !$0.installed }
@@ -244,6 +245,19 @@ private struct ToolsPage: View {
             if can { Button(h.connected ? "Disconnect" : "Connect") { Task { await store.change(h.id, busy: "Working on it", done: h.connected ? "Disconnected" : "Connected") { try await $0.call("POST", "/connect/\(API.part(h.id))", ["on": !h.connected]) } } }.buttonStyle(.pixel(h.connected ? .plain : .go, small: true)).fixedSize().help(connectNote(h, !h.connected)).accessibilityLabel("\(h.connected ? "Disconnect" : "Connect") \(h.label)") }
         }
     }
+}
+
+private struct CliFolder: View {
+    @Environment(Store.self) var store
+    private static let choose = " choose"
+    var body: some View {
+        let now = store.settings.cliFolder, known = (store.state?.folders ?? []) + [now]
+        let paths = known.enumerated().filter { !$1.isEmpty && known.firstIndex(of: $1) == $0 }.map(\.element)
+        Drop(label: "Open CLI starts in", options: [("", "Your home folder")] + paths.map { ($0, "\(lastPart($0))  (\(($0 as NSString).abbreviatingWithTildeInPath))") } + [(Self.choose, "Choose a folder…")], value: now) { v in
+            if v == Self.choose { chooseFolder("Choose the folder that Open CLI starts in") { if let path = $0 { save(path) } } } else { save(v) }
+        }
+    }
+    private func save(_ folder: String) { store.save("cli", ["cliFolder": folder]) }
 }
 
 private struct AwakeTool: View {

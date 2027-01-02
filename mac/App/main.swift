@@ -153,6 +153,7 @@ final class OfficeWindow: NSWindow {
     // One step back first: what is open closes before the window, and with it the app, does.
     @objc func close(_ sender: Any?) { if store.sheet != nil || store.dev != nil || store.chat != nil || store.selected != nil { store.back() } else { window.performClose(nil) } }
     @objc func panel(_ sender: Any?) { store.togglePanel() }
+    @objc func openCli(_ sender: Any?) { store.openCli() }
     @objc func developerRoom(_ sender: Any?) { if store.dev == nil { store.openDev() } else { store.dev = nil } }
     @objc func nextWaiting(_ sender: Any?) { store.nextWaiting() }
     func validateMenuItem(_ i: NSMenuItem) -> Bool { i.action == #selector(nextWaiting(_:)) ? !store.waiting.isEmpty : true }
@@ -194,7 +195,7 @@ bar.addItem(menu("Agent Office", [
     item("Hide Agent Office", #selector(NSApplication.hide(_:)), "h"), item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]), .separator(),
     item("Quit Agent Office", #selector(NSApplication.terminate(_:)), "q"),
 ]))
-bar.addItem(menu("File", [item("New Agent", #selector(App.newAgent(_:)), "n"), item("Developer Room", #selector(App.developerRoom(_:)), "d", [.command, .shift]), .separator(), item("Save", Selector(("saveDocument:")), "s")]))
+bar.addItem(menu("File", [item("New Agent", #selector(App.newAgent(_:)), "n"), item("Developer Room", #selector(App.developerRoom(_:)), "d", [.command, .shift]), item("Open CLI", #selector(App.openCli(_:)), "t", [.command, .shift]), .separator(), item("Save", Selector(("saveDocument:")), "s")]))
 bar.addItem(menu("Edit", [
     item("Undo", Selector(("undo:")), "z"), item("Redo", Selector(("redo:")), "z", [.command, .shift]), .separator(),
     item("Cut", #selector(NSText.cut(_:)), "x"), item("Copy", #selector(NSText.copy(_:)), "c"), item("Paste", #selector(NSText.paste(_:)), "v"), item("Select All", #selector(NSText.selectAll(_:)), "a"), .separator(),

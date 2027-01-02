@@ -132,14 +132,19 @@ enum Geometry {
             var o = o
             (o.w, o.h) = (Int((px / s).rounded(.down)), Int((py / s).rounded(.down)))
             (o.head, o.tag, o.tag2, o.name, o.minRoom, o.sky) = (up(38), up(30), up(52), up(47), up(188), up(sky))
+            // The panels in the developer room: `panels` all in one block, `panel` one of five in a line. Their words have one size at every scale.
+            o.size["panels"] = Size(w: min(up(270), max(up(150), beside(o))), h: up(158)); o.size["panel"] = Size(w: up(122), h: up(104))
             return o
         }
     }
+    static let CAT = 12 // how far the cat sits out beside the developer
     static let DEV = ["rack", "shelf", "plant"], LOBBY = ["plant", "shelf", "cooler", "coffee", "vending", "aquarium", "lamp", "cactus"]
     // What a shared room always has, however small it is.
     static func musts(_ id: String, _ o: Options) -> [Block] {
-        (["break": ["snackbar", "plant"], "dev": ["bench", "developer", "plant"]][id] ?? ["plant"]).map { Block(name: $0, w: o.size[$0]?.w ?? 0, h: o.size[$0]?.h ?? 0) }
+        (["break": ["snackbar", "plant"], "dev": ["panels", "developer"]][id] ?? ["plant"]).map { Block(name: $0, w: o.size[$0]?.w ?? 0, h: o.size[$0]?.h ?? 0) }
     }
+    // The width that is left for panels next to the developer, in the basement or in a room as wide as the office.
+    static func beside(_ o: Options) -> Int { max(1, o.w - 4 * (EDGE + PAD) - o.lift - (withDeveloper(o).size["developer"]?.w ?? 0) - CAT - 2 * AIR) }
     // The person in the developer room stands four fifths as tall as a worker with its desk, which holds every set of web/developer.json.
     static func withDeveloper(_ o: Options) -> Options { var o = o; o.size["developer"] = Size(w: (o.boss.h * 3 + 4) / 5, h: (o.boss.h * 4 + 4) / 5); return o }
     static func seats(_ ids: [String], _ kind: Kind, _ box: Size) -> [Block] { ids.map { Block(id: $0, kind: kind, w: box.w, h: box.h) } }
@@ -573,7 +578,10 @@ enum Geometry {
     static func tower(_ crew: Seats, _ given: Options) -> Picture {
         let o = withDeveloper(given)
         let desk = o.desk, rest = o.rest, side = o.lift + 3, full = o.w - 2 * EDGE - side, tall = max(o.floor, o.boss.h, o.helper.h, rest.h + o.tag2 - o.tag, o.meet.h + o.tag2 - o.tag, desk.h) // names in two lines reach down into the room
-        let pitch = tall + o.head + o.tag, under = o.all ? 0 : 1, low = under * (tallest(musts("dev", o)) + o.head), street = under > 0 ? BED : o.size["ground"]!.h, dirt = under * DIRT, roof = EDGE + o.size["roof"]!.h // low: the least height of the basement; street: what shows below it
+        let pitch = tall + o.head + o.tag, under = o.all ? 0 : 1, slim = min(full, max(2 * o.minRoom + 1, Int((Double(full) * (o.all ? 1 : 0.86)).rounded(.down)))), guy = o.size["developer"]!, panel = o.size["panel"]!
+        // Five panels in a line with the developer among them, or where that is too wide, all in a block beside them.
+        func inLine(_ w: Int) -> Bool { w >= 5 * panel.w + 3 * GAP + guy.w + CAT + 4 * AIR }
+        let low = under * (max(guy.h, inLine(slim) ? panel.h : o.size["panels"]!.h) + o.head), street = under > 0 ? BED : o.size["ground"]!.h, dirt = under * DIRT, roof = EDGE + o.size["roof"]!.h // low: the least height of the basement; street: what shows below it
         func least(_ id: String) -> Int { sum(musts(id, o)) { $0.w + AIR } + AIR }
         func rests(_ floors: [[Cell]]) -> Int { floors.filter { $0[0].id == "break" }.count }
         let breakNames = o.breakProps, upstairs = breakNames.filter { $0 != "snackbar" }, plant = musts("meeting", o)[0]
@@ -665,7 +673,6 @@ enum Geometry {
             return stays(floors, 0)
         }
         // Only as wide as the crew needs: some sky stays beside the tower. Wider only when that saves floors that do not fit.
-        let slim = min(full, max(2 * o.minRoom + 1, Int((Double(full) * (o.all ? 1 : 0.86)).rounded(.down))))
         func high(_ n: Int) -> Int { street + dirt + low + (n - under) * pitch }
         var inner = slim, built = build(inner), floors = built.cells
         // One that scrolls is always full width, so that it does not change back and forth.
@@ -690,7 +697,12 @@ enum Geometry {
                 let first = last && named[room] == n
                 out.boxes.append(Box(id: c.id, kind: c.kind, room: c.room, provider: c.provider, x: x, y: top, w: c.w, h: base - top, floor: y, first: i == 0))
                 out.signs.append(Sign(id: folder && (start || first) ? room : c.id, kind: folder && !start && !first ? .folder : .room, room: c.room, provider: c.provider, name: c.name, inner: c.provider, text: c.text, bare: folder && !start, button: first, x: x, y: top, w: c.w, h: o.head))
-                if let table = c.meeting {
+                if c.id == "dev" {
+                    let free = c.w - guy.w - CAT, line = inLine(c.w), one = (free - 4 * AIR - 3 * GAP) / 5, left = line ? 3 * one + 2 * GAP : free - 3 * AIR, at = x + 2 * AIR + left
+                    out.props.append(Thing(name: "panels", x: x + AIR, y: y, w: left, h: base - y))
+                    out.props.append(Thing(name: "developer", x: at, y: base - guy.h, w: guy.w, h: guy.h))
+                    if line { let right = at + guy.w + CAT + AIR; out.props.append(Thing(name: "panels", x: right, y: y, w: x + c.w - AIR - right, h: base - y)) }
+                } else if let table = c.meeting {
                     let green = c.plant ? plant.w + 2 * AIR : 0
                     table.put(out, o, x, base - table.h, c.w - green)
                     if green > 0 { out.props.append(Thing(name: plant.name, x: x + c.w - green + AIR, y: base - plant.h, w: plant.w, h: plant.h)) }
@@ -735,12 +747,12 @@ enum Geometry {
             p.s = s; p.o = o; p.o.last = nil; p.crew = who
             return p
         }
-        func wide(_ o: Options) -> Bool { o.w >= 4 * (EDGE + PAD) + o.lift + max(o.minRoom, crew.meetings.isEmpty ? 0 : o.size["table"]?.w ?? 0, o.lift > 0 && !all ? sum(musts("dev", withDeveloper(o))) { $0.w + AIR } : 0, o.boss.w, o.helper.w, o.rest.w, o.meet.w, o.desk.w) } // the basement is one room
+        func wide(_ o: Options) -> Bool { o.w >= 4 * (EDGE + PAD) + o.lift + max(o.minRoom, crew.meetings.isEmpty ? 0 : o.size["table"]?.w ?? 0, o.lift > 0 && !all ? sum(musts("dev", withDeveloper(o))) { $0.w + AIR } + CAT : 0, o.boss.w, o.helper.w, o.rest.w, o.meet.w, o.desk.w) } // the basement is one room
         let tower = usual.lift > 0 && !all
         var low = tower ? max(least, min(high, (base * 0.75 / step).rounded(.up) * step)) : least
         while low > least && !wide(setup(low)) { low -= step }
         // A window too narrow for readable names gets shorter ones, at the smallest scale.
-        let narrow = !wide(setup(low)), setup = { (s: Double) in var o = setup(s); if narrow { o.minRoom = min(o.minRoom, max(o.boss.w, o.w - 4 * (EDGE + PAD) - o.lift)) }; return o }
+        let narrow = !wide(setup(low)), setup = { (s: Double) in var o = setup(s); if narrow { o.minRoom = min(o.minRoom, max(o.boss.w, o.w - 4 * (EDGE + PAD) - o.lift)); o.size["panels"] = Size(w: min(o.size["panels"]!.w, beside(o)), h: o.size["panels"]!.h) }; return o }
         let scrolled = !all && last.map { $0.h > setup($0.s).h } ?? false
         func spare(_ s: Double, _ h: Int) -> Bool { lay(s, crew, { $0.h = Int((Double(h) * 0.9).rounded(.down)) }).ok }
         var best: Picture?, top = 0.0, score = Double.infinity, s = narrow ? low : high

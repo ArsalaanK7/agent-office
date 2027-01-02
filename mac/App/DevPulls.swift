@@ -62,8 +62,9 @@ struct PullsTab: View {
     private func list(_ desk: PullDesk) -> some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 10) {
+                Waiting(desk: desk).padding(.bottom, 16)
                 HStack(alignment: .firstTextBaseline) {
-                    Heading("Open pull requests"); Spacer()
+                    Heading("Open pull requests here"); Spacer()
                     LookAgain { await desk.load(store.api, place) }
                 }
                 if place.folder.isEmpty { Hint(noFolder) }
@@ -91,6 +92,37 @@ struct PullsTab: View {
                 }.font(reading(14))
             }.multilineTextAlignment(.leading).padding(12).frame(maxWidth: .infinity, alignment: .leading).background(Color(t.bg)).contentShape(Rectangle())
         }.buttonStyle(.plain)
+    }
+}
+
+// What waits for the user's own review, in every repository. One of this folder opens here, any other on GitHub.
+private struct Waiting: View {
+    private struct Row: Decodable, Equatable { @L var number: Int; @L var title: String; @L var author: String; @L var repo: String; @L var url: String; @L var draft: Bool; @L var updatedAt: Double }
+    private struct Rows: Decodable { @L var items: [Row]; @L var count: Int }
+    @Environment(Store.self) var store
+    @Environment(\.openURL) private var openURL
+    let desk: PullDesk
+    @State private var rows: Rows?
+    @State private var error = ""
+    var body: some View {
+        let t = store.theme!
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) { Heading("Waiting for your review"); Spacer(); LookAgain { await load() } }
+            if !error.isEmpty { Outcome(error, bad: true) } else if rows == nil { Hint("Looking") } else if rows?.items.isEmpty == true { Hint("Nobody waits for your own review. Reviews asked of a team of yours are not counted.") }
+            ForEach(rows?.items ?? [], id: \.url) { p in
+                Button { if desk.items?.contains(where: { $0.url == p.url }) == true { desk.error = ""; desk.open = p.number } else if p.url.hasPrefix("https://"), let u = URL(string: p.url) { openURL(u) } } label: {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text("#\(p.number) \(p.title)").font(reading(16, .semibold)).fixedSize(horizontal: false, vertical: true)
+                        Text([p.repo, p.author, when(p.updatedAt), p.draft ? "Draft" : ""].filter { !$0.isEmpty }.joined(separator: ", ")).font(reading(14)).foregroundStyle(Color(t.muted))
+                    }.multilineTextAlignment(.leading).padding(12).frame(maxWidth: .infinity, alignment: .leading).background(Color(t.bg)).contentShape(Rectangle())
+                }.buttonStyle(.plain)
+            }
+            if let r = rows, r.count > r.items.count { Hint("And \(r.count - r.items.count) more on GitHub.") }
+        }.task { await load() }
+    }
+    private func load() async {
+        guard let api = store.api else { return }
+        do { rows = try await api.get(Rows.self, "/dev/reviews"); error = "" } catch { if !Task.isCancelled { self.error = error.localizedDescription } }
     }
 }
 
